@@ -712,7 +712,7 @@ importers:
         version: 2.6.1
       appium-adb:
         specifier: 15.0.9
-        version: 15.0.9(@types/node@18.19.130)(bare-buffer@3.7.1)
+        version: 15.0.9(@types/node@18.19.130)
       sharp:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@18.19.130)
@@ -1149,6 +1149,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@cfworker/json-schema':
+        specifier: ^4.2.0
+        version: 4.2.0
       '@midscene/shared':
         specifier: workspace:*
         version: link:../shared
@@ -2086,6 +2089,9 @@ packages:
   '@bramus/specificity@2.4.3':
     resolution: {integrity: sha512-0GEz8qJWokkUVYQYRukmkSHIFNoBH8QTreeHrAFbvz1XFYc3Y+puhMs8PQ5x8GNugiC2l5jvDBXKLbBIByeSBw==}
     hasBin: true
+
+  '@cfworker/json-schema@4.2.0':
+    resolution: {integrity: sha512-k6JlpjyFdPKZt9C1FjL2DXIh8ntcPIaPOjlhjv/XvqF5usnJAFaHw3yXB8WOTO9OIjaw40S6Uzfhx7E0ILHzsw==}
 
   '@clack/core@1.4.3':
     resolution: {integrity: sha512-/kr3UWNtdJfxZtPgDqUOmG2pvwlmcLGheex5yiZKdwbzZJxhV+HMNR9QNmyY5cGwTNV6LrR7Jtp+KjhUAP1qBQ==}
@@ -11092,11 +11098,11 @@ snapshots:
     dependencies:
       json-schema: 0.4.0
 
-  '@appium/support@7.2.9(@types/node@18.19.130)(bare-buffer@3.7.1)':
+  '@appium/support@7.2.9(@types/node@18.19.130)':
     dependencies:
       '@appium/logger': 2.0.12
       '@appium/types': 1.7.2(@appium/logger@2.0.12)
-      archiver: 8.0.0(bare-buffer@3.7.1)
+      archiver: 8.0.0
       asyncbox: 6.5.0
       axios: 1.20.0
       bluebird: 3.7.2
@@ -11341,6 +11347,8 @@ snapshots:
   '@bramus/specificity@2.4.3':
     dependencies:
       css-tree: 3.2.1
+
+  '@cfworker/json-schema@4.2.0': {}
 
   '@clack/core@1.4.3':
     dependencies:
@@ -14901,9 +14909,9 @@ snapshots:
       repeat-string: 1.6.1
     optional: true
 
-  appium-adb@15.0.9(@types/node@18.19.130)(bare-buffer@3.7.1):
+  appium-adb@15.0.9(@types/node@18.19.130):
     dependencies:
-      '@appium/support': 7.2.9(@types/node@18.19.130)(bare-buffer@3.7.1)
+      '@appium/support': 7.2.9(@types/node@18.19.130)
       async-lock: 1.4.1
       asyncbox: 6.6.0
       ini: 6.0.0
@@ -14943,7 +14951,7 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  archiver@8.0.0(bare-buffer@3.7.1):
+  archiver@8.0.0:
     dependencies:
       async: 3.2.6
       buffer-crc32: 1.0.0

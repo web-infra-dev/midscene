@@ -160,6 +160,7 @@
     }
   },
   "dependencies": {
+    "@cfworker/json-schema": "^4.2.0",
     "@midscene/shared": "workspace:*",
     "@ui-tars/action-parser": "1.2.3",
     "dayjs": "^1.11.11",

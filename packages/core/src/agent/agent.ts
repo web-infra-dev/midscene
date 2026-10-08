@@ -499,6 +499,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       getAbortSignal: () => currentYamlSignal(this),
       operationResource: this,
       actionSpace: this.fullActionSpace,
+      getActionSpace: () => this.getActionSpace(),
       hooks: {
         getInsightModelRuntime: () =>
           this.resolveModelRuntime('insight', 'general'),
