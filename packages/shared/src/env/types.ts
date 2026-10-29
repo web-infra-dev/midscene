@@ -394,6 +394,7 @@ export type TModelFamily =
   | 'jev'
   | 'ant-ling'
   | 'step'
+  | 'minimax'
   | 'qwen2.5-vl'
   | 'qwen3-vl'
   | 'qwen3'
@@ -421,6 +422,7 @@ export const MODEL_FAMILY_VALUES: TModelFamily[] = [
   'jev',
   'ant-ling',
   'step',
+  'minimax',
   'doubao-vision',
   'doubao-seed',
   'gemini',

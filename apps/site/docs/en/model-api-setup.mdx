@@ -260,6 +260,26 @@ We observed that `Ling-3.0-flash-VL` may locate elements less accurately when th
 
 </ModelConfigSection>
 
+<ModelConfigSection description="MiniMax-M3 / MiniMax-M3.1-Flash">
+
+### MiniMax {#minimax}
+
+- Model provider: [MiniMax](https://platform.minimax.io/)
+
+<ModelConfigCard
+  baseUrl={{ value: "https://api.minimax.io/v1", comment: "MiniMax official API endpoint" }}
+  modelName="MiniMax-M3.1-Flash"
+  modelFamily="minimax"
+/>
+
+:::info Screenshot dimensions
+
+We observed that MiniMax's localization accuracy decreases with larger images. Based on our experiments, we recommend keeping the longest image edge at or below 1500 pixels. Use the Agent's `screenshotShrinkFactor` option to adjust image dimensions.
+
+:::
+
+</ModelConfigSection>
+
 <ModelConfigSection description="Hy4">
 
 ### Tencent HY {#tencent-hy}
