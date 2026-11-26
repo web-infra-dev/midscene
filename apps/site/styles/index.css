@@ -1272,6 +1272,31 @@
   white-space: nowrap;
 }
 
+.grounding-family-table :is(th, td) {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.rp-doc details.grounding-config-example {
+  margin: 1rem 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.rp-doc .grounding-config-example > summary {
+  padding: 10px 14px;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 8px;
+  background: var(--rp-c-bg-soft);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rp-doc .grounding-config-example > summary:hover {
+  border-color: var(--rp-c-brand);
+}
+
 .home-feature--models .home-feature__header {
   display: block;
 }
