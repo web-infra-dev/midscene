@@ -296,10 +296,17 @@ export class TaskCache {
       return undefined;
     }
 
+    let jsonData: CacheFileContent;
     try {
-      const data = readFileSync(cacheFile, 'utf8');
-      const jsonData = yaml.load(data) as CacheFileContent;
+      jsonData = yaml.load(readFileSync(cacheFile, 'utf8')) as CacheFileContent;
+    } catch (err) {
+      // Starting with an empty cache here would overwrite the file on the next flush.
+      throw new Error(
+        `Failed to read cache file ${cacheFile}. Fix the file or delete it to rebuild the cache.\n${err}`,
+      );
+    }
 
+    try {
       const version = getMidsceneVersion();
       if (!version) {
         debug('no midscene version info, will not read cache from file');
