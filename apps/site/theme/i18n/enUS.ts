@@ -273,6 +273,26 @@ export const EN_US = {
   apiMoreDesc:
     'Explore the complete API documentation for more automation capabilities.',
 
+  // Three categories of instructions
+  instructionPlanTitle: 'Autonomous goal',
+  instructionPlanDesc:
+    'Observes the screen, plans steps, locates targets, and adapts to popups or branches until the goal is met.',
+  instructionPlanExample:
+    'Complete the checkout form and stop before placing the order',
+  instructionInstantTitle: 'Precise single action',
+  instructionInstantDesc:
+    'Skips multi-step planning to locate one target and run a fixed action — faster, lower token cost, and more predictable.',
+  instructionInstantExample:
+    'The "Save changes" button in the top-right corner',
+  instructionInsightTitle: 'Read-only insight',
+  instructionInsightDesc:
+    'Reads the current screenshot to assert UI state or extract structured data without triggering any interaction.',
+  instructionInsightExample:
+    'The order confirmation banner shows status "Paid"',
+  instructionMoreNote:
+    'Also includes aiHover, aiKeyboardPress, domIncluded, and deepThink / deepLocate options.',
+  instructionApiLink: 'API reference',
+
   // Who is Using
   whoIsUsingEyebrow: 'USERS',
   whoIsUsingTitle: 'Who is using Midscene',

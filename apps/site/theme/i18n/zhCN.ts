@@ -264,6 +264,23 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   apiMoreLink: '查看所有 API',
   apiMoreDesc: '探索完整的 API 文档以获取更多自动化能力。',
 
+  // Three categories of instructions
+  instructionPlanTitle: '自主规划执行',
+  instructionPlanDesc:
+    '持续观察屏幕、拆解步骤并自动处理弹窗或分支，直到达成目标，适合路径不固定的完整流程。',
+  instructionPlanExample: '填写结账表单，并在提交订单前停止',
+  instructionInstantTitle: '单步精确交互',
+  instructionInstantDesc:
+    '不做多步规划，只定位目标并执行单个固定动作；更快、更确定、token 开销更低，适合明确步骤。',
+  instructionInstantExample: '右上角的“保存修改”按钮',
+  instructionInsightTitle: '只读校验与提取',
+  instructionInsightDesc:
+    '只分析当前截图，返回断言结果或提取结构化数据，不触发界面操作。',
+  instructionInsightExample: '订单确认横幅显示状态为“已支付”',
+  instructionMoreNote:
+    '更多交互方法（aiHover、aiKeyboardPress 等）、domIncluded 与 deepThink / deepLocate 选项见文档。',
+  instructionApiLink: '查看完整 API 参考',
+
   // Who is Using
   whoIsUsingEyebrow: '用户',
   whoIsUsingTitle: '谁在使用 Midscene',

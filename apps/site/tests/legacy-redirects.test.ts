@@ -87,14 +87,12 @@ describe('legacy HTTP redirects', () => {
         ['integrate-with-android', 'sdk/android'],
         ['web-api-reference', 'sdk/playwright'],
         ['ios-api-reference', 'sdk/ios'],
+        ['basics', '#core-instructions'],
         [
           'blog-programming-practice-using-structured-api',
-          'basics#javascript-orchestration',
+          '#core-instructions',
         ],
-        [
-          'use-javascript-to-optimize-ai-automation-code',
-          'basics#javascript-orchestration',
-        ],
+        ['use-javascript-to-optimize-ai-automation-code', '#core-instructions'],
       ]) {
         for (const suffix of ['', '.html', '/']) {
           const from = `${locale}/${previous}${suffix}`;

@@ -6,7 +6,7 @@ footer: true
 title: Midscene.js — GUI Agent 与 E2E 测试框架
 ---
 
-import { HeroActions, HeroStats, TestExample, AgentVisionDemo, AgentVisionSteps, AgentModels, AgentBenchmarks, AgentPlatforms, WhoIsUsing } from '@theme';
+import { HeroActions, HeroStats, TestExample, AgentVisionDemo, AgentVisionSteps, AgentInstructions, AgentModels, AgentBenchmarks, AgentPlatforms, WhoIsUsing } from '@theme';
 import TestPhilosophy from './common/test-philosophy.mdx';
 import TestWorkflow from './common/test-workflow.mdx';
 import TestCollaboration from './common/test-collaboration.mdx';
@@ -24,27 +24,11 @@ import TestExecutionSection from './common/test-execution.mdx';
   <HeroStats />
 </div>
 
-## 用视觉回归 E2E 测试的本质 {#why-vision}
+## 还原人类使用 UI 的方式，为用户体验服务 {#why-vision}
 
-E2E 测试要验证的是界面，不是代码结构。依赖 UI 代码结构的测试用例永远是脆弱的，更无法真正反映用户能不能顺利使用这个界面、界面的表达是否正确。
+E2E 测试的目的是保障用户体验，而不是验证代码结构。基于 DOM、Selector 或组件代码的测试虽然执行很快，但工作方式与人类使用软件并不一致——真实用户不会去读这些底层代码。随着模型生产代码的能力不断提升，继续把测试耦合在 DOM 结构上已经不再合适：每次界面代码调整，大家很容易把重心错放在脚本适配上，而不是真正应该关注的用户体验上。
 
-在 AI-native 的时代，模型让我们有能力回归测试的本质——直接看屏幕，像用户一样操作和判断。随着视觉模型的准确率与成本达到平衡，E2E 测试的下一个阶段已经到来。
-
-## 用自然语言描述步骤与预期 {#test-intent}
-
-按用户的操作意图写步骤，按用户看到的结果写预期。同一个测试意图，可以用 Midscene Test 写成 YAML，也可以接入现有 JavaScript 测试。
-
-<div className="rp-not-doc introduction-block">
-  <TestExample hideHeading />
-</div>
-
-## 为视觉测试而生的 GUI Agent {#gui-agent}
-
-如果你已有测试工程，Midscene 的 GUI Agent 可以直接为现有 JavaScript 测试提供视觉操作与断言能力。Web 场景推荐接入 [Playwright Test](./integrate-with-playwright)，移动端和桌面端推荐接入 [Rstest](./sdk/rstest) 或 [Vitest](./sdk/vitest)。
-
-### 只靠视觉规划、操作并验证结果 {#visual-capabilities}
-
-Midscene 只看屏幕、不看代码，按真实用户的方式使用界面。
+在大模型时代，我们还原人类使用 UI 的方式，用视觉模型把它驱动起来：直接看屏幕、理解界面、执行操作并验证结果。随着视觉模型的准确率与成本达到实用平衡，E2E 测试可以真正回到保障用户体验本身。
 
 <div className="agent-vision-intro">
 <div className="rp-not-doc">
@@ -57,9 +41,29 @@ Midscene 只看屏幕、不看代码，按真实用户的方式使用界面。
 </div>
 </div>
 
+## 用自然语言描述步骤与预期 {#test-intent}
+
+按用户的操作意图写步骤，按用户看到的结果写预期。同一个测试意图，可以用 Midscene Test 写成 YAML，也可以接入现有 JavaScript 测试。
+
+<div className="rp-not-doc introduction-block">
+  <TestExample hideHeading />
+</div>
+
+### 从自主执行到精确控制，按需选择粒度 {#core-instructions}
+
+不需要把每一步都交给模型自由规划。根据流程的确定程度，你可以在同一个用例里自由组合自主执行、单步精确交互与只读校验。
+
+<div className="rp-not-doc introduction-block">
+  <AgentInstructions />
+</div>
+
+## 可接入现有工程的 GUI Agent {#gui-agent}
+
+如果你已有测试工程，可以直接用 Midscene 的 GUI Agent 为现有 JavaScript 测试补充屏幕级操作与断言能力。Web 场景推荐接入 [Playwright Test](./integrate-with-playwright)，移动端和桌面端推荐接入 [Rstest](./sdk/rstest) 或 [Vitest](./sdk/vitest)。
+
 ### 一套 API，覆盖不同平台 {#platforms}
 
-视觉定位不依赖界面渲染结构或底层代码，同一套 API 可用于 Web、移动端、桌面端以及 canvas 等自定义界面。
+不依赖界面渲染结构或底层代码，同一套 API 可用于 Web、移动端、桌面端以及 canvas 等自定义界面。
 
 <div className="rp-not-doc introduction-block">
   <AgentPlatforms hideHeading />
@@ -67,7 +71,7 @@ Midscene 只看屏幕、不看代码，按真实用户的方式使用界面。
 
 ### 模型选择与成本 {#model-options}
 
-纯视觉方案无需向模型发送庞大的 DOM 树。随着视觉模型能力提升和价格下降，准确率和调用成本已经达到工程可用的平衡点。
+直接基于截图推理，无需向模型发送庞大的 DOM 树。随着模型能力提升和价格下降，准确率和调用成本已经达到工程可用的平衡点。
 
 <div className="rp-not-doc introduction-block">
   <AgentModels hideHeading />
@@ -95,7 +99,7 @@ Midscene 只看屏幕、不看代码，按真实用户的方式使用界面。
 
 <TestReportSection />
 
-### 为视觉 Agent 重建的工程底座 {#framework-capabilities}
+### 面向 AI 测试的工程底座 {#framework-capabilities}
 
 <TestExecutionSection />
 
@@ -107,7 +111,6 @@ Midscene 只看屏幕、不看代码，按真实用户的方式使用界面。
 
 ## 下一步 {#next-steps}
 
-- **了解基本概念**：阅读[基础概念](./basics)，了解 GUI Agent 的工作方式与核心能力
 - **开始使用**：在[开始使用](./get-started)中回答几个问题，完成第一次运行
 - **创建测试工程**：用 [Midscene Test](./midscene-test/use) 编写并运行 YAML 用例
 - **通过代码编写测试**：Web 场景接入 [Playwright Test](./integrate-with-playwright)，移动端和桌面端接入 [Rstest](./sdk/rstest) 或 [Vitest](./sdk/vitest)
