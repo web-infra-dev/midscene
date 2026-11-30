@@ -51,13 +51,11 @@ E2E 测试的初衷是从用户视角验证完整流程，所以 Midscene 按用
 
 ### 一套 API，覆盖不同平台 {#platforms}
 
-视觉定位不依赖界面的渲染结构，同一套 API 可用于 Web、移动端、桌面端以及 canvas 等自定义界面。
+视觉定位直接读取截图，不依赖 DOM 或原生控件树，因此同一套 API 既覆盖内置平台，也能扩展到任意自定义界面与物理设备。
 
 <div className="rp-not-doc introduction-block">
   <AgentPlatforms hideHeading />
 </div>
-
-除了内置平台，还可以通过 [`@midscene/connect`](./midscene-connect) 以 HTTP 协议接入任意界面，例如车机屏、嵌入式面板，以及通过机械臂或 HID 模块驱动的物理设备。真实硬件接入案例见 [midscene-test-everything](https://github.com/web-infra-dev/midscene-test-everything)。
 
 ### 模型选择与成本 {#model-options}
 

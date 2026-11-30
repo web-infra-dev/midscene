@@ -51,13 +51,11 @@ E2E testing verifies complete workflows from the user’s perspective, so Midsce
 
 ### One API, across platforms {#platforms}
 
-Visual localization does not depend on the UI rendering stack, so the same API works on web, mobile, desktop, and canvas-based interfaces.
+Visual localization reads screenshots instead of DOM trees or native UI hierarchies, so the same API works across built-in platforms and extends to any custom UI or physical device.
 
 <div className="rp-not-doc introduction-block">
   <AgentPlatforms hideHeading />
 </div>
-
-Beyond built-in platforms, you can use [`@midscene/connect`](./midscene-connect) to connect any UI over HTTP—including car screens, embedded panels, and physical devices driven by robotic arms or HID modules. See [midscene-test-everything](https://github.com/web-infra-dev/midscene-test-everything) for real-world hardware integrations.
 
 ### Model options and cost {#model-options}
 
