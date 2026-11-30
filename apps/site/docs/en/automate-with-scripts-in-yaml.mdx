@@ -46,7 +46,7 @@ To execute YAML workflows from the command line, install the Midscene CLI. See [
 
 Script files use YAML format to describe automation tasks. It defines the target to be manipulated (like a webpage or an Android app) and the series of steps to perform.
 
-A standard `.yaml` script file includes a `page`, `browser`, `web`, `android`, `ios`, `harmony`, or `computer` section to configure the environment, an optional `agent` section to configure AI agent behavior, and a `tasks` section to define the automation tasks.
+A standard `.yaml` script file includes a `page`, `browser`, `web`, `android`, `ios`, `harmony`, `computer`, or `connect` section to configure the environment, an optional `agent` section to configure AI agent behavior, and a `tasks` section to define the automation tasks.
 
 ```yaml
 page:
@@ -62,6 +62,22 @@ tasks:
 ```
 
 Use `page:` for a page-level Agent. Use `browser:` when one Agent should manage a browser and its active page. `web:` remains supported as a compatibility entry; `web.mode: browser` maps to BrowserAgent and plain `web:` maps to PageAgent. Do not combine `page`, `browser`, `web`, or the deprecated `target` in the same script.
+
+### Connect
+
+Use `connect` to control a device already started with `midscene-connect serve`. It is mutually exclusive with other target sections. `@midscene/cli` includes the Connect driver; when using `@midscene/test` directly, install `@midscene/connect` as well.
+
+```yaml
+connect:
+  url: http://127.0.0.1:5820
+  token: ${MIDSCENE_CONNECT_TOKEN}
+tasks:
+  - name: Open settings
+    flow:
+      - aiAct: Open settings
+```
+
+`url` defaults to `MIDSCENE_CONNECT_URL`, then `http://127.0.0.1:5820`. `token` defaults to `MIDSCENE_CONNECT_TOKEN`; omit it for a server without authentication. Use `connect: {}` to use these defaults. Agent options, output settings, and report generation work as with other targets. Ending a YAML run releases its client resources; the device server remains running.
 
 ### The `agent` part
 

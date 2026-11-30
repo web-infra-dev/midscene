@@ -1,4 +1,8 @@
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
+import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import {
   loadDefinition,
@@ -129,6 +133,35 @@ describe('serve + remote device', () => {
       ]),
     );
     expect((await fetch(`${served.url}/api/docs/`)).status).toBe(200);
+  });
+
+  it('shares the CLI report session across connect and device actions', async () => {
+    const runDir = await mkdtemp(resolve(tmpdir(), 'connect-cli-'));
+    const cli = resolve(__dirname, '../../bin/midscene-connect');
+    const run = (command: string) =>
+      promisify(execFile)(
+        process.execPath,
+        [cli, command, '--url', served.url],
+        {
+          cwd: runDir,
+          env: { ...process.env, MIDSCENE_RUN_DIR: runDir },
+          timeout: 15_000,
+        },
+      );
+    try {
+      await run('connect');
+      const sessionPath = resolve(
+        runDir,
+        'cli-report-session/midscene-connect.json',
+      );
+      const before = JSON.parse(await readFile(sessionPath, 'utf8'));
+      await run('homebutton');
+      const after = JSON.parse(await readFile(sessionPath, 'utf8'));
+      expect(after.reportFileName).toBe(before.reportFileName);
+      expect(await readFile(after.reportPath, 'utf8')).toContain('HomeButton');
+    } finally {
+      await rm(runDir, { recursive: true, force: true });
+    }
   });
 
   it('injects the device description into the agent aiAct context', async () => {

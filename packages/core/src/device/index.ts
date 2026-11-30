@@ -1291,8 +1291,8 @@ export function defineActionsFromInputPrimitives(
     actions.push(defineActionPinch({ pinch: touch.pinch, size: options.size }));
   }
 
-  if (system && options.systemActions) {
-    const { systemActions } = options;
+  if (system) {
+    const systemActions = options.systemActions ?? defaultSystemInputActions;
     if (system.backButton && systemActions.backButton) {
       actions.push(
         defineSystemInputAction(systemActions.backButton, system.backButton),
@@ -1397,3 +1397,23 @@ export type {
 } from './device-options';
 
 export { resolveDefaultMobileScroll } from './mobile-scroll';
+
+export * from './input-primitive-map';
+
+export const defaultSystemInputActions = {
+  backButton: {
+    name: 'BackButton',
+    supportedBySystemOne: true,
+    description: 'Trigger the system "back" operation on the device',
+  },
+  homeButton: {
+    name: 'HomeButton',
+    supportedBySystemOne: true,
+    description: 'Go to the home screen of the device',
+  },
+  recentAppsButton: {
+    name: 'RecentAppsButton',
+    supportedBySystemOne: true,
+    description: 'Open the recent apps view of the device',
+  },
+};

@@ -3,6 +3,7 @@
  * Names and call signatures mirror core's `InputPrimitives`, so the client can
  * rebuild the standard action space with `defineActionsFromInputPrimitives`.
  */
+import type { InputPrimitiveName } from '@midscene/core/device';
 import {
   type ObjectParamSchema,
   type ParamSchema,
@@ -11,16 +12,8 @@ import {
   toLocatedElement,
 } from './schema';
 
-export type PrimitiveGroup =
-  | 'pointer'
-  | 'touch'
-  | 'keyboard'
-  | 'scroll'
-  | 'system';
-
 export interface PrimitiveSpec {
-  name: string;
-  group: PrimitiveGroup;
+  name: InputPrimitiveName;
   description: string;
   body: ObjectParamSchema;
   /** Client: core call arguments -> JSON body. */
@@ -46,21 +39,21 @@ const pick = (o: Record<string, unknown> | undefined, keys: string[]) => {
 const point = (p: { x: number; y: number }) => ({ x: p.x, y: p.y });
 
 const pointOnly = (
-  name: string,
+  name: InputPrimitiveName,
   description: string,
-  group: PrimitiveGroup = 'pointer',
 ): PrimitiveSpec => ({
   name,
-  group,
   description,
   body: obj({ point: pointSchema }, ['point']),
   toBody: (p) => ({ point: point(p) }),
   toArgs: (b) => [b.point],
 });
 
-const noArgs = (name: string, description: string): PrimitiveSpec => ({
+const noArgs = (
+  name: InputPrimitiveName,
+  description: string,
+): PrimitiveSpec => ({
   name,
-  group: 'system',
   description,
   body: obj({}),
   toBody: () => ({}),
@@ -70,7 +63,6 @@ const noArgs = (name: string, description: string): PrimitiveSpec => ({
 export const primitiveSpecs: PrimitiveSpec[] = [
   {
     name: 'tap',
-    group: 'pointer',
     description: 'Tap or click at a point. Required for any pointer input.',
     body: obj({ point: pointSchema, duration }, ['point']),
     toBody: (p, opts) => ({ point: point(p), ...pick(opts, ['duration']) }),
@@ -82,7 +74,6 @@ export const primitiveSpecs: PrimitiveSpec[] = [
   pointOnly('hover', 'Move the pointer over a point.'),
   {
     name: 'longPress',
-    group: 'pointer',
     description: 'Press and hold at a point.',
     body: obj({ point: pointSchema, duration }, ['point']),
     toBody: (p, opts) => ({ point: point(p), ...pick(opts, ['duration']) }),
@@ -90,7 +81,6 @@ export const primitiveSpecs: PrimitiveSpec[] = [
   },
   {
     name: 'dragAndDrop',
-    group: 'pointer',
     description: 'Drag from one point and drop at another.',
     body: obj({ from: pointSchema, to: pointSchema }, ['from', 'to']),
     toBody: (from, to) => ({ from: point(from), to: point(to) }),
@@ -99,7 +89,6 @@ export const primitiveSpecs: PrimitiveSpec[] = [
   {
     name: 'swipe',
     // Mapped to `touch.swipe` or `pointer.swipe` depending on `pointerType`.
-    group: 'touch',
     description: 'Swipe from one point to another.',
     body: obj(
       {
@@ -119,7 +108,6 @@ export const primitiveSpecs: PrimitiveSpec[] = [
   },
   {
     name: 'pinch',
-    group: 'touch',
     description:
       'Two-finger pinch around a center point. Requires a touch swipe.',
     body: obj(
@@ -142,7 +130,6 @@ export const primitiveSpecs: PrimitiveSpec[] = [
   },
   {
     name: 'typeText',
-    group: 'keyboard',
     description:
       'Type text into the focused input. typeText, keyboardPress and clearInput must be provided together.',
     body: obj(
@@ -165,7 +152,6 @@ export const primitiveSpecs: PrimitiveSpec[] = [
   },
   {
     name: 'keyboardPress',
-    group: 'keyboard',
     description: 'Press a key or key combination, e.g. "Enter" or "Control+A".',
     body: obj({ key: { type: 'string', minLength: 1 } }, ['key']),
     toBody: (key) => ({ key }),
@@ -173,7 +159,6 @@ export const primitiveSpecs: PrimitiveSpec[] = [
   },
   {
     name: 'clearInput',
-    group: 'keyboard',
     description: 'Clear the focused input.',
     body: obj({}),
     toBody: () => ({}),
@@ -181,7 +166,6 @@ export const primitiveSpecs: PrimitiveSpec[] = [
   },
   {
     name: 'cursorMove',
-    group: 'keyboard',
     description: 'Move the text cursor left or right.',
     body: obj(
       {
@@ -198,7 +182,6 @@ export const primitiveSpecs: PrimitiveSpec[] = [
   },
   {
     name: 'scroll',
-    group: 'scroll',
     description: 'Scroll the screen or the located region.',
     body: obj({
       direction: { type: 'string', enum: ['up', 'down', 'left', 'right'] },
@@ -229,23 +212,6 @@ export const primitiveSpecs: PrimitiveSpec[] = [
   noArgs('recentAppsButton', 'Open the recent apps view.'),
 ];
 
-export const primitiveByName = new Map(primitiveSpecs.map((p) => [p.name, p]));
-
-/** Action names the client registers for system primitives. */
-export const systemActionConfigs = {
-  backButton: {
-    name: 'BackButton',
-    supportedBySystemOne: true,
-    description: 'Trigger the system "back" operation on the device',
-  },
-  homeButton: {
-    name: 'HomeButton',
-    supportedBySystemOne: true,
-    description: 'Go to the home screen of the device',
-  },
-  recentAppsButton: {
-    name: 'RecentAppsButton',
-    supportedBySystemOne: true,
-    description: 'Open the recent apps view of the device',
-  },
-};
+export const primitiveByName = new Map<string, PrimitiveSpec>(
+  primitiveSpecs.map((p) => [p.name, p]),
+);

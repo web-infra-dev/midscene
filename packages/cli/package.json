@@ -44,7 +44,8 @@
     "@rstest/core": "0.12.0",
     "http-server": "14.1.1",
     "lodash.merge": "4.6.2",
-    "puppeteer": "24.43.1"
+    "puppeteer": "24.43.1",
+    "@midscene/connect": "workspace:*"
   },
   "devDependencies": {
     "@rslib/core": "~0.19.6",

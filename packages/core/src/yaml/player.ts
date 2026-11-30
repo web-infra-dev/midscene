@@ -88,6 +88,7 @@ export class ScriptPlayer<T extends MidsceneYamlScriptEnv> {
       script.ios ||
       script.harmony ||
       script.computer ||
+      script.connect ||
       script.config;
     const outputConfig = resolveYamlOutputConfig(script);
 
@@ -274,7 +275,12 @@ export class ScriptPlayer<T extends MidsceneYamlScriptEnv> {
     const harmonyEnv = harmony;
     const computerEnv = computer;
     const platform =
-      webEnv || androidEnv || iosEnv || harmonyEnv || computerEnv;
+      webEnv ||
+      androidEnv ||
+      iosEnv ||
+      harmonyEnv ||
+      computerEnv ||
+      this.script.connect;
 
     this.setPlayerStatus('running');
 

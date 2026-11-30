@@ -824,6 +824,9 @@ importers:
       '@midscene/computer':
         specifier: workspace:*
         version: link:../computer
+      '@midscene/connect':
+        specifier: workspace:*
+        version: link:../connect
       '@midscene/core':
         specifier: workspace:*
         version: link:../core
@@ -1508,6 +1511,9 @@ importers:
       '@midscene/computer':
         specifier: workspace:*
         version: link:../computer
+      '@midscene/connect':
+        specifier: workspace:*
+        version: link:../connect
       '@midscene/harmony':
         specifier: workspace:*
         version: link:../harmony

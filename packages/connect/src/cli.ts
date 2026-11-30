@@ -1,5 +1,7 @@
 import { createReportCliCommands } from '@midscene/core';
-import { CLIError, reportCLIError, runToolsCLI } from '@midscene/shared/cli';
+import { runSkillCLI } from '@midscene/core/skill';
+import { CLIError, reportCLIError } from '@midscene/shared/cli';
+import { z } from 'zod';
 import {
   loadDefinition,
   parseDeviceOptions,
@@ -9,7 +11,6 @@ import {
 import { ConnectError, RemoteDevice, agentOverConnectProtocol } from './client';
 import { DEFAULT_CONNECT_PORT } from './device';
 import { serveDevice } from './server';
-import { ConnectMidsceneTools } from './tools';
 
 declare const __VERSION__: string;
 const scriptName = 'midscene-connect';
@@ -101,9 +102,26 @@ Device commands:
   playground           Open the Playground for the served device
 ${device ? `\nServed device: ${device.describe()} (${device.client.url})` : '\nNo served device reachable; device actions are listed once one is running.'}`);
   }
-  await runToolsCLI(new ConnectMidsceneTools(device), scriptName, {
+  await runSkillCLI({
+    scriptName,
+    actionSpaceDevice: device,
+    args: {
+      url: z
+        .string()
+        .optional()
+        .describe('Device URL (env: MIDSCENE_CONNECT_URL)'),
+      token: z
+        .string()
+        .optional()
+        .describe('Device access token (env: MIDSCENE_CONNECT_TOKEN)'),
+    },
+    createAgent: (args, agentOptions) =>
+      agentOverConnectProtocol({
+        url: args.url as string | undefined,
+        token: args.token as string | undefined,
+        agentOptions,
+      }),
     argv,
-    stripPrefix: 'connect_',
     version: __VERSION__,
     extraCommands: createReportCliCommands(),
   });

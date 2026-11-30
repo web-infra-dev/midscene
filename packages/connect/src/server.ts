@@ -17,6 +17,7 @@ import {
   prepareDevice,
 } from './device';
 import { buildOpenAPI } from './openapi';
+import { writePreview } from './preview';
 import { primitiveByName } from './primitives';
 import { SchemaError, assertParamSchema, validateValue } from './schema';
 
@@ -117,6 +118,7 @@ export function createConnectHandler(
   const openAPI = JSON.stringify(
     buildOpenAPI(prepared.info, { basePath, secured: Boolean(token) }),
   );
+  const previews = new Map<AbortController, ServerResponse>();
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(task: () => Promise<T>): Promise<T> => {
     const run = queue.then(task);
@@ -268,6 +270,36 @@ export function createConnectHandler(
         return true;
       }
     }
+    if (req.method === 'GET' && path === '/preview' && prepared.preview) {
+      const controller = new AbortController();
+      previews.set(controller, res);
+      const stop = () => controller.abort();
+      res.once('close', stop);
+      Promise.resolve()
+        .then(() =>
+          writePreview(
+            res,
+            prepared.preview!(controller.signal),
+            controller.signal,
+          ),
+        )
+        .catch((error) => {
+          if (controller.signal.aborted) return;
+          debug('preview failed:', error);
+          if (res.headersSent) res.destroy();
+          else
+            send(500, {
+              error: error instanceof Error ? error.message : String(error),
+              code: 'PREVIEW_FAILED',
+            });
+        })
+        .finally(() => {
+          stop();
+          res.removeListener('close', stop);
+          previews.delete(controller);
+        });
+      return true;
+    }
     route(req, path).then(
       (body) => send(200, body),
       (error) => {
@@ -285,7 +317,18 @@ export function createConnectHandler(
     return true;
   }
 
-  return { handle, info: prepared.info, close: () => prepared.destroy() };
+  return {
+    handle,
+    info: prepared.info,
+    close: async () => {
+      for (const [controller, res] of previews) {
+        controller.abort();
+        res.destroy();
+      }
+      previews.clear();
+      await prepared.destroy();
+    },
+  };
 }
 
 export interface ServeOptions {

@@ -96,6 +96,25 @@ export function buildOpenAPI(
       },
     },
   };
+  if (info.preview) {
+    paths[`${basePath}/preview`] = {
+      get: {
+        summary:
+          'Live JPEG preview; each multipart frame includes Content-Length',
+        responses: {
+          200: {
+            description: 'MJPEG stream',
+            content: {
+              'multipart/x-mixed-replace': {
+                schema: { type: 'string', format: 'binary' },
+              },
+            },
+          },
+          default: errorResponse,
+        },
+      },
+    };
+  }
   const ok = json({
     type: 'object',
     properties: { ok: { type: 'boolean' }, result: {} },

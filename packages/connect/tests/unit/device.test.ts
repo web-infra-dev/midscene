@@ -1,5 +1,7 @@
+import { inputPrimitiveNames } from '@midscene/core/device';
 import { describe, expect, it } from '@rstest/core';
 import { type ConnectDevice, prepareDevice } from '../../src/device';
+import { primitiveSpecs } from '../../src/primitives';
 
 const base = { name: 'Test', screenshot: () => Buffer.from('') };
 const fn = () => {};
@@ -7,6 +9,11 @@ const prepare = (device: Partial<ConnectDevice>) =>
   prepareDevice({ ...base, ...device } as ConnectDevice);
 
 describe('prepareDevice', () => {
+  it('encodes every canonical core primitive exactly once', () => {
+    expect(primitiveSpecs.map((spec) => spec.name).sort()).toEqual(
+      [...inputPrimitiveNames].sort(),
+    );
+  });
   it('lists primitives and custom actions in /info', () => {
     const { info } = prepare({
       pointerType: 'touch',

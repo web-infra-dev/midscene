@@ -33,9 +33,11 @@ const yamlPlatform = (script: MidsceneYamlScript): string =>
         ? 'harmony'
         : script.computer
           ? 'computer'
-          : script.interface
-            ? 'interface'
-            : 'web';
+          : script.connect
+            ? 'connect'
+            : script.interface
+              ? 'interface'
+              : 'web';
 
 /** Convert compatibility-host state into the shared immutable run record. */
 export function createLegacyYamlExecutionRecord(

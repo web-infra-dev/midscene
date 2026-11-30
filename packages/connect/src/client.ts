@@ -3,15 +3,19 @@ import { Agent, type AgentOpt } from '@midscene/core/agent';
 import {
   type AbstractInterface,
   type InputPrimitives,
+  type MjpegStreamHandle,
+  type MjpegStreamOptions,
   defineAction,
   defineActionsFromInputPrimitives,
+  inputPrimitivesFromMap,
 } from '@midscene/core/device';
 import {
   type ConnectInfo,
   DEFAULT_CONNECT_PORT,
   PROTOCOL_VERSION,
 } from './device';
-import { primitiveByName, systemActionConfigs } from './primitives';
+import { readPreview } from './preview';
+import { primitiveByName } from './primitives';
 import { paramsToWire, toZod } from './schema';
 
 export interface ConnectTarget {
@@ -92,6 +96,21 @@ export class ConnectClient {
     return data as T;
   }
 
+  async preview(signal: AbortSignal): Promise<Response> {
+    const response = await fetch(`${this.url}/api/preview`, {
+      headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
+      signal,
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new ConnectError(
+        `Preview request failed (HTTP ${response.status})`,
+        response.status,
+      );
+    }
+    return response;
+  }
+
   async info(): Promise<ConnectInfo> {
     const info = await this.request<ConnectInfo>('GET', '/info');
     if (info?.protocol !== PROTOCOL_VERSION)
@@ -109,14 +128,20 @@ export class RemoteDevice implements AbstractInterface {
   readonly interfaceType = 'midscene-connect';
   readonly inputPrimitives: InputPrimitives;
   private readonly actions: DeviceAction[];
+  private readonly streams = new Set<MjpegStreamHandle>();
+  readonly startMjpegStream?: (
+    options: MjpegStreamOptions,
+  ) => Promise<MjpegStreamHandle>;
 
   constructor(
     readonly client: ConnectClient,
     readonly info: ConnectInfo,
   ) {
-    const has = (name: string) => info.primitives.includes(name);
+    if (info.preview)
+      this.startMjpegStream = (options) => this.startPreview(options);
     const call = (name: string) => {
-      const spec = primitiveByName.get(name)!;
+      const spec = primitiveByName.get(name);
+      if (!spec) throw new ConnectError(`Unknown input primitive "${name}"`);
       return async (...args: any[]) => {
         await client.request(
           'POST',
@@ -125,48 +150,14 @@ export class RemoteDevice implements AbstractInterface {
         );
       };
     };
-    const optional = (name: string) => (has(name) ? call(name) : undefined);
-    const touchSwipe = has('swipe') && info.pointerType === 'touch';
-
-    this.inputPrimitives = {
-      pointer: has('tap')
-        ? {
-            tap: call('tap'),
-            doubleClick: optional('doubleClick'),
-            rightClick: optional('rightClick'),
-            middleClick: optional('middleClick'),
-            hover: optional('hover'),
-            longPress: optional('longPress'),
-            dragAndDrop: optional('dragAndDrop'),
-            swipe:
-              has('swipe') && info.pointerType === 'mouse'
-                ? call('swipe')
-                : undefined,
-          }
-        : undefined,
-      touch: touchSwipe
-        ? { swipe: call('swipe'), pinch: optional('pinch') }
-        : undefined,
-      keyboard: has('typeText')
-        ? {
-            typeText: call('typeText'),
-            keyboardPress: call('keyboardPress'),
-            clearInput: call('clearInput'),
-            cursorMove: optional('cursorMove'),
-          }
-        : undefined,
-      scroll: has('scroll') ? { scroll: call('scroll') } : undefined,
-      system: {
-        backButton: optional('backButton'),
-        homeButton: optional('homeButton'),
-        recentAppsButton: optional('recentAppsButton'),
-      },
-    };
+    this.inputPrimitives = inputPrimitivesFromMap(
+      Object.fromEntries(info.primitives.map((name) => [name, call(name)])),
+      { pointerType: info.pointerType },
+    );
 
     const builtIn = defineActionsFromInputPrimitives(this.inputPrimitives, {
       size: () => this.size(),
       sleep,
-      systemActions: systemActionConfigs,
     });
     const builtInNames = new Set(builtIn.map((a) => a.name));
     const custom = info.actions.map((action) => {
@@ -219,7 +210,42 @@ export class RemoteDevice implements AbstractInterface {
     return this.actions;
   }
 
-  async destroy() {}
+  private async startPreview(
+    options: MjpegStreamOptions,
+  ): Promise<MjpegStreamHandle> {
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    options.signal?.addEventListener('abort', abort, { once: true });
+    if (options.signal?.aborted) abort();
+    let running: Promise<void> = Promise.resolve();
+    const handle: MjpegStreamHandle = {
+      stop: async () => {
+        abort();
+        await running;
+      },
+    };
+    this.streams.add(handle);
+    const cleanup = () => {
+      options.signal?.removeEventListener('abort', abort);
+      this.streams.delete(handle);
+    };
+    try {
+      const response = await this.client.preview(controller.signal);
+      running = readPreview(response, options)
+        .catch((error) => {
+          if (!controller.signal.aborted) options.onError?.(error);
+        })
+        .finally(cleanup);
+      return handle;
+    } catch (error) {
+      cleanup();
+      throw error;
+    }
+  }
+
+  async destroy() {
+    await Promise.all([...this.streams].map((stream) => stream.stop()));
+  }
 }
 
 export interface AgentOverConnectProtocolOptions extends ConnectTarget {

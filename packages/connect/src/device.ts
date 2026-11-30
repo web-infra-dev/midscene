@@ -1,3 +1,7 @@
+import {
+  type InputPrimitiveMap,
+  inputPrimitivesFromMap,
+} from '@midscene/core/device';
 import { imageInfoOfBase64 } from '@midscene/shared/img';
 import { primitiveByName, primitiveSpecs } from './primitives';
 import {
@@ -32,6 +36,8 @@ export interface DeviceConnection {
   /** Defaults to the dimensions of the current screenshot. */
   size?(): Promise<ScreenSize> | ScreenSize;
   actions?: Record<string, ((...args: any[]) => unknown) | CustomAction>;
+  /** Yield JPEG frames; stop and release resources when signal aborts. */
+  preview?(signal: AbortSignal): AsyncIterable<Buffer>;
   destroy?(): Promise<void> | void;
 }
 
@@ -66,6 +72,7 @@ export interface ConnectInfo {
   name: string;
   description?: string;
   pointerType?: PointerType;
+  preview?: boolean;
   primitives: string[];
   actions: { name: string; description: string; params?: ObjectParamSchema }[];
 }
@@ -76,6 +83,7 @@ export interface PreparedDevice {
   actions: Map<string, CustomAction>;
   screenshot(): Promise<{ image: string; width: number; height: number }>;
   size(): Promise<ScreenSize>;
+  preview?: DeviceConnection['preview'];
   destroy(): Promise<void>;
 }
 
@@ -113,6 +121,9 @@ export function prepareDevice(device: ConnectDevice): PreparedDevice {
   )
     fail('pointerType must be "touch" or "mouse"');
 
+  if (device.preview !== undefined && typeof device.preview !== 'function')
+    fail('preview must be a function');
+
   const primitives = new Map<string, (...args: any[]) => unknown>();
   const actions = new Map<string, CustomAction>();
   for (const [name, value] of Object.entries(device.actions ?? {})) {
@@ -146,25 +157,14 @@ export function prepareDevice(device: ConnectDevice): PreparedDevice {
   }
 
   const has = (name: string) => primitives.has(name);
-  const pointer = [
-    'doubleClick',
-    'rightClick',
-    'middleClick',
-    'hover',
-    'longPress',
-    'dragAndDrop',
-  ];
-  if (!has('tap') && pointer.some(has))
-    fail(`${pointer.filter(has).join(', ')} require tap`);
-  if (has('swipe') && !device.pointerType)
-    fail('pointerType ("touch" or "mouse") is required when swipe is provided');
-  if (has('swipe') && device.pointerType === 'mouse' && !has('tap'))
-    fail('a mouse swipe requires tap');
-  if (has('pinch') && !(has('swipe') && device.pointerType === 'touch'))
-    fail('pinch requires swipe with pointerType "touch"');
-  const keyboard = ['typeText', 'keyboardPress', 'clearInput'];
-  if ([...keyboard, 'cursorMove'].some(has) && !keyboard.every(has))
-    fail('typeText, keyboardPress and clearInput must be provided together');
+  try {
+    inputPrimitivesFromMap(
+      Object.fromEntries(primitives) as InputPrimitiveMap,
+      { pointerType: device.pointerType },
+    );
+  } catch (error) {
+    fail((error as Error).message);
+  }
 
   const screenshot = async () => {
     const image = toDataUrl(await device.screenshot());
@@ -188,6 +188,7 @@ export function prepareDevice(device: ConnectDevice): PreparedDevice {
       name: device.name,
       ...(device.description ? { description: device.description } : {}),
       ...(device.pointerType ? { pointerType: device.pointerType } : {}),
+      ...(device.preview ? { preview: true } : {}),
       primitives: primitiveSpecs.map((p) => p.name).filter(has),
       actions: [...actions].map(([name, action]) => ({
         name,
@@ -195,6 +196,7 @@ export function prepareDevice(device: ConnectDevice): PreparedDevice {
         ...(action.params ? { params: action.params } : {}),
       })),
     },
+    preview: device.preview?.bind(device),
     primitives,
     actions,
     screenshot,

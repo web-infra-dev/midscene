@@ -177,3 +177,22 @@ The server executes actions one at a time. Errors return `{ error, code }`.
 ## Low-level `AbstractInterface` integration
 
 If you maintain an existing custom interface class or need the low-level `AbstractInterface` and `defineAction` reference, see [Integrate with any interface](./integrate-with-any-interface).
+
+## Live preview
+
+The connection returned by `connect()` can expose `preview(signal)`, an async iterable of JPEG `Buffer` frames. Stop producing frames and release camera subscriptions when the signal aborts, including while waiting for the next frame. Keep any producer queue bounded; frames must not exceed 16 MiB.
+
+```javascript
+async *preview(signal) {
+  const camera = await openCamera();
+  try {
+    while (!signal.aborted) {
+      yield await camera.nextJpeg({ signal });
+    }
+  } finally {
+    await camera.close();
+  }
+}
+```
+
+`openCamera()` and `nextJpeg()` above represent your camera adapter. Connect advertises `preview: true` in `/api/info` and serves an authenticated MJPEG stream at `/api/preview`. `RemoteDevice` exposes `startMjpegStream` only when supported, so Playground uses the live preview automatically. Devices without preview continue using screenshots. Stopping a viewer releases that stream without shutting down the device server.

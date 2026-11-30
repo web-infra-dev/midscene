@@ -201,6 +201,7 @@ export async function createYamlAgent(
       typeof clonedYamlScript.harmony !== 'undefined',
       typeof clonedYamlScript.computer !== 'undefined',
       typeof clonedYamlScript.interface !== 'undefined',
+      typeof clonedYamlScript.connect !== 'undefined',
     ].filter(Boolean).length;
 
     if (targetCount > 1) {
@@ -211,10 +212,11 @@ export async function createYamlAgent(
         typeof clonedYamlScript.harmony !== 'undefined' ? 'harmony' : null,
         typeof clonedYamlScript.computer !== 'undefined' ? 'computer' : null,
         typeof clonedYamlScript.interface !== 'undefined' ? 'interface' : null,
+        typeof clonedYamlScript.connect !== 'undefined' ? 'connect' : null,
       ].filter(Boolean);
 
       throw new Error(
-        `Only one target type can be specified, but found multiple: ${specifiedTargets.join(', ')}. Please specify only one of: page, browser, web, android, ios, harmony, computer, or interface.`,
+        `Only one target type can be specified, but found multiple: ${specifiedTargets.join(', ')}. Please specify only one of: page, browser, web, android, ios, harmony, computer, connect, or interface.`,
       );
     }
 
@@ -525,6 +527,32 @@ export async function createYamlAgent(
       return { agent, freeFn };
     }
 
+    if (typeof clonedYamlScript.connect !== 'undefined') {
+      const target = clonedYamlScript.connect;
+      if (!target || typeof target !== 'object' || Array.isArray(target)) {
+        throw new Error(
+          'connect must be an object with optional url and token',
+        );
+      }
+      for (const key of ['url', 'token'] as const) {
+        if (target[key] !== undefined && typeof target[key] !== 'string') {
+          throw new Error(`connect.${key} must be a string`);
+        }
+      }
+      const { agentOverConnectProtocol } = await import('@midscene/connect');
+      const agent = await agentOverConnectProtocol({
+        url: target.url,
+        token: target.token,
+        agentOptions: buildAgentOptions(
+          clonedYamlScript.agent,
+          preference.reportFileName,
+          fileName,
+        ),
+      });
+      freeFn.push({ name: 'destroy_connect_agent', fn: () => agent.destroy() });
+      return { agent, freeFn };
+    }
+
     // handle general interface
     if (typeof clonedYamlScript.interface !== 'undefined') {
       const interfaceTarget = clonedYamlScript.interface;
@@ -586,7 +614,7 @@ export async function createYamlAgent(
     }
 
     throw new Error(
-      'No valid interface configuration found in the yaml script, should be either "web", "android", "ios", "harmony", "computer", or "interface"',
+      'No valid interface configuration found in the yaml script, should be either "web", "android", "ios", "harmony", "computer", "connect", or "interface"',
     );
   } catch (error) {
     const cleanupErrors = await cleanupFailedPlayerSetup(freeFn);
