@@ -1,0 +1,578 @@
+{
+  "evaluationId": "1795427046466",
+  "metricsSha256": "0bb665e2a2b6211ce4775cf83049d505ccf8cea95b540eb6f68cfe26de36c9ec",
+  "models": [
+    {
+      "model": "deepseek-v4.1-flash",
+      "family": "DeepSeek",
+      "platforms": {
+        "mobile": {
+          "economy": 15783.406210580943,
+          "averageInputTokens": 1483.7,
+          "averageOutputTokens": 22.67
+        },
+        "web": {
+          "economy": 16415.52015202085,
+          "averageInputTokens": 1422.04,
+          "averageOutputTokens": 23.93
+        }
+      }
+    },
+    {
+      "model": "gemini-3.5-flash",
+      "family": "Gemini",
+      "platforms": {
+        "mobile": {
+          "economy": 357.68257459917197,
+          "averageInputTokens": 1659.55,
+          "averageOutputTokens": 34.05
+        },
+        "web": {
+          "economy": 354.51375779265555,
+          "averageInputTokens": 1677.77,
+          "averageOutputTokens": 33.79
+        }
+      }
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "family": "Gemini",
+      "platforms": {
+        "mobile": {
+          "economy": 727.6431637924762,
+          "averageInputTokens": 1659.55,
+          "averageOutputTokens": 34.57
+        },
+        "web": {
+          "economy": 719.1386157660355,
+          "averageInputTokens": 1677.77,
+          "averageOutputTokens": 35.26
+        }
+      }
+    },
+    {
+      "model": "gemini-4-argon",
+      "family": "Gemini",
+      "platforms": {
+        "mobile": {
+          "economy": 265.4843762444581,
+          "averageInputTokens": 1691.4,
+          "averageOutputTokens": 38.39
+        },
+        "web": {
+          "economy": 262.9862615976942,
+          "averageInputTokens": 1709.54,
+          "averageOutputTokens": 38.34
+        }
+      }
+    },
+    {
+      "model": "gemini-4-carbon",
+      "family": "Gemini",
+      "platforms": {
+        "mobile": {
+          "economy": 265.37869539833343,
+          "averageInputTokens": 1691.4,
+          "averageOutputTokens": 38.54
+        },
+        "web": {
+          "economy": 263.11773466155165,
+          "averageInputTokens": 1709.54,
+          "averageOutputTokens": 38.15
+        }
+      }
+    },
+    {
+      "model": "gemini-4-hydrogen",
+      "family": "Gemini",
+      "platforms": {
+        "mobile": {
+          "economy": 354.22367453928786,
+          "averageInputTokens": 1691.4,
+          "averageOutputTokens": 38.13
+        },
+        "web": {
+          "economy": 351.43393832685814,
+          "averageInputTokens": 1709.54,
+          "averageOutputTokens": 37.49
+        }
+      }
+    },
+    {
+      "model": "gemini-4-neon",
+      "family": "Gemini",
+      "platforms": {
+        "mobile": {
+          "economy": 177.8584069222492,
+          "averageInputTokens": 1694.4,
+          "averageOutputTokens": 35.95
+        },
+        "web": {
+          "economy": 176.6013771375389,
+          "averageInputTokens": 1712.54,
+          "averageOutputTokens": 34.99
+        }
+      }
+    },
+    {
+      "model": "gpt-5.6-luna",
+      "family": "GPT",
+      "platforms": {
+        "mobile": {
+          "economy": 1217.8191295028864,
+          "averageInputTokens": 3977.3,
+          "averageOutputTokens": 21.4
+        },
+        "web": {
+          "economy": 705.3449630610843,
+          "averageInputTokens": 6973.52,
+          "averageOutputTokens": 22.03
+        }
+      }
+    },
+    {
+      "model": "gpt-5.6-sol",
+      "family": "GPT",
+      "platforms": {
+        "mobile": {
+          "economy": 61.288780475846096,
+          "averageInputTokens": 3977.3,
+          "averageOutputTokens": 20.35
+        },
+        "web": {
+          "economy": 35.39898192527983,
+          "averageInputTokens": 6958.05,
+          "averageOutputTokens": 20.86
+        }
+      }
+    },
+    {
+      "model": "gpt-5.6-terra",
+      "family": "GPT",
+      "platforms": {
+        "mobile": {
+          "economy": 122.02264740335808,
+          "averageInputTokens": 3977.3,
+          "averageOutputTokens": 20.05
+        },
+        "web": {
+          "economy": 70.40340439573255,
+          "averageInputTokens": 7075.77,
+          "averageOutputTokens": 20.95
+        }
+      }
+    },
+    {
+      "model": "gpt-6-astra",
+      "family": "GPT",
+      "platforms": {
+        "mobile": {
+          "economy": 24.206920758644895,
+          "averageInputTokens": 3977.3,
+          "averageOutputTokens": 30.75
+        },
+        "web": {
+          "economy": 14.016497417460348,
+          "averageInputTokens": 6958.05,
+          "averageOutputTokens": 35.28
+        }
+      }
+    },
+    {
+      "model": "gpt-6-luna",
+      "family": "GPT",
+      "platforms": {
+        "mobile": {
+          "economy": 2259.682740543228,
+          "averageInputTokens": 3977.3,
+          "averageOutputTokens": 89.62
+        },
+        "web": {
+          "economy": 1341.3456379439854,
+          "averageInputTokens": 6958.05,
+          "averageOutputTokens": 99.43
+        }
+      }
+    },
+    {
+      "model": "gpt-6-sol",
+      "family": "GPT",
+      "platforms": {
+        "mobile": {
+          "economy": 115.89902876613895,
+          "averageInputTokens": 3977.3,
+          "averageOutputTokens": 67.36
+        },
+        "web": {
+          "economy": 68.29574790673533,
+          "averageInputTokens": 6958.05,
+          "averageOutputTokens": 72.61
+        }
+      }
+    },
+    {
+      "model": "gpt-6.1-sol",
+      "family": "GPT",
+      "platforms": {
+        "mobile": {
+          "economy": 120.8999794470035,
+          "averageInputTokens": 3977.3,
+          "averageOutputTokens": 31.67
+        },
+        "web": {
+          "economy": 69.99713011766518,
+          "averageInputTokens": 6958.05,
+          "averageOutputTokens": 37.02
+        }
+      }
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "family": "GPT",
+      "platforms": {
+        "mobile": {
+          "economy": 239.23444976076556,
+          "averageInputTokens": 3977.3,
+          "averageOutputTokens": 40.54
+        },
+        "web": {
+          "economy": 139.60923375472052,
+          "averageInputTokens": 6958.05,
+          "averageOutputTokens": 40.96
+        }
+      }
+    },
+    {
+      "model": "gpt-6.2-astra",
+      "family": "GPT",
+      "platforms": {
+        "mobile": {
+          "economy": 30.451782647356175,
+          "averageInputTokens": 3977.3,
+          "averageOutputTokens": 25.51
+        },
+        "web": {
+          "economy": 17.629346515383368,
+          "averageInputTokens": 6958.05,
+          "averageOutputTokens": 26.48
+        }
+      }
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "family": "GPT",
+      "platforms": {
+        "mobile": {
+          "economy": 122.06137245807192,
+          "averageInputTokens": 3977.3,
+          "averageOutputTokens": 23.8
+        },
+        "web": {
+          "economy": 70.68136839129205,
+          "averageInputTokens": 6958.05,
+          "averageOutputTokens": 23.19
+        }
+      }
+    },
+    {
+      "model": "hy4",
+      "family": "Hunyuan",
+      "platforms": {
+        "mobile": {
+          "economy": 622.493014430079,
+          "averageInputTokens": 3259.76,
+          "averageOutputTokens": 197.62
+        },
+        "web": {
+          "economy": 515.8068639497423,
+          "averageInputTokens": 3736.32,
+          "averageOutputTokens": 304.41
+        }
+      }
+    },
+    {
+      "model": "hy4-flash",
+      "family": "Hunyuan",
+      "platforms": {
+        "mobile": {
+          "economy": 11112.671206674404,
+          "averageInputTokens": 2490.26,
+          "averageOutputTokens": 20.13
+        },
+        "web": {
+          "economy": 10572.080657363518,
+          "averageInputTokens": 2619.36,
+          "averageOutputTokens": 20.72
+        }
+      }
+    },
+    {
+      "model": "jev-1.14",
+      "family": "Jev",
+      "platforms": {
+        "mobile": {
+          "economy": 7319.432916953714,
+          "averageInputTokens": 3252.919191919192,
+          "averageOutputTokens": 20
+        },
+        "web": {
+          "economy": 6190.45019058539,
+          "averageInputTokens": 3846.17,
+          "averageOutputTokens": 20
+        }
+      }
+    },
+    {
+      "model": "kimi-k3",
+      "family": "Kimi",
+      "platforms": {
+        "mobile": {
+          "economy": 1076.573951278255,
+          "averageInputTokens": 4048.67,
+          "averageOutputTokens": 17.3
+        },
+        "web": {
+          "economy": 633.3388331844268,
+          "averageInputTokens": 7537.18,
+          "averageOutputTokens": 18.55
+        }
+      }
+    },
+    {
+      "model": "kimi-k3.1-pro",
+      "family": "Kimi",
+      "platforms": {
+        "mobile": {
+          "economy": 884.0892125618868,
+          "averageInputTokens": 4045.51,
+          "averageOutputTokens": 18.92
+        },
+        "web": {
+          "economy": 508.3023627414661,
+          "averageInputTokens": 7538.37,
+          "averageOutputTokens": 18.55
+        }
+      }
+    },
+    {
+      "model": "mimo-v2.6-flash",
+      "family": "MiMo",
+      "platforms": {
+        "mobile": {
+          "economy": 3005.6313508990447,
+          "averageInputTokens": 3221.92,
+          "averageOutputTokens": 37.56
+        },
+        "web": {
+          "economy": 1815.740802274179,
+          "averageInputTokens": 5390.69,
+          "averageOutputTokens": 41.68
+        }
+      }
+    },
+    {
+      "model": "qwen3.6-plus",
+      "family": "Qwen",
+      "platforms": {
+        "mobile": {
+          "economy": 931.5484244488609,
+          "averageInputTokens": 3045.2,
+          "averageOutputTokens": 42.97
+        },
+        "web": {
+          "economy": 1027.3224099853685,
+          "averageInputTokens": 2726.05,
+          "averageOutputTokens": 44.84
+        }
+      }
+    },
+    {
+      "model": "qwen3.7-plus",
+      "family": "Qwen",
+      "platforms": {
+        "mobile": {
+          "economy": 877.8854338439584,
+          "averageInputTokens": 3345.13,
+          "averageOutputTokens": 53.64
+        },
+        "web": {
+          "economy": 506.02042865192925,
+          "averageInputTokens": 6086.74,
+          "averageOutputTokens": 66.7
+        }
+      }
+    },
+    {
+      "model": "qwen3.8-flash",
+      "family": "Qwen",
+      "platforms": {
+        "mobile": {
+          "economy": 1911.5842579507091,
+          "averageInputTokens": 3417.09,
+          "averageOutputTokens": 46.52
+        },
+        "web": {
+          "economy": 1088.8434163681693,
+          "averageInputTokens": 6025.82,
+          "averageOutputTokens": 68.56
+        }
+      }
+    },
+    {
+      "model": "qwen3.8-max",
+      "family": "Qwen",
+      "platforms": {
+        "mobile": {
+          "economy": 138.0352701029548,
+          "averageInputTokens": 3406.55,
+          "averageOutputTokens": 90.74
+        },
+        "web": {
+          "economy": 78.11267284381684,
+          "averageInputTokens": 5971.28,
+          "averageOutputTokens": 165.2
+        }
+      }
+    },
+    {
+      "model": "qwen4-max",
+      "family": "Qwen",
+      "platforms": {
+        "mobile": {
+          "economy": 167.07045507277067,
+          "averageInputTokens": 3322.13,
+          "averageOutputTokens": 292.74
+        },
+        "web": {
+          "economy": 103.14062693308098,
+          "averageInputTokens": 5888.8,
+          "averageOutputTokens": 305.02
+        }
+      }
+    },
+    {
+      "model": "seed-2.0-lite",
+      "family": "Doubao",
+      "platforms": {
+        "mobile": {
+          "economy": 1772.004979333992,
+          "averageInputTokens": 2019.89,
+          "averageOutputTokens": 29.68
+        },
+        "web": {
+          "economy": 1747.4108754263727,
+          "averageInputTokens": 2058.03,
+          "averageOutputTokens": 72.49
+        }
+      }
+    },
+    {
+      "model": "seed-2.0-mini",
+      "family": "Doubao",
+      "platforms": {
+        "mobile": {
+          "economy": 4537.678614374458,
+          "averageInputTokens": 2019.89,
+          "averageOutputTokens": 45.97
+        },
+        "web": {
+          "economy": 4207.266791201764,
+          "averageInputTokens": 2058.26,
+          "averageOutputTokens": 86.07
+        }
+      }
+    },
+    {
+      "model": "seed-2.1-lite",
+      "family": "Doubao",
+      "platforms": {
+        "mobile": {
+          "economy": 3986.105603175451,
+          "averageInputTokens": 2221.86,
+          "averageOutputTokens": 29.06
+        },
+        "web": {
+          "economy": 3961.335205657583,
+          "averageInputTokens": 2037.6,
+          "averageOutputTokens": 23.73
+        }
+      }
+    },
+    {
+      "model": "seed-2.1-pro",
+      "family": "Doubao",
+      "platforms": {
+        "mobile": {
+          "economy": 521.77164919679,
+          "averageInputTokens": 2019.89,
+          "averageOutputTokens": 24.76
+        },
+        "web": {
+          "economy": 517.544265531495,
+          "averageInputTokens": 2037.6,
+          "averageOutputTokens": 24.72
+        }
+      }
+    },
+    {
+      "model": "seed-2.1-turbo",
+      "family": "Doubao",
+      "platforms": {
+        "mobile": {
+          "economy": 1065.8681113085793,
+          "averageInputTokens": 1888.89,
+          "averageOutputTokens": 41.98
+        },
+        "web": {
+          "economy": 981.233219023314,
+          "averageInputTokens": 1945.96,
+          "averageOutputTokens": 75.36
+        }
+      }
+    },
+    {
+      "model": "seed-evolving",
+      "family": "Doubao",
+      "platforms": {
+        "mobile": {
+          "economy": 521.8933770065495,
+          "averageInputTokens": 2019.89,
+          "averageOutputTokens": 24.66
+        },
+        "web": {
+          "economy": 518.5399813016234,
+          "averageInputTokens": 2078.64,
+          "averageOutputTokens": 24.37
+        }
+      }
+    },
+    {
+      "model": "step-3.7-flash",
+      "family": "StepFun",
+      "platforms": {
+        "mobile": {
+          "economy": 1531.7394990747673,
+          "averageInputTokens": 1666.3434343434344,
+          "averageOutputTokens": 277.8989898989899
+        },
+        "web": {
+          "economy": 868.4065791885924,
+          "averageInputTokens": 2176.989898989899,
+          "averageOutputTokens": 622.7272727272727
+        }
+      }
+    }
+  ],
+  "familyLogos": {
+    "DeepSeek": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/deepseek-color.svg",
+    "Gemini": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/gemini-color.svg",
+    "GPT": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/openai.svg",
+    "Hunyuan": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/hunyuan-color.svg",
+    "Jev": "https://framerusercontent.com/images/aNFzSFxM4fjICmnibw7npfZjcQ.png",
+    "Kimi": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/kimi.svg",
+    "MiMo": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/xiaomimimo.svg",
+    "Qwen": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/qwen-color.svg",
+    "Doubao": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/doubao-color.svg",
+    "StepFun": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/stepfun.svg"
+  }
+}

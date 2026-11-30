@@ -148,16 +148,27 @@ export const EN_US = {
     'Describe expected colors, layouts, and states in natural language. Visual assertions check what the interface actually shows.',
   modelAssertMetric: 'Colors · Layouts · States',
   modelSupportedLink: 'View model configuration',
-  modelSupportedName: 'Multiple model options',
   modelSupportedDesc:
-    'Choose from Doubao, DeepSeek, Qwen, GPT, Gemini, Kimi, and more to fit your tasks and budget.',
-  modelCostName: 'Low model API cost',
-  modelCostDesc:
-    'In this AppControlBench run, Doubao Seed 2.1 Turbo passed 58 of 60 tasks at a total model API cost of $0.59.',
-  modelCostExample: 'Benchmark example · AppControlBench',
-  modelCostReport: 'View benchmark report',
-  modelCostMetric: 'Total model API cost',
-  modelCostTasks: '/ 60 tasks',
+    'Test with any model you already use—Doubao, Qwen, DeepSeek, Gemini, GPT, Kimi, MiMo, or your own OpenAI-compatible endpoint.',
+  groundingShowcaseModels: 'Use your preferred vision model',
+  groundingShowcaseAllModels: 'More models',
+  groundingShowcaseMoreUnit: 'models',
+  groundingShowcaseFewerModels: 'Show fewer models',
+  groundingShowcaseRoles:
+    'Supports OpenAI-compatible APIs and mixing models by role (Planning / Locate / Insight).',
+  groundingShowcaseProviderSetup: 'setup guide',
+  groundingShowcaseTitle: 'Cost calculator',
+  groundingShowcaseResolution: 'UI screenshot resolution',
+  groundingShowcaseLocates: 'UI grounding steps / $1',
+  groundingShowcaseTests: 'Estimated test runs',
+  groundingShowcaseTestUnit: 'runs',
+  groundingShowcaseTestAssumption: ' (~{steps} steps each)',
+  groundingShowcaseTokens: 'Average tokens per grounding step',
+  groundingShowcaseInputTokens: 'in',
+  groundingShowcaseOutputTokens: 'out',
+  groundingShowcaseNote:
+    'Estimated from published reference prices and vision token usage. For reference only.',
+  groundingShowcaseSource: 'View the test report',
 
   // Test framework
   frameworkHeading: 'Interactive and business operations\nin one YAML file',
@@ -246,8 +257,6 @@ export const EN_US = {
   // Feature Sections - BENCHMARKS
   benchmarksTitle: 'EVALUATION',
   benchmarksHeading: 'Benchmarks',
-  groundingTestTitle: 'Grounding test',
-  groundingTestDetails: 'Web and mobile test cases',
 
   // Feature Cards
   featureRichAPIs: 'Rich APIs',

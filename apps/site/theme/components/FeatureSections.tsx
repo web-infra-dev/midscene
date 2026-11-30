@@ -2,7 +2,7 @@ import { Link } from '@rspress/core/theme-original';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useI18n, useI18nUrl } from '../i18n';
-import { FeatureCard, FeatureCardGrid, FeatureCardImage } from './FeatureCard';
+import { GroundingModelShowcase } from './GroundingModelShowcase';
 import { HomeChapter } from './HomeChapter';
 import { PlatformHub } from './PlatformHub';
 import { SectionDivider } from './SectionDivider';
@@ -155,7 +155,6 @@ export function AgentModels({
   hideHeading = false,
 }: { hideHeading?: boolean }) {
   const t = useI18n();
-  const tUrl = useI18nUrl();
   return (
     <FeatureSection
       eyebrow={t('modelsTitle')}
@@ -163,36 +162,7 @@ export function AgentModels({
       variant="models"
       hideHeading={hideHeading}
     >
-      <FeatureCardGrid>
-        <FeatureCard
-          href={tUrl('/model-selection')}
-          title={t('modelSupportedName')}
-          description={t('modelSupportedDesc')}
-          actionLabel={t('modelSupportedLink')}
-        >
-          <FeatureCardImage
-            light="/images/models/supported-models-light.svg"
-            dark="/images/models/supported-models-dark.svg"
-          />
-        </FeatureCard>
-        <FeatureCard
-          href={tUrl('/app-control-bench-report')}
-          title={t('modelCostName')}
-          description={t('modelCostDesc')}
-          actionLabel={t('modelCostReport')}
-        >
-          <div className="home-model-cost">
-            <span className="home-model-cost__eyebrow">
-              {t('modelCostExample')}
-            </span>
-            <div className="home-model-cost__amount">
-              <strong>$0.59</strong>
-              <span>{t('modelCostTasks')}</span>
-            </div>
-            <span>{t('modelCostMetric')}</span>
-          </div>
-        </FeatureCard>
-      </FeatureCardGrid>
+      <GroundingModelShowcase />
     </FeatureSection>
   );
 }
@@ -210,12 +180,6 @@ export function AgentBenchmarks({
       hideHeading={hideHeading}
     >
       <div className="bench-strip">
-        <BenchmarkLinkCard
-          href={tUrl('/grounding-benchmark')}
-          value="200"
-          title={t('groundingTestTitle')}
-          details={t('groundingTestDetails')}
-        />
         <BenchmarkLinkCard
           href={tUrl(t('featureBenchmarkLink'))}
           value="93.1%"
