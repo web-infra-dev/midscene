@@ -141,9 +141,33 @@ npx @midscene/connect playground
 
 `playground` 支持 `--url`、`--token`、`--port`（默认 `5800`）和 `--no-open` 参数。
 
-## 嵌入已有服务
+## 进阶用法
 
-在已有的 Node HTTP 服务里挂载 Connect 协议：
+### 实时预览
+
+实时预览用于向 **Playground** 或自定义监控页面输出流畅的实时画面；如果不实现预览，Playground 会退化为定时轮询 `screenshot()`。AI 推理（`aiAct`、`aiAssert` 等）依然调用 `screenshot()` 获取单帧截图，不会消费预览流。
+
+`connect()` 返回的连接可以实现 `preview(signal)`，以异步迭代器逐帧返回 JPEG `Buffer`。信号中止时应停止生成帧并释放相机订阅，包括等待下一帧的过程。生产端队列应有容量限制，每帧不能超过 16 MiB。
+
+```js
+async *preview(signal) {
+  const camera = await openCamera();
+  try {
+    while (!signal.aborted) {
+      // 替换为你的相机/采集卡取帧逻辑，每次 yield 一帧 JPEG Buffer
+      yield await camera.nextJpeg({ signal });
+    }
+  } finally {
+    await camera.close();
+  }
+}
+```
+
+示例中的 `openCamera()` 和 `nextJpeg()` 代表你自己的相机适配器。Connect 会在 `/api/info` 中声明 `preview: true`，并通过 `/api/preview` 提供带鉴权的 MJPEG 流。`RemoteDevice` 检测到支持预览时会暴露 `startMjpegStream`，Playground 会自动接入该流展示实时画面；自定义前端或平台也可以直接通过 `startMjpegStream` 或 `GET /api/preview` 消费。关闭预览仅释放对应流，不会关闭设备服务。
+
+### 嵌入已有 HTTP 服务
+
+如果你已有 Node HTTP 服务，不想单独运行 `connect serve` 进程，可以直接挂载 Connect 协议：
 
 ```js
 import http from 'node:http';
@@ -161,38 +185,22 @@ http.createServer((req, res) => handler.handle(req, res) || next(req, res));
 // 客户端使用 url: http://host:port/devices/phone-1
 ```
 
-## HTTP API
+## 协议与底层参考
+
+### HTTP API
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `GET` | `/api/info` | 协议版本、名称、描述、`pointerType`、内置操作和自定义动作 |
 | `GET` | `/api/screenshot` | 返回 `{ image: dataURL, width, height }` |
 | `GET` | `/api/size` | 返回 `{ width, height }` |
+| `GET` | `/api/preview` | 带鉴权的 MJPEG 实时预览流（设备实现 `preview` 时提供） |
 | `POST` | `/api/primitives/{name}` | 执行内置操作 |
 | `POST` | `/api/actions/{name}` | 执行自定义动作，返回 `{ ok, result? }` |
 | `GET` | `/api/openapi.json`、`/api/docs/` | OpenAPI 规范和 Swagger UI |
 
 服务端一次只执行一个动作，出错时返回 `{ error, code }`。
 
-## 底层 `AbstractInterface` 集成
+### 底层 `AbstractInterface` 集成
 
 如果你需要维护已有的自定义界面类，或查阅 `AbstractInterface` 与 `defineAction` 等底层 API，请参考[与任意界面集成](./integrate-with-any-interface)。
-
-## 实时预览
-
-`connect()` 返回的连接可以实现 `preview(signal)`，以异步迭代器逐帧返回 JPEG `Buffer`。信号中止时应停止生成帧并释放相机订阅，包括等待下一帧的过程。生产端队列应有容量限制，每帧不能超过 16 MiB。
-
-```javascript
-async *preview(signal) {
-  const camera = await openCamera();
-  try {
-    while (!signal.aborted) {
-      yield await camera.nextJpeg({ signal });
-    }
-  } finally {
-    await camera.close();
-  }
-}
-```
-
-示例中的 `openCamera()` 和 `nextJpeg()` 代表你自己的相机适配器。Connect 会在 `/api/info` 中声明 `preview: true`，并通过 `/api/preview` 提供带鉴权的 MJPEG 流。设备支持预览时，`RemoteDevice` 才会提供 `startMjpegStream`，Playground 会自动使用实时画面；不支持预览的设备继续使用截图。关闭预览仅释放对应流，不会关闭设备服务。
