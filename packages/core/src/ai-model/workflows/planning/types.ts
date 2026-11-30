@@ -11,7 +11,8 @@ import type { ConversationHistory } from './conversation-history';
 export interface PlanOptions {
   uiContext: UIContext;
   actionSpace: DeviceAction<any>[];
-  actionContext?: string;
+  /** Raw supplemental user context; rendered when assembling model messages. */
+  userContext?: string;
   /** Advisory guidance from a previous planner, not a user instruction. */
   planningAdvice?: string;
   modelRuntime: ModelRuntime;

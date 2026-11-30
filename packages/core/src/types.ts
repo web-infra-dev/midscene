@@ -12,7 +12,7 @@ import type {
 } from '@midscene/shared/types';
 import type OpenAI from 'openai';
 import type { z } from 'zod';
-import type { TUserPrompt } from './common';
+import type { TMultimodalPrompt, TUserPrompt } from './common';
 import type { ScreenshotItem } from './screenshot-item';
 import type {
   DetailedLocateParam,
@@ -719,7 +719,7 @@ export interface IExecutionDump extends DumpMeta {
   name: string;
   description?: string;
   tasks: ExecutionTask[];
-  aiActContext?: string;
+  userContext?: string;
 }
 
 /*
@@ -744,10 +744,10 @@ export type ExecutionTaskInsightLocate =
 /*
 task - service-query
 */
-export interface ExecutionTaskInsightQueryParam {
+export interface ExecutionTaskInsightQueryParam extends TMultimodalPrompt {
   dataDemand: ServiceExtractParam;
   domIncluded?: boolean | 'visible-only';
-  context?: string;
+  userContext?: string;
 }
 
 export interface ExecutionTaskInsightQueryOutput {
@@ -813,7 +813,7 @@ export interface ExecutionTaskPlanningParam {
   userInstruction: TUserPrompt;
   userInstructionDisplay?: string;
   replanningCycleLimit?: number;
-  aiActContext?: string;
+  userContext?: string;
   imagesIncludeCount?: number;
   effort?: AiActEffort;
   subGoalStatus?: string;

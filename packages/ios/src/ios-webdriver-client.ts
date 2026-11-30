@@ -1,5 +1,5 @@
 import { getDebug } from '@midscene/shared/logger';
-import { WebDriverClient } from '@midscene/webdriver';
+import { WebDriverClient, WebDriverRequestError } from '@midscene/webdriver';
 import {
   type InputRequest,
   clearInputWithFocus,
@@ -14,6 +14,8 @@ import {
   selectKeyboardAccessoryDismissButton,
 } from './keyboard-dismiss';
 
+const visibleEditMenuItem =
+  'type == "XCUIElementTypeMenuItem" AND visible == true AND enabled == true';
 const debugIOS = getDebug('webdriver:ios');
 
 // WDA MJPEG server settings applied during session setup
@@ -110,14 +112,14 @@ export class IOSWebDriverClient extends WebDriverClient {
     }
   }
 
-  async appSwitcher(): Promise<void> {
+  async appSwitcher(displayId?: number): Promise<void> {
     this.ensureSession();
 
     try {
-      const windowSize = await this.getWindowSize();
-      const centerX = Math.round(windowSize.width / 2);
-      const startY = Math.max(0, windowSize.height - 1);
-      const endY = Math.round(windowSize.height * 0.5);
+      const { width, height } = await this.getDisplaySize(displayId);
+      const centerX = Math.round(width / 2);
+      const startY = Math.max(0, height - 1);
+      const endY = Math.round(height * 0.5);
 
       debugIOS('Triggering app switcher with native WDA drag gesture');
 
@@ -303,6 +305,82 @@ export class IOSWebDriverClient extends WebDriverClient {
    */
   async clearActiveElement(): Promise<boolean> {
     return clearInputWithFocus(this.requestInput);
+  }
+
+  /** Capture the field before the keyboard can move it away from the tap point. */
+  async findInputAt(x: number, y: number): Promise<string | undefined> {
+    const fieldTypes =
+      'self::XCUIElementTypeTextField or self::XCUIElementTypeSecureTextField or self::XCUIElementTypeTextView or self::XCUIElementTypeSearchField';
+    // Menu reopening is optional. An expensive accessibility snapshot must not
+    // consume the input action's normal WDA request timeout.
+    try {
+      const fields = await this.findElementIds(
+        'xpath',
+        `//*[${fieldTypes}][@visible="true" and @enabled="true" and @x <= ${x} and @x + @width > ${x} and @y <= ${y} and @y + @height > ${y}]`,
+        { deadline: Date.now() + 1200 },
+      );
+      return fields.length === 1 ? fields[0] : undefined;
+    } catch (error) {
+      debugIOS(
+        `Cannot identify the field for reopening its edit menu: ${error}`,
+      );
+      return undefined;
+    }
+  }
+
+  async selectAllFromMenu(inputId?: string): Promise<boolean> {
+    let deadline = Date.now() + 1200;
+    const lookup = async (predicate: string): Promise<string[] | undefined> => {
+      const timeout = deadline - Date.now();
+      if (timeout <= 0) return undefined;
+      try {
+        const response = await this.requestInput(
+          'POST',
+          '/elements',
+          { using: 'predicate string', value: predicate },
+          { timeout },
+        );
+        return this.getElementIds(response);
+      } catch (error) {
+        if (
+          error instanceof WebDriverRequestError &&
+          error.message === `Request timeout after ${timeout}ms`
+        )
+          return undefined;
+        throw error;
+      }
+    };
+
+    if (inputId) {
+      let menu = await lookup(visibleEditMenuItem);
+      const remainingLookupTime = deadline - Date.now();
+      if (!menu || remainingLookupTime <= 0) return false;
+      if (!menu.length) {
+        // Budget menu discovery separately from the gesture that opens it.
+        await this.clickElement(inputId);
+        deadline = Date.now() + remainingLookupTime;
+        while (true) {
+          menu = await lookup(visibleEditMenuItem);
+          if (menu?.length) break;
+          const remaining = deadline - Date.now();
+          if (!menu || remaining <= 0) return false;
+          await new Promise((resolve) =>
+            setTimeout(resolve, Math.min(100, remaining)),
+          );
+        }
+      }
+    }
+    const matches = await lookup(
+      `${visibleEditMenuItem} AND (name IN {"Select All", "全选", "全選"} OR label IN {"Select All", "全选", "全選"})`,
+    );
+    if (!matches?.length || Date.now() >= deadline) return false;
+    if (matches.length !== 1) {
+      throw new Error(
+        'Cannot clear the located input: the iOS Select All menu item is unavailable',
+      );
+    }
+    await this.clickElement(matches[0]);
+    return true;
   }
 
   /** Wait for keyboard focus before attempting to clear or type text. */
@@ -650,7 +728,13 @@ export class IOSWebDriverClient extends WebDriverClient {
   /** Returns whether WDA currently exposes a visible software keyboard. */
   async isKeyboardVisible(): Promise<boolean> {
     this.ensureSession();
-    return (await this.findVisibleKeyboardIds()).length > 0;
+    if ((await this.findVisibleKeyboardIds()).length) return true;
+    // Third-party keyboards may expose only the system keyboard switcher.
+    const switchers = await this.findElementIds(
+      'predicate string',
+      'type == "XCUIElementTypeButton" AND visible == true AND name IN[c] {"Next keyboard", "下一个键盘", "下一個鍵盤"}',
+    );
+    return switchers.length > 0;
   }
 
   /**
@@ -868,54 +952,158 @@ export class IOSWebDriverClient extends WebDriverClient {
     debugIOS(`Triple tapped at coordinates (${x}, ${y})`);
   }
 
+  async selectDisplay(displayId: number): Promise<void> {
+    // Standard XCTest snapshots can place the right Split View window at x=0.
+    const response = await this.executeRequest('POST', '/appium/settings', {
+      settings: { currentDisplayId: displayId, enforceCustomSnapshots: true },
+    });
+    if (
+      response?.value?.currentDisplayId !== displayId ||
+      response.value.enforceCustomSnapshots !== true
+    ) {
+      throw new Error(
+        `WebDriverAgent did not apply display ${displayId} and its snapshot settings`,
+      );
+    }
+  }
+
+  async setDefaultActiveApplication(bundleId: string): Promise<void> {
+    const response = await this.executeRequest('POST', '/appium/settings', {
+      settings: { defaultActiveApplication: bundleId },
+    });
+    if (response?.value?.defaultActiveApplication !== bundleId) {
+      throw new Error(
+        `WebDriverAgent did not apply defaultActiveApplication: ${bundleId}`,
+      );
+    }
+  }
+
+  async getDisplaySize(
+    displayId?: number,
+  ): Promise<{ width: number; height: number; scale: number }> {
+    const info = await this.getScreenInfo().catch((error) => {
+      if (
+        displayId !== undefined ||
+        !(error instanceof WebDriverRequestError && error.isUnsupportedCommand)
+      ) {
+        throw error;
+      }
+      return undefined;
+    });
+    const size = info?.screenSize;
+    if (displayId === undefined && size === undefined) {
+      // Only consult the version when the screen response would require a fallback.
+      const status = (await this.makeRequest('GET', '/status'))?.value;
+      if (
+        !status ||
+        typeof status !== 'object' ||
+        Array.isArray(status) ||
+        status.error
+      ) {
+        throw new Error('Invalid WebDriverAgent /status response');
+      }
+      const version = status.build?.version;
+      const release =
+        typeof version === 'string' &&
+        /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version);
+      if (
+        release &&
+        (Number(release[1]) > 8 ||
+          (Number(release[1]) === 8 && Number(release[2]) >= 4))
+      ) {
+        throw new Error(
+          `WebDriverAgent ${version} must return screenSize from /wda/screen`,
+        );
+      }
+      if (info && (!Number.isFinite(info.scale) || info.scale <= 0)) {
+        throw new Error('Invalid scale from WebDriverAgent /wda/screen');
+      }
+      const window = await this.getWindowSize();
+      const scale = info?.scale ?? (await this.estimateScreenScale(window));
+      if (!Number.isFinite(scale) || scale <= 0) {
+        throw new Error('Invalid WebDriverAgent screen scale');
+      }
+      return { ...window, scale };
+    }
+    if (
+      (displayId !== undefined && info?.displayId !== displayId) ||
+      !info ||
+      !size ||
+      ![size.width, size.height, info.scale].every(
+        (value) => Number.isFinite(value) && value > 0,
+      )
+    ) {
+      throw new Error(
+        `WebDriverAgent did not return valid geometry for display ${displayId ?? 'selected by WDA'}`,
+      );
+    }
+    return { width: size.width, height: size.height, scale: info.scale };
+  }
+
+  private async getScreenInfo(): Promise<{
+    scale: number;
+    screenSize?: { width: number; height: number };
+    displayId?: number;
+  }> {
+    this.ensureSession();
+    const response = await this.makeRequest(
+      'GET',
+      `/session/${this.sessionId}/wda/screen`,
+    );
+    if (
+      !response?.value ||
+      typeof response.value !== 'object' ||
+      Array.isArray(response.value) ||
+      response.value.error
+    ) {
+      throw new Error('Invalid WebDriverAgent /wda/screen response');
+    }
+    return response.value;
+  }
+
   async getScreenScale(): Promise<number | null> {
     this.ensureSession();
-
     try {
-      // Try GET /session/{id}/wda/screen (Python facebook-wda compatible)
-      const screenResponse = await this.makeRequest(
-        'GET',
-        `/session/${this.sessionId}/wda/screen`,
-      );
-      if (screenResponse?.value?.scale) {
-        debugIOS(
-          `Got screen scale from WDA screen endpoint: ${screenResponse.value.scale}`,
-        );
-        return screenResponse.value.scale;
-      }
+      const info = await this.getScreenInfo();
+      if (info?.scale) return info.scale;
     } catch (error) {
       debugIOS(`Failed to get screen scale from /wda/screen: ${error}`);
     }
 
-    // Fallback: Calculate scale from screenshot size / window size (Python facebook-wda compatible)
     try {
-      debugIOS('Calculating screen scale from screenshot and window size');
-      const [screenshotBase64, windowSize] = await Promise.all([
-        this.takeScreenshot(),
-        this.getWindowSize(),
-      ]);
-
-      // Get screenshot dimensions from base64
-      const { imageInfoOfBase64 } = await import('@midscene/shared/img');
-      const { width: screenshotWidth, height: screenshotHeight } =
-        await imageInfoOfBase64(screenshotBase64);
-
-      // Calculate scale: max(screenshot.size) / max(window.size)
-      const scale =
-        Math.max(screenshotWidth, screenshotHeight) /
-        Math.max(windowSize.width, windowSize.height);
-
-      const roundedScale = Math.round(scale);
-      debugIOS(
-        `Calculated screen scale: ${roundedScale} (screenshot: ${screenshotWidth}x${screenshotHeight}, window: ${windowSize.width}x${windowSize.height})`,
-      );
-      return roundedScale;
+      return await this.estimateScreenScale();
     } catch (error) {
       debugIOS(`Failed to calculate screen scale: ${error}`);
+      return null;
     }
+  }
 
-    debugIOS('No screen scale found');
-    return null;
+  private async estimateScreenScale(window?: {
+    width: number;
+    height: number;
+  }): Promise<number> {
+    // Fallback: Calculate scale from screenshot size / window size (Python facebook-wda compatible)
+    debugIOS('Calculating screen scale from screenshot and window size');
+    const [screenshotBase64, windowSize] = await Promise.all([
+      this.takeScreenshot(),
+      window ?? this.getWindowSize(),
+    ]);
+
+    // Get screenshot dimensions from base64
+    const { imageInfoOfBase64 } = await import('@midscene/shared/img');
+    const { width: screenshotWidth, height: screenshotHeight } =
+      await imageInfoOfBase64(screenshotBase64);
+
+    // Calculate scale: max(screenshot.size) / max(window.size)
+    const scale =
+      Math.max(screenshotWidth, screenshotHeight) /
+      Math.max(windowSize.width, windowSize.height);
+
+    const roundedScale = Math.round(scale);
+    debugIOS(
+      `Calculated screen scale: ${roundedScale} (screenshot: ${screenshotWidth}x${screenshotHeight}, window: ${windowSize.width}x${windowSize.height})`,
+    );
+    return roundedScale;
   }
 
   async createSession(capabilities?: any): Promise<any> {

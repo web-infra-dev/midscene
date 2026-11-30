@@ -4,6 +4,7 @@ import { DEFAULT_WDA_PORT } from '@midscene/shared/constants';
 import { WDAManager } from '@midscene/webdriver';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { IOSDevice } from '../../src/device';
+import { InputFocusUnavailableError } from '../../src/input-focus';
 import { IOSWebDriverClient } from '../../src/ios-webdriver-client';
 
 // Mock dependencies
@@ -32,6 +33,12 @@ describe('IOSDevice', () => {
         .mockResolvedValue({ sessionId: 'test-session-id' }),
       setupExistingSession: rs.fn().mockResolvedValue(undefined),
       deleteSession: rs.fn().mockResolvedValue(undefined),
+      selectDisplay: rs.fn(),
+      setDefaultActiveApplication: rs.fn(),
+      getDisplaySize: rs.fn(async () => ({
+        ...(await mockWdaClient.getWindowSize()),
+        scale: 2,
+      })),
       getWindowSize: rs.fn().mockResolvedValue({ width: 375, height: 812 }),
       takeScreenshot: rs.fn().mockResolvedValue('base64-screenshot'),
       tap: rs.fn().mockResolvedValue(undefined),
@@ -44,6 +51,8 @@ describe('IOSDevice', () => {
       typeText: rs.fn().mockResolvedValue(undefined),
       typeRawKeys: rs.fn().mockResolvedValue(undefined),
       waitForInputFocus: rs.fn().mockResolvedValue(undefined),
+      findInputAt: rs.fn().mockResolvedValue(undefined),
+      selectAllFromMenu: rs.fn().mockResolvedValue(true),
       clearActiveElement: rs.fn().mockResolvedValue(true),
       pressKey: rs.fn().mockResolvedValue(undefined),
       pressHomeButton: rs.fn().mockResolvedValue(undefined),
@@ -51,8 +60,11 @@ describe('IOSDevice', () => {
       terminateApp: rs.fn().mockResolvedValue(undefined),
       openUrl: rs.fn().mockResolvedValue(undefined),
       dismissKeyboard: rs.fn().mockResolvedValue(true),
-      isKeyboardVisible: rs.fn().mockResolvedValue(false),
+      isKeyboardVisible: rs.fn().mockResolvedValue(true),
       makeRequest: rs.fn().mockResolvedValue(null),
+      executeRequest: rs
+        .fn()
+        .mockResolvedValue({ value: { bundleId: 'test.app' } }),
       sessionInfo: {
         sessionId: 'test-session-id',
         capabilities: {},
@@ -404,34 +416,262 @@ describe('IOSDevice', () => {
       expect(mockWdaClient.typeText).toHaveBeenCalledTimes(1);
     });
 
-    it('does not type after an unconfirmed clear', async () => {
+    it('continues when the clear lookup finds no active element', async () => {
       mockWdaClient.clearActiveElement.mockResolvedValue(false);
+      await device.inputPrimitives.keyboard.typeText('new text', {
+        target: { center: [10, 20] },
+        autoDismissKeyboard: false,
+      });
+      expect(mockWdaClient.typeText).toHaveBeenCalledExactlyOnceWith(
+        'new text',
+      );
+    });
+
+    it('clears a located inaccessible field without typing a replacement', async () => {
+      mockWdaClient.waitForInputFocus.mockRejectedValue(
+        new InputFocusUnavailableError('no focus'),
+      );
+      await device.clearInput({ center: [10, 20] } as any);
+      expect(mockWdaClient.selectAllFromMenu).toHaveBeenCalledExactlyOnceWith(
+        undefined,
+      );
+      expect(mockWdaClient.typeRawKeys).toHaveBeenCalledExactlyOnceWith(['\b']);
+      expect(mockWdaClient.typeText).not.toHaveBeenCalled();
+    });
+
+    it.each(['clear', 'replace'] as const)(
+      '%s sends one batch of Backspaces when WDA cannot select all',
+      async (mode) => {
+        mockWdaClient.clearActiveElement.mockResolvedValue(false);
+        mockWdaClient.selectAllFromMenu.mockResolvedValue(false);
+        await device
+          .actionSpace()
+          .find((a) => a.name === 'Input')!
+          .call(
+            {
+              locate: { center: [10, 20] },
+              mode,
+              value: 'new',
+              autoDismissKeyboard: false,
+            } as any,
+            mockExecutorContext,
+          );
+        expect(mockWdaClient.typeRawKeys).toHaveBeenCalledExactlyOnceWith([
+          '\b'.repeat(50),
+        ]);
+        expect(mockWdaClient.tap).toHaveBeenCalledTimes(1);
+        expect(mockWdaClient.longPress).not.toHaveBeenCalled();
+        expect(mockWdaClient.typeText).toHaveBeenCalledTimes(
+          mode === 'replace' ? 1 : 0,
+        );
+      },
+    );
+
+    it('propagates a failed deletion before typing replacement text', async () => {
+      mockWdaClient.clearActiveElement.mockResolvedValue(false);
+      mockWdaClient.selectAllFromMenu.mockResolvedValue(false);
+      mockWdaClient.typeRawKeys.mockRejectedValue(new Error('WDA keys failed'));
+      await expect(
+        device.inputPrimitives.keyboard.typeText('new', {
+          target: { center: [10, 20] },
+        }),
+      ).rejects.toThrow('WDA keys failed');
+      expect(mockWdaClient.typeText).not.toHaveBeenCalled();
+    });
+
+    it('does not delete or append when the selection fails', async () => {
+      mockWdaClient.clearActiveElement.mockResolvedValue(false);
+      mockWdaClient.selectAllFromMenu.mockRejectedValue(new Error('no menu'));
+      await expect(
+        device.inputPrimitives.keyboard.typeText('new', {
+          target: { center: [10, 20] },
+        }),
+      ).rejects.toThrow('no menu');
+      expect(mockWdaClient.typeRawKeys).not.toHaveBeenCalled();
+      expect(mockWdaClient.typeText).not.toHaveBeenCalled();
+    });
+
+    it('propagates a failed native clear without typing', async () => {
+      mockWdaClient.clearActiveElement.mockRejectedValue(
+        new Error('stale clear'),
+      );
       await expect(
         device.inputPrimitives.keyboard.typeText('new text', {
           target: { center: [10, 20] },
-          replace: true,
         }),
-      ).rejects.toThrow('refusing to append text');
+      ).rejects.toThrow('stale clear');
+      expect(mockWdaClient.typeText).not.toHaveBeenCalled();
+    });
+
+    it.each([true, false])(
+      'types once when native focus is unavailable for a located input (replace=%s)',
+      async (replace) => {
+        mockWdaClient.waitForInputFocus.mockRejectedValue(
+          new InputFocusUnavailableError('no focus'),
+        );
+        await device.inputPrimitives.keyboard.typeText('new text', {
+          target: { center: [10, 20] },
+          replace,
+          autoDismissKeyboard: false,
+        });
+        expect(mockWdaClient.waitForInputFocus).toHaveBeenCalledOnce();
+        expect(mockWdaClient.clearActiveElement).not.toHaveBeenCalled();
+        expect(mockWdaClient.tap).toHaveBeenCalledTimes(1);
+        expect(mockWdaClient.typeText).toHaveBeenCalledExactlyOnceWith(
+          'new text',
+        );
+        expect(mockWdaClient.selectAllFromMenu).toHaveBeenCalledTimes(
+          replace ? 1 : 0,
+        );
+        expect(mockWdaClient.typeRawKeys).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      'hidden keyboard',
+      'changed App',
+      'invalid App response',
+      'invalid App after tap',
+      'App request failed',
+      'keyboard request failed',
+      'tap failed',
+    ])('does not send text with %s', async (condition) => {
+      mockWdaClient.waitForInputFocus.mockRejectedValue(
+        new InputFocusUnavailableError('no focus'),
+      );
+      mockWdaClient.isKeyboardVisible.mockResolvedValue(
+        condition !== 'hidden keyboard',
+      );
+      if (condition === 'changed App' || condition === 'invalid App after tap')
+        mockWdaClient.executeRequest
+          .mockResolvedValueOnce({ value: { bundleId: 'test.app' } })
+          .mockResolvedValueOnce({
+            value: condition === 'changed App' ? { bundleId: 'other.app' } : {},
+          });
+      if (condition === 'invalid App response')
+        mockWdaClient.executeRequest.mockResolvedValue({ value: {} });
+      if (condition === 'App request failed')
+        mockWdaClient.executeRequest.mockRejectedValue(
+          new Error('transport failed'),
+        );
+      if (condition === 'keyboard request failed')
+        mockWdaClient.isKeyboardVisible.mockRejectedValue(
+          new Error('transport failed'),
+        );
+      if (condition === 'tap failed')
+        mockWdaClient.tap.mockRejectedValue(new Error('tap failed'));
+      await expect(
+        device.inputPrimitives.keyboard.typeText('new text', {
+          target: { center: [10, 20] },
+          replace: false,
+          autoDismissKeyboard: false,
+        }),
+      ).rejects.toThrow();
       expect(mockWdaClient.typeText).not.toHaveBeenCalled();
       expect(mockWdaClient.typeRawKeys).not.toHaveBeenCalled();
     });
 
-    it.each([true, false])(
-      'does not send text when focus fails (replace=%s)',
-      async (replace) => {
-        mockWdaClient.waitForInputFocus.mockRejectedValue(
-          new Error('focus timed out'),
-        );
+    it.each([
+      { replace: false },
+      { target: { center: [10, 20] }, replace: true },
+    ])(
+      'preserves native focus requirements after a protocol error (%j)',
+      async (options) => {
+        const error = new Error('focus timed out');
+        mockWdaClient.waitForInputFocus.mockRejectedValue(error);
         await expect(
-          device.inputPrimitives.keyboard.typeText('new text', {
-            target: { center: [10, 20] },
-            replace,
-          }),
-        ).rejects.toThrow('focus timed out');
+          device.inputPrimitives.keyboard.typeText('new text', options),
+        ).rejects.toBe(error);
+        expect(mockWdaClient.isKeyboardVisible).not.toHaveBeenCalled();
+        expect(mockWdaClient.typeText).not.toHaveBeenCalled();
         expect(mockWdaClient.clearActiveElement).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['hidden keyboard', 'changed app'])(
+      'stops default replacement on %s when native focus is missing',
+      async (condition) => {
+        mockWdaClient.waitForInputFocus.mockRejectedValue(
+          new InputFocusUnavailableError('no focus'),
+        );
+        if (condition === 'hidden keyboard')
+          mockWdaClient.isKeyboardVisible.mockResolvedValue(false);
+        else
+          mockWdaClient.executeRequest.mockResolvedValueOnce({
+            value: { bundleId: 'old.app' },
+          });
+        await expect(
+          device.inputPrimitives.keyboard.typeText('new', {
+            target: { center: [10, 20] },
+          }),
+        ).rejects.toThrow();
         expect(mockWdaClient.typeText).not.toHaveBeenCalled();
       },
     );
+
+    it('retains native typeOnly when a hardware keyboard is in use and app info is unavailable', async () => {
+      mockWdaClient.isKeyboardVisible.mockResolvedValue(false);
+      mockWdaClient.executeRequest.mockRejectedValue(new Error('unsupported'));
+      await device.inputPrimitives.keyboard.typeText('test', {
+        target: { center: [10, 20] },
+        replace: false,
+        autoDismissKeyboard: false,
+      });
+      expect(mockWdaClient.typeText).toHaveBeenCalledExactlyOnceWith('test');
+      expect(mockWdaClient.isKeyboardVisible).not.toHaveBeenCalled();
+    });
+
+    it('propagates native focus protocol failures even when the keyboard is visible', async () => {
+      const error = new Error('invalid session id');
+      mockWdaClient.waitForInputFocus.mockRejectedValue(error);
+      await expect(
+        device.inputPrimitives.keyboard.typeText('test', {
+          target: { center: [10, 20] },
+          replace: false,
+        }),
+      ).rejects.toBe(error);
+      expect(mockWdaClient.typeText).not.toHaveBeenCalled();
+    });
+
+    it('never retries an ambiguous key delivery failure', async () => {
+      mockWdaClient.typeText.mockRejectedValue(
+        new Error('response lost after send'),
+      );
+      await expect(
+        device.inputPrimitives.keyboard.typeText('new text', {
+          target: { center: [10, 20] },
+          replace: false,
+          autoDismissKeyboard: false,
+        }),
+      ).rejects.toThrow('response lost after send');
+      expect(mockWdaClient.typeText).toHaveBeenCalledTimes(1);
+    });
+
+    it('only focuses when focusOnly is requested', async () => {
+      await device.inputPrimitives.keyboard.typeText('new text', {
+        target: { center: [10, 20] },
+        replace: false,
+        focusOnly: true,
+      });
+      expect(mockWdaClient.tap).toHaveBeenCalledTimes(1);
+      expect(mockWdaClient.executeRequest).not.toHaveBeenCalled();
+      expect(mockWdaClient.isKeyboardVisible).not.toHaveBeenCalled();
+      expect(mockWdaClient.typeText).not.toHaveBeenCalled();
+    });
+
+    it('preserves explicit typeOnly append semantics', async () => {
+      let text = 'old ';
+      mockWdaClient.typeText.mockImplementation(async (value: string) => {
+        text += value;
+      });
+      await device.inputPrimitives.keyboard.typeText('new', {
+        target: { center: [10, 20] },
+        replace: false,
+        autoDismissKeyboard: false,
+      });
+      expect(text).toBe('old new');
+      expect(mockWdaClient.clearActiveElement).not.toHaveBeenCalled();
+    });
   });
 
   describe('Constructor', () => {
@@ -809,6 +1049,40 @@ describe('IOSDevice', () => {
         .mockRejectedValue(new Error('Connection failed'));
 
       await expect(device.connect()).rejects.toThrow('Connection failed');
+    });
+
+    it('uses display coordinates when a split window covers only part of the screenshot', async () => {
+      const selected = new IOSDevice({
+        wdaDisplayId: 3,
+        defaultActiveApplication: 'dev.midscene.duoprobe',
+        sessionId: 'test-session',
+      });
+      mockWdaClient.getDisplaySize.mockResolvedValue({
+        width: 951,
+        height: 669,
+        scale: 3,
+      });
+      await selected.connect();
+      expect(mockWdaClient.selectDisplay).toHaveBeenCalledWith(3);
+      expect(mockWdaClient.setDefaultActiveApplication).toHaveBeenCalledWith(
+        'dev.midscene.duoprobe',
+      );
+      await expect(selected.size()).resolves.toEqual({
+        width: 951,
+        height: 669,
+      });
+      expect(mockWdaClient.getWindowSize).not.toHaveBeenCalled();
+      await selected.destroy();
+    });
+
+    it('rejects an unsupported display selection', async () => {
+      const selected = new IOSDevice({ wdaDisplayId: 3 });
+      mockWdaClient.selectDisplay.mockRejectedValue(
+        new Error('unsupported display'),
+      );
+      await expect(selected.connect()).rejects.toThrow('unsupported display');
+      expect(mockWdaClient.deleteSession).toHaveBeenCalledOnce();
+      await selected.destroy();
     });
 
     it('should get screen size after connection', async () => {

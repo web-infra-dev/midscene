@@ -1,3 +1,4 @@
+import { buildLocatePromptWithUserContext } from '@/agent/prompt-context';
 import type { RawAssistantOutput } from '@/types';
 import type { AIUsageInfo, Rect, UIContext } from '@/types';
 import { getDebug } from '@midscene/shared/logger';
@@ -29,6 +30,7 @@ type SectionLocateRawResponse = Awaited<ReturnType<typeof callGenerativeAI>>;
 export async function AiLocateSection(options: {
   uiContext: UIContext;
   sectionDescription: TUserPrompt;
+  userContext?: string;
   modelRuntime: ModelRuntime;
   abortSignal?: AbortSignal;
 }): Promise<{
@@ -38,7 +40,11 @@ export async function AiLocateSection(options: {
   rawAssistantOutput?: RawAssistantOutput;
   usage?: AIUsageInfo;
 }> {
-  const { uiContext, sectionDescription } = options;
+  const { uiContext } = options;
+  const sectionDescription = buildLocatePromptWithUserContext(
+    options.sectionDescription,
+    options.userContext,
+  );
   const modelRuntime = options.modelRuntime;
   const { adapter } = modelRuntime;
   assert(
