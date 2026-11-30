@@ -213,14 +213,9 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
   overflow: hidden;
-  border: 1px solid rgb(16 24 40 / 10%);
-  border-radius: 10px;
-  background: rgb(16 24 40 / 10%);
-}
-
-.dark .bench-strip {
-  border-color: rgb(255 255 255 / 10%);
-  background: rgb(255 255 255 / 10%);
+  border: 1px solid var(--home-border);
+  border-radius: var(--home-radius);
+  background: var(--home-border);
 }
 
 .bench-strip .bench-strip__item {
@@ -229,22 +224,14 @@
   flex-direction: column;
   gap: 4px;
   padding: 18px 20px;
-  background: #fff;
+  background: var(--home-surface);
   color: inherit;
   text-decoration: none;
   transition: background-color 150ms ease;
 }
 
-.dark .bench-strip .bench-strip__item {
-  background: #151517;
-}
-
 .bench-strip .bench-strip__item:hover {
-  background: #f7f8fa;
-}
-
-.dark .bench-strip .bench-strip__item:hover {
-  background: #1c1c20;
+  background: var(--home-surface-hover);
 }
 
 .bench-strip__top {
@@ -255,7 +242,7 @@
 }
 
 .bench-strip__top strong {
-  color: rgb(16 24 40 / 92%);
+  color: var(--home-strong);
   font-family: Inter, var(--rp-font-family-base, sans-serif);
   font-size: 26px;
   font-weight: 600;
@@ -263,51 +250,31 @@
   line-height: 32px;
 }
 
-.dark .bench-strip__top strong {
-  color: rgb(255 255 255 / 92%);
-}
-
 .bench-strip__arrow {
-  color: rgb(16 24 40 / 45%);
+  color: var(--home-muted);
   opacity: 0;
   transform: translate(-2px, 2px);
   transition: opacity 150ms ease, transform 150ms ease, color 150ms ease;
 }
 
-.dark .bench-strip__arrow {
-  color: rgb(255 255 255 / 50%);
-}
-
 .bench-strip__item:hover .bench-strip__arrow {
-  color: rgb(16 24 40 / 90%);
+  color: var(--home-strong);
   opacity: 0.9;
   transform: translate(0, 0);
 }
 
-.dark .bench-strip__item:hover .bench-strip__arrow {
-  color: rgb(255 255 255 / 92%);
-}
-
 .bench-strip__title {
-  color: rgb(16 24 40 / 88%);
+  color: var(--home-strong);
   font-size: 14px;
   font-weight: 600;
   line-height: 20px;
 }
 
-.dark .bench-strip__title {
-  color: rgb(255 255 255 / 88%);
-}
-
 .bench-strip__meta {
-  color: rgb(16 24 40 / 50%);
-  font-family: "Chivo Mono", var(--rp-font-family-mono, monospace);
+  color: var(--home-muted);
+  font-family: var(--home-font-mono);
   font-size: 11.5px;
   line-height: 18px;
-}
-
-.dark .bench-strip__meta {
-  color: rgb(255 255 255 / 48%);
 }
 
 @container (max-width: 640px) {

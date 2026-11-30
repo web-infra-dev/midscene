@@ -1,17 +1,9 @@
 .home-execution {
-  --exec-border: rgb(16 24 40 / 10%);
-  --exec-surface: #fff;
-  --exec-hover: #f7f8fa;
-  --exec-strong: rgb(16 24 40 / 92%);
-  --exec-muted: rgb(16 24 40 / 55%);
-}
-
-.dark .home-execution {
-  --exec-border: rgb(255 255 255 / 10%);
-  --exec-surface: #151517;
-  --exec-hover: #1c1c20;
-  --exec-strong: rgb(255 255 255 / 92%);
-  --exec-muted: rgb(255 255 255 / 52%);
+  --exec-border: var(--home-border);
+  --exec-surface: var(--home-surface);
+  --exec-hover: var(--home-surface-hover);
+  --exec-strong: var(--home-strong);
+  --exec-muted: var(--home-muted);
 }
 
 .exec-grid {

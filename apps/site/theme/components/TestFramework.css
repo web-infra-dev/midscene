@@ -1,27 +1,14 @@
 .home-framework,
 .home-project {
-  --framework-border: rgb(16 24 40 / 10%);
-  --framework-muted: rgb(16 24 40 / 55%);
-  --framework-strong: rgb(16 24 40 / 92%);
-  --framework-surface: #fbfbfb;
-  --framework-cell: #fff;
-  --framework-ai: #b54708;
-  --framework-ai-bg: rgb(181 71 8 / 9%);
-  --framework-node: #0b8a5a;
-  --framework-node-bg: rgb(11 138 90 / 9%);
-}
-
-.dark .home-framework,
-.dark .home-project {
-  --framework-border: rgb(255 255 255 / 10%);
-  --framework-muted: rgb(255 255 255 / 55%);
-  --framework-strong: rgb(255 255 255 / 92%);
-  --framework-surface: #111;
-  --framework-cell: #151517;
-  --framework-ai: rgb(245 184 96);
-  --framework-ai-bg: rgb(245 184 96 / 12%);
-  --framework-node: rgb(94 214 160);
-  --framework-node-bg: rgb(94 214 160 / 11%);
+  --framework-border: var(--home-border);
+  --framework-muted: var(--home-muted);
+  --framework-strong: var(--home-strong);
+  --framework-surface: var(--home-canvas);
+  --framework-cell: var(--home-surface);
+  --framework-ai: var(--home-accent-amber);
+  --framework-ai-bg: var(--home-accent-amber-bg);
+  --framework-node: var(--home-accent-green);
+  --framework-node-bg: var(--home-accent-green-bg);
 }
 
 .home-framework__panel {

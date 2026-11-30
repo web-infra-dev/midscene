@@ -1,34 +1,21 @@
 /* Three categories of instructions: monochrome 1x3 hairline cards matching homepage system */
 
 .agent-instructions {
-  --inst-border: rgb(16 24 40 / 10%);
-  --inst-border-hover: rgb(16 24 40 / 24%);
-  --inst-canvas: #fbfbfb;
-  --inst-dot: rgb(16 24 40 / 7%);
-  --inst-surface: #fff;
-  --inst-surface-hover: #f7f8fa;
-  --inst-strong: rgb(16 24 40 / 92%);
-  --inst-muted: rgb(16 24 40 / 56%);
-  --inst-subtle: rgb(16 24 40 / 38%);
-  --inst-str: #0b8a5a;
+  --inst-border: var(--home-border);
+  --inst-border-hover: var(--home-border-hover);
+  --inst-canvas: var(--home-canvas);
+  --inst-dot: var(--home-dot);
+  --inst-surface: var(--home-surface);
+  --inst-surface-hover: var(--home-surface-hover);
+  --inst-strong: var(--home-strong);
+  --inst-muted: var(--home-muted);
+  --inst-subtle: var(--home-subtle);
+  --inst-str: var(--home-accent-green);
 
   overflow: hidden;
   border: 1px solid var(--inst-border);
-  border-radius: 10px;
+  border-radius: var(--home-radius);
   background: var(--inst-surface);
-}
-
-.dark .agent-instructions {
-  --inst-border: rgb(255 255 255 / 10%);
-  --inst-border-hover: rgb(255 255 255 / 24%);
-  --inst-canvas: #111;
-  --inst-dot: rgb(255 255 255 / 8%);
-  --inst-surface: #151517;
-  --inst-surface-hover: #1c1c20;
-  --inst-strong: rgb(255 255 255 / 92%);
-  --inst-muted: rgb(255 255 255 / 56%);
-  --inst-subtle: rgb(255 255 255 / 35%);
-  --inst-str: rgb(94 214 160);
 }
 
 .agent-instructions__grid {

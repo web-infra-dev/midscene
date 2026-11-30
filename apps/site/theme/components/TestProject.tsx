@@ -65,8 +65,8 @@ ${prepareDescription}
               {index > 0 && (
                 <ArrowRight
                   className="home-project__arrow"
-                  size={28}
-                  strokeWidth={1.5}
+                  size={18}
+                  strokeWidth={1.6}
                   aria-hidden="true"
                 />
               )}

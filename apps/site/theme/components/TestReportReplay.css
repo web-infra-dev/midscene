@@ -1,41 +1,25 @@
 .report-replay {
-  --rr-border: rgb(16 24 40 / 10%);
-  --rr-canvas: #fbfbfb;
-  --rr-surface: #fff;
-  --rr-hover: #f5f6f8;
-  --rr-active: rgb(16 24 40 / 6%);
-  --rr-strong: rgb(16 24 40 / 92%);
-  --rr-text: rgb(16 24 40 / 72%);
-  --rr-muted: rgb(16 24 40 / 48%);
-  --rr-subtle: rgb(16 24 40 / 34%);
-  --rr-ok: #0b8a5a;
-  --rr-ok-bg: rgb(11 138 90 / 10%);
-  --rr-stage: #f2f3f5;
-  --rr-dot: rgb(16 24 40 / 7%);
+  --rr-border: var(--home-border);
+  --rr-canvas: var(--home-canvas);
+  --rr-surface: var(--home-surface);
+  --rr-hover: var(--home-surface-hover);
+  --rr-active: var(--home-active);
+  --rr-strong: var(--home-strong);
+  --rr-text: var(--home-text);
+  --rr-muted: var(--home-muted);
+  --rr-subtle: var(--home-subtle);
+  --rr-ok: var(--home-accent-green);
+  --rr-ok-bg: var(--home-accent-green-bg);
+  --rr-stage: var(--home-stage);
+  --rr-dot: var(--home-dot);
 
   overflow: hidden;
   border: 1px solid var(--rr-border);
-  border-radius: 10px;
+  border-radius: var(--home-radius);
   background: var(--rr-surface);
   font-family: Inter, var(--rp-font-family-base, sans-serif);
   font-size: 12px;
   line-height: 18px;
-}
-
-.dark .report-replay {
-  --rr-border: rgb(255 255 255 / 10%);
-  --rr-canvas: #111;
-  --rr-surface: #151517;
-  --rr-hover: #1c1c20;
-  --rr-active: rgb(255 255 255 / 7%);
-  --rr-strong: rgb(255 255 255 / 92%);
-  --rr-text: rgb(255 255 255 / 72%);
-  --rr-muted: rgb(255 255 255 / 48%);
-  --rr-subtle: rgb(255 255 255 / 32%);
-  --rr-ok: rgb(94 214 160);
-  --rr-ok-bg: rgb(94 214 160 / 12%);
-  --rr-stage: #0d0d0f;
-  --rr-dot: rgb(255 255 255 / 8%);
 }
 
 /* Top bar */

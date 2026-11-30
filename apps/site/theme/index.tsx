@@ -3,6 +3,7 @@ import { ChromeExtensionButton } from './components/ChromeExtensionButton';
 import { ModelConfigCard } from './components/ModelConfigCard';
 import { AppControlBenchComparison } from './components/app-control-bench-comparison';
 import { AppControlBenchReport } from './components/app-control-bench-report';
+import './components/HomeTokens.css';
 import './components/IntroductionPage.css';
 import './components/HomeChapter.css';
 
