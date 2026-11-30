@@ -997,7 +997,6 @@ describe('BatchRunner', () => {
       ['iOS', { ios: {} }],
       ['HarmonyOS', { harmony: {} }],
       ['Computer', { computer: {} }],
-      ['Connect', { connect: {} }],
       ['Interface', { interface: { module: './test-interface', param: {} } }],
     ];
 

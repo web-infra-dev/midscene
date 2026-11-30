@@ -129,7 +129,6 @@ export const EN_US = {
   platformsConnectDesc:
     'Only screenshots and actions over HTTP—no DOM or accessibility tree.',
   platformsConnectGuide: 'Guide',
-  platformsConnectRepo: 'midscene-test-everything',
   platformTargetRobot: 'Robotic arms (DOBOT MG400)',
   platformTargetHid: 'Bluetooth HID (ios-airlink)',
   platformTargetCar: 'Car & embedded screens',

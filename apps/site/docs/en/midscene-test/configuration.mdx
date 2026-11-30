@@ -430,6 +430,43 @@ steps:
 
 The complete response from `runHdcShell` is saved in the Node result.
 
+### Connect (Any UI)
+
+To test a device already served with `midscene-connect serve`, create the Agent with `agentOverConnectProtocol` from `@midscene/connect` inside `fileSetup` (or `setup`) and register the base `Agent` Nodes with `createMidsceneNodes({ agentClass: Agent, getAgent })`:
+
+```ts
+import { agentOverConnectProtocol } from '@midscene/connect';
+import { Agent } from '@midscene/core/agent';
+import { defineFileSetup, defineTestProject } from '@midscene/test/config';
+import { createMidsceneNodes } from '@midscene/test/midscene';
+
+interface FileContext {
+  agent: Agent;
+}
+
+const fileSetup = defineFileSetup<FileContext, undefined>({
+  name: 'connect',
+  async setup({ env, onTeardown }) {
+    const agent = await agentOverConnectProtocol({
+      url: env.MIDSCENE_CONNECT_URL || undefined,
+      token: env.MIDSCENE_CONNECT_TOKEN || undefined,
+    });
+    onTeardown(() => agent.destroy());
+    return { agent };
+  },
+});
+
+export default defineTestProject<FileContext, undefined>({
+  fileSetup,
+  nodes: createMidsceneNodes<FileContext>({
+    agentClass: Agent,
+    getAgent: ({ context }) => context.agent,
+  }),
+});
+```
+
+`agent.destroy()` releases client resources when a test file finishes while the device server keeps running. Custom actions exposed by the served device are available to `aiAct`, can be called explicitly via the built-in `action` Node (`action: { name, params }`), or can be wrapped with `defineNode` in `midscene.config.ts`. See [Connect any UI](../midscene-connect) for starting a device server.
+
 ## Configure execution projects
 
 An execution project connects a runtime environment to its cases. Even a single execution project can configure case selection, variables, and retries. Declare multiple execution projects to run across browsers, devices, or environments.

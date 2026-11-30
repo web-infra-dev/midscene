@@ -141,6 +141,45 @@ npx @midscene/connect playground
 
 `playground` supports `--url`, `--token`, `--port` (default `5800`), and `--no-open`.
 
+### Midscene Test
+
+To run structured YAML test suites against a served device, scaffold a project with the `connect` preset:
+
+```bash
+npx @midscene/test create my-connect-tests --platform connect
+```
+
+Or mount `agentOverConnectProtocol` directly in an existing `midscene.config.ts` using `defineFileSetup` and `createMidsceneNodes({ agentClass: Agent, getAgent })`:
+
+```ts
+import { agentOverConnectProtocol } from '@midscene/connect';
+import { Agent } from '@midscene/core/agent';
+import { defineFileSetup, defineTestProject } from '@midscene/test/config';
+import { createMidsceneNodes } from '@midscene/test/midscene';
+
+const fileSetup = defineFileSetup<{ agent: Agent }, undefined>({
+  name: 'connect',
+  async setup({ env, onTeardown }) {
+    const agent = await agentOverConnectProtocol({
+      url: env.MIDSCENE_CONNECT_URL || undefined,
+      token: env.MIDSCENE_CONNECT_TOKEN || undefined,
+    });
+    onTeardown(() => agent.destroy());
+    return { agent };
+  },
+});
+
+export default defineTestProject({
+  fileSetup,
+  nodes: createMidsceneNodes({
+    agentClass: Agent,
+    getAgent: ({ context }) => context.agent,
+  }),
+});
+```
+
+See [Configure test projects](./midscene-test/configuration#connect-any-ui) for calling device custom actions and configuring multi-device setups.
+
 ## Advanced usage
 
 ### Live preview

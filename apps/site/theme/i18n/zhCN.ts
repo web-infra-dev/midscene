@@ -124,7 +124,6 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   platformsConnectTitle: '还可接入任意屏幕与物理设备',
   platformsConnectDesc: '只需通过 HTTP 提供截图与操作，不依赖 DOM 或无障碍树。',
   platformsConnectGuide: '接入指南',
-  platformsConnectRepo: 'midscene-test-everything',
   platformTargetRobot: '机械臂（DOBOT MG400）',
   platformTargetHid: '蓝牙 HID（ios-airlink）',
   platformTargetCar: '车机与嵌入式屏',

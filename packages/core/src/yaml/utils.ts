@@ -130,8 +130,7 @@ export function resolveYamlOutputConfig(
     script.android ??
     script.ios ??
     script.harmony ??
-    script.computer ??
-    script.connect;
+    script.computer;
   return {
     output: target?.output ?? script.config?.output,
     unstableLogContent:

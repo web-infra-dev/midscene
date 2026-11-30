@@ -1,7 +1,6 @@
 import { Link } from '@rspress/core/theme-original';
 import {
   ArrowRight,
-  ArrowUpRight,
   Bluetooth,
   Bot,
   Car,
@@ -28,9 +27,6 @@ interface ConnectTarget {
   label: string;
   icon: LucideIcon;
 }
-
-const TEST_EVERYTHING_REPO_URL =
-  'https://github.com/web-infra-dev/midscene-test-everything';
 
 export function PlatformHub() {
   const t = useI18n();
@@ -133,15 +129,6 @@ export function PlatformHub() {
               <span>{t('platformsConnectGuide')}</span>
               <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" />
             </Link>
-            <a
-              href={TEST_EVERYTHING_REPO_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="platform-hub__connect-link"
-            >
-              <span>{t('platformsConnectRepo')}</span>
-              <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden="true" />
-            </a>
           </div>
         </div>
 

@@ -79,7 +79,6 @@ export interface MidsceneYamlScript {
   computer?: MidsceneYamlScriptComputerEnv;
 
   interface?: MidsceneYamlScriptEnvGeneralInterface;
-  connect?: MidsceneYamlScriptConnectEnv;
   config?: MidsceneYamlScriptConfig;
   agent?: MidsceneYamlScriptAgentOpt;
 
@@ -278,16 +277,7 @@ export interface MidsceneYamlScriptComputerEnv
   displayId?: string;
 }
 
-/** Connect to a device already served over the Midscene Connect protocol. */
-export interface MidsceneYamlScriptConnectEnv extends MidsceneYamlScriptConfig {
-  /** Defaults to MIDSCENE_CONNECT_URL, then http://127.0.0.1:5820. */
-  url?: string;
-  /** Defaults to MIDSCENE_CONNECT_TOKEN. */
-  token?: string;
-}
-
 export type MidsceneYamlScriptEnv =
-  | MidsceneYamlScriptConnectEnv
   | MidsceneYamlScriptWebEnv
   | MidsceneYamlScriptAndroidEnv
   | MidsceneYamlScriptIOSEnv
@@ -310,7 +300,6 @@ const midsceneYamlTargetKeyMap = {
   harmony: true,
   computer: true,
   interface: true,
-  connect: true,
 } as const satisfies Record<MidsceneYamlTargetKey, true>;
 
 export const midsceneYamlTargetKeys = Object.keys(

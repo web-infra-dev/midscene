@@ -106,8 +106,7 @@ type BatchRuntimeTarget =
   | 'ios'
   | 'harmony'
   | 'computer'
-  | 'interface'
-  | 'connect';
+  | 'interface';
 
 const batchRuntimeTargetLabel: Record<BatchRuntimeTarget, string> = {
   'puppeteer-web': 'Puppeteer Web',
@@ -117,7 +116,6 @@ const batchRuntimeTargetLabel: Record<BatchRuntimeTarget, string> = {
   harmony: 'HarmonyOS',
   computer: 'Computer',
   interface: 'Interface',
-  connect: 'Connect',
 };
 
 /**
@@ -137,7 +135,6 @@ const resolveBatchRuntimeTarget = (
   if (typeof config.ios !== 'undefined') targets.push('ios');
   if (typeof config.harmony !== 'undefined') targets.push('harmony');
   if (typeof config.computer !== 'undefined') targets.push('computer');
-  if (typeof config.connect !== 'undefined') targets.push('connect');
   if (typeof config.interface !== 'undefined') targets.push('interface');
 
   return targets.length === 1 ? targets[0] : undefined;

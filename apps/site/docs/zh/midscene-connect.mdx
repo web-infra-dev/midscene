@@ -141,6 +141,45 @@ npx @midscene/connect playground
 
 `playground` 支持 `--url`、`--token`、`--port`（默认 `5800`）和 `--no-open` 参数。
 
+### Midscene Test
+
+如需使用 Midscene Test 对已启动的设备服务编写并运行 YAML 测试用例，可以直接通过 `connect` 模板创建项目：
+
+```bash
+npx @midscene/test create my-connect-tests --platform connect
+```
+
+也可以在已有的 `midscene.config.ts` 中通过 `defineFileSetup` 和 `createMidsceneNodes({ agentClass: Agent, getAgent })` 挂载设备：
+
+```ts
+import { agentOverConnectProtocol } from '@midscene/connect';
+import { Agent } from '@midscene/core/agent';
+import { defineFileSetup, defineTestProject } from '@midscene/test/config';
+import { createMidsceneNodes } from '@midscene/test/midscene';
+
+const fileSetup = defineFileSetup<{ agent: Agent }, undefined>({
+  name: 'connect',
+  async setup({ env, onTeardown }) {
+    const agent = await agentOverConnectProtocol({
+      url: env.MIDSCENE_CONNECT_URL || undefined,
+      token: env.MIDSCENE_CONNECT_TOKEN || undefined,
+    });
+    onTeardown(() => agent.destroy());
+    return { agent };
+  },
+});
+
+export default defineTestProject({
+  fileSetup,
+  nodes: createMidsceneNodes({
+    agentClass: Agent,
+    getAgent: ({ context }) => context.agent,
+  }),
+});
+```
+
+关于调用设备自定义动作以及多设备配置，请参阅[配置测试项目](./midscene-test/configuration#connect接入任意界面)。
+
 ## 进阶用法
 
 ### 实时预览

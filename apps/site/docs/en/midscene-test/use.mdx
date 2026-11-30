@@ -63,6 +63,7 @@ If you targeted a platform other than Web during project creation, please comple
 | iOS | `ios` | Start WebDriverAgent. Use `WDA_HOST` and `WDA_PORT` for direct access, or `WDA_BASE_URL` for a gateway. Set `WDA_MJPEG_URL` for a remote video stream, or `WDA_MJPEG_PORT` for a direct connection. | [Setup guide](../platforms/ios) |
 | HarmonyOS | `harmony` | Check the connection with `hdc list targets`. Optionally set `HARMONY_DEVICE_ID`; set `HDC_HOME` if HDC is not on PATH. | [Setup guide](../platforms/harmonyos) |
 | Desktop | `computer` | Install dependencies and grant permissions. Optionally set `COMPUTER_DISPLAY_ID`. Headless Linux also requires Xvfb and `MIDSCENE_COMPUTER_HEADLESS_LINUX`. | [Setup guide](../platforms/desktop) |
+| Connect (Any UI) | `connect` | Start your device server with `npx @midscene/connect serve <device.mjs>`. Set `MIDSCENE_CONNECT_URL` (defaults to `http://127.0.0.1:5820`) and `MIDSCENE_CONNECT_TOKEN` if authentication is enabled. | [Connect any UI](../midscene-connect) |
 
 ### 3. Run the example and inspect results
 
@@ -110,7 +111,7 @@ Continue according to your task:
 | Argument | Description |
 | --- | --- |
 | `[directory]` | Project directory, relative to the current directory or an absolute path. Use `.` for the current directory. If omitted, the command prompts for it. Existing files are not overwritten. |
-| `--platform <value>` | Platform: `web` (Playwright), `android`, `ios`, `harmony` (HarmonyOS), or `computer` (desktop). If omitted, the command prompts for it. |
+| `--platform <value>` | Platform: `web` (Playwright), `android`, `ios`, `harmony` (HarmonyOS), `computer` (desktop), or `connect` (any UI served with `@midscene/connect`). If omitted, the command prompts for it. |
 | `--package-manager <value>` | Package manager: `npm` or `pnpm`. If omitted, the command prompts in an interactive terminal; otherwise, it detects the invoking package manager and falls back to `npm`. |
 | `--yes`, `-y` | Disable prompts and install dependencies. You must supply the directory and `--platform`. Combine with `--skip-install` to generate files only. |
 | `--skip-install` | Generate files without installing dependencies or generating a Node Spec. Run the install command later to generate the Spec. |

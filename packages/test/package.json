@@ -80,8 +80,7 @@
     "@types/yargs": "17.0.32",
     "playwright": "^1.45.0",
     "puppeteer": "24.43.1",
-    "typescript": "^5.8.3",
-    "@midscene/connect": "workspace:*"
+    "typescript": "^5.8.3"
   },
   "peerDependencies": {
     "@midscene/android": "workspace:*",
@@ -90,8 +89,7 @@
     "@midscene/ios": "workspace:*",
     "@midscene/web": "workspace:*",
     "playwright": "^1.45.0",
-    "puppeteer": "24.6.0",
-    "@midscene/connect": "workspace:*"
+    "puppeteer": "24.6.0"
   },
   "peerDependenciesMeta": {
     "@midscene/android": {
@@ -113,9 +111,6 @@
       "optional": true
     },
     "puppeteer": {
-      "optional": true
-    },
-    "@midscene/connect": {
       "optional": true
     }
   },
