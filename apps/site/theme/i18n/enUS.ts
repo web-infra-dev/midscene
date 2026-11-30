@@ -148,9 +148,9 @@ export const EN_US = {
     'Describe expected colors, layouts, and states in natural language. Visual assertions check what the interface actually shows.',
   modelAssertMetric: 'Colors · Layouts · States',
   modelSupportedLink: 'View model configuration',
-  modelSupportedName: 'Multiple model options',
+  modelSupportedName: 'Bring your own models',
   modelSupportedDesc:
-    'Choose from Doubao, DeepSeek, Qwen, GPT, Gemini, Kimi, and more to fit your tasks and budget.',
+    'Test with any model you already use—Doubao, Qwen, DeepSeek, Gemini, GPT, Kimi, MiMo, GLM-V, or your own OpenAI-compatible endpoint.',
   modelCostName: 'Low model API cost',
   modelCostDesc:
     'In this AppControlBench run, Doubao Seed 2.1 Turbo passed 58 of 60 tasks at a total model API cost of $0.59.',
@@ -158,6 +158,26 @@ export const EN_US = {
   modelCostReport: 'View benchmark report',
   modelCostMetric: 'Total model API cost',
   modelCostTasks: '/ 60 tasks',
+  modelShowcaseByomEyebrow: 'Multiple Model',
+  modelShowcaseSelectModel: 'Select a model',
+  modelShowcaseTagExp: 'Experimental',
+  modelShowcaseTagOpen: 'Open',
+  modelShowcaseMore: 'More',
+  modelShowcaseMoreModels: 'models',
+  modelShowcaseSearchPlaceholder: 'Search models or providers...',
+  modelShowcaseSearchEmpty: 'No matching model found.',
+  modelShowcaseByomNote:
+    'Supports OpenAI-compatible APIs and mixing models by role (Planning / Locate / Insight).',
+  modelShowcaseConfigLink: 'config',
+  modelShowcaseCalcEyebrow: '$1 Cost Estimator',
+  modelShowcaseResolutionLabel: 'Screenshot resolution',
+  modelShowcasePerDollarUnit: 'screenshots / $1 USD',
+  modelShowcaseTasksLabel: 'Estimated test runs',
+  modelShowcaseTasksUnit: 'runs (~10 steps each)',
+  modelShowcaseStepCostLabel: 'Est. cost / screenshot',
+  modelShowcaseTokensLabel: 'Est. tokens / step',
+  modelShowcaseDisclaimer:
+    'Estimated from reference API pricing and vision token formulas.',
 
   // Test framework
   frameworkHeading: 'Interactive and business operations\nin one YAML file',
