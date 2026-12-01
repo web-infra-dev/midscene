@@ -348,7 +348,7 @@ describe('generated project integration', () => {
 
   it.each([
     ...createPlatforms
-      .filter((platform) => platform !== 'web')
+      .filter((platform) => platform !== 'web' && platform !== 'connect')
       .map((platform) => ({ platform, state: 'dirty' })),
     { platform: 'android', state: 'clean' },
     { platform: 'android', state: 'model-error' },

@@ -150,7 +150,14 @@ describe('serve + remote device', () => {
         [cli, command, '--url', served.url],
         {
           cwd: runDir,
-          env: { ...process.env, MIDSCENE_RUN_DIR: runDir },
+          env: {
+            ...process.env,
+            MIDSCENE_RUN_DIR: runDir,
+            MIDSCENE_MODEL_BASE_URL: 'http://127.0.0.1:1',
+            MIDSCENE_MODEL_API_KEY: 'test-key',
+            MIDSCENE_MODEL_NAME: 'test-model',
+            MIDSCENE_MODEL_FAMILY: 'qwen3-vl',
+          },
           timeout: 15_000,
         },
       );
