@@ -34,12 +34,7 @@ const platformOptions = {
     resolutions: [
       [720, 1280],
       [1080, 1920],
-      [1080, 2340],
-      [1080, 2400],
-      [1084, 2412],
       [1170, 2532],
-      [1280, 2832],
-      [1440, 3200],
     ],
   },
   web: {
@@ -47,10 +42,8 @@ const platformOptions = {
     Icon: Monitor,
     resolutions: [
       [1280, 720],
-      [1366, 768],
       [1920, 1080],
       [2560, 1440],
-      [3840, 2160],
     ],
   },
 } as const;
@@ -115,22 +108,29 @@ function formatResolution([width, height]: ScreenshotResolution) {
 
 function ResolutionMenu({
   label,
-  resolutions,
+  platform,
   value,
   Icon,
   onChange,
 }: {
   label: string;
-  resolutions: readonly ScreenshotResolution[];
+  platform: Platform;
   value: string;
   Icon: LucideIcon;
-  onChange: (resolution: ScreenshotResolution) => void;
+  onChange: (nextPlatform: Platform, resolution: ScreenshotResolution) => void;
 }) {
   const menuId = useId();
   const resolutionRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLMenuElement>(null);
   const [open, setOpen] = useState(false);
+
+  const flatOptions = platformOrder.flatMap((itemPlatform) =>
+    platformOptions[itemPlatform].resolutions.map((resolution) => ({
+      platform: itemPlatform,
+      resolution,
+    })),
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -161,7 +161,7 @@ function ResolutionMenu({
     event: KeyboardEvent<HTMLButtonElement>,
     index: number,
   ) {
-    const last = resolutions.length - 1;
+    const last = flatOptions.length - 1;
     let nextIndex: number;
     switch (event.key) {
       case 'Escape':
@@ -190,13 +190,15 @@ function ResolutionMenu({
     menuRef.current?.querySelectorAll('button')[nextIndex]?.focus();
   }
 
+  let optionCursor = 0;
+
   return (
     <div className="grounding-showcase__resolution" ref={resolutionRef}>
       <button
         className="grounding-showcase__tag grounding-showcase__resolution-trigger"
         ref={triggerRef}
         type="button"
-        aria-label={`${label} ${value}`}
+        aria-label={`${label} ${platformOptions[platform].name} ${value}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -221,25 +223,56 @@ function ResolutionMenu({
           tabIndex={-1}
           aria-label={label}
         >
-          {resolutions.map((resolution, index) => {
-            const text = formatResolution(resolution);
-            const selected = text === value;
+          {platformOrder.map((groupPlatform) => {
+            const {
+              name,
+              Icon: GroupIcon,
+              resolutions,
+            } = platformOptions[groupPlatform];
             return (
-              <li key={text} role="presentation">
-                <button
-                  type="button"
-                  role="menuitemradio"
-                  tabIndex={-1}
-                  aria-checked={selected}
-                  onClick={() => {
-                    onChange(resolution);
-                    closeMenu();
-                  }}
-                  onKeyDown={(event) => handleOptionKeyDown(event, index)}
+              <li key={groupPlatform} role="presentation">
+                <div className="grounding-showcase__resolution-group">
+                  <GroupIcon size={12} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{name}</span>
+                </div>
+                <ul
+                  className="grounding-showcase__resolution-sublist"
+                  aria-label={name}
                 >
-                  {text}
-                  {selected && <Check size={14} aria-hidden="true" />}
-                </button>
+                  {resolutions.map((resolution) => {
+                    const text = formatResolution(resolution);
+                    const selected =
+                      groupPlatform === platform && text === value;
+                    const currentIndex = optionCursor++;
+                    return (
+                      <li key={`${groupPlatform}-${text}`} role="presentation">
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          tabIndex={-1}
+                          aria-checked={selected}
+                          onClick={() => {
+                            onChange(groupPlatform, resolution);
+                            closeMenu();
+                          }}
+                          onKeyDown={(event) =>
+                            handleOptionKeyDown(event, currentIndex)
+                          }
+                        >
+                          <span className="grounding-showcase__resolution-option">
+                            <GroupIcon
+                              size={13}
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                            <span>{text}</span>
+                          </span>
+                          {selected && <Check size={14} aria-hidden="true" />}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
               </li>
             );
           })}
@@ -264,11 +297,14 @@ function ModelLogo({ family, size = 20 }: { family: string; size?: number }) {
   ) : null;
 }
 
-export function GroundingModelShowcase() {
+export function GroundingModelShowcase({
+  showSourceLink = true,
+}: {
+  showSourceLink?: boolean;
+} = {}) {
   const t = useI18n();
   const tUrl = useI18nUrl();
   const moreModelsId = useId();
-  const platformGroupId = useId();
   const [selected, setSelected] = useState(featured[0] ?? models[0]);
   const [expanded, setExpanded] = useState(false);
   const [platform, setPlatform] = useState<Platform>('mobile');
@@ -377,27 +413,6 @@ export function GroundingModelShowcase() {
               </section>
             ))}
         </div>
-        <p className="grounding-showcase__roles">
-          {t('groundingShowcaseRoles')}
-        </p>
-        <div className="grounding-showcase__links">
-          {setupAnchor && (
-            <Link
-              className="grounding-showcase__link"
-              href={tUrl(`/model-api-setup#${setupAnchor}`)}
-            >
-              {family} {t('groundingShowcaseProviderSetup')}
-              <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-          )}
-          <Link
-            className="grounding-showcase__link"
-            href={tUrl('/model-selection')}
-          >
-            {t('modelSupportedLink')}
-            <ArrowRight size={15} aria-hidden="true" />
-          </Link>
-        </div>
       </div>
 
       <div className="grounding-showcase__panel grounding-showcase__result">
@@ -405,31 +420,6 @@ export function GroundingModelShowcase() {
           <Calculator size={14} strokeWidth={1.5} aria-hidden="true" />
           {t('groundingShowcaseTitle')}
         </h4>
-        <fieldset className="grounding-showcase__platform">
-          <legend className="grounding-showcase__control-label">
-            {t('groundingShowcasePlatform')}
-          </legend>
-          <div className="grounding-showcase__platform-options">
-            {platformOrder.map((value) => {
-              const { name, Icon } = platformOptions[value];
-              return (
-                <label key={value}>
-                  <input
-                    type="radio"
-                    name={platformGroupId}
-                    value={value}
-                    checked={platform === value}
-                    onChange={() => setPlatform(value)}
-                  />
-                  <span className="grounding-showcase__platform-option">
-                    <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
-                    <strong>{name}</strong>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
         <div className="grounding-showcase__result-card">
           <header className="grounding-showcase__result-tags">
             <div className="grounding-showcase__tag">
@@ -437,15 +427,15 @@ export function GroundingModelShowcase() {
               <span>{model}</span>
             </div>
             <ResolutionMenu
-              key={platform}
               label={t('groundingShowcaseResolution')}
-              resolutions={resolutions}
+              platform={platform}
               value={resolutionLabel}
               Icon={PlatformIcon}
-              onChange={(option) => {
+              onChange={(nextPlatform, option) => {
+                setPlatform(nextPlatform);
                 setSelectedResolutions((previous) => ({
                   ...previous,
-                  [platform]: option,
+                  [nextPlatform]: option,
                 }));
               }}
             />
@@ -485,13 +475,33 @@ export function GroundingModelShowcase() {
               </dd>
             </div>
           </dl>
+          <p className="grounding-showcase__note">
+            {t('groundingShowcaseNote')}
+          </p>
         </div>
-        <div className="grounding-showcase__footnote">
-          <p>{t('groundingShowcaseNote')}</p>
-          <Link className="grounding-showcase__link" href={reportUrl}>
-            {t('groundingShowcaseSource')}
+        <div className="grounding-showcase__links">
+          {setupAnchor && (
+            <Link
+              className="grounding-showcase__link"
+              href={tUrl(`/model-api-setup#${setupAnchor}`)}
+            >
+              {family} {t('groundingShowcaseProviderSetup')}
+              <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          )}
+          <Link
+            className="grounding-showcase__link"
+            href={tUrl('/model-selection')}
+          >
+            {t('modelSupportedLink')}
             <ArrowRight size={15} aria-hidden="true" />
           </Link>
+          {showSourceLink && (
+            <Link className="grounding-showcase__link" href={reportUrl}>
+              {t('groundingShowcaseSource')}
+              <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          )}
         </div>
       </div>
     </div>

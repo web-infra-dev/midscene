@@ -4,6 +4,7 @@ import {
   GroundingBenchmarkPreview,
   GroundingBenchmarkReportLink,
   GroundingMetricBadge,
+  GroundingModelShowcase,
 } from '@theme';
 
 本文重点对比各模型在 **UI 定位（Grounding）** 上的表现。在当前 E2E 测试场景中，GUI Agent 面临的主要挑战通常不是长链路规划，而是定位的准确性——它直接决定了 Agent 的执行稳定性。基于这一背景，我们构建了 Midscene grounding benchmark，旨在为实际工程中的模型选型提供客观参考：
@@ -12,29 +13,35 @@ import {
 - **聚焦实际表现**：基于 Midscene 的自然语言定位指令，评估各模型在准确度、响应速度与调用成本上的综合表现，反映 E2E 测试中的真实使用体验。
 - **辅助选型权衡**：通过多维度对比数据，帮助你在准确度、耗时与成本之间做出选型权衡。
 
-## 测试结果
+## 准确率与性能
 
-> 本轮测试于 2026 年 11 月 23 日执行，使用 **200 道测试题**，覆盖 **35 个模型**。<GroundingBenchmarkReportLink><strong>查看完整报告。</strong></GroundingBenchmarkReportLink>
+> 本轮测试于 2026 年 11 月 23 日执行，使用 200 道测试题，覆盖 35 个模型。<GroundingBenchmarkReportLink><strong>查看完整报告。</strong></GroundingBenchmarkReportLink>
 
-下图展示了各模型在 **Accuracy（准确率）** 与 **Performance（性能）** 两个维度上的二维对比；如果你想进一步参照价格维度，可以点开<GroundingBenchmarkReportLink><strong>完整报告</strong></GroundingBenchmarkReportLink>查看。之所以优先呈现这两个维度，是因为在当前的多数业务场景中，价格往往并不是限制落地的主要因素，真正制约业务推进的核心瓶颈仍然是定位的准确性和响应速度。
+下图展示了各模型在 Accuracy（准确率）与 Performance（性能）两个维度上的二维对比；如果你想进一步参照价格维度，可以查看下方的成本估算或点开<GroundingBenchmarkReportLink><strong>完整报告</strong></GroundingBenchmarkReportLink>。
 
 <GroundingBenchmarkPreview title="Midscene Grounding Benchmark 测试结果" />
 
 **指标含义**
 
-| 指标                                                                                           | 含义                                                                                                                                                                                                        |
-| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <strong><GroundingMetricBadge metric="accuracy">Accuracy</GroundingMetricBadge></strong>       | 模型答对的题目数百分比，反映模型在 E2E 测试中处理定位指令的准确度。                                                                                                                                         |
-| <strong><GroundingMetricBadge metric="performance">Performance</GroundingMetricBadge></strong> | 模型**从接收到定位指令到输出定位结果**的平均估算耗时，根据 token 用量、模型延迟和吞吐速率数据估算，旨在排除网络、测试线程调度等不确定性因素的影响，提供可稳定复现的模型定位速度参考。 |
-| <strong><GroundingMetricBadge metric="economy">Economy</GroundingMetricBadge></strong>         | 平均每 **1 美元**可运行的题数，根据 token 用量和供应商参考单价数据估算。数值越高，模型越经济适用，相同预算下可覆盖的题目越多。                                                                                  |
-| <strong><GroundingMetricBadge metric="balance">Balance</GroundingMetricBadge></strong>         | 反映模型 Accuracy、Performance 和 Economy 的整体均衡性，根据模型三个指标归一化雷达图的相对面积计算（各模型雷达图详见<GroundingBenchmarkReportLink><strong>完整报告</strong></GroundingBenchmarkReportLink>）。  |
+| 指标                                                                                           | 含义                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <strong><GroundingMetricBadge metric="accuracy">Accuracy</GroundingMetricBadge></strong>       | 模型答对的题目数百分比，反映模型在 E2E 测试中处理定位指令的准确度。                                                                                                                                     |
+| <strong><GroundingMetricBadge metric="performance">Performance</GroundingMetricBadge></strong> | 模型从接收到定位指令到输出定位结果的平均估算耗时，根据 token 用量、模型延迟和吞吐速率数据估算，旨在排除网络、测试线程调度等不确定性因素的影响，提供可稳定复现的模型定位速度参考。             |
+| <strong><GroundingMetricBadge metric="economy">Economy</GroundingMetricBadge></strong>         | 平均每 1 美元可运行的题数，根据 token 用量和供应商参考单价数据估算。数值越高，模型越经济适用，相同预算下可覆盖的题目越多。                                                                                |
+| <strong><GroundingMetricBadge metric="balance">Balance</GroundingMetricBadge></strong>         | 反映模型 Accuracy、Performance 和 Economy 的整体均衡性，根据模型三个指标归一化雷达图的相对面积计算（各模型雷达图详见<GroundingBenchmarkReportLink><strong>完整报告</strong></GroundingBenchmarkReportLink>）。 |
 
-## 模型选型指南
+## 成本估算
+
+除了准确率和耗时，你可以通过下方的估算器查看不同模型在各平台与常见分辨率下的调用成本（每 1 美元大约可执行的定位次数与 E2E 测试条数）。从数据来看，多数模型单次定位的费用都很低，因此不必为了节省微小的 API 开销而妥协准确率——确认成本在预算范围内后，优先选择定位更稳的模型往往更划算。
+
+<GroundingModelShowcase showSourceLink={false} />
+
+## 选型建议
 
 在根据 benchmark 结果做选型时，建议重点关注以下两点：
 
-- **看懂 Accuracy 分数区间**：Accuracy 在 **75%～85% 左右**通常就能满足大多数常规 E2E 场景；**90% 以上**的模型则更适合复杂场景，例如涉及复杂业务逻辑、难以理解的交互状态，或比较小众、非标准化的 UI。需要注意的是，越接近顶部 Accuracy，往往意味着调用成本也会随之上升。
-- **在可承受预算内优先选最好的模型**：你可以参考完整报告中的 Economy 数据或首页的成本估算器来评估预算。在可承受的价格范围内，建议优先选择准确率最高、综合表现最好的模型——这能帮你省去大量排查定位失败和反复调优提示词的时间成本。
+- **看懂 Accuracy 分数区间**：Accuracy 在 75%～85% 左右通常就能满足大多数常规 E2E 场景；90% 以上的模型则更适合复杂场景，例如涉及复杂业务逻辑、难以理解的交互状态，或比较小众、非标准化的 UI。需要注意的是，越接近顶部 Accuracy，往往意味着调用成本也会随之上升。
+- **在可承受预算内优先选最好的模型**：你可以结合上方的成本估算器或完整报告中的 Economy 数据来评估预算。在可承受的价格范围内，建议优先选择准确率最高、综合表现最好的模型——这能帮你省去大量排查定位失败和反复调优提示词的时间成本。
 
 当然，实际选型仍需结合具体业务情况来决定。如果不确定从哪款开始，不妨先选一个手头可用且符合预算的模型跑通流程，再结合实际表现做合理比对。
 
@@ -56,9 +63,9 @@ Midscene grounding benchmark 覆盖了网页和移动端常见的 E2E 定位场�
 
 ## 模型自测
 
-如果你准备试用供应商提供的新模型，或者想对比本轮测试尚未覆盖的其他模型，可以在同一套题上测试并与报告中的现有结果进行对比，判断它是否适合你的测试场景。通过 Midscene CLI，你可以查看官方 **200 道题**、用这套题测试目标模型，并把结果合并到上方的完整报告中。
+如果你准备试用供应商提供的新模型，或者想对比本轮测试尚未覆盖的其他模型，可以在同一套题上测试并与报告中的现有结果进行对比，判断它是否适合你的测试场景。通过 Midscene CLI，你可以查看官方 200 道题、用这套题测试目标模型，并把结果合并到上方的完整报告中。
 
-**0. 查看/下载题集**
+**1. 查看/下载题集**
 
 执行以下命令，Viewer 会下载题集并打开页面展示界面截图、定位指令和 ground truth。
 
@@ -66,7 +73,7 @@ Midscene grounding benchmark 覆盖了网页和移动端常见的 E2E 定位场�
 pnpm dlx @midscene/cli model benchmark-grounding viewer
 ```
 
-**1. 配置模型**
+**2. 配置模型**
 
 在执行模型自测前，你需要准备好模型的元数据，通过环境变量的方式传递给 Midscene CLI，以将新模型也纳入到 Midscene grounding benchmark 的统一评价指标中。建议使用你的 AI agent 来帮助快速收集相关数据。
 
@@ -108,7 +115,7 @@ MIDSCENE_GROUNDING_EVALUATION_CONFIG='{
 
 </details>
 
-**2. 运行测试**
+**3. 运行测试**
 
 执行以下命令，先试跑一道题检查模型连通性。
 
@@ -122,7 +129,7 @@ pnpm dlx @midscene/cli model benchmark-grounding run --models '<YOUR_MODEL>' --n
 pnpm dlx @midscene/cli model benchmark-grounding run --models '<YOUR_MODEL>'
 ```
 
-**3. 合并报告**
+**4. 合并报告**
 
 全量测试完成后，运行以下命令，将官方报告和自测报告中的现有结果合并为一份新的对比报告。
 
@@ -138,7 +145,7 @@ pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.byted
 
 **开源许可**
 
-Midscene 原创题目在 Midscene 权利范围内采用 MIT 许可，收录和改编的题目沿用各自来源的许可（包括 MIT 和 Apache-2.0）。复用题目或截图时，可在完整报告的 **Licenses** 页查看具体许可与归属信息，并在题目详情中查看来源及修改记录（详见[题集许可与归属声明](https://github.com/web-infra-dev/midscene/blob/main/packages/benchmark-grounding/LICENSE)）。如你是相关内容的权利人或授权代表，认为题目或截图存在未经授权的使用，欢迎[通过 GitHub Issues 提交反馈](https://github.com/web-infra-dev/midscene/issues)，附上题目编号、相关链接及简要权利说明，团队会核实并处理。
+Midscene 原创题目在 Midscene 权利范围内采用 MIT 许可，收录和改编的题目沿用各自来源的许可（包括 MIT 和 Apache-2.0）。复用题目或截图时，可在完整报告的 Licenses 页查看具体许可与归属信息，并在题目详情中查看来源及修改记录（详见[题集许可与归属声明](https://github.com/web-infra-dev/midscene/blob/main/packages/benchmark-grounding/LICENSE)）。如你是相关内容的权利人或授权代表，认为题目或截图存在未经授权的使用，欢迎[通过 GitHub Issues 提交反馈](https://github.com/web-infra-dev/midscene/issues)，附上题目编号、相关链接及简要权利说明，团队会核实并处理。
 
 **免责声明**
 
