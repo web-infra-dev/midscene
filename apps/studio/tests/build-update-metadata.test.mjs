@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from '@rstest/core';
 import {
   buildAppUpdateYml,
@@ -164,6 +165,13 @@ describe('writeUpdateMetadataForArtifact', () => {
         version: '0.30.0',
       });
 
+      const map = JSON.parse(
+        gunzipSync(await fs.readFile(`${artifactPath}.blockmap`)).toString(),
+      );
+      expect(map.version).toBe('2');
+      expect(map.files[0].sizes).toEqual([payload.length]);
+      expect(map.files[0].checksums).toHaveLength(1);
+      expect(await fs.readFile(artifactPath)).toEqual(payload);
       expect(result.sha512).toBe(expectedSha);
       expect(result.size).toBe(payload.length);
       expect(result.writtenPaths).toEqual([

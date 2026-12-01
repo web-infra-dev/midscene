@@ -662,6 +662,9 @@ importers:
       '@types/react-dom':
         specifier: ^18.3.1
         version: 18.3.7(@types/react@18.3.31)
+      app-builder-lib:
+        specifier: 26.18.0
+        version: 26.18.0(dmg-builder@26.18.0(electron-builder-squirrel-windows@26.18.0))(electron-builder-squirrel-windows@26.18.0(dmg-builder@26.18.0))
       concurrently:
         specifier: ^8.2.0
         version: 8.2.2
