@@ -145,7 +145,7 @@ const TOP_LEVEL_HTML = `
           contenteditable="true"
           role="textbox"
           aria-labelledby="rich-label"
-        >Charlie rich text</div>
+        >Orange rich text</div>
       </div>
       <div id="input-summary" class="summary" aria-label="Input state summary"></div>
       <script>${stateScript(['text-input', 'notes', 'rich-editor'])}</script>
