@@ -141,7 +141,10 @@ function RuntimeEvents({
               ms
             </time>
             <div className="runner-event-main">
-              <strong title={`Operation ID: ${event.operationId}`}>
+              <span
+                className="runner-event-label"
+                title={`Operation ID: ${event.operationId}`}
+              >
                 <span
                   title={`${event.operationKind}: ${operationCopy[event.operationKind].description}`}
                 >
@@ -153,7 +156,7 @@ function RuntimeEvents({
                 >
                   {eventCopy[event.kind].label}
                 </span>
-              </strong>
+              </span>
               {failed ? (
                 <span className="runner-event-tag is-failed">Failed</span>
               ) : null}

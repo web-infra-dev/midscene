@@ -1,45 +1,8 @@
 // Studio report shell. Agent embedding adaptations live in App.less.
 .test-runner-report {
-  // Pass the host palette to the shared visualizer without styling its internals.
-  --report-embedded-surface: var(--runner-surface);
-  --report-embedded-border: var(--runner-border);
-  --runner-bg: #f4f5f7;
-  --runner-surface: #fff;
-  --runner-text: #1d1d1f;
-  --runner-muted: #4b4b4f;
-  --runner-subtle: #8a8a8f;
-  --runner-border: #e8eaed;
-  --runner-border-strong: #dbdbe0;
-  --runner-control-bg: #eceef2;
-  --runner-list-active-bg: #eef0f3;
-  --runner-hover: #f5f6f8;
-  --runner-success: #24a148;
-  --runner-danger: #e5484d;
-  --runner-success-soft: #e4f6e9;
-  --runner-danger-soft: #fdecec;
-  --runner-font-sans: -apple-system, 'Inter', 'PingFang SC', sans-serif;
-  --runner-font-mono:
-    'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-family: var(--runner-font-sans);
   font-size: 13px;
   line-height: 1.5;
-
-  &[data-theme='dark'] {
-    --runner-success: #3dd68c;
-    --runner-danger: #ff6369;
-    --runner-success-soft: rgba(61, 214, 140, 0.12);
-    --runner-danger-soft: rgba(255, 99, 105, 0.12);
-    --runner-bg: #101113;
-    --runner-surface: #191a1c;
-    --runner-text: #ececee;
-    --runner-muted: #b4b4ba;
-    --runner-subtle: #7c7c84;
-    --runner-border: #2f3036;
-    --runner-border-strong: #3c3d44;
-    --runner-control-bg: #23252a;
-    --runner-list-active-bg: #28292e;
-    --runner-hover: #232428;
-  }
 
   .runner-main {
     margin: 0;
@@ -131,10 +94,6 @@
     color: var(--runner-muted);
     cursor: pointer;
   }
-  .runner-theme-toggle svg {
-    width: 16px;
-    height: 16px;
-  }
   .runner-theme-toggle:hover,
   .runner-icon-button:hover {
     background: var(--runner-hover);
@@ -153,7 +112,6 @@
   .runner-pass-pill {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
     border: 0;
     border-radius: 20px;
     height: 24px;
@@ -548,7 +506,6 @@
     min-height: 40px;
     gap: 12px;
     padding: 0;
-    width: 100%;
   }
   .runner-case-name {
     font-size: 13px;
@@ -576,7 +533,6 @@
   .runner-case-inline-summary em {
     font-style: normal;
     color: var(--runner-danger);
-    margin-right: 6px;
   }
   .runner-file-content-anchor > td {
     width: 100%;
@@ -620,8 +576,6 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    min-width: 0;
-    flex: 0 1 auto;
   }
   .runner-studio-brand .runner-back-button {
     font-size: 14px;
@@ -640,13 +594,9 @@
     position: static;
     display: flex;
     align-items: center;
-    gap: 8px;
     height: 27px;
     width: auto;
     padding: 3px 6px;
-    background: none;
-    border: 0;
-    color: var(--runner-subtle);
   }
   .runner-case-browse > .runner-case-index {
     background: var(--runner-control-bg);
@@ -663,8 +613,6 @@
     gap: 4px;
     border-left: 1px solid var(--runner-border);
     padding-left: 12px;
-    flex: 0 1 auto;
-    overflow: auto;
     scrollbar-width: none;
   }
   .runner-attempt-tabs button {
@@ -783,9 +731,6 @@
     text-transform: uppercase;
     cursor: pointer;
   }
-  .runner-detail-step-group h3 svg {
-    width: 10px;
-  }
   .runner-detail-step-list {
     gap: 0;
   }
@@ -868,17 +813,8 @@
         1fr
       );
   }
-  .is-table .runner-detail-step-list > button {
-    min-height: 44px;
-    height: auto;
-    padding-block: 5px;
-  }
   .is-table .runner-detail-step-copy {
-    display: grid;
     grid-template-columns: minmax(110px, 1fr) minmax(150px, 1.4fr);
-  }
-  .is-table .runner-detail-step-copy small {
-    white-space: normal;
   }
   .runner-detail-execution-body.is-rail {
     grid-template-columns: 44px 0 minmax(0, 1fr);
@@ -889,14 +825,6 @@
   }
   .is-rail .runner-steps-heading {
     padding-inline: 4px;
-  }
-  .is-rail .runner-steps-heading strong,
-  .is-rail .runner-steps-heading > button:first-of-type,
-  .is-rail .runner-detail-step-scroll .runner-step-number,
-  .is-rail .runner-detail-step-copy,
-  .is-rail .runner-detail-step-tail,
-  .is-rail .runner-detail-step-group h3 span {
-    display: none;
   }
   .runner-detail-evidence-panel {
     border-radius: 0;
@@ -1272,8 +1200,6 @@
     font-weight: 600;
   }
   .runner-files-toggle {
-    width: 28px;
-    height: 28px;
     border: 0;
     background: none;
     cursor: pointer;
@@ -1315,9 +1241,6 @@
     flex-direction: row;
   }
   .runner-file-table th {
-    font-weight: 400;
-  }
-  .runner-case-inline-summary {
     font-weight: 400;
   }
   .runner-project-nav-name {
@@ -1381,41 +1304,6 @@
     width: 11px;
     height: 11px;
   }
-  .runner-step-data > .runner-error-cards {
-    margin: 0;
-    flex: none;
-  }
-  .runner-step-data {
-    min-height: calc(100vh - 140px);
-  }
-  .runner-timeline-card .runner-runtime-events tbody tr td {
-    border: 0;
-    padding: 0;
-    background: none;
-  }
-  .runner-timeline-card .runner-runtime-events tbody tr {
-    border-bottom: 0;
-  }
-  .runner-timeline-card .runner-runtime-event-status {
-    min-height: 0;
-  }
-  .runner-timeline-card .runner-runtime-event-status > .runner-muted {
-    display: none;
-  }
-  .runner-timeline-card tr::before {
-    content: '';
-    position: absolute;
-    left: -4px;
-    top: 12px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    border: 1.5px solid var(--runner-subtle);
-    background: var(--runner-surface);
-  }
-  .runner-timeline-card tr:last-child {
-    border-left-color: transparent;
-  }
   .runner-detail-case-header {
     position: sticky;
     top: 0;
@@ -1438,7 +1326,6 @@
   }
   .runner-studio-header .runner-status-pill::before,
   .runner-detail-evidence-title > .runner-status-pill::before {
-    content: '✓';
     margin-right: 4px;
   }
   .runner-studio-header .runner-status-pill.is-failed::before,
@@ -1450,16 +1337,10 @@
     padding-top: 0;
     padding-bottom: 0;
   }
-  .runner-step-facts {
-    align-self: start;
-  }
 }
 .test-runner-report {
   .runner-detail-step-list > button {
     margin: 0;
-  }
-  .runner-step-data > .runner-error-cards {
-    min-height: 0;
   }
   .runner-detail-evidence-panel.has-agent-trace {
     position: relative;
@@ -1647,8 +1528,7 @@
     content: none;
   }
   .runner-studio-header .runner-status-pill > .runner-badge-symbol,
-  .runner-detail-evidence-title > .runner-status-pill > .runner-badge-symbol,
-  .runner-studio-properties .runner-badge-symbol {
+  .runner-detail-evidence-title > .runner-status-pill > .runner-badge-symbol {
     display: block;
     width: 14px;
     height: 14px;
@@ -1792,10 +1672,9 @@
   .runner-step-table-head,
   .is-table .runner-detail-step-list > button {
     display: grid;
-    grid-template-columns: 26px 14px minmax(110px, 1fr) minmax(
-        150px,
-        1.4fr
-      ) 48px 52px 40px;
+    grid-template-columns:
+      26px 14px minmax(110px, 1fr) minmax(150px, 1.4fr)
+      48px 52px 40px;
     column-gap: 8px;
     padding-inline: 10px;
   }
@@ -2069,7 +1948,6 @@
 .test-runner-report {
   .runner-case-heading-inline h1:has(.runner-case-browse) {
     max-width: none;
-    overflow: visible;
   }
   .runner-case-heading-inline .runner-case-browse {
     padding: 3px 6px;
@@ -2079,7 +1957,6 @@
     font-size: 14px;
     font-weight: 500;
     color: var(--runner-text);
-    max-width: 340px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2540,19 +2417,19 @@
     gap: 8px;
     min-width: 0;
   }
-  .runner-event-row strong {
+  .runner-event-row .runner-event-label {
     display: block;
     min-width: 0;
     color: var(--runner-text);
     font-family: var(--runner-font-sans);
     font-size: 13px;
     line-height: 20px;
-    font-weight: 500;
+    font-weight: 400;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .runner-event-row.is-failed strong {
+  .runner-event-row.is-failed .runner-event-label {
     color: var(--runner-danger);
   }
   .runner-event-tag {
@@ -2585,7 +2462,7 @@
     font-size: 12px;
   }
 }
-.test-runner-report .runner-event-row strong > span {
+.test-runner-report .runner-event-row .runner-event-label > span {
   display: inline;
   font: inherit;
   color: inherit;

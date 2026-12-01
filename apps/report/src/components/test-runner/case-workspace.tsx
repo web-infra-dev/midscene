@@ -27,8 +27,6 @@ import { getReportShortcut } from './report-shortcuts';
 import { StudioIcon } from './studio-primitives';
 import { useCaseWorkspace } from './use-case-workspace';
 
-export { getWorkspaceStepSummary } from './use-case-workspace';
-
 export function CaseWorkspace({
   item,
   standaloneRun,
@@ -243,7 +241,6 @@ export function CaseWorkspace({
         <div className="runner-detail-debug-workbench">
           <RunnerExecutionPanel
             visualIndex={visualIndex}
-            showToolbar={false}
             groups={stepGroups}
             issues={reportIssues.nodes}
             selectedStepId={selectedStep?.id}

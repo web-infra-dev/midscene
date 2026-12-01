@@ -12,8 +12,6 @@ import { OverviewCaseSteps } from './overview-case-steps';
 import { OverviewEmptyState } from './overview-empty-state';
 import {
   type FileBreakdown,
-  type OverviewSort,
-  type OverviewSorting,
   type ProjectBreakdown,
   fileAttention,
   fileDisplayName,
@@ -325,11 +323,9 @@ export function ProjectBreakdownTree({
   visualIndex: RunnerVisualIndex;
   caseDisplayMode: RunnerCaseDisplayMode;
   expandedFileKeys: ReadonlySet<string>;
-  projectSorts?: ReadonlyMap<string, OverviewSorting>;
   stepScale?: number;
   query: string;
   headerControls?: ReactNode;
-  onSortChange?(projectKey: string, value: OverviewSort): void;
   onToggleFile(key: string): void;
   hasActiveFilters: boolean;
   onResetFilters(): void;

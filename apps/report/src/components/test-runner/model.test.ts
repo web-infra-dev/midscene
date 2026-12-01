@@ -8,25 +8,22 @@ import { describe, expect, it } from '@rstest/core';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PlaywrightTasks } from '../../types';
-import { CaseWorkspace, getWorkspaceStepSummary } from './case-workspace';
-import {
-  CaseExecutionToolbar,
-  CaseWorkspaceHeader,
-} from './case-workspace-header';
+import { AttemptSelect } from './attempt-select';
+import { CaseWorkspace } from './case-workspace';
+import { CaseWorkspaceHeader } from './case-workspace-header';
 import { ErrorCards } from './error-card';
 import { collectReportIssues } from './issues';
 import {
   buildRunnerStepIndex,
   buildRunnerVisualIndex,
   flattenRunnerCases,
-  getAllAttemptVisualFrames,
-  getAttemptVisualFrames,
   getCaseFailure,
   getCaseSearchMatch,
   getCaseTokenSummary,
   getDefaultVisualFrameForStep,
   getRunnerHealth,
   getStepForVisualFrame,
+  getVisualFrames,
   groupRunnerProjects,
   positionAttemptVisualFrames,
 } from './model';
@@ -676,20 +673,14 @@ describe('Midscene Test hybrid report model', () => {
     }
   });
 
-  it('keeps attempt comparison in standalone reports with retries', () => {
+  it('keeps attempt comparison available with retries', () => {
     const item = flattenRunnerCases(dump)[1];
     const props = {
       item,
-      standaloneRun: dump,
       selectedAttempt: item.finalAttempt,
-      stepSummary: { total: 12, passed: 11, failed: 1, timeout: 0 },
-      backLabel: 'Overview',
-      onBack() {},
       onSelectAttempt() {},
     };
-    const markup = renderToStaticMarkup(
-      createElement(CaseExecutionToolbar, { ...props, viewSwitch: null }),
-    );
+    const markup = renderToStaticMarkup(createElement(AttemptSelect, props));
     expect(markup).not.toContain('runner-back-button');
     expect(markup).toContain('Attempt 2');
     expect(markup).not.toContain('Original failure');
@@ -697,10 +688,8 @@ describe('Midscene Test hybrid report model', () => {
     expect(markup).not.toContain('· failed');
     expect(markup).toContain('aria-label="Attempts"');
     expect(markup).toContain('aria-pressed="true"');
-    expect(markup).toContain('<dt>Total steps</dt><dd>12</dd>');
     const firstAttemptMarkup = renderToStaticMarkup(
-      createElement(CaseExecutionToolbar, {
-        viewSwitch: null,
+      createElement(AttemptSelect, {
         ...props,
         selectedAttempt: item.testCase.attempts[0],
       }),
@@ -732,24 +721,6 @@ describe('Midscene Test hybrid report model', () => {
     expect(markup).toContain('aria-label="Execution view"');
     expect(markup).toContain('No steps were recorded in this Attempt.');
     expect(markup).toContain('Attempt 2');
-  });
-
-  it('keeps timeout failures separate in the detail step summary', () => {
-    expect(
-      getWorkspaceStepSummary([
-        step('passed'),
-        step('failed', 'failed', {
-          error: { name: 'Error', message: 'Regular failure' },
-        }),
-        step('timeout', 'failed', {
-          error: {
-            name: 'StepTimeoutError',
-            code: 'STEP_TIMEOUT',
-            message: 'Step timed out after 1000ms.',
-          },
-        }),
-      ]),
-    ).toEqual({ total: 3, passed: 1, failed: 1, timeout: 1, notRun: 0 });
   });
 
   it('preserves step deep links when choosing the initial page', () => {
@@ -1067,7 +1038,10 @@ describe('Midscene Test hybrid report model', () => {
     ]);
 
     expect(reportReadCount).toBe(0);
-    const sampledFrames = getAttemptVisualFrames(visualAttempt, visualIndex);
+    const details = visualAttempt.steps.flatMap(
+      (step) => step.agentDetails ?? [],
+    );
+    const sampledFrames = getVisualFrames(details, visualIndex, 6);
     expect(sampledFrames).toHaveLength(6);
     expect(sampledFrames.at(0)).toMatchObject({
       reportId: 'report-1',
@@ -1076,12 +1050,12 @@ describe('Midscene Test hybrid report model', () => {
       capturedAt: Date.parse(at(5)),
     });
     expect(sampledFrames.at(-1)?.capturedAt).toBe(Date.parse(at(12)));
-    expect(getAllAttemptVisualFrames(visualAttempt, visualIndex)).toHaveLength(
-      8,
-    );
+    expect(
+      getVisualFrames(details, visualIndex, Number.POSITIVE_INFINITY),
+    ).toHaveLength(8);
 
     expect(reportReadCount).toBe(1);
-    getAttemptVisualFrames(visualAttempt, visualIndex);
+    getVisualFrames(details, visualIndex, 6);
     expect(reportReadCount).toBe(1);
   });
 

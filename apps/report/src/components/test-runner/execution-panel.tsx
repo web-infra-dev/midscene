@@ -3,7 +3,6 @@ import type {
   TestRunReportDocumentPlan,
   TestRunReportStep,
 } from '@midscene/core';
-import { Segmented } from 'antd';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { RunnerStepGroup } from './case-workspace-model';
 import { revealExecutionStep } from './execution-panel-scroll';
@@ -20,8 +19,6 @@ import { StepStatus, formatDuration } from './view-primitives';
 
 export function RunnerExecutionPanel({
   visualIndex,
-  renderToolbar,
-  showToolbar = true,
   groups,
   issues,
   selectedStepId,
@@ -35,8 +32,6 @@ export function RunnerExecutionPanel({
   onSelect,
 }: {
   visualIndex?: RunnerVisualIndex;
-  showToolbar?: boolean;
-  renderToolbar?(viewSwitch: ReactNode): ReactNode;
   groups: readonly RunnerStepGroup[];
   issues?: ReportIssues['nodes'];
   selectedStepId?: string;
@@ -172,32 +167,8 @@ export function RunnerExecutionPanel({
       ?.querySelector('.runner-detail-evidence-heading')
       ?.scrollIntoView({ block: 'nearest' });
   }, [showYaml, selectedStepId]);
-  const viewSwitch = (
-    <Segmented
-      aria-label="Execution view"
-      value={showYaml ? 'yaml' : 'visual'}
-      options={[
-        { label: 'Visual', value: 'visual' },
-        {
-          label: 'YAML',
-          value: 'yaml',
-          disabled: yaml === undefined,
-          title:
-            yaml === undefined
-              ? 'Source YAML is unavailable for this document.'
-              : undefined,
-        },
-      ]}
-      onChange={(value) => onViewChange?.(value as 'visual' | 'yaml')}
-    />
-  );
   return (
     <section className="runner-detail-step-panel" aria-label="Execution">
-      {showToolbar ? (
-        <div className="runner-detail-panel-heading">
-          {renderToolbar ? renderToolbar(viewSwitch) : viewSwitch}
-        </div>
-      ) : null}
       <div className="runner-execution-content">
         {showYaml ? (
           <section className="runner-execution-yaml" aria-label="Source YAML">

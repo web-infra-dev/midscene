@@ -21,7 +21,6 @@ import {
   getRunnerHealth,
 } from './model';
 import { SingleCaseRunInfo } from './single-case-run-info';
-import { getWorkspaceStepSummary } from './use-case-workspace';
 
 const source = {
   sources: [
@@ -108,8 +107,8 @@ describe('report lifecycle failures', () => {
         (group) => group.steps,
       );
       expect(steps).toContainEqual(item.document.afterAll[0]);
-      expect(getWorkspaceStepSummary(steps).failed).toBe(1);
-      expect(getWorkspaceStepSummary(steps).notRun).toBe(
+      expect(steps.filter((step) => step.status === 'failed').length).toBe(1);
+      expect(steps.filter((step) => step.status === 'not-run').length).toBe(
         hasPlannedStep ? 1 : 0,
       );
     },

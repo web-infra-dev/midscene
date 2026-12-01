@@ -1,82 +1,20 @@
 import { SearchOutlined } from '@ant-design/icons';
 import { Popover } from 'antd';
-import { type Ref, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   type RunnerCaseView,
   caseRecoveredAfterFailure,
   getCaseFailure,
 } from './model';
-import {
-  type OverviewProject,
-  fileDisplayName,
-  projectDisplayName,
-} from './overview-model';
-import { RecoveryWarning } from './status-badge';
+import { type OverviewProject, projectDisplayName } from './overview-model';
 import { StudioIcon } from './studio-primitives';
-import {
-  CaseStatus,
-  StepStatus,
-  caseStatusLabel,
-  formatDuration,
-} from './view-primitives';
+import { StepStatus, formatDuration } from './view-primitives';
 
 interface CaseNavigationProps {
   caseName?: string;
   projects: readonly OverviewProject[];
   currentCaseKey: string;
   onOpenCase(item: RunnerCaseView, stepId?: string): void;
-}
-
-export function CaseNavigationList({
-  projects,
-  currentCaseKey,
-  onOpenCase,
-  currentRef,
-}: CaseNavigationProps & { currentRef?: Ref<HTMLButtonElement> }) {
-  return (
-    <nav className="runner-case-list" aria-label="Cases">
-      {projects
-        .filter((project) => project.cases.length)
-        .map((project) => (
-          <section key={project.key} aria-label={projectDisplayName(project)}>
-            <h3 title={projectDisplayName(project)}>
-              {projectDisplayName(project)}
-            </h3>
-            {project.files.flatMap((file) =>
-              file.cases.map((item) => (
-                <button
-                  type="button"
-                  key={item.key}
-                  ref={item.key === currentCaseKey ? currentRef : undefined}
-                  aria-current={
-                    item.key === currentCaseKey ? 'page' : undefined
-                  }
-                  aria-label={`Open ${item.testCase.name} in ${projectDisplayName(project)} from ${fileDisplayName(file)} · ${caseStatusLabel(item.status, !item.firstPass)}`}
-                  onClick={() =>
-                    onOpenCase(item, getCaseFailure(item.testCase)?.id)
-                  }
-                >
-                  <span className="runner-case-list-copy">
-                    <span>
-                      <strong title={item.testCase.name}>
-                        {item.testCase.name}
-                      </strong>
-                      {caseRecoveredAfterFailure(item) ? (
-                        <RecoveryWarning />
-                      ) : null}
-                      <CaseStatus status={item.status} quiet />
-                    </span>
-                    <small title={fileDisplayName(file)}>
-                      {fileDisplayName(file)}
-                    </small>
-                  </span>
-                </button>
-              )),
-            )}
-          </section>
-        ))}
-    </nav>
-  );
 }
 
 export function CaseNavigation(props: CaseNavigationProps) {

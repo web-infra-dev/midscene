@@ -1,7 +1,6 @@
 import type { TestRunReportAttempt, TestRunReportDump } from '@midscene/core';
 import { type ReactNode, cloneElement, isValidElement, useMemo } from 'react';
 import type { PlaywrightTasks } from '../../types';
-import { AttemptSelect } from './attempt-select';
 import {
   type RunnerCaseView,
   caseRecoveredAfterFailure,
@@ -100,74 +99,5 @@ export function CaseWorkspaceHeader({
       )}
       {children}
     </section>
-  );
-}
-
-export function CaseExecutionToolbar({
-  item,
-  selectedAttempt,
-  selectedDocumentAttemptIndex,
-  onSelectAttempt,
-  onSelectDocumentAttempt,
-  stepSummary,
-  viewSwitch,
-}: {
-  viewSwitch: ReactNode;
-  item: RunnerCaseView;
-  selectedAttempt?: TestRunReportAttempt;
-  selectedDocumentAttemptIndex?: number;
-  onSelectAttempt(attempt: TestRunReportAttempt): void;
-  onSelectDocumentAttempt?(attemptIndex: number): void;
-  stepSummary?: {
-    total: number;
-    passed: number;
-    failed: number;
-    timeout: number;
-    notRun?: number;
-  };
-}): JSX.Element {
-  const visibleStepSummary = stepSummary ?? {
-    total: 0,
-    passed: 0,
-    failed: 0,
-    timeout: 0,
-  };
-
-  return (
-    <div className="runner-case-run-bar">
-      <div className="runner-execution-controls">
-        {viewSwitch}
-
-        <AttemptSelect
-          item={item}
-          selectedAttempt={selectedAttempt}
-          selectedDocumentAttemptIndex={selectedDocumentAttemptIndex}
-          onSelectAttempt={onSelectAttempt}
-          onSelectDocumentAttempt={onSelectDocumentAttempt}
-        />
-      </div>
-      <dl className="runner-case-step-summary">
-        <div>
-          <dt>Total steps</dt>
-          <dd>{visibleStepSummary.total}</dd>
-        </div>
-        <div className="is-passed">
-          <dt>Success</dt>
-          <dd>{visibleStepSummary.passed}</dd>
-        </div>
-        <div className="is-failed">
-          <dt>Failed</dt>
-          <dd>{visibleStepSummary.failed}</dd>
-        </div>
-        <div className="is-timeout">
-          <dt>Timeout</dt>
-          <dd>{visibleStepSummary.timeout}</dd>
-        </div>
-        <div>
-          <dt>Not run</dt>
-          <dd>{visibleStepSummary.notRun ?? 0}</dd>
-        </div>
-      </dl>
-    </div>
   );
 }

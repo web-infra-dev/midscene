@@ -58,10 +58,7 @@ export function RunOverview({
   );
   const breakdownRef = useRef<HTMLElement>(null);
   const navigationProjects = useMemo(
-    () =>
-      filterOverviewProjects(projects, { ...state, statuses: [] }).map(
-        (view) => view.item,
-      ),
+    () => filterOverviewProjects(projects, state).map((view) => view.item),
     [projects, state],
   );
   const selectedProject = getSelectedOverviewProject(
@@ -84,8 +81,8 @@ export function RunOverview({
     ? 'Collapse all files'
     : 'Expand all files';
   const resetFilters = () =>
-    onStateChange((current) => ({ ...current, query: '', statuses: [] }));
-  const hasActiveFilters = Boolean(state.query.trim() || state.statuses.length);
+    onStateChange((current) => ({ ...current, query: '' }));
+  const hasActiveFilters = Boolean(state.query.trim());
   const totalCaseCount = Math.max(dump.summary.total, cases.length);
   const toggleFile = (key: string) =>
     onStateChange((current) => {
@@ -105,7 +102,6 @@ export function RunOverview({
     onStateChange((current) => ({
       ...current,
       query: '',
-      statuses: [],
       selectedProjectKey:
         projects.find((project) =>
           failed
