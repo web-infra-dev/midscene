@@ -7,17 +7,21 @@ import {
   GroundingMetricBadge,
 } from '@theme';
 
-The Midscene Grounding Benchmark tests whether models can accurately locate target UI elements in common end-to-end (E2E) scenarios by following Midscene's natural-language grounding instructions. It also estimates and compares each model's average grounding time and cost.
+In current E2E testing scenarios, the primary challenge for a GUI Agent is rarely long-horizon planning—it is UI grounding accuracy, which directly determines execution reliability. With this in mind, we built the Midscene Grounding Benchmark to provide an objective reference for model selection:
 
-General-purpose model benchmarks often explore the limits of model capabilities. The Midscene Grounding Benchmark aims to reflect how users experience a model's grounding performance in E2E scenarios, helping Midscene users weigh accuracy, speed, and cost when choosing a grounding model for their testing scenarios.
+- **Realistic E2E coverage**: Spans desktop web and mobile environments, testing everything from standard control recognition to small icon localization, color distinction, relative positioning, and state-based logical reasoning—rather than probing theoretical capability limits.
+- **Practical evaluation**: Measures accuracy, response latency, and cost when executing Midscene's natural-language grounding instructions, reflecting real-world E2E performance.
+- **Informed trade-offs**: Provides multi-dimensional comparisons to help you weigh accuracy, speed, and budget when choosing a model.
 
 ## Test results
 
 > This round of testing was conducted on November 23, 2026, using **200 test cases** and covering **35 models**. <GroundingBenchmarkReportLink><strong>View the full report.</strong></GroundingBenchmarkReportLink>
 
+The chart below compares models across two dimensions: **Accuracy** and **Performance**. If you would also like to compare pricing, open the <GroundingBenchmarkReportLink><strong>full report</strong></GroundingBenchmarkReportLink>. We focus on these two dimensions here because in most real-world scenarios today, cost is rarely the primary constraint—the core bottleneck limiting adoption and workflow reliability is still grounding accuracy and speed.
+
 <GroundingBenchmarkPreview title="Midscene Grounding Benchmark test results" />
 
-### Metrics
+**Metrics**
 
 | Metric                                                                                         | Meaning                                                                                                                                                                                                                                                                                                                                                                            |
 | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -28,19 +32,19 @@ General-purpose model benchmarks often explore the limits of model capabilities.
 
 ## Test cases
 
-The Midscene Grounding Benchmark covers common E2E grounding scenarios on web and mobile, with **100 test cases per platform**. The test cases vary in difficulty, context, and the grounding skills they assess. Tasks range from basic button recognition to locating tiny, semitransparent elements in complex maps or charts based on the current UI state and a combination of logical conditions.
+The Midscene Grounding Benchmark covers common E2E grounding scenarios on web and mobile, with 100 test cases per platform. The test cases vary in difficulty, context, and the grounding skills they assess. Tasks range from basic button recognition to locating tiny, semitransparent elements in complex maps or charts based on the current UI state and a combination of logical conditions.
 
-Of these, **167 test cases** were collected and adapted from publicly available data. External sources include [**VenusBench-GD**](https://huggingface.co/datasets/inclusionAI/VenusBench-GD), [**ScreenSpot-v2**](https://huggingface.co/datasets/OS-Copilot/ScreenSpot-v2), [**MMBench-GUI L2**](https://huggingface.co/datasets/OpenGVLab/MMBench-GUI/blob/e27757e3910e0d5995b811f916b509b4e34a4690/L2_annotations.json), [**UI-I2E-Bench**](https://huggingface.co/datasets/vaundys/I2E-Bench), [**WebClick**](https://huggingface.co/datasets/Hcompany/WebClick), [**OSWorld-G**](https://github.com/xlang-ai/OSWorld-G/tree/main/benchmark), [**GroundUI-1K**](https://huggingface.co/datasets/agent-studio/GroundUI-1K), [**GroundUI-18K**](https://huggingface.co/datasets/agent-studio/GroundUI-18K), and [**Wikimedia Commons**](https://commons.wikimedia.org/wiki/Main_Page). The Midscene team wrote the remaining **33 test cases** based on common testing scenarios and extensive user feedback. [**Test set sources and attribution**](https://github.com/web-infra-dev/midscene/blob/main/packages/benchmark-grounding/LICENSE).
+Of these, 167 test cases were collected and adapted from publicly available data. External sources include [VenusBench-GD](https://huggingface.co/datasets/inclusionAI/VenusBench-GD), [ScreenSpot-v2](https://huggingface.co/datasets/OS-Copilot/ScreenSpot-v2), [MMBench-GUI L2](https://huggingface.co/datasets/OpenGVLab/MMBench-GUI/blob/e27757e3910e0d5995b811f916b509b4e34a4690/L2_annotations.json), [UI-I2E-Bench](https://huggingface.co/datasets/vaundys/I2E-Bench), [WebClick](https://huggingface.co/datasets/Hcompany/WebClick), [OSWorld-G](https://github.com/xlang-ai/OSWorld-G/tree/main/benchmark), [GroundUI-1K](https://huggingface.co/datasets/agent-studio/GroundUI-1K), [GroundUI-18K](https://huggingface.co/datasets/agent-studio/GroundUI-18K), and [Wikimedia Commons](https://commons.wikimedia.org/wiki/Main_Page). The Midscene team wrote the remaining 33 test cases based on common testing scenarios and extensive user feedback. [Test set sources and attribution](https://github.com/web-infra-dev/midscene/blob/main/packages/benchmark-grounding/LICENSE).
 
-| Category          | Cases | Difficulty | What it tests                                                                 |
-| ----------------- | :---- | :--------- | ----------------------------------------------------------------------------- |
-| Basic Element     | 33    | ⭐️         | Locate an element from a direct description.                                  |
-| Color Recognition | 11    | ⭐️⭐️       | Distinguish candidate elements by color.                                      |
-| Functional        | 41    | ⭐️⭐️       | Locate an element from a description of its intended function.                |
-| Reasoning         | 70    | ⭐️⭐️⭐️⭐️   | Locate an element using the current UI state and a combination of conditions. |
-| Refusal           | 15    | ⭐️⭐️⭐️⭐️⭐️ | Correctly report that the screenshot contains no matching element.            |
-| Relative Position | 9     | ⭐️⭐️⭐️     | Locate an element by its position relative to another element.                |
-| Small Target      | 21    | ⭐️⭐️⭐️     | Identify a precise location on a small control.                               |
+| Category                       | Subcategory       | Cases | Difficulty | What it tests                                                                 |
+| ------------------------------ | ----------------- | :---- | :--------- | ----------------------------------------------------------------------------- |
+| Visual Perception (65)         | Basic Element     | 33    | ⭐️         | Locate an element from a direct description.                                  |
+|                                | Color Recognition | 11    | ⭐️⭐️       | Distinguish candidate elements by color.                                      |
+|                                | Small Target      | 21    | ⭐️⭐️⭐️     | Identify a precise location on a small control.                               |
+| Semantics & Understanding (50) | Functional        | 41    | ⭐️⭐️       | Locate an element from a description of its intended function.                |
+|                                | Relative Position | 9     | ⭐️⭐️⭐️     | Locate an element by its position relative to another element.                |
+| Reasoning & Boundary (85)      | Reasoning         | 70    | ⭐️⭐️⭐️⭐️   | Locate an element using the current UI state and a combination of conditions. |
+|                                | Refusal           | 15    | ⭐️⭐️⭐️⭐️⭐️ | Correctly report that the screenshot contains no matching element.            |
 
 ## Selection guide
 

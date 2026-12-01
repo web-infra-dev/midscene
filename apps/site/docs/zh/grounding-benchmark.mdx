@@ -7,17 +7,21 @@ import {
   GroundingMetricBadge,
 } from '@theme';
 
-Midscene grounding benchmark 测试了在常见的 E2E 场景下，不同模型能否根据 Midscene 的自然语言定位指令准确地在界面中找到目标元素，并估算和对比了各模型在这一过程中的平均耗时和费用。
+在当前 E2E 测试场景中，GUI Agent 面临的主要挑战通常不是长链路规划，而是 UI 定位（Grounding）的准确性——它直接决定了 Agent 的执行稳定性。基于这一背景，我们构建了 Midscene grounding benchmark，旨在为实际工程中的模型选型提供客观参考：
 
-与业界常见的探索模型能力上限的通用测评不同，Midscene grounding benchmark 力求贴近 E2E 场景下用户对模型定位表现的实际体感，以帮助 Midscene 的用户在模型准确度、速度、价格之间进行权衡，为自己的测试场景选择最合适的定位模型。
+- **贴近真实场景**：覆盖 PC 网页端与移动端等日常 E2E 环境，涵盖常规控件识别、小图标定位、颜色区分、相对位置判断及结合页面状态的逻辑推理等复杂场景，而非探索模型能力上限的通用测评。
+- **聚焦实际表现**：基于 Midscene 的自然语言定位指令，评估各模型在准确度、响应速度与调用成本上的综合表现，反映 E2E 测试中的真实使用体验。
+- **辅助选型权衡**：通过多维度对比数据，帮助你在准确度、耗时与成本之间做出选型权衡。
 
 ## 测试结果
 
 > 本轮测试于 2026 年 11 月 23 日执行，使用 **200 道测试题**，覆盖 **35 个模型**。<GroundingBenchmarkReportLink><strong>查看完整报告。</strong></GroundingBenchmarkReportLink>
 
+下图展示了各模型在 **Accuracy（准确率）** 与 **Performance（性能）** 两个维度上的二维对比；如果你想进一步参照价格维度，可以点开<GroundingBenchmarkReportLink><strong>完整报告</strong></GroundingBenchmarkReportLink>查看。之所以优先呈现这两个维度，是因为在当前的多数业务场景中，价格往往并不是限制落地的主要因素，真正制约业务推进的核心瓶颈仍然是定位的准确性和响应速度。
+
 <GroundingBenchmarkPreview title="Midscene Grounding Benchmark 测试结果" />
 
-### 指标含义
+**指标含义**
 
 | 指标                                                                                           | 含义                                                                                                                                                                                                        |
 | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -28,19 +32,19 @@ Midscene grounding benchmark 测试了在常见的 E2E 场景下，不同模型�
 
 ## 题目构成
 
-Midscene grounding benchmark 覆盖了网页和移动端常见的 E2E 定位场景，两端**各 100 道题**。题目的难度、场景、考点各异，从最简单的按钮识别，到在复杂的地图或者图表中根据页面状态和组合逻辑条件寻找微小的半透明元素。
+Midscene grounding benchmark 覆盖了网页和移动端常见的 E2E 定位场景，两端各 100 道题。题目的难度、场景、考点各异，从最简单的按钮识别，到在复杂的地图或者图表中根据页面状态和组合逻辑条件寻找微小的半透明元素。
 
-其中 **167 道题**收录并改编自公开数据，来源包括 [**VenusBench-GD**](https://huggingface.co/datasets/inclusionAI/VenusBench-GD)、[**ScreenSpot-v2**](https://huggingface.co/datasets/OS-Copilot/ScreenSpot-v2)、[**MMBench-GUI L2**](https://huggingface.co/datasets/OpenGVLab/MMBench-GUI/blob/e27757e3910e0d5995b811f916b509b4e34a4690/L2_annotations.json)、[**UI-I2E-Bench**](https://huggingface.co/datasets/vaundys/I2E-Bench)、[**WebClick**](https://huggingface.co/datasets/Hcompany/WebClick)、[**OSWorld-G**](https://github.com/xlang-ai/OSWorld-G/tree/main/benchmark)、[**GroundUI-1K**](https://huggingface.co/datasets/agent-studio/GroundUI-1K)、[**GroundUI-18K**](https://huggingface.co/datasets/agent-studio/GroundUI-18K) 和 [**Wikimedia Commons**](https://commons.wikimedia.org/wiki/Main_Page)。其余 **33 道题**由 Midscene 团队按照常见测试场景和大量用户反馈原创编写。[**题集来源和归属声明**](https://github.com/web-infra-dev/midscene/blob/main/packages/benchmark-grounding/LICENSE)。
+其中 167 道题收录并改编自公开数据，来源包括 [VenusBench-GD](https://huggingface.co/datasets/inclusionAI/VenusBench-GD)、[ScreenSpot-v2](https://huggingface.co/datasets/OS-Copilot/ScreenSpot-v2)、[MMBench-GUI L2](https://huggingface.co/datasets/OpenGVLab/MMBench-GUI/blob/e27757e3910e0d5995b811f916b509b4e34a4690/L2_annotations.json)、[UI-I2E-Bench](https://huggingface.co/datasets/vaundys/I2E-Bench)、[WebClick](https://huggingface.co/datasets/Hcompany/WebClick)、[OSWorld-G](https://github.com/xlang-ai/OSWorld-G/tree/main/benchmark)、[GroundUI-1K](https://huggingface.co/datasets/agent-studio/GroundUI-1K)、[GroundUI-18K](https://huggingface.co/datasets/agent-studio/GroundUI-18K) 和 [Wikimedia Commons](https://commons.wikimedia.org/wiki/Main_Page)。其余 33 道题由 Midscene 团队按照常见测试场景和大量用户反馈原创编写。[题集来源和归属声明](https://github.com/web-infra-dev/midscene/blob/main/packages/benchmark-grounding/LICENSE)。
 
-| 类别                  | 题数 | 难度       | 考察内容                                             |
-| --------------------- | :--- | :--------- | ---------------------------------------------------- |
-| **Basic Element**     | 33   | ⭐️         | 根据对界面元素的直接描述寻找目标元素。               |
-| **Color Recognition** | 11   | ⭐️⭐️       | 根据颜色区分候选元素。                               |
-| **Functional**        | 41   | ⭐️⭐️       | 根据对期望的功能用途的描述寻找目标元素。             |
-| **Reasoning**         | 70   | ⭐️⭐️⭐️⭐️   | 根据页面状态和组合逻辑条件寻找目标元素。             |
-| **Refusal**           | 15   | ⭐️⭐️⭐️⭐️⭐️ | 界面上实际没有符合条件的元素，考察模型是否如实报告。 |
-| **Relative Position** | 9    | ⭐️⭐️⭐️     | 根据一个元素与另一个元素的位置关系进行定位。         |
-| **Small Target**      | 21   | ⭐️⭐️⭐️     | 在尺寸较小的控件上选出准确的坐标。                   |
+| 一级分类            | 二级分类          | 题数 | 难度       | 考察内容                                             |
+| ------------------- | ----------------- | :--- | :--------- | ---------------------------------------------------- |
+| 基础视觉 (65)       | Basic Element     | 33   | ⭐️         | 根据对界面元素的直接描述寻找目标元素。               |
+|                     | Color Recognition | 11   | ⭐️⭐️       | 根据颜色区分候选元素。                               |
+|                     | Small Target      | 21   | ⭐️⭐️⭐️     | 在尺寸较小的控件上选出准确的坐标。                   |
+| 语义与理解 (50)     | Functional        | 41   | ⭐️⭐️       | 根据对期望的功能用途的描述寻找目标元素。             |
+|                     | Relative Position | 9    | ⭐️⭐️⭐️     | 根据一个元素与另一个元素的位置关系进行定位。         |
+| 复杂推理与边界 (85) | Reasoning         | 70   | ⭐️⭐️⭐️⭐️   | 根据页面状态和组合逻辑条件寻找目标元素。             |
+|                     | Refusal           | 15   | ⭐️⭐️⭐️⭐️⭐️ | 界面上实际没有符合条件的元素，考察模型是否如实报告。 |
 
 ## 选型指南
 
