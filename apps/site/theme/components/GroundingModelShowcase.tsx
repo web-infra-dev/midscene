@@ -304,9 +304,10 @@ export function GroundingModelShowcase({
 } = {}) {
   const t = useI18n();
   const tUrl = useI18nUrl();
-  const moreModelsId = useId();
+  const featuredPanelId = useId();
+  const familyPanelId = useId();
   const [selected, setSelected] = useState(featured[0] ?? models[0]);
-  const [expanded, setExpanded] = useState(false);
+  const [view, setView] = useState<'featured' | 'family'>('featured');
   const [platform, setPlatform] = useState<Platform>('mobile');
   const [selectedResolutions, setSelectedResolutions] = useState<
     Record<Platform, ScreenshotResolution>
@@ -377,34 +378,48 @@ export function GroundingModelShowcase({
         <header>
           <h4>{t('groundingShowcaseModels')}</h4>
           <p className="grounding-showcase__support">
-            {t('modelSupportedDesc')}
+            {t('groundingShowcaseDesc')}
           </p>
         </header>
-        <div className="grounding-showcase__choices">
-          {featured.map(renderModelButton)}
-        </div>
-        <button
-          className="grounding-showcase__toggle"
-          type="button"
-          aria-controls={moreModelsId}
-          aria-expanded={expanded}
-          onClick={() => setExpanded((value) => !value)}
-        >
-          <span>
-            {t('groundingShowcaseAllModels').replace(
-              '{count}',
-              String(models.length),
-            )}
-            <ChevronDown size={14} aria-hidden="true" />
-          </span>
-        </button>
         <div
-          className="grounding-showcase__more-models"
-          id={moreModelsId}
-          hidden={!expanded}
+          className="grounding-showcase__view-tabs"
+          role="tablist"
+          aria-label={t('groundingShowcaseModels')}
         >
-          {expanded &&
-            modelGroups.map(([family, group]) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'featured'}
+            aria-controls={featuredPanelId}
+            onClick={() => setView('featured')}
+          >
+            {t('groundingShowcaseFeatured')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'family'}
+            aria-controls={familyPanelId}
+            onClick={() => setView('family')}
+          >
+            {t('groundingShowcaseByFamily')}
+          </button>
+        </div>
+        {view === 'featured' ? (
+          <div
+            className="grounding-showcase__choices"
+            id={featuredPanelId}
+            role="tabpanel"
+          >
+            {featured.map(renderModelButton)}
+          </div>
+        ) : (
+          <div
+            className="grounding-showcase__more-models"
+            id={familyPanelId}
+            role="tabpanel"
+          >
+            {modelGroups.map(([family, group]) => (
               <section className="grounding-showcase__family" key={family}>
                 <h5 className="grounding-showcase__family-title">{family}</h5>
                 <div className="grounding-showcase__choices">
@@ -412,7 +427,8 @@ export function GroundingModelShowcase({
                 </div>
               </section>
             ))}
-        </div>
+          </div>
+        )}
       </div>
 
       <div className="grounding-showcase__panel grounding-showcase__result">
@@ -489,13 +505,6 @@ export function GroundingModelShowcase({
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
           )}
-          <Link
-            className="grounding-showcase__link"
-            href={tUrl('/model-selection')}
-          >
-            {t('modelSupportedLink')}
-            <ArrowRight size={15} aria-hidden="true" />
-          </Link>
           {showSourceLink && (
             <Link className="grounding-showcase__link" href={reportUrl}>
               {t('groundingShowcaseSource')}

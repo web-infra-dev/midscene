@@ -150,8 +150,12 @@ export const EN_US = {
   modelSupportedLink: 'View model configuration',
   modelSupportedDesc:
     'Test with any model you already use—Doubao, Qwen, DeepSeek, Gemini, GPT, Kimi, MiMo, or your own OpenAI-compatible endpoint.',
-  groundingShowcaseModels: 'Use your preferred vision model',
-  groundingShowcaseAllModels: 'All {count} models',
+  groundingShowcaseModels: 'Estimate cost for your model',
+  groundingShowcaseDesc:
+    'Pick a model you already have access to and check its token usage and grounding cost.',
+  groundingShowcaseFeatured: 'Popular',
+  groundingShowcaseByFamily: 'By model family',
+  groundingShowcaseAllModels: 'By model family',
   groundingShowcaseRoles:
     'Supports OpenAI-compatible APIs and mixing models by role (Planning / Locate / Insight).',
   groundingShowcaseProviderSetup: 'setup guide',

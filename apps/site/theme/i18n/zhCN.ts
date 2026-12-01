@@ -146,8 +146,12 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   modelSupportedLink: '查看模型配置',
   modelSupportedDesc:
     '支持豆包、Qwen、DeepSeek、Gemini、GPT、Kimi、MiMo 等主流模型，以及任意 OpenAI 兼容端点。',
-  groundingShowcaseModels: '接入你常用的视觉模型',
-  groundingShowcaseAllModels: '全部 {count} 个模型',
+  groundingShowcaseModels: '选择模型查看成本消耗',
+  groundingShowcaseDesc:
+    '选择一个你已有访问权限的模型，查看它在不同分辨率下的 Token 消耗与调用成本。',
+  groundingShowcaseFeatured: '常用模型',
+  groundingShowcaseByFamily: '按模型家族分类',
+  groundingShowcaseAllModels: '按模型家族分类',
   groundingShowcaseRoles:
     '支持自定义 Base URL，也支持按 Planning / Locate / Insight 混用不同模型。',
   groundingShowcaseProviderSetup: '配置文档',
