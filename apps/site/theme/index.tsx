@@ -32,6 +32,7 @@ export { WhoIsUsing } from './components/WhoIsUsing';
 export { CTAButtons } from './components/CTAButtons';
 
 export { AgentInstructions } from './components/AgentInstructions';
+export { AgentVisionComparison } from './components/AgentVisionComparison';
 export { AgentVisionDemo } from './components/AgentVisionDemo';
 export { AgentVisionSteps } from './components/AgentVisionSteps';
 

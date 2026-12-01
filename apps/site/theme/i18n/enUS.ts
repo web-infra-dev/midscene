@@ -130,6 +130,54 @@ export const EN_US = {
   visionStepVerify: 'Verify',
   visionStepVerifyDesc: 'Assert on what users actually see',
   visionShowcaseLink: 'See real-world examples',
+  visionComparePromptLabel: 'Intent',
+  visionComparePromptText: 'Tap the red headphones in the banner',
+  visionCompareDomTitle: 'DOM-based AI',
+  visionCompareDomBadge: 'Selector replay',
+  visionCompareDomPhase0: 'Read DOM',
+  visionCompareDomPhase1: 'Capture selector',
+  visionCompareDomPhase2: 'Verify DOM',
+  visionCompareDomPhase3: 'False positive',
+  visionCompareDomStep0:
+    'Reads raw DOM placeholders, not what is actually drawn',
+  visionCompareDomStep1:
+    'Saves a positional selector like .banner img:first-child',
+  visionCompareDomStep2:
+    'Only checks DOM state (e.g. toBeVisible), blind to rendered visuals',
+  visionCompareDomStep3:
+    'Next UI change: same <img> swaps to green "Sold Out" → false positive',
+  visionCompareDomCaption0:
+    'READ: #3 <img src="b.png"> · the first image in banner',
+  visionCompareDomCaption1: "CAPTURED: page.click('.banner img:first-child')",
+  visionCompareDomCaption2:
+    "VERIFY: expect('.banner img:first-child').toBeVisible() ✓",
+  visionCompareDomCaption3:
+    'FALSE POSITIVE: same <img> selector still matched green "Sold Out"',
+  visionCompareVisionTitle: 'Midscene',
+  visionCompareVisionBadge: 'Vision-driven',
+  visionCompareVisionPhase0: 'Read screen',
+  visionCompareVisionPhase1: 'Plan & Act',
+  visionCompareVisionPhase2: 'Verify visually',
+  visionCompareVisionPhase3: 'Diff caught',
+  visionCompareVisionStep0:
+    'Reads the actual rendered visuals just like a real user',
+  visionCompareVisionStep1:
+    'Pinpoints the exact (x, y) point on the red headphones and clicks',
+  visionCompareVisionStep2:
+    'Verifies the rendered screen state directly with aiAssert',
+  visionCompareVisionStep3:
+    'Next UI change: spots green "Sold Out" instead of red headphones',
+  visionCompareVisionCaption0:
+    'READ: "Red headphones on the right side of the banner"',
+  visionCompareVisionCaption1:
+    'ACT: Tap exact point (328, 118) on the red headphones',
+  visionCompareVisionCaption2:
+    'VERIFY: aiAssert passed · red headphones selected on screen',
+  visionCompareVisionCaption3:
+    'CAUGHT: Expected red headphones, saw green "Sold Out" instead',
+  visionCompareUiChangedTag: 'Next release · same <img>',
+  visionCompareSoldOut: 'SOLD OUT',
+  visionCompareHint: 'Click any step to pause and inspect',
   platformCustom: 'Custom interfaces',
   platformCustomDoc: 'Extension guide',
   platformBridgeDoc: 'Bridge Mode',
