@@ -7,7 +7,6 @@ title: Midscene.js — GUI Agent 与 E2E 测试框架
 ---
 
 import { HeroActions, HeroStats, TestExample, AgentVisionFeatures, AgentVisionComparison, AgentInstructions, AgentModels, AgentBenchmarks, AgentPlatforms, WhoIsUsing } from '@theme';
-import TestPhilosophy from './common/test-philosophy.mdx';
 import TestWorkflow from './common/test-workflow.mdx';
 import TestCollaboration from './common/test-collaboration.mdx';
 import TestReportSection from './common/test-report.mdx';
@@ -78,9 +77,11 @@ Midscene 用视觉模型还原人类使用 UI 的方式——直接看屏幕、�
   <AgentPlatforms hideHeading />
 </div>
 
-## Midscene Test：当用例只剩下意图，测试框架应该长什么样 {#midscene-test}
+## Midscene Test：未来的测试用例，是「用户故事」而非「代码工程」 {#midscene-test}
 
-<TestPhilosophy />
+传统的 E2E 测试往往意味着：为了测试一个软件，你还需要额外维护一套复杂的测试代码工程。当视觉模型接管了 UI 操作，测试用例可以回归它本来的样子——**把用户旅程写清楚**。
+
+代码依然重要，只是应该与用户旅程分层处理。Midscene Test（`@midscene/test`）让测试主线留在简洁的 YAML 里，把确定性的业务操作沉淀到可复用的代码模块中，让人和 AI Agent 都聚焦于业务路径本身，而不必在定位胶水代码上耗费精力。[开始使用 Midscene Test](/zh/midscene-test/use)
 
 ### 交互操作与业务操作写在同一个 YAML 里 {#ai-and-nodes}
 
