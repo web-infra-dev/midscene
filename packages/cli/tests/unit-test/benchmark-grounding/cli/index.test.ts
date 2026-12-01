@@ -86,7 +86,7 @@ function packagedReport(title: string, id = evaluationId) {
     html,
     briefHtml: `<!doctype html><title>${title} brief</title>`,
     metrics: {
-      schemaVersion: 7,
+      schemaVersion: 9,
       evaluationId: id,
       summaries: { count: 1 },
       overview: { chart: {} },

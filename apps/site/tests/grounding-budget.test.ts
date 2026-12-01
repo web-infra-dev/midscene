@@ -50,29 +50,46 @@ describe('Grounding budget estimates', () => {
 describe('Grounding estimates for a screenshot resolution', () => {
   const metrics: ScreenshotTokenMetrics = {
     tokenFit: {
-      input: { slope: 1 / 16, intercept: 512 },
-      output: { slope: 1 / 512, intercept: 16 },
+      input: {
+        points: [
+          { pixels: 100, tokens: 10 },
+          { pixels: 200, tokens: 30 },
+          { pixels: 400, tokens: 40 },
+        ],
+      },
+      output: {
+        points: [
+          { pixels: 100, tokens: 9 },
+          { pixels: 200, tokens: 11 },
+          { pixels: 400, tokens: 11 },
+        ],
+      },
     },
-    pricing: { inputPerToken: 0.000001, outputPerToken: 0.000002 },
+    pricing: { inputPerToken: 0.001, outputPerToken: 0.002 },
   };
 
-  it('uses the same token counts and cost for screenshots with equal area', () => {
+  it('interpolates both token fits and estimates the same cost for equal areas', () => {
     const estimate = {
-      inputTokens: 1_536,
-      outputTokens: 48,
-      budget: { locates: 612, tests: 61 },
+      inputTokens: 20,
+      outputTokens: 10,
+      budget: { locates: 25, tests: 2 },
     };
-    expect(estimateGroundingAtResolution([128, 128], metrics)).toEqual(
-      estimate,
-    );
-    expect(estimateGroundingAtResolution([64, 256], metrics)).toEqual(estimate);
+    expect(estimateGroundingAtResolution([10, 15], metrics)).toEqual(estimate);
+    expect(estimateGroundingAtResolution([5, 30], metrics)).toEqual(estimate);
+    expect(estimateGroundingAtResolution([30, 10], metrics)).toMatchObject({
+      inputTokens: 35,
+      outputTokens: 11,
+    });
   });
 
-  it('applies the fitted slopes and intercepts independently', () => {
-    expect(estimateGroundingAtResolution([256, 256], metrics)).toEqual({
-      inputTokens: 4_608,
-      outputTokens: 144,
-      budget: { locates: 204, tests: 20 },
+  it('uses the nearest endpoint in both fits outside the observed areas', () => {
+    expect(estimateGroundingAtResolution([5, 10], metrics)).toMatchObject({
+      inputTokens: 10,
+      outputTokens: 9,
+    });
+    expect(estimateGroundingAtResolution([50, 10], metrics)).toMatchObject({
+      inputTokens: 40,
+      outputTokens: 11,
     });
   });
 
@@ -80,8 +97,8 @@ describe('Grounding estimates for a screenshot resolution', () => {
     expect(
       estimateGroundingAtResolution([1, 1], {
         tokenFit: {
-          input: { slope: 1 / 16, intercept: 1 / 16 },
-          output: { slope: 1 / 32, intercept: 1 / 32 },
+          input: { points: [{ pixels: 4, tokens: 0.125 }] },
+          output: { points: [{ pixels: 4, tokens: 0.0625 }] },
         },
         pricing: { inputPerToken: 0.1, outputPerToken: 0.2 },
       }),
@@ -92,38 +109,30 @@ describe('Grounding estimates for a screenshot resolution', () => {
     });
   });
 
-  it('clamps negative token predictions and keeps a zero-cost paid estimate unavailable', () => {
-    const declining: ScreenshotTokenMetrics = {
-      tokenFit: {
-        input: { slope: -8, intercept: 20 },
-        output: { slope: -4, intercept: 7 },
-      },
-      pricing: { inputPerToken: 0.1, outputPerToken: 0.2 },
-    };
-    expect(estimateGroundingAtResolution([2, 1], declining)).toEqual({
-      inputTokens: 4,
-      outputTokens: 0,
-      budget: { locates: 2, tests: 0 },
-    });
-    expect(estimateGroundingAtResolution([4, 1], declining)).toEqual({
-      inputTokens: 0,
-      outputTokens: 0,
-      budget: null,
-    });
+  it('keeps a zero-cost paid estimate unavailable', () => {
+    expect(
+      estimateGroundingAtResolution([10, 10], {
+        tokenFit: {
+          input: { points: [{ pixels: 100, tokens: 0 }] },
+          output: { points: [{ pixels: 100, tokens: 0 }] },
+        },
+        pricing: metrics.pricing,
+      }),
+    ).toEqual({ inputTokens: 0, outputTokens: 0, budget: null });
   });
 
   it('shows estimated usage without a reference price and recognizes free usage', () => {
     expect(estimateGroundingAtResolution([128, 128])).toBeNull();
     expect(
-      estimateGroundingAtResolution([128, 128], {
+      estimateGroundingAtResolution([10, 15], {
         tokenFit: metrics.tokenFit,
       }),
-    ).toEqual({ inputTokens: 1_536, outputTokens: 48, budget: null });
+    ).toEqual({ inputTokens: 20, outputTokens: 10, budget: null });
     expect(
-      estimateGroundingAtResolution([128, 128], {
+      estimateGroundingAtResolution([10, 15], {
         ...metrics,
         pricing: { inputPerToken: 0, outputPerToken: 0 },
       }),
-    ).toEqual({ inputTokens: 1_536, outputTokens: 48, budget: 'free' });
+    ).toEqual({ inputTokens: 20, outputTokens: 10, budget: 'free' });
   });
 });

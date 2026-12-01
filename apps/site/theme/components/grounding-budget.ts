@@ -2,10 +2,12 @@ export const GROUNDING_LOCATES_PER_TEST = 10;
 
 export type ScreenshotResolution = readonly [width: number, height: number];
 
-type TokenFit = { slope: number; intercept: number };
+type IsotonicTokenFit = {
+  points: readonly { pixels: number; tokens: number }[];
+};
 
 export type ScreenshotTokenMetrics = {
-  tokenFit: { input: TokenFit; output: TokenFit };
+  tokenFit: { input: IsotonicTokenFit; output: IsotonicTokenFit };
   pricing?: { inputPerToken: number; outputPerToken: number };
 };
 
@@ -26,6 +28,23 @@ export function estimateGroundingBudget(
   return { locates, tests: Math.floor(locates / GROUNDING_LOCATES_PER_TEST) };
 }
 
+function estimateTokens(pixels: number, { points }: IsotonicTokenFit) {
+  let previous = points[0];
+  if (!previous) throw new Error('Isotonic token fit has no points');
+  if (pixels <= previous.pixels) return previous.tokens;
+
+  for (let index = 1; index < points.length; index++) {
+    const next = points[index];
+    if (pixels <= next.pixels) {
+      const fraction =
+        (pixels - previous.pixels) / (next.pixels - previous.pixels);
+      return previous.tokens + fraction * (next.tokens - previous.tokens);
+    }
+    previous = next;
+  }
+  return previous.tokens;
+}
+
 export function estimateGroundingAtResolution(
   [width, height]: ScreenshotResolution,
   metrics?: ScreenshotTokenMetrics,
@@ -34,14 +53,8 @@ export function estimateGroundingAtResolution(
 
   const { tokenFit, pricing } = metrics;
   const pixels = width * height;
-  const inputTokens = Math.max(
-    0,
-    pixels * tokenFit.input.slope + tokenFit.input.intercept,
-  );
-  const outputTokens = Math.max(
-    0,
-    pixels * tokenFit.output.slope + tokenFit.output.intercept,
-  );
+  const inputTokens = estimateTokens(pixels, tokenFit.input);
+  const outputTokens = estimateTokens(pixels, tokenFit.output);
   const cost = pricing
     ? inputTokens * pricing.inputPerToken +
       outputTokens * pricing.outputPerToken

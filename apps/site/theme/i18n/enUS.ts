@@ -166,7 +166,7 @@ export const EN_US = {
   groundingShowcaseInputTokens: 'in',
   groundingShowcaseOutputTokens: 'out',
   groundingShowcaseNote:
-    'Token estimates use a linear fit of observed token usage against screenshot pixel count. Costs use published reference prices.',
+    'Input and output tokens are estimated from screenshot pixel count. Costs use published reference prices.',
   groundingShowcaseSource: 'View the test report',
 
   // Test framework

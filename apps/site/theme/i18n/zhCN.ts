@@ -162,7 +162,7 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   groundingShowcaseInputTokens: '输入',
   groundingShowcaseOutputTokens: '输出',
   groundingShowcaseNote:
-    '根据测试中的截图像素数和 Token 用量进行线性拟合，再按公开参考单价估算费用。',
+    '根据截图像素数估算输入和输出 Token，再按公开参考单价估算费用。',
   groundingShowcaseSource: '查看测试报告',
 
   // Test framework

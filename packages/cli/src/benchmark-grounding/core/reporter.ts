@@ -21,6 +21,11 @@ import {
   sha256Schema,
   testcaseSchema,
 } from './schemas';
+import {
+  type ScreenshotTokenFit,
+  type ScreenshotTokenSample,
+  fitScreenshotTokens,
+} from './screenshot-token-fit';
 import { calculateSummary } from './summary';
 import {
   cloneLoadedTestcases,
@@ -49,20 +54,12 @@ export type BriefData = {
   firstTestcase?: string;
 };
 
-type ScreenshotTokenSample = {
-  area: number;
-  inputTokens: number;
-  outputTokens: number;
-};
-
-type TokenFit = { slope: number; intercept: number };
-
 export type ReportMetrics = {
-  schemaVersion: 7;
+  schemaVersion: 9;
   evaluationId: string;
   summaries: ReportSummary;
   overview: ReportOverview;
-  screenshotTokenFits: Record<string, { input: TokenFit; output: TokenFit }>;
+  screenshotTokenFits: Record<string, ScreenshotTokenFit>;
 };
 
 export type ReportBundle = {
@@ -128,44 +125,6 @@ async function assembleHTML(data: UIData | BriefData): Promise<string> {
 
 const screenshotPath = ({ reference }: LoadedTestcase['testcase']) =>
   `screenshots/${reference.image.sha256}.${reference.image.format === 'jpeg' ? 'jpg' : 'png'}`;
-
-function fitScreenshotTokens(samples: ScreenshotTokenSample[]) {
-  let totalArea = 0;
-  let totalInputTokens = 0;
-  let totalOutputTokens = 0;
-  for (const { area, inputTokens, outputTokens } of samples) {
-    totalArea += area;
-    totalInputTokens += inputTokens;
-    totalOutputTokens += outputTokens;
-  }
-  const meanArea = totalArea / samples.length;
-  const meanInputTokens = totalInputTokens / samples.length;
-  const meanOutputTokens = totalOutputTokens / samples.length;
-
-  let areaVariance = 0;
-  let inputCovariance = 0;
-  let outputCovariance = 0;
-  // Center the observations before taking products to avoid subtracting large sums.
-  for (const { area, inputTokens, outputTokens } of samples) {
-    const centeredArea = area - meanArea;
-    areaVariance += centeredArea ** 2;
-    inputCovariance += centeredArea * (inputTokens - meanInputTokens);
-    outputCovariance += centeredArea * (outputTokens - meanOutputTokens);
-  }
-
-  const inputSlope = areaVariance === 0 ? 0 : inputCovariance / areaVariance;
-  const outputSlope = areaVariance === 0 ? 0 : outputCovariance / areaVariance;
-  return {
-    input: {
-      slope: inputSlope,
-      intercept: meanInputTokens - inputSlope * meanArea,
-    },
-    output: {
-      slope: outputSlope,
-      intercept: meanOutputTokens - outputSlope * meanArea,
-    },
-  };
-}
 
 function collectScreenshotTokenFits(
   results: Result[],
@@ -240,7 +199,7 @@ async function assembleReport({
     results,
   });
   const metrics: ReportMetrics = {
-    schemaVersion: 7,
+    schemaVersion: 9,
     evaluationId,
     summaries,
     overview,

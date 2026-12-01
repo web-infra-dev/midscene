@@ -178,13 +178,13 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
     ]);
     const metrics = JSON.parse(metricsContents.toString('utf8'));
     expect(metrics).toMatchObject({
-      schemaVersion: 7,
+      schemaVersion: 9,
       evaluationId,
       overview: { matrix: { rows: [{ name: 'case-a' }, { name: 'case-b' }] } },
       screenshotTokenFits: {
         'fast-and-correct': {
-          input: { slope: 0, intercept: 200 },
-          output: { slope: 0, intercept: 200 },
+          input: { points: [{ pixels: 1, tokens: 200 }] },
+          output: { points: [{ pixels: 1, tokens: 200 }] },
         },
       },
     });

@@ -244,14 +244,14 @@ describe('grounding HTML assembly', () => {
       { metric: 'Performance' },
     ]);
     expect(JSON.parse(stringifyReportData(metrics))).toStrictEqual({
-      schemaVersion: 7,
+      schemaVersion: 9,
       evaluationId: data.evaluationId,
       summaries: data.summaries,
       overview: data.overview,
       screenshotTokenFits: {
         model: {
-          input: { slope: 0, intercept: 10 },
-          output: { slope: 0, intercept: 2 },
+          input: { points: [{ pixels: 1, tokens: 10 }] },
+          output: { points: [{ pixels: 1, tokens: 2 }] },
         },
       },
     });
@@ -355,12 +355,24 @@ describe('grounding HTML assembly', () => {
     const { metrics } = await createReport({ runDirectory: directory });
     expect(metrics.screenshotTokenFits).toStrictEqual({
       model: {
-        input: { slope: 2, intercept: 6 },
-        output: { slope: -1, intercept: 15 },
+        input: {
+          points: [
+            { pixels: 1, tokens: 9.5 },
+            { pixels: 4, tokens: 9.5 },
+            { pixels: 6, tokens: 19.5 },
+          ],
+        },
+        output: {
+          points: [
+            { pixels: 1, tokens: 2 },
+            { pixels: 4, tokens: 41 / 3 },
+            { pixels: 6, tokens: 41 / 3 },
+          ],
+        },
       },
       other: {
-        input: { slope: 0, intercept: 10 },
-        output: { slope: 0, intercept: 2 },
+        input: { points: [{ pixels: 8, tokens: 10 }] },
+        output: { points: [{ pixels: 8, tokens: 2 }] },
       },
     });
   });

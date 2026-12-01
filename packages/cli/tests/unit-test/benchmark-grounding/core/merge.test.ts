@@ -312,18 +312,18 @@ describe('report bundle merging', () => {
       accuracy: 80,
     });
     expect(JSON.parse(stringifyReportData(bundle.metrics))).toStrictEqual({
-      schemaVersion: 7,
+      schemaVersion: 9,
       evaluationId: bundle.evaluationId,
       summaries: merged.summaries,
       overview: merged.overview,
       screenshotTokenFits: {
         model: {
-          input: { slope: 0, intercept: 10 },
-          output: { slope: 0, intercept: 2 },
+          input: { points: [{ pixels: 1, tokens: 10 }] },
+          output: { points: [{ pixels: 1, tokens: 2 }] },
         },
         other: {
-          input: { slope: 0, intercept: 10 },
-          output: { slope: 0, intercept: 2 },
+          input: { points: [{ pixels: 1, tokens: 10 }] },
+          output: { points: [{ pixels: 1, tokens: 2 }] },
         },
       },
     });
