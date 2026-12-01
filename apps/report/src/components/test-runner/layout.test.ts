@@ -29,6 +29,10 @@ const figmaShellStyles = readFileSync(
   new URL('./figma-shell.less', import.meta.url),
   'utf8',
 );
+const studioHeader = readFileSync(
+  new URL('./report-header.tsx', import.meta.url),
+  'utf8',
+);
 const source = readFileSync(new URL('./index.tsx', import.meta.url), 'utf8');
 const breakdown = readFileSync(
   new URL('./project-breakdown.tsx', import.meta.url),
@@ -69,18 +73,13 @@ const appSource = readFileSync(
 );
 
 describe('Midscene Test report layout', () => {
-  it('uses themed brand artwork without repeating its report title', () => {
-    expect(source).toContain('alt="Midscene.js Test Report"');
-    expect(source).toContain(
-      'src={isDarkMode ? reportLogoDark : reportLogoLight}',
+  it('uses themed brand artwork and a shared header on both report pages', () => {
+    expect(studioHeader).toContain('aria-label="Midscene.js"');
+    expect(studioHeader).toContain(
+      'darkModeEnabled ? reportLogoDark : reportLogoLight',
     );
-    expect(source).not.toContain('<strong>Test Report</strong>');
-    expect(source).toContain('className="runner-header-inner"');
-    expect(source).toContain('Midscene {midsceneVersion}');
-    expect(source).toContain('report.get().sdkVersion.trim()');
+    expect(studioHeader).toContain('aria-label="Toggle theme"');
     expect(source).toContain('aria-label="Test report content"');
-    expect(source).not.toContain('Midscene Test Report');
-    expect(source).not.toContain('Test Runner');
   });
 
   it('uses the shared status tag spacing', () => {
@@ -100,8 +99,9 @@ describe('Midscene Test report layout', () => {
     ]) {
       expect(tokenStyles).toContain(token);
     }
-    expect(attemptSelect).toContain('optionLabelProp="label"');
-    expect(attemptSelect).toContain('popupMatchSelectWidth');
+    expect(attemptSelect).toContain(
+      'aria-pressed={selectedAttempt?.attemptId === attempt.attemptId}',
+    );
     expect(figmaDetailStyles).not.toContain(
       '.runner-attempt-select-shell > span.is-',
     );
@@ -127,36 +127,23 @@ describe('Midscene Test report layout', () => {
 
   it('keeps File and Case metrics aligned in semantic tables', () => {
     expect(breakdown).toContain('<colgroup>');
-    expect(breakdown).toContain('scope="col"');
     expect(breakdown).toContain('scope="row"');
     expect(figmaOverviewStyles).toContain('table-layout: fixed;');
     expect(figmaOverviewStyles).toContain('min-width: 760px;');
   });
 
-  it('shares the interactive attempt timeline between overview and detail', () => {
-    expect(breakdown).toContain(
-      "import { RunnerAttemptTimeline } from './attempt-timeline'",
-    );
-    expect(breakdown).toContain('variant="overview"');
-    expect(breakdown).toContain('positionAttemptVisualFrames(');
-    expect(breakdown).not.toContain('VisualTimeline');
+  it('keeps step navigation in the overview and the screenshot timeline in detail', () => {
+    expect(breakdown).toContain('<OverviewCaseSteps');
     expect(workspace).toContain('variant="detail"');
   });
 
-  it('uses checkboxes for filters and preserves shared attempt Selects', () => {
+  it('uses status filters and exposes attempts as selectable buttons', () => {
     expect(filters).toContain('<Checkbox');
     expect(filters).not.toContain('<Select');
     expect(header).toContain(
       "import { AttemptSelect } from './attempt-select'",
     );
-    expect(attemptSelect).toContain("import { Select } from './select'");
-  });
-
-  it('sorts File and Case siblings through table column headers', () => {
-    for (const label of ['Files', 'Passed / Case', 'Attention', 'Duration'])
-      expect(breakdown).toContain(label);
-    expect(breakdown).toContain('aria-sort=');
-    expect(breakdown).not.toContain('label="Project"');
+    expect(attemptSelect).toContain('onClick={() => onSelectAttempt(attempt)}');
   });
 
   it('anchors the header decoration to the full report viewport', () => {
@@ -182,7 +169,7 @@ describe('Midscene Test report layout', () => {
       'tokens.less',
       'status-badge.less',
       'figma-shell.less',
-      'figma-overview.less',
+      'studio.less',
       'figma-detail.less',
       'figma-evidence.less',
       'figma-theme.less',
@@ -216,12 +203,6 @@ describe('Midscene Test report layout', () => {
     expect(inspector).not.toContain('target="_blank"');
     expect(appSource).toContain('aria-label="Resize report sidebar"');
     expect(appSource).toContain('clampSidebarWidth(');
-    expect(figmaEvidenceStyles).toMatch(
-      /\.runner-detail-inline-trace \.main-layout > \.resize-handle\s*\{[^}]*display: block;[^}]*width: 8px;/s,
-    );
-    expect(figmaEvidenceStyles).not.toMatch(
-      /\.runner-detail-inline-trace \.main-layout > \.resize-handle\s*\{[^}]*display: none;/s,
-    );
   });
 
   it('reserves trace height while switching tabs to prevent page jumps', () => {

@@ -386,7 +386,8 @@ describe('report lifecycle failures', () => {
     expect(html).not.toContain('Test plan');
     expect(html).not.toContain('aria-label="Attempts"');
     expect(html).not.toContain('Attempt 1');
-    expect(html).toContain('aria-label="Execution visual timeline"');
+    expect(html).toContain('aria-label="Screenshot timeline"');
+    expect(html).not.toContain('aria-label="Execution visual timeline"');
   });
 
   it('shows planned steps with the setup failure reason and no artificial attempt or timestamps', () => {

@@ -355,98 +355,19 @@
     background: var(--runner-surface);
   }
 
+  .runner-detail-inline-trace .runner-agent-trace-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
   .runner-detail-inline-trace .runner-detail-trace-view {
+    display: flex;
+    flex-direction: column;
     flex: 1;
     min-height: 840px;
     height: 840px;
-  }
-
-  .runner-detail-inline-trace .main-layout {
-    background: var(--runner-surface);
-  }
-
-  .runner-detail-inline-trace .page-side {
-    min-width: 200px;
-    max-width: calc(100% - 328px);
-    height: 100%;
-    margin: 0;
-    background: var(--runner-surface);
-  }
-
-  .runner-detail-inline-trace .main-layout > .resize-handle {
-    position: relative;
-    display: block;
-    width: 8px;
-    background: var(--runner-surface);
-    outline: none;
-  }
-
-  .runner-detail-inline-trace .main-layout > .resize-handle::before {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 50%;
-    width: 1px;
-    background: var(--runner-border);
-    transform: translateX(-50%);
-    transition:
-      width 120ms ease,
-      background 120ms ease;
-    content: '';
-  }
-
-  .runner-detail-inline-trace .main-layout > .resize-handle:hover::before,
-  .runner-detail-inline-trace
-    .main-layout
-    > .resize-handle:focus-visible::before {
-    width: 2px;
-    background: var(--runner-primary);
-  }
-
-  .runner-detail-inline-trace .main-right {
-    height: 100%;
-    margin: 0;
-    border-radius: 0;
-  }
-
-  .runner-detail-inline-trace .main-right .main-content {
-    border-radius: 0;
-  }
-
-  .runner-detail-inline-trace .report-overview {
-    display: none;
-  }
-
-  .runner-detail-inline-trace .player-container {
-    padding: 24px;
-    border: 0;
-    border-radius: 0;
-  }
-
-  .runner-detail-inline-trace .canvas-container {
-    border-radius: 12px;
-  }
-
-  .runner-detail-inline-trace .tasks-table .column-time {
-    font-family: 'Report Inter', sans-serif;
-  }
-
-  .runner-detail-inline-trace .total-summary-row:not(:has(.column-prompt)) {
-    height: auto;
-    flex-wrap: wrap;
-    gap: 8px;
-
-    .summary-cell {
-      width: 100% !important;
-      flex: 1 0 100% !important;
-    }
-
-    .summary-time-values {
-      width: 100%;
-      grid-template-columns: 1fr auto;
-      justify-items: start;
-      row-gap: 8px;
-    }
   }
 }
 

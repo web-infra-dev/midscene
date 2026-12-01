@@ -451,7 +451,7 @@ describe('Midscene Test hybrid report model', () => {
     expect(regular).not.toContain('runner-step-status is-success');
   });
 
-  it('shows cumulative Case tokens before Case time, including retries and per-case hooks only', () => {
+  it('shows cumulative Case tokens, including retries and per-case hooks only', () => {
     const run = structuredClone(dump);
     const item = flattenRunnerCases(run)[1];
     item.document.beforeAll = [
@@ -494,10 +494,8 @@ describe('Midscene Test hybrid report model', () => {
         onBack() {},
       }),
     );
-    expect(markup).toContain('Tokens<strong>3,550</strong>');
-    expect(markup.indexOf('Tokens<strong>')).toBeLessThan(
-      markup.indexOf('Case time'),
-    );
+    expect(markup).toContain('title="3,550 tokens"');
+    expect(markup).toContain('Case model token usage');
   });
 
   it.each(['complete', 'partial', 'unknown'] as const)(
@@ -513,7 +511,9 @@ describe('Midscene Test hybrid report model', () => {
         }),
       );
       expect(markup).toContain(
-        `Tokens<strong>${status === 'unknown' ? '—' : '1,234'}</strong>`,
+        status === 'unknown'
+          ? 'Token usage unavailable'
+          : 'title="1,234 tokens"',
       );
       expect(markup.includes('(partial)')).toBe(status === 'partial');
     },
@@ -575,19 +575,19 @@ describe('Midscene Test hybrid report model', () => {
       }),
     );
     expect(markup).toContain('Review case results: 2 of 4 passed');
-    expect(markup).toContain('<span>Passed</span><strong>2</strong>');
+    expect(markup).toContain('2 Passed');
     expect(markup).toContain(
       '1 of 2 passed Cases had earlier failed attempts.',
     );
     expect(markup).toContain(
-      '<span>Passed after retry</span><strong>1</strong>',
+      '1 of 2 passed Cases had earlier failed attempts.',
     );
-    expect(markup).toContain('<span>Not run</span><strong>1</strong>');
+    expect(markup).toContain('1 Not run');
     for (const outcome of ['Failed', 'Not run'])
       expect(markup).toContain(`1 ${outcome}`);
-    expect(markup).toContain('tokens<strong>—</strong>');
+    expect(markup).toContain('<strong>—</strong>');
     expect(markup).not.toContain('runner-overview-outcome-message');
-    expect(markup).toContain('>run failed</span>');
+    expect(markup).toContain('Run failed');
     expect(markup).not.toContain('>Run failed</span>');
     expect(markup).not.toContain('model time');
     expect(markup).not.toContain('model calls');
@@ -613,7 +613,7 @@ describe('Midscene Test hybrid report model', () => {
       }),
     );
     expect(markup).toContain('Review case results: 0 of 0 passed');
-    expect(markup).toContain('tokens<strong>—</strong>');
+    expect(markup).toContain('<strong>—</strong>');
     for (const outcome of ['Passed', 'Failed', 'Not run'])
       expect(markup).toContain(`0 ${outcome}`);
     expect(markup).not.toContain('flex-grow:');
@@ -640,13 +640,13 @@ describe('Midscene Test hybrid report model', () => {
       }),
     );
     expect(markup).toContain('Review case results: 2 of 2 passed');
-    expect(markup).toContain('<span>Passed</span><strong>2</strong>');
-    expect(markup).toContain('>run passed</span>');
+    expect(markup).toContain('2 Passed');
+    expect(markup).toContain('Run passed');
     expect(markup).toContain(
       '2 of 2 passed Cases had earlier failed attempts.',
     );
     expect(markup).toContain(
-      '<span>Passed after retry</span><strong>2</strong>',
+      '2 of 2 passed Cases had earlier failed attempts.',
     );
   });
 
@@ -671,7 +671,7 @@ describe('Midscene Test hybrid report model', () => {
           onReviewOutcome() {},
         }),
       );
-      expect(markup).toContain('tokens<strong>0</strong>');
+      expect(markup).toContain('<strong>0</strong>');
       expect(markup.includes('(partial)')).toBe(status === 'partial');
     }
   });
@@ -696,8 +696,7 @@ describe('Midscene Test hybrid report model', () => {
     expect(markup).not.toContain('Final result');
     expect(markup).not.toContain('· failed');
     expect(markup).toContain('aria-label="Attempts"');
-    expect(markup).toContain('role="combobox"');
-    expect(markup).toContain('runner-select-chevron');
+    expect(markup).toContain('aria-pressed="true"');
     expect(markup).toContain('<dt>Total steps</dt><dd>12</dd>');
     const firstAttemptMarkup = renderToStaticMarkup(
       createElement(CaseExecutionToolbar, {
@@ -729,9 +728,9 @@ describe('Midscene Test hybrid report model', () => {
         backLabel: 'Overview',
       }),
     );
-    expect(markup).toMatch(
-      /aria-label="Execution"[\s\S]*runner-detail-panel-heading[\s\S]*aria-label="Execution view"[\s\S]*aria-label="Attempts"[\s\S]*<dt>Total steps<\/dt><dd>0<\/dd>/,
-    );
+    expect(markup).toContain('aria-label="Attempts"');
+    expect(markup).toContain('aria-label="Execution view"');
+    expect(markup).toContain('No steps were recorded in this Attempt.');
     expect(markup).toContain('Attempt 2');
   });
 

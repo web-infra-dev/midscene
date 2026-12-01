@@ -8,44 +8,46 @@
   height: 100vh;
   color: var(--runner-text);
 
-  * {
+  *:not(:where(.page-container, .page-container *)) {
     box-sizing: border-box;
     scrollbar-width: thin;
     scrollbar-color: var(--runner-scroll-thumb) var(--runner-surface);
   }
 
-  *::-webkit-scrollbar {
+  *:not(:where(.page-container, .page-container *))::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
 
-  *::-webkit-scrollbar-track,
-  *::-webkit-scrollbar-corner {
+  *:not(:where(.page-container, .page-container *))::-webkit-scrollbar-track,
+  *:not(:where(.page-container, .page-container *))::-webkit-scrollbar-corner {
     background: var(--runner-surface);
   }
 
-  *::-webkit-scrollbar-thumb {
+  *:not(:where(.page-container, .page-container *))::-webkit-scrollbar-thumb {
     border: 2px solid var(--runner-surface);
     border-radius: 999px;
     background: var(--runner-scroll-thumb);
   }
 
-  button,
-  input {
+  button:not(:where(.page-container *)),
+  input:not(:where(.page-container *)) {
     font: inherit;
   }
 
-  :where(button, a, summary, input):focus-visible {
+  :where(button, a, summary, input):not(
+      :where(.page-container *)
+    ):focus-visible {
     outline: 2px solid var(--runner-primary);
     outline-offset: 3px;
   }
 
-  ::selection {
+  :not(:where(.page-container, .page-container *))::selection {
     color: var(--runner-text);
     background: var(--runner-primary-soft);
   }
 
-  input {
+  input:not(:where(.page-container *)) {
     caret-color: var(--runner-primary);
   }
 
@@ -667,13 +669,6 @@
     min-height: 0;
     overflow: hidden;
   }
-
-  .runner-detail-trace-view > .page-container,
-  .runner-detail-trace-view .page-container.embedded {
-    height: 100% !important;
-    padding: 0;
-    border: 0;
-  }
 }
 
 @media (max-width: 860px) {
@@ -735,7 +730,6 @@
 @import './detail.less';
 @import './refinements.less';
 @import './figma-shell.less';
-@import './figma-overview.less';
 @import './figma-detail.less';
 @import './figma-evidence.less';
 @import './figma-theme.less';
@@ -744,3 +738,5 @@
 
 @import './error-card.less';
 @import './case-navigation.less';
+
+@import './studio.less';

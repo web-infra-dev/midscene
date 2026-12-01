@@ -1,0 +1,36 @@
+import type { TestRunReportDump } from '@midscene/core';
+import { describe, expect, it } from '@rstest/core';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { RunOutcomeDetails } from './run-summary';
+
+describe('run outcome details', () => {
+  const dump = {
+    status: 'failed',
+    summary: { passed: 8, failed: 2, notRun: 0 },
+    projects: [{}, {}, {}, {}],
+  } as TestRunReportDump;
+
+  it('keeps recovered cases within Passed instead of adding a fourth outcome', () => {
+    const html = renderToStaticMarkup(
+      <RunOutcomeDetails dump={dump} recoveredCount={1} totalFileCount={7} />,
+    );
+    expect(html.match(/<dt>/g)).toHaveLength(3);
+    expect(html).toContain('<dt>Passed</dt><dd>8</dd>');
+    expect(html).toContain('<dt>Failed</dt><dd>2</dd>');
+    expect(html).toContain('<dt>Not run</dt><dd>0</dd>');
+    expect(html).toContain('1 passed after retry · included in Passed');
+    expect(html).toContain('4 projects · 7 files');
+  });
+
+  it('explains a failed run even when no case failed', () => {
+    const html = renderToStaticMarkup(
+      <RunOutcomeDetails
+        dump={{ ...dump, summary: { ...dump.summary, failed: 0 } }}
+        recoveredCount={0}
+        totalFileCount={7}
+      />,
+    );
+    expect(html).toContain('Run failed outside case execution.');
+    expect(html).not.toContain('passed after retry');
+  });
+});

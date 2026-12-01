@@ -1,7 +1,7 @@
 import type { TestRunReportDump } from '@midscene/core';
 import { type Dispatch, type SetStateAction, useMemo, useRef } from 'react';
 import { CaseDensitySwitch } from './case-density-switch';
-import { CaseSearch, CaseStatusFilters } from './case-filters';
+import { CaseSearch } from './case-filters';
 import { ErrorCards } from './error-card';
 import { type ReportIssues, collectReportIssues, getRunIssues } from './issues';
 import type {
@@ -9,21 +9,21 @@ import type {
   RunnerHealthStats,
   RunnerVisualIndex,
 } from './model';
+import { getOverviewStepScale } from './overview-case-steps';
 import {
   type OverviewProject,
   type OverviewState,
-  changeOverviewSort,
   filterOverviewProjects,
   getOverviewProjectStatus,
-  getOverviewStatusCounts,
   getSelectedOverviewProject,
   selectOverviewProject,
   toggleOverviewFiles,
-  toggleOverviewStatus,
 } from './overview-model';
 import { ProjectBreakdownTree } from './project-breakdown';
 import { ProjectNavigation } from './project-navigation';
+import { ReportHeader } from './report-header';
 import { RunSummary } from './run-summary';
+import { StudioIcon } from './studio-primitives';
 import type { RunnerCaseDisplayMode } from './view-primitives';
 
 export function RunOverview({
@@ -73,14 +73,7 @@ export function RunOverview({
     const filtered = filterOverviewProjects([selectedProject], state);
     return filtered.length ? filtered : [{ item: selectedProject, files: [] }];
   }, [selectedProject, state]);
-  const statusCounts = useMemo(
-    () =>
-      getOverviewStatusCounts(
-        selectedProject ? [selectedProject] : [],
-        state.query,
-      ),
-    [selectedProject, state.query],
-  );
+  const stepScale = useMemo(() => getOverviewStepScale(cases), [cases]);
   const visibleFileKeys = breakdownProjects.flatMap(({ files }) =>
     files.map(({ item }) => item.key),
   );
@@ -112,7 +105,7 @@ export function RunOverview({
     onStateChange((current) => ({
       ...current,
       query: '',
-      statuses: failed ? ['failed'] : ['passed'],
+      statuses: [],
       selectedProjectKey:
         projects.find((project) =>
           failed
@@ -146,16 +139,18 @@ export function RunOverview({
   ).length;
   return (
     <div className="runner-page runner-overview">
-      <RunSummary
-        dump={dump}
-        reports={reports}
-        health={health}
-        totalCaseCount={totalCaseCount}
-        totalFileCount={
-          files.filter((file) => file.sourceKind !== 'agent').length
-        }
-        onReviewOutcome={focusOutcomeCases}
-      />
+      <ReportHeader>
+        <RunSummary
+          dump={dump}
+          reports={reports}
+          health={health}
+          totalCaseCount={totalCaseCount}
+          totalFileCount={
+            files.filter((file) => file.sourceKind !== 'agent').length
+          }
+          onReviewOutcome={focusOutcomeCases}
+        />
+      </ReportHeader>
       <ErrorCards
         issues={getRunIssues(reportIssues)}
         label="Run issues"
@@ -166,18 +161,6 @@ export function RunOverview({
         className="runner-breakdown-panel"
         aria-label="Projects, files and cases"
       >
-        <div className="runner-breakdown-controls">
-          <CaseDensitySwitch
-            value={caseDisplayMode}
-            onChange={onCaseDisplayModeChange}
-          />
-          <CaseSearch
-            query={state.query}
-            onQueryChange={(query) =>
-              onStateChange((current) => ({ ...current, query }))
-            }
-          />
-        </div>
         {fileErrorCount || projectErrorCount ? (
           <div className="runner-sr-only" aria-live="polite">
             {[
@@ -216,23 +199,23 @@ export function RunOverview({
               visualIndex={visualIndex}
               caseDisplayMode={caseDisplayMode}
               expandedFileKeys={state.expandedFileKeys}
-              projectSorts={state.projectSorts}
+              stepScale={stepScale}
               query={state.query}
               headerControls={
                 <div className="runner-project-header-controls">
-                  <CaseStatusFilters
-                    statuses={state.statuses}
-                    counts={statusCounts}
-                    onStatusToggle={(status) =>
-                      onStateChange((current) => ({
-                        ...current,
-                        statuses: toggleOverviewStatus(
-                          current.statuses,
-                          status,
-                        ),
-                      }))
-                    }
-                  />
+                  <div className="runner-breakdown-controls">
+                    <CaseDensitySwitch
+                      value={caseDisplayMode}
+                      onChange={onCaseDisplayModeChange}
+                    />
+                    <CaseSearch
+                      query={state.query}
+                      onQueryChange={(query) =>
+                        onStateChange((current) => ({ ...current, query }))
+                      }
+                    />
+                  </div>
+
                   <button
                     type="button"
                     className="runner-files-toggle"
@@ -250,17 +233,11 @@ export function RunOverview({
                       }))
                     }
                   >
-                    <span
-                      className={`runner-files-icon${allFilesExpanded ? ' is-collapse' : ''}`}
-                      aria-hidden="true"
+                    <StudioIcon
+                      name={allFilesExpanded ? 'collapse' : 'expand'}
                     />
                   </button>
                 </div>
-              }
-              onSortChange={(projectKey, sort) =>
-                onStateChange((current) =>
-                  changeOverviewSort(current, projectKey, sort),
-                )
               }
               onToggleFile={toggleFile}
               hasActiveFilters={hasActiveFilters}

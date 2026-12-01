@@ -7,6 +7,7 @@ import type { TestRunReportStep, TestRunReportValue } from '@midscene/core';
 import type { ReactNode } from 'react';
 import type { RunnerCaseStatus } from './model';
 import { StatusBadge } from './status-badge';
+import { StudioIcon } from './studio-primitives';
 
 export type RunnerCaseDisplayMode = 'compact' | 'detailed';
 
@@ -89,7 +90,9 @@ export function CaseStatus({
 
 export function StepStatus({
   status,
+  recovered = false,
 }: {
+  recovered?: boolean;
   status: TestRunReportStep['status'];
 }): JSX.Element {
   if (status === 'not-run')
@@ -100,9 +103,21 @@ export function StepStatus({
       />
     );
   return status === 'success' ? (
-    <CheckCircleFilled className="runner-step-status is-success" />
+    <span
+      className={`runner-step-status ${recovered ? 'is-recovered' : 'is-success'}`}
+      role="img"
+      aria-label={recovered ? 'Passed after retry' : 'Passed'}
+    >
+      <StudioIcon name={recovered ? 'retry' : 'check'} />
+    </span>
   ) : (
-    <CloseCircleFilled className="runner-step-status is-failed" />
+    <span
+      className="runner-step-status is-failed"
+      role="img"
+      aria-label="Failed"
+    >
+      <StudioIcon name="close" />
+    </span>
   );
 }
 

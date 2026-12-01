@@ -724,9 +724,8 @@ describe('Project → File → Case overview', () => {
       expect(html.match(/data-case-key=/g)).toHaveLength(2);
       expect(html).toContain('<table');
       expect(html).toContain('<colgroup>');
-      expect(html).toContain('aria-sort="ascending"');
-      expect(html).toContain('Sort by Files');
-      expect(html).toContain('Passed / Case');
+      expect(html).not.toContain('Sort by Files');
+      expect(html).not.toContain('Sort files');
       expect(html).toContain('Bad YAML');
       expect(html).not.toContain('0 / 0');
       expect(html.match(/title="checkout.yaml"/g)).toHaveLength(1);
@@ -737,7 +736,7 @@ describe('Project → File → Case overview', () => {
     },
   );
 
-  it('keeps filtered rows concise without percentages, file match notes or Case error summaries', () => {
+  it('keeps filtered rows concise with an inline failure summary', () => {
     const dump = fixture();
     const document = dump.projects[0].documents[0];
     const testCase = document.cases[0];
@@ -774,24 +773,11 @@ describe('Project → File → Case overview', () => {
     );
     expect(html.match(/data-case-key=/g)).toHaveLength(1);
     expect(html).toContain('at the failed Step');
-    expect(html).toContain('Passed / Case');
     expect(html).toContain('runner-file-case-total');
     expect(html).not.toMatch(/\d+%/);
     expect(html).not.toContain('matching of');
-    expect(html).not.toContain(
-      'Detailed failure belongs in the Case inspector',
-    );
-    const sortIcons = html.match(
-      /<span class="runner-file-sort-icon[\s\S]*?<\/button>/g,
-    )!;
-    expect(sortIcons).toHaveLength(4);
-    expect(
-      sortIcons
-        .slice(1)
-        .every(
-          (icon) => icon.includes('caret-up') && icon.includes('caret-down'),
-        ),
-    ).toBe(true);
+    expect(html).toContain('Detailed failure belongs in the Case inspector');
+    expect(html).not.toContain('runner-file-sort-icon');
   });
 });
 
@@ -915,7 +901,7 @@ describe('overview project navigation', () => {
         onToggleGroup={() => {}}
       />,
     );
-    expect(html).toContain('<h2>Projects</h2>');
+    expect(html).toContain('<h2>Project</h2>');
     for (const [label, count] of [
       ['Failed', 1],
       ['Passed', 3],
@@ -926,7 +912,8 @@ describe('overview project navigation', () => {
     expect(html.indexOf('Collapse Failed projects (1)')).toBeLessThan(
       html.indexOf('Collapse Passed projects (3)'),
     );
-    expect(html).not.toContain('Passed after retry');
+    expect(html).toContain('aria-label="Passed after retry"');
+    expect(html).not.toContain('runner-recovery-warning');
   });
 
   it('keeps a project with only file errors in the Failed navigation group', () => {
