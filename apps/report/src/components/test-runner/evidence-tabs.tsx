@@ -1,19 +1,18 @@
-import { ClockCircleOutlined } from '@ant-design/icons';
 import type {
   TestRunReportOperationEvent,
   TestRunReportPlannedStep,
   TestRunReportStep,
 } from '@midscene/core';
 import type { ReactNode } from 'react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { CaptureTime } from './capture-time';
+import { ErrorCards } from './error-card';
 import { IssueInformation } from './issue-information';
 import type { ReportIssue } from './issues';
 import { getStepDisplayName } from './model';
-import { StatusBadge } from './status-badge';
 import { ReportValue, formatDuration } from './view-primitives';
 
-export type RunnerInspectorTab = 'record' | 'io' | 'logs';
+export type RunnerInspectorTab = 'record' | 'io';
 
 const operationCopy: Record<
   TestRunReportOperationEvent['operationKind'],
@@ -50,7 +49,7 @@ const eventCopy: Record<
   started: { label: 'Started', description: 'The operation has started.' },
   settled: {
     label: 'Finished',
-    description: 'The operation has ended. See Status for its outcome.',
+    description: 'The operation has ended.',
   },
   'runner-returned': {
     label: 'Result returned',
@@ -69,211 +68,308 @@ const eventCopy: Record<
   },
 };
 
-function StepInformation({
+const isAbnormalEvent = (event: TestRunReportOperationEvent): boolean =>
+  Boolean(
+    event.pending ||
+      event.kind === 'cancel-requested' ||
+      event.kind === 'cleanup-deferred',
+  );
+
+function getStepEvents(step: TestRunReportStep): TestRunReportOperationEvent[] {
+  if (step.status === 'not-run') return [];
+  if (step.operations) return step.operations.events;
+  return [
+    {
+      operationId: step.id,
+      operationKind: 'node',
+      kind: 'started',
+      at: step.startedAt,
+    },
+    {
+      operationId: step.id,
+      operationKind: 'node',
+      kind: 'settled',
+      at: step.endedAt,
+      status: step.status,
+    },
+  ];
+}
+
+function RuntimeEvents({
   step,
+  events,
+  showCaptureTime,
+}: {
+  step: TestRunReportStep;
+  events: readonly TestRunReportOperationEvent[];
+  showCaptureTime: boolean;
+}): JSX.Element {
+  if (!events.length) {
+    return (
+      <div className="runner-events-empty">
+        <p>No operation events were recorded.</p>
+        {showCaptureTime && step.operations?.capturedAt ? (
+          <span className="runner-events-capture">
+            Captured at <CaptureTime value={step.operations.capturedAt} />
+          </span>
+        ) : null}
+      </div>
+    );
+  }
+  return (
+    <section className="runner-event-list" aria-label="Operation events">
+      {events.map((event, index) => {
+        const failed = event.status === 'failed';
+        const pending = Boolean(event.pending);
+        const warning =
+          !failed &&
+          (pending ||
+            event.kind === 'cancel-requested' ||
+            event.kind === 'cleanup-deferred');
+        return (
+          <div
+            className={`runner-event-row${failed ? ' is-failed' : warning ? ' is-warning' : ''}`}
+            key={`${event.operationId}:${index}`}
+          >
+            <i />
+            <time dateTime={event.at} title={event.at}>
+              +
+              {Math.max(
+                0,
+                Date.parse(event.at) - Date.parse(step.startedAt ?? event.at),
+              )}
+              ms
+            </time>
+            <div className="runner-event-main">
+              <span
+                className="runner-event-label"
+                title={`Operation ID: ${event.operationId}`}
+              >
+                <span
+                  title={`${event.operationKind}: ${operationCopy[event.operationKind].description}`}
+                >
+                  {operationCopy[event.operationKind].label}
+                </span>
+                {' · '}
+                <span
+                  title={`${event.kind}: ${eventCopy[event.kind].description}`}
+                >
+                  {eventCopy[event.kind].label}
+                </span>
+              </span>
+              {failed ? (
+                <span className="runner-event-tag is-failed">Failed</span>
+              ) : null}
+              {pending ? (
+                <span className="runner-event-tag is-warning">
+                  Still running
+                </span>
+              ) : null}
+            </div>
+          </div>
+        );
+      })}
+      {showCaptureTime && step.operations?.capturedAt ? (
+        <footer>
+          <span>
+            Captured at <CaptureTime value={step.operations.capturedAt} />
+          </span>
+        </footer>
+      ) : null}
+    </section>
+  );
+}
+
+function StepDetails({
+  step,
+  attemptStartedAt,
   plannedStep,
   issues,
   navigableStepIds,
-  context,
+  includeErrors,
 }: {
   step: TestRunReportStep;
+  attemptStartedAt?: string;
   plannedStep?: TestRunReportPlannedStep;
   issues: readonly ReportIssue[];
   navigableStepIds?: ReadonlySet<string>;
-  context?: Record<string, string>;
+  includeErrors: boolean;
 }): JSX.Element {
+  const [inputMode, setInputMode] = useState<'resolved' | 'template'>(
+    'resolved',
+  );
+  useEffect(() => {
+    setInputMode('resolved');
+  }, [step.id]);
+
+  const hasTemplateDiff = Boolean(
+    step.input &&
+      plannedStep?.input &&
+      JSON.stringify(plannedStep.input) !== JSON.stringify(step.input),
+  );
+  const displayedInput =
+    hasTemplateDiff && inputMode === 'template'
+      ? plannedStep?.input
+      : (step.input ?? plannedStep?.input);
+  const hasInput = displayedInput !== undefined;
+
+  const hasOutputData = step.output?.data !== undefined;
+  const distinctOutputSummary =
+    step.output?.summary && step.output.summary !== getStepDisplayName(step)
+      ? step.output.summary
+      : undefined;
+  const hasOutput = hasOutputData || Boolean(distinctOutputSummary);
+
+  const hasVisibleErrors =
+    includeErrors && issues.some((issue) => issue.severity !== 'info');
+  const hasNotRunIssue = issues.some((issue) => issue.code === 'NOT_RUN');
+
+  const events = getStepEvents(step);
+  const hasAbnormal = events.some(isAbnormalEvent);
+  const showCaptureTime =
+    hasAbnormal || (step.status !== 'not-run' && events.length === 0);
+  const showEventsSection =
+    events.length > 0 ||
+    (step.status !== 'not-run' && Boolean(step.operations));
+
+  const metaItems: Array<{ label: string; value: string }> = [
+    { label: 'Phase', value: step.phase },
+    ...(plannedStep?.timeoutMs !== undefined
+      ? [{ label: 'Timeout', value: formatDuration(plannedStep.timeoutMs) }]
+      : []),
+    ...(plannedStep?.continueOnError || step.continuedAfterError
+      ? [{ label: 'Continue on error', value: 'Yes' }]
+      : []),
+    ...(step.waitForPreviousOperationMs
+      ? [
+          {
+            label: 'Waited',
+            value: formatDuration(step.waitForPreviousOperationMs),
+          },
+        ]
+      : []),
+    ...(attemptStartedAt && step.startedAt
+      ? [
+          {
+            label: 'Started',
+            value: `+${((Date.parse(step.startedAt) - Date.parse(attemptStartedAt)) / 1000).toFixed(2)}s`,
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <div className="runner-detail-io-grid">
+    <div className="runner-step-details">
+      {includeErrors ? (
+        <ErrorCards
+          issues={issues}
+          label="Node issues"
+          navigableStepIds={navigableStepIds}
+          currentStepId={step.id}
+        />
+      ) : null}
+
       <IssueInformation
         issues={issues}
         navigableStepIds={navigableStepIds}
         currentStepId={step.id}
       />
-      {plannedStep ? (
-        <section>
-          <h4>Configuration</h4>
-          <dl className="runner-step-configuration">
-            <div>
-              <dt>Phase</dt>
-              <dd>{step.phase}</dd>
+
+      {metaItems.length ? (
+        <dl className="runner-step-meta-strip">
+          {metaItems.map((item) => (
+            <div key={item.label}>
+              <dt>{item.label}</dt>
+              <dd>{item.value}</dd>
             </div>
-            <div>
-              <dt>Timeout</dt>
-              <dd>{formatDuration(plannedStep.timeoutMs)}</dd>
-            </div>
-            <div>
-              <dt>Continue on error</dt>
-              <dd>{plannedStep.continueOnError ? 'yes' : 'no'}</dd>
-            </div>
-            {step.waitForPreviousOperationMs ? (
-              <div>
-                <dt>Waited for previous operation</dt>
-                <dd>{formatDuration(step.waitForPreviousOperationMs)}</dd>
+          ))}
+        </dl>
+      ) : null}
+
+      {hasInput ? (
+        <section className="runner-studio-card">
+          <div className="runner-studio-card-head">
+            <h4>{step.input ? 'Input' : 'Planned input'}</h4>
+            {hasTemplateDiff ? (
+              <div className="runner-input-mode-switch">
+                <button
+                  type="button"
+                  aria-pressed={inputMode === 'resolved'}
+                  onClick={() => setInputMode('resolved')}
+                >
+                  Resolved
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={inputMode === 'template'}
+                  onClick={() => setInputMode('template')}
+                >
+                  Template
+                </button>
               </div>
             ) : null}
-          </dl>
-        </section>
-      ) : null}
-      <section>
-        <h4>Input</h4>
-        <div className="runner-detail-io-body">
-          <ReportValue value={step.input} />
-          {!step.input ? <span className="runner-muted">None</span> : null}
-        </div>
-      </section>
-      {plannedStep &&
-      JSON.stringify(plannedStep.input) !== JSON.stringify(step.input) ? (
-        <section>
-          <h4>Planned input</h4>
-          <div className="runner-detail-io-body">
-            <ReportValue value={plannedStep.input} />
+          </div>
+          <div className="runner-studio-card-body">
+            <ReportValue value={displayedInput} />
           </div>
         </section>
       ) : null}
-      <section>
-        <h4>Output</h4>
-        <div className="runner-detail-io-body">
-          <ReportValue value={step.output?.data} />
-          {!step.output?.data ? (
-            <span className="runner-muted">None</span>
-          ) : null}
-          {step.output?.summary &&
-          step.output.summary !== getStepDisplayName(step) ? (
-            <p>{step.output.summary}</p>
-          ) : null}
-        </div>
-      </section>
-      {step.operations ? (
-        <section>
-          <h4>Information captured at</h4>
-          <p className="runner-capture-boundary">
-            <CaptureTime value={step.operations.capturedAt} />
-          </p>
-        </section>
-      ) : null}
-      {context ? (
-        <section>
-          <h4>Stable IDs</h4>
-          <div className="runner-detail-io-body">
-            <ReportValue value={{ value: context }} />
-          </div>
-        </section>
-      ) : null}
-    </div>
-  );
-}
 
-function RuntimeEvents({ step }: { step: TestRunReportStep }): JSX.Element {
-  const events: TestRunReportOperationEvent[] =
-    step.status === 'not-run'
-      ? []
-      : (step.operations?.events ?? [
-          {
-            operationId: step.id,
-            operationKind: 'node',
-            kind: 'started',
-            at: step.startedAt,
-          },
-          {
-            operationId: step.id,
-            operationKind: 'node',
-            kind: 'settled',
-            at: step.endedAt,
-            status: step.status,
-          },
-        ]);
-  if (!events.length)
-    return (
-      <div className="runner-events-empty">
-        <ClockCircleOutlined aria-hidden />
-        <p>No operation events were recorded.</p>
-      </div>
-    );
-  return (
-    <div className="runner-runtime-events">
-      <table aria-label="Operation events">
-        <thead>
-          <tr>
-            <th scope="col">Time</th>
-            <th scope="col">Operation</th>
-            <th scope="col">Event</th>
-            <th scope="col">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {events.map((event, index) => (
-            <tr key={`${event.operationId}:${index}`}>
-              <td>
-                <time dateTime={event.at} title={event.at}>
-                  {event.at}
-                </time>
-              </td>
-              <td>
-                <span
-                  title={`${event.operationKind}: ${operationCopy[event.operationKind].description}\nOperation ID: ${event.operationId}`}
-                >
-                  {operationCopy[event.operationKind].label}
-                </span>
-              </td>
-              <td>
-                <span
-                  className="runner-runtime-event-kind"
-                  title={`${event.kind}: ${eventCopy[event.kind].description}`}
-                >
-                  {eventCopy[event.kind].label}
-                </span>
-                {event.pending ? <small>Execution still running</small> : null}
-                {!step.operations ? (
-                  <small>
-                    {event.kind === 'started'
-                      ? `Step started: ${step.node}`
-                      : `Step ended in ${formatDuration(step.status === 'not-run' ? undefined : step.durationMs)}`}
-                  </small>
-                ) : null}
-              </td>
-              <td>
-                <div className="runner-runtime-event-status">
-                  {event.status ? (
-                    <StatusBadge
-                      label={event.status}
-                      tone={
-                        event.status === 'success'
-                          ? 'success'
-                          : event.status === 'failed'
-                            ? 'failed'
-                            : 'neutral'
-                      }
-                      quiet
-                    />
-                  ) : null}
-                  {event.pending ? (
-                    <StatusBadge label="Pending" tone="warning" quiet />
-                  ) : null}
-                  {!event.status && !event.pending ? (
-                    <span className="runner-muted">-</span>
-                  ) : null}
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {hasOutput ? (
+        <section className="runner-studio-card">
+          <div className="runner-studio-card-head">
+            <h4>Output</h4>
+          </div>
+          <div className="runner-studio-card-body">
+            {distinctOutputSummary ? (
+              <p className="runner-step-prose">{distinctOutputSummary}</p>
+            ) : null}
+            {hasOutputData ? <ReportValue value={step.output?.data} /> : null}
+          </div>
+        </section>
+      ) : null}
+
+      {!hasVisibleErrors && !hasNotRunIssue && !hasInput && !hasOutput ? (
+        <p className="runner-step-empty">
+          No input or output recorded for this step.
+        </p>
+      ) : null}
+
+      {showEventsSection ? (
+        <details
+          className="runner-studio-card runner-events-disclosure"
+          open={hasAbnormal ? true : undefined}
+        >
+          <summary>
+            <span>Execution events</span>
+            <small>{events.length}</small>
+          </summary>
+          <RuntimeEvents
+            step={step}
+            events={events}
+            showCaptureTime={showCaptureTime}
+          />
+        </details>
+      ) : null}
     </div>
   );
 }
 
 export function EvidenceTabs({
   step,
+  attemptStartedAt,
   plannedStep,
   issues = [],
   navigableStepIds,
-  context,
   tab,
   onChange,
   recordContent,
   stabilizeContentHeight = false,
 }: {
   step: TestRunReportStep;
+  attemptNumber?: number;
+  attemptCount?: number;
+  attemptStartedAt?: string;
   plannedStep?: TestRunReportPlannedStep;
   issues?: readonly ReportIssue[];
   navigableStepIds?: ReadonlySet<string>;
@@ -287,12 +383,25 @@ export function EvidenceTabs({
   const activeTab = tab === 'record' && !hasRecord ? 'io' : tab;
   const tabs = [
     ...(hasRecord ? ([['record', 'Record']] as const) : []),
-    ['io', 'Information'],
-    ['logs', 'Events'],
+    ['io', 'Details'],
   ] as const;
   useEffect(() => {
     if (activeTab !== tab) onChange(activeTab);
   }, [activeTab, onChange, tab]);
+
+  if (!hasRecord) {
+    return (
+      <StepDetails
+        step={step}
+        attemptStartedAt={attemptStartedAt}
+        plannedStep={plannedStep}
+        issues={issues}
+        navigableStepIds={navigableStepIds}
+        includeErrors
+      />
+    );
+  }
+
   return (
     <>
       <div className="runner-detail-inspector-tabs" role="tablist">
@@ -314,15 +423,15 @@ export function EvidenceTabs({
       >
         {activeTab === 'record' ? recordContent : null}
         {activeTab === 'io' ? (
-          <StepInformation
+          <StepDetails
             step={step}
+            attemptStartedAt={attemptStartedAt}
             plannedStep={plannedStep}
             issues={issues}
             navigableStepIds={navigableStepIds}
-            context={context}
+            includeErrors={false}
           />
         ) : null}
-        {activeTab === 'logs' ? <RuntimeEvents step={step} /> : null}
       </div>
     </>
   );

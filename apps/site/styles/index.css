@@ -715,39 +715,6 @@
   outline-offset: 3px;
 }
 
-.home-model-cost {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 16px;
-  text-align: center;
-}
-
-.home-model-cost__amount {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.home-model-cost .home-model-cost__amount span {
-  font-size: 16px;
-  white-space: nowrap;
-}
-
-.home-model-cost strong {
-  font-size: 48px;
-  font-weight: 600;
-  line-height: 1.1;
-}
-
-.home-model-cost span {
-  font-size: 12px;
-  line-height: 18px;
-}
-
 .home-benchmark-card__content h3 {
   margin: 0;
   color: rgb(16 24 40 / 90%);
@@ -1272,12 +1239,31 @@
   white-space: nowrap;
 }
 
-.home-feature--models .home-feature__header {
-  display: block;
+.grounding-family-table :is(th, td) {
+  text-align: center;
+  vertical-align: middle;
 }
 
-.home-model-cost .home-model-cost__eyebrow {
-  color: var(--rp-c-text-2);
-  font-size: 11px;
-  line-height: 16px;
+.rp-doc details.grounding-config-example {
+  margin: 1rem 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.rp-doc .grounding-config-example > summary {
+  padding: 10px 14px;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 8px;
+  background: var(--rp-c-bg-soft);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rp-doc .grounding-config-example > summary:hover {
+  border-color: var(--rp-c-brand);
+}
+
+.home-feature--models .home-feature__header {
+  display: block;
 }

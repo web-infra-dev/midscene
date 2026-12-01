@@ -1,6 +1,7 @@
 import { ExclamationCircleOutlined } from '@ant-design/icons';
 import { Tooltip } from 'antd';
 import { type ReactNode, createElement } from 'react';
+import { StudioIcon } from './studio-primitives';
 
 export const recoveryWarning = 'passed after retry';
 
@@ -46,6 +47,10 @@ export function StatusBadge({
     {
       className: `runner-status-pill runner-status-badge is-${tone}${className ? ` ${className}` : ''}`,
     },
+    <StudioIcon
+      className="runner-badge-symbol"
+      name={tone === 'failed' ? 'close' : tone === 'success' ? 'check' : 'dash'}
+    />,
     quiet ? null : icon,
     createElement('span', null, label.toLowerCase()),
   );

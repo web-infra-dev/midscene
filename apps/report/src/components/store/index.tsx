@@ -24,21 +24,6 @@ const { create } = Z;
 export const isElementField = (value: unknown): value is LocateResultElement =>
   Boolean(value) && typeof value === 'object' && Boolean((value as any).center);
 
-export const useBlackboardPreference = create<{
-  markerVisible: boolean;
-  elementsVisible: boolean;
-  setMarkerVisible: (visible: boolean) => void;
-  setTextsVisible: (visible: boolean) => void;
-}>((set) => ({
-  markerVisible: true,
-  elementsVisible: true,
-  setMarkerVisible: (visible: boolean) => {
-    set({ markerVisible: visible });
-  },
-  setTextsVisible: (visible: boolean) => {
-    set({ elementsVisible: visible });
-  },
-}));
 export interface HistoryItem {
   type: 'aiAct' | 'aiQuery' | 'aiAssert';
   prompt: string;

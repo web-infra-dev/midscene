@@ -18,7 +18,6 @@ import {
   getDefaultVisualFrameForStep,
   getStepForVisualFrame,
   getVisualFrames,
-  isStepTimeout,
   positionAttemptVisualFrames,
 } from './model';
 
@@ -60,26 +59,6 @@ const resolveWorkspaceSelection = (
       getDefaultCaseWorkspaceStep(item, attempt, documentAttemptIndex),
   };
 };
-
-export function getWorkspaceStepSummary(steps: readonly TestRunReportStep[]): {
-  total: number;
-  passed: number;
-  failed: number;
-  timeout: number;
-  notRun: number;
-} {
-  const timeout = steps.filter(isStepTimeout).length;
-  const failed =
-    steps.filter((step) => step.status === 'failed').length - timeout;
-
-  return {
-    total: steps.length,
-    passed: steps.filter((step) => step.status === 'success').length,
-    failed,
-    timeout,
-    notRun: steps.filter((step) => step.status === 'not-run').length,
-  };
-}
 
 export function useCaseWorkspace({
   item,
@@ -145,10 +124,6 @@ export function useCaseWorkspace({
   const workspaceSteps = useMemo(
     () => stepGroups.flatMap((group) => group.steps),
     [stepGroups],
-  );
-  const stepSummary = useMemo(
-    () => getWorkspaceStepSummary(workspaceSteps),
-    [workspaceSteps],
   );
   const selectedStep =
     workspaceSteps.find((step) => step.id === selectedStepId) ??
@@ -248,7 +223,6 @@ export function useCaseWorkspace({
     selectStep,
     setPreviewFrameKey,
     stepGroups,
-    stepSummary,
     workspaceSteps,
     timelineRange,
   };

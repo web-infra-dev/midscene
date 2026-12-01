@@ -1,10 +1,51 @@
 import type { TestRunReportDump } from '@midscene/core';
+import { Popover } from 'antd';
 import type { PlaywrightTasks } from '../../types';
 import type { RunnerHealthStats } from './model';
 import { StatusBadge } from './status-badge';
+import { PassRing } from './studio-primitives';
 import { TokenUsageTooltip } from './token-usage';
 import { getRunTokenUsage } from './token-usage-model';
 import { formatDuration, formatTimestamp } from './view-primitives';
+
+export function RunOutcomeDetails({
+  dump,
+  recoveredCount,
+  totalFileCount,
+}: {
+  dump: TestRunReportDump;
+  recoveredCount: number;
+  totalFileCount: number;
+}) {
+  return (
+    <div className="runner-outcome-details">
+      <header>
+        <strong>Case results</strong>
+        <span>
+          {dump.projects.length} projects · {totalFileCount} files
+        </span>
+      </header>
+      <dl>
+        {[
+          ['Passed', dump.summary.passed, 'success'],
+          ['Failed', dump.summary.failed, 'danger'],
+          ['Not run', dump.summary.notRun, 'neutral'],
+        ].map(([label, value, tone]) => (
+          <div key={label} className={`is-${tone}`}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {recoveredCount > 0 ? (
+        <p>{recoveredCount} passed after retry · included in Passed</p>
+      ) : null}
+      {dump.status === 'failed' && !dump.summary.failed ? (
+        <p>Run failed outside case execution.</p>
+      ) : null}
+    </div>
+  );
+}
 
 export function RunSummary({
   dump,
@@ -24,114 +65,76 @@ export function RunSummary({
   onReviewOutcome(): void;
   reports?: PlaywrightTasks[];
 }): JSX.Element {
-  const status = dump.status === 'failed' ? 'failed' : 'success';
-  const healthLabel = status === 'failed' ? 'Run failed' : 'Run passed';
   const recoveredCount = Math.min(health.retryPassedCount, dump.summary.passed);
-  const warning = recoveredCount
-    ? `${recoveredCount} of ${dump.summary.passed} passed Cases had earlier failed attempts.`
-    : undefined;
   const usage = getRunTokenUsage(dump.metrics);
   const tokenStatus = usage.status;
-  const counts = [
-    {
-      label: 'Passed',
-      value: dump.summary.passed,
-      tone: 'success',
-    },
-    { label: 'Failed', value: dump.summary.failed, tone: 'danger' },
-    { label: 'Not run', value: dump.summary.notRun, tone: 'neutral' },
-  ];
   return (
     <section className="runner-overview-summary" aria-label="Run outcome">
-      <div className="runner-outcome">
-        <div className="runner-overview-title-row">
+      <Popover
+        placement="bottomLeft"
+        trigger={['hover', 'focus']}
+        arrow={false}
+        overlayClassName="runner-outcome-popover"
+        getPopupContainer={(trigger) =>
+          trigger.closest<HTMLElement>('.test-runner-report') ?? document.body
+        }
+        content={
+          <RunOutcomeDetails
+            dump={dump}
+            recoveredCount={recoveredCount}
+            totalFileCount={totalFileCount}
+          />
+        }
+      >
+        <button
+          type="button"
+          className="runner-pass-pill"
+          onClick={onReviewOutcome}
+          aria-label={[
+            `Review case results: ${dump.summary.passed} of ${totalCaseCount} passed`,
+            dump.status === 'failed' ? 'Run failed' : 'Run passed',
+            `${dump.summary.passed} Passed, ${dump.summary.failed} Failed, ${dump.summary.notRun} Not run`,
+            recoveredCount
+              ? `${recoveredCount} of ${dump.summary.passed} passed Cases had earlier failed attempts.`
+              : undefined,
+          ]
+            .filter(Boolean)
+            .join('. ')}
+        >
+          <PassRing
+            passed={dump.summary.passed}
+            total={totalCaseCount}
+            failed={dump.summary.failed > 0}
+          />
+          <span>
+            <b>{dump.summary.passed}</b>/{totalCaseCount}
+          </span>
           <span>Case passed</span>
-          <StatusBadge label={healthLabel} tone={status} />
-        </div>
-        <div className="runner-result-row">
-          <button
-            type="button"
-            className="runner-passed"
-            onClick={onReviewOutcome}
-            aria-label={`Review case results: ${dump.summary.passed} of ${totalCaseCount} passed`}
-          >
-            <strong>
-              <b>{dump.summary.passed}</b>/{totalCaseCount}
-            </strong>
-          </button>
-          <div className="runner-results">
-            <div
-              className="runner-result-bar"
-              role="img"
-              aria-label={
-                counts
-                  .map(({ value, label }) => `${value} ${label}`)
-                  .join(', ') + (warning ? `; ${warning}` : '')
-              }
-            >
-              {counts.map(({ label, value, tone }) =>
-                value > 0 ? (
-                  <span
-                    key={label}
-                    className={`is-${tone}`}
-                    style={{ flexGrow: value }}
-                  >
-                    {tone === 'success' && recoveredCount > 0 ? (
-                      <span
-                        className="runner-result-recovered"
-                        style={{ width: `${(100 * recoveredCount) / value}%` }}
-                        title={warning}
-                      />
-                    ) : null}
-                  </span>
-                ) : null,
-              )}
-            </div>
-            <div className="runner-counts" aria-label="Run health metrics">
-              {[
-                counts[0],
-                {
-                  label: 'Passed after retry',
-                  value: recoveredCount,
-                  tone: 'recovered',
-                },
-                ...counts.slice(1),
-              ].map(({ label, value, tone }) => (
-                <div
-                  key={label}
-                  className={`is-${tone}`}
-                  title={tone === 'recovered' ? warning : undefined}
-                >
-                  <span>{label}</span>
-                  <strong>{value}</strong>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
+          <strong>
+            {totalCaseCount
+              ? Math.round((dump.summary.passed / totalCaseCount) * 100)
+              : 0}
+            %
+          </strong>
+        </button>
+      </Popover>
+      {dump.status === 'failed' && !dump.summary.failed ? (
+        <StatusBadge label="Run failed" tone="failed" />
+      ) : null}
       <div className="runner-run-meta">
-        <span>
-          Created at <strong>{formatTimestamp(dump.startedAt)}</strong>
-        </span>
+        <span>{formatDuration(dump.durationMs)}</span>
         <TokenUsageTooltip usage={usage} reports={reports} scope="run">
-          tokens
           <strong>
             {tokenStatus === 'unknown'
               ? '—'
-              : dump.metrics.totalTokens.toLocaleString()}
+              : new Intl.NumberFormat('en', {
+                  notation: 'compact',
+                  maximumFractionDigits: 0,
+                }).format(dump.metrics.totalTokens)}
           </strong>
-          {tokenStatus === 'partial' ? '(partial)' : null}
+          token {tokenStatus === 'partial' ? '(partial)' : null}
         </TokenUsageTooltip>
-        <span>
-          total time <strong>{formatDuration(dump.durationMs)}</strong>
-        </span>
-        <span className="runner-source-count">
-          Projects <strong>{dump.projects.length}</strong>
-        </span>
-        <span className="runner-source-count">
-          Files <strong>{totalFileCount}</strong>
-        </span>
+        <span>{formatTimestamp(dump.startedAt)}</span>
       </div>
     </section>
   );

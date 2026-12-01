@@ -14,6 +14,10 @@ const FAVICON_URL = `${SITE_URL}/favicon.png`;
 // Bump this version when browsers need to refresh their cached site icon.
 const FAVICON_LINK_URL = `${FAVICON_URL}?v=20260929`;
 const OG_IMAGE_URL = `${SITE_URL}/og-image.png`;
+const GROUNDING_REPORT_BASE_URL =
+  'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466';
+const GROUNDING_BRIEF_URL = `${GROUNDING_REPORT_BASE_URL}/brief-f23ffdf8e3e71483fbb11417418467fd013542781adfbfb7bcec81ba2f2b26f0.html`;
+const GROUNDING_REPORT_URL = `${GROUNDING_REPORT_BASE_URL}/index-c9f13c207d54ccfb475e2627858720189af44efa974fa696e93f771bf89edfb6.html`;
 
 const SEARCH_IDENTITY_JSON_LD = JSON.stringify({
   '@context': 'https://schema.org',
@@ -44,6 +48,13 @@ const SEARCH_IDENTITY_JSON_LD = JSON.stringify({
 });
 
 export default defineConfig(async () => {
+  const isDevelopment = process.env.NODE_ENV === 'development';
+  const groundingBriefOverride = isDevelopment
+    ? process.env.MIDSCENE_GROUNDING_BRIEF_URL
+    : undefined;
+  const groundingReportOverride = isDevelopment
+    ? process.env.MIDSCENE_GROUNDING_REPORT_URL
+    : undefined;
   const githubStars = await getGitHubStars({
     strict: process.env.MIDSCENE_SITE_BUILD === 'true',
     token: process.env.GITHUB_TOKEN,
@@ -203,7 +214,7 @@ export default defineConfig(async () => {
             sectionHeaderText: 'Models',
           },
           {
-            text: 'Model selection guide',
+            text: 'Model overview',
             link: '/model-selection',
           },
           {
@@ -224,6 +235,10 @@ export default defineConfig(async () => {
                 link: '/model-config',
               },
             ],
+          },
+          {
+            text: 'Model comparison',
+            link: '/model-comparison',
           },
           {
             sectionHeaderText: 'Platform environment setup',
@@ -478,7 +493,7 @@ export default defineConfig(async () => {
             sectionHeaderText: '模型',
           },
           {
-            text: '模型选择指南',
+            text: '模型概览',
             link: '/zh/model-selection',
           },
           {
@@ -499,6 +514,10 @@ export default defineConfig(async () => {
                 link: '/zh/model-config',
               },
             ],
+          },
+          {
+            text: '模型对比',
+            link: '/zh/model-comparison',
           },
           {
             sectionHeaderText: '平台环境配置',
@@ -749,6 +768,12 @@ export default defineConfig(async () => {
         preEntry: ['./theme/tailwind.css'],
         define: {
           __MIDSCENE_GITHUB_STARS__: JSON.stringify(githubStars),
+          __MIDSCENE_GROUNDING_BRIEF_URL__: JSON.stringify(
+            groundingBriefOverride ?? GROUNDING_BRIEF_URL,
+          ),
+          __MIDSCENE_GROUNDING_REPORT_URL__: JSON.stringify(
+            groundingReportOverride ?? GROUNDING_REPORT_URL,
+          ),
         },
       },
       html: {

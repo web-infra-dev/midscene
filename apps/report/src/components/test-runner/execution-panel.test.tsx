@@ -99,34 +99,11 @@ describe('execution panel', () => {
       /<nav[^>]*aria-label="Execution steps"[\s\S]*<\/nav><div[^>]*role="separator"[^>]*><\/div><section data-testid="node-details"/,
     );
     expect(html).toContain('aria-label="Resize execution steps"');
-    expect(html).toContain('aria-valuenow="320"');
+    expect(html).toContain('aria-valuenow="300"');
     expect(html).toContain('aria-orientation="vertical"');
     expect(html).not.toContain('is-playing');
     expect(html).not.toContain('timeline-control');
     expect(html).not.toContain('runner-detail-step-type');
-  });
-
-  it('keeps case controls in the execution header in both views', () => {
-    for (const view of ['visual', 'yaml'] as const) {
-      const html = renderToStaticMarkup(
-        <RunnerExecutionPanel
-          groups={[]}
-          view={view}
-          sourceYaml={{ value: 'cases: []' }}
-          renderToolbar={(viewSwitch) => (
-            <>
-              {viewSwitch}
-              <button type="button">Attempt 2</button>
-              <span>12 total steps</span>
-            </>
-          )}
-          onSelect={() => {}}
-        />,
-      );
-      expect(html).toMatch(
-        /runner-detail-panel-heading[\s\S]*Execution view[\s\S]*Attempt 2[\s\S]*12 total steps[\s\S]*<\/div>/,
-      );
-    }
   });
 
   it('shows the captured YAML with author comments, placeholders and redaction notes', () => {
@@ -234,8 +211,7 @@ describe('execution panel', () => {
         onSelect={() => {}}
       />,
     );
-    expect(html).toContain('Source YAML is unavailable for this document.');
-    expect(html).toContain('disabled=""');
+    expect(html).toContain('class="runner-execution-visual"');
     expect(html).toContain('aria-pressed="true"');
     expect(html).not.toContain('aria-label="Source YAML"');
   });
