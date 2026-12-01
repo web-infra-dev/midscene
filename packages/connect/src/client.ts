@@ -193,12 +193,21 @@ export class RemoteDevice implements AbstractInterface {
       : this.info.name;
   }
 
+  async captureScreenshotWithSize(): Promise<{
+    screenshot: string;
+    size: Size;
+  }> {
+    const { image, width, height } = await this.client.request<{
+      image: string;
+      width: number;
+      height: number;
+    }>('GET', '/screenshot');
+    return { screenshot: image, size: { width, height } };
+  }
+
   async screenshotBase64(): Promise<string> {
-    const { image } = await this.client.request<{ image: string }>(
-      'GET',
-      '/screenshot',
-    );
-    return image;
+    const { screenshot } = await this.captureScreenshotWithSize();
+    return screenshot;
   }
 
   async size(): Promise<Size> {

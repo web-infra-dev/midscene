@@ -1,5 +1,7 @@
 import {
   type InputPrimitiveMap,
+  type InputPrimitives,
+  defineActionsFromInputPrimitives,
   inputPrimitivesFromMap,
 } from '@midscene/core/device';
 import { imageInfoOfBase64 } from '@midscene/shared/img';
@@ -157,13 +159,25 @@ export function prepareDevice(device: ConnectDevice): PreparedDevice {
   }
 
   const has = (name: string) => primitives.has(name);
+  let inputPrimitives: InputPrimitives;
   try {
-    inputPrimitivesFromMap(
+    inputPrimitives = inputPrimitivesFromMap(
       Object.fromEntries(primitives) as InputPrimitiveMap,
       { pointerType: device.pointerType },
     );
   } catch (error) {
     fail((error as Error).message);
+  }
+  const builtInNames = new Set(
+    defineActionsFromInputPrimitives(inputPrimitives!, {
+      size: async () => ({ width: 1, height: 1 }),
+      sleep: async () => {},
+    }).map((action) => action.name),
+  );
+  for (const name of actions.keys()) {
+    if (builtInNames.has(name)) {
+      fail(`actions.${name} conflicts with a built-in action; rename it`);
+    }
   }
 
   const screenshot = async () => {

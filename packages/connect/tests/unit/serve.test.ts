@@ -59,6 +59,12 @@ describe('serve + remote device', () => {
     expect(await device.screenshotBase64()).toMatch(/^data:image\/png;base64,/);
   });
 
+  it('captures screenshot and size in a single request', async () => {
+    const result = await device.captureScreenshotWithSize();
+    expect(result.screenshot).toMatch(/^data:image\/png;base64,/);
+    expect(result.size).toEqual({ width: 640, height: 480 });
+  });
+
   it('forwards built-in actions to device primitives', async () => {
     const action = (name: string) =>
       device.actionSpace().find((a) => a.name === name)!;

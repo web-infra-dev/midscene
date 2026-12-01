@@ -70,6 +70,25 @@ describe('prepareDevice', () => {
     ).toThrow(/pinch requires/);
   });
 
+  it('rejects custom actions that conflict with built-in action names', () => {
+    expect(() =>
+      prepare({
+        actions: {
+          tap: fn,
+          Tap: { description: 'Duplicate tap', call: fn },
+        },
+      }),
+    ).toThrow(/conflicts with a built-in action/);
+    expect(() =>
+      prepare({
+        actions: {
+          backButton: fn,
+          BackButton: { description: 'Duplicate back', call: fn },
+        },
+      }),
+    ).toThrow(/conflicts with a built-in action/);
+  });
+
   it('rejects screenshots that are not PNG or JPEG', async () => {
     await expect(prepare({}).screenshot()).rejects.toThrow(/PNG/);
   });

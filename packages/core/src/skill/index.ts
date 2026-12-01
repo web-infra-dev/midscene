@@ -33,7 +33,7 @@ export interface SkillCLIOptions extends RunnerOptions {
   actionSpaceDevice?: Pick<AbstractInterface, 'actionSpace'>;
 }
 
-/** CLI tools generated from the action space of a served device. */
+/** CLI tools generated from a device's action space. */
 class SkillMidsceneTools extends BaseMidsceneTools<Agent, SkillInitArgs> {
   private lastInitArgsSignature?: string;
 
@@ -92,7 +92,7 @@ class SkillMidsceneTools extends BaseMidsceneTools<Agent, SkillInitArgs> {
     return [
       {
         name: 'connect',
-        description: 'Check the served device and start a new report session',
+        description: 'Connect to the device and start a new report session',
         schema: this.getAgentInitArgSchema(),
         cli: this.getAgentInitArgCliMetadata(),
         handler: async (args: Record<string, unknown>) => {
