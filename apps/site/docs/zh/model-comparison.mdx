@@ -1,0 +1,154 @@
+# 模型对比
+
+import {
+  GroundingBenchmarkPreview,
+  GroundingBenchmarkReportLink,
+  GroundingMetricBadge,
+  GroundingModelShowcase,
+} from '@theme';
+
+本文重点对比各模型在 **UI 定位（Grounding）** 上的表现。在当前 E2E 测试场景中，GUI Agent 面临的主要挑战通常不是长链路规划，而是定位的准确性——它直接决定了 Agent 的执行稳定性。基于这一背景，我们构建了 Midscene grounding benchmark，旨在为实际工程中的模型选型提供客观参考：
+
+- **贴近真实场景**：覆盖 PC 网页端与移动端等日常 E2E 环境，涵盖常规控件识别、小图标定位、颜色区分、相对位置判断及结合页面状态的逻辑推理等复杂场景，而非探索模型能力上限的通用测评。
+- **聚焦实际表现**：基于 Midscene 的自然语言定位指令，评估各模型在准确度、响应速度与调用成本上的综合表现，反映 E2E 测试中的真实使用体验。
+- **辅助选型权衡**：通过多维度对比数据，帮助你在准确度、耗时与成本之间做出选型权衡。
+
+## 准确率与性能
+
+> 本轮测试于 2026 年 11 月 23 日执行，使用 200 道测试题，覆盖 35 个模型。<GroundingBenchmarkReportLink><strong>查看完整报告。</strong></GroundingBenchmarkReportLink>
+
+下图展示了各模型在 Accuracy（准确率）与 Performance（性能）两个维度上的二维对比；如果你想进一步参照价格维度，可以查看下方的成本估算或点开<GroundingBenchmarkReportLink><strong>完整报告</strong></GroundingBenchmarkReportLink>。
+
+<GroundingBenchmarkPreview title="Midscene Grounding Benchmark 测试结果" />
+
+**指标含义**
+
+| 指标                                                                                           | 含义                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <strong><GroundingMetricBadge metric="accuracy">Accuracy</GroundingMetricBadge></strong>       | 模型答对的题目数百分比，反映模型在 E2E 测试中处理定位指令的准确度。                                                                                                                                     |
+| <strong><GroundingMetricBadge metric="performance">Performance</GroundingMetricBadge></strong> | 模型从接收到定位指令到输出定位结果的平均估算耗时，根据 token 用量、模型延迟和吞吐速率数据估算，旨在排除网络、测试线程调度等不确定性因素的影响，提供可稳定复现的模型定位速度参考。             |
+| <strong><GroundingMetricBadge metric="economy">Economy</GroundingMetricBadge></strong>         | 平均每 1 美元可运行的题数，根据 token 用量和供应商参考单价数据估算。数值越高，模型越经济适用，相同预算下可覆盖的题目越多。                                                                                |
+| <strong><GroundingMetricBadge metric="balance">Balance</GroundingMetricBadge></strong>         | 反映模型 Accuracy、Performance 和 Economy 的整体均衡性，根据模型三个指标归一化雷达图的相对面积计算（各模型雷达图详见<GroundingBenchmarkReportLink><strong>完整报告</strong></GroundingBenchmarkReportLink>）。 |
+
+## 成本估算
+
+除了准确率和耗时，你可以通过下方的估算器查看不同模型在各平台与常见分辨率下的调用成本（每 1 美元大约可执行的定位次数与 E2E 测试条数）。从数据来看，多数模型单次定位的费用都很低，因此不必为了节省微小的 API 开销而妥协准确率——确认成本在预算范围内后，优先选择定位更稳的模型往往更划算。
+
+<GroundingModelShowcase showSourceLink={false} />
+
+## 选型建议
+
+在根据 benchmark 结果做选型时，建议重点关注以下两点：
+
+- **看懂 Accuracy 分数区间**：Accuracy 在 75%～85% 左右通常就能满足大多数常规 E2E 场景；90% 以上的模型则更适合复杂场景，例如涉及复杂业务逻辑、难以理解的交互状态，或比较小众、非标准化的 UI。需要注意的是，越接近顶部 Accuracy，往往意味着调用成本也会随之上升。
+- **在可承受预算内优先选最好的模型**：你可以结合上方的成本估算器或完整报告中的 Economy 数据来评估预算。在可承受的价格范围内，建议优先选择准确率最高、综合表现最好的模型——这能帮你省去大量排查定位失败和反复调优提示词的时间成本。
+
+当然，实际选型仍需结合具体业务情况来决定。如果不确定从哪款开始，不妨先选一个手头可用且符合预算的模型跑通流程，再结合实际表现做合理比对。
+
+## 题目构成
+
+Midscene grounding benchmark 覆盖了网页和移动端常见的 E2E 定位场景，两端各 100 道题。题目的难度、场景、考点各异，从最简单的按钮识别，到在复杂的地图或者图表中根据页面状态和组合逻辑条件寻找微小的半透明元素。
+
+其中 167 道题收录并改编自公开数据，来源包括 [VenusBench-GD](https://huggingface.co/datasets/inclusionAI/VenusBench-GD)、[ScreenSpot-v2](https://huggingface.co/datasets/OS-Copilot/ScreenSpot-v2)、[MMBench-GUI L2](https://huggingface.co/datasets/OpenGVLab/MMBench-GUI/blob/e27757e3910e0d5995b811f916b509b4e34a4690/L2_annotations.json)、[UI-I2E-Bench](https://huggingface.co/datasets/vaundys/I2E-Bench)、[WebClick](https://huggingface.co/datasets/Hcompany/WebClick)、[OSWorld-G](https://github.com/xlang-ai/OSWorld-G/tree/main/benchmark)、[GroundUI-1K](https://huggingface.co/datasets/agent-studio/GroundUI-1K)、[GroundUI-18K](https://huggingface.co/datasets/agent-studio/GroundUI-18K) 和 [Wikimedia Commons](https://commons.wikimedia.org/wiki/Main_Page)。其余 33 道题由 Midscene 团队按照常见测试场景和大量用户反馈原创编写。[题集来源和归属声明](https://github.com/web-infra-dev/midscene/blob/main/packages/benchmark-grounding/LICENSE)。
+
+| 一级分类            | 二级分类          | 题数 | 难度       | 考察内容                                             |
+| ------------------- | ----------------- | :--- | :--------- | ---------------------------------------------------- |
+| 基础视觉 (65)       | Basic Element     | 33   | ⭐️         | 根据对界面元素的直接描述寻找目标元素。               |
+|                     | Color Recognition | 11   | ⭐️⭐️       | 根据颜色区分候选元素。                               |
+|                     | Small Target      | 21   | ⭐️⭐️⭐️     | 在尺寸较小的控件上选出准确的坐标。                   |
+| 语义与理解 (50)     | Functional        | 41   | ⭐️⭐️       | 根据对期望的功能用途的描述寻找目标元素。             |
+|                     | Relative Position | 9    | ⭐️⭐️⭐️     | 根据一个元素与另一个元素的位置关系进行定位。         |
+| 复杂推理与边界 (85) | Reasoning         | 70   | ⭐️⭐️⭐️⭐️   | 根据页面状态和组合逻辑条件寻找目标元素。             |
+|                     | Refusal           | 15   | ⭐️⭐️⭐️⭐️⭐️ | 界面上实际没有符合条件的元素，考察模型是否如实报告。 |
+
+## 模型自测
+
+如果你准备试用供应商提供的新模型，或者想对比本轮测试尚未覆盖的其他模型，可以在同一套题上测试并与报告中的现有结果进行对比，判断它是否适合你的测试场景。通过 Midscene CLI，你可以查看官方 200 道题、用这套题测试目标模型，并把结果合并到上方的完整报告中。
+
+**1. 查看/下载题集**
+
+执行以下命令，Viewer 会下载题集并打开页面展示界面截图、定位指令和 ground truth。
+
+```sh wrapCode
+pnpm dlx @midscene/cli model benchmark-grounding viewer
+```
+
+**2. 配置模型**
+
+在执行模型自测前，你需要准备好模型的元数据，通过环境变量的方式传递给 Midscene CLI，以将新模型也纳入到 Midscene grounding benchmark 的统一评价指标中。建议使用你的 AI agent 来帮助快速收集相关数据。
+
+- **接入信息**用于调用模型。沿用 Midscene 模型配置中的 Base URL、API Key、模型名称和 Model family。为自测模型取一个官方报告中尚未使用的显示名称，合并后就能并列比较。各服务商的配置示例见[使用模型 API Key](./model-api-setup)。
+- **价格数据**用于结合累计 token 用量计算 Economy。提供未缓存的输入和输出单价，单位为美元/token。
+- **性能数据**用于计算 Performance 指标。提供首 token 延迟（毫秒）和输出吞吐量（token/秒），优先采用 P50。能关闭思考时使用关闭思考的数据，否则使用最低思考档位的数据。
+
+价格和性能应来自同一模型、同一接入渠道，并注明来源、链接和采集时间。可复用同名的内置预设。缺少必需的接入信息或可用的参考数据时，CLI 会在调用模型前报错。
+
+<details className="grounding-config-example">
+<summary><code>.env</code> 配置示例</summary>
+
+```dotenv
+MIDSCENE_GROUNDING_EVALUATION_CONFIG='{
+  "models": [
+    {
+      "baseUrl": "<YOUR_BASE_URL>",
+      "apiKey": "<YOUR_API_KEY>",
+      "name": "<YOUR_PROVIDER_MODEL_ID>",
+      "family": "<YOUR_MIDSCENE_MODEL_FAMILY>",
+      "displayName": "<YOUR_MODEL>"
+    }
+  ],
+  "meta": {
+    "models": {
+      "<YOUR_MODEL>": {
+        "reference": {
+          "source": "<YOUR_REFERENCE_SOURCE>",
+          "url": "<YOUR_REFERENCE_URL>",
+          "observedAt": "<YYYY-MM-DD>",
+          "pricing": { "inputPerToken": 0.000001, "outputPerToken": 0.000004 },
+          "performance": { "timeToFirstTokenMs": 300, "outputTokensPerSecond": 100 }
+        }
+      }
+    }
+  }
+}'
+```
+
+</details>
+
+**3. 运行测试**
+
+执行以下命令，先试跑一道题检查模型连通性。
+
+```sh wrapCode
+pnpm dlx @midscene/cli model benchmark-grounding run --models '<YOUR_MODEL>' --names WEB-v1-001
+```
+
+确认模型成功返回结果后，再运行全部 200 道题。
+
+```sh wrapCode
+pnpm dlx @midscene/cli model benchmark-grounding run --models '<YOUR_MODEL>'
+```
+
+**4. 合并报告**
+
+全量测试完成后，运行以下命令，将官方报告和自测报告中的现有结果合并为一份新的对比报告。
+
+```sh wrapCode
+pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-c9f13c207d54ccfb475e2627858720189af44efa974fa696e93f771bf89edfb6.html' '<本地报告路径>' --output ./comparison-report
+```
+
+## 更多
+
+**测试原理**
+
+本评测基于固定页面截图直接调用 Midscene 的 [`aiLocate()` API](./reference/#agentailocate)（`aiTap()`、`aiInput()` 等交互能力的底层定位接口），通过校验返回定位框中心点是否落在 ground truth 区域（拒识题需正确报告无匹配元素）来评估定位表现；完整评测代码与公开题集均托管在 [packages/benchmark-grounding](https://github.com/web-infra-dev/midscene/tree/main/packages/benchmark-grounding)，可按需查阅或复用。
+
+**开源许可**
+
+Midscene 原创题目在 Midscene 权利范围内采用 MIT 许可，收录和改编的题目沿用各自来源的许可（包括 MIT 和 Apache-2.0）。复用题目或截图时，可在完整报告的 Licenses 页查看具体许可与归属信息，并在题目详情中查看来源及修改记录（详见[题集许可与归属声明](https://github.com/web-infra-dev/midscene/blob/main/packages/benchmark-grounding/LICENSE)）。如你是相关内容的权利人或授权代表，认为题目或截图存在未经授权的使用，欢迎[通过 GitHub Issues 提交反馈](https://github.com/web-infra-dev/midscene/issues)，附上题目编号、相关链接及简要权利说明，团队会核实并处理。
+
+**免责声明**
+
+本评测旨在反映各模型在 E2E 业务场景下的实际使用表现，是一份面向工程实践的选型指引，并非严格意义上的科学测评，也不能代表模型在 GUI Agent 方向上的整体能力。实际生产环境中的表现还会受到页面复杂度、具体测试需求、供应商及接入方式等因素的影响。
+
+此外，我们会持续维护并定期更新该评测。随着时间推移与题集版本的迭代，题目内容与测试配置均可能发生调整，不同版本或不同时期测得的绝对数值未必具备直接可比性，建议结合当轮报告的语境理性看待。
