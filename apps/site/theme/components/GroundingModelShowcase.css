@@ -95,8 +95,8 @@
 .grounding-showcase__choices button[aria-pressed] {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: 6px;
+  padding: 8px;
   text-align: start;
 }
 
@@ -114,13 +114,19 @@
 .grounding-showcase__model-label {
   display: grid;
   min-width: 0;
-  overflow-wrap: anywhere;
+}
+
+.grounding-showcase__choices strong,
+.grounding-showcase__choices small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .grounding-showcase__choices strong {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
-  line-height: 20px;
+  line-height: 18px;
 }
 
 .grounding-showcase__choices small {
@@ -394,11 +400,11 @@ input:focus-visible + .grounding-showcase__platform-option {
 
 .grounding-showcase .grounding-showcase__locates {
   display: flex;
-  align-items: baseline;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  margin-block: calc(clamp(10px, 1vw, 16px) + 25px);
+  gap: 6px;
+  margin-block: calc(clamp(10px, 1vw, 16px) + 20px);
   color: var(--rp-c-text-2);
   font-size: 14px;
   text-align: center;
@@ -412,8 +418,7 @@ input:focus-visible + .grounding-showcase__platform-option {
 }
 
 .grounding-showcase__locates strong {
-  max-width: calc(100% - 24px);
-  margin-inline-start: 24px;
+  max-width: 100%;
   font-size: clamp(32px, 5.25vw, 60px);
   line-height: 1.1;
   letter-spacing: -0.035em;

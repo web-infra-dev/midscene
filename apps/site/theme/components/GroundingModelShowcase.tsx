@@ -363,7 +363,7 @@ export function GroundingModelShowcase({
         aria-pressed={model === row.model}
         onClick={() => setSelected(row)}
       >
-        <ModelLogo family={row.family} />
+        <ModelLogo family={row.family} size={18} />
         <span className="grounding-showcase__model-label">
           <strong>{name}</strong>
           <small>{row.family}</small>
