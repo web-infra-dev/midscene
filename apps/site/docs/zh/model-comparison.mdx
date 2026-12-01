@@ -1,13 +1,12 @@
-# Midscene Grounding Benchmark 测试报告
+# 模型对比
 
 import {
   GroundingBenchmarkPreview,
   GroundingBenchmarkReportLink,
-  GroundingFamilyTable,
   GroundingMetricBadge,
 } from '@theme';
 
-在当前 E2E 测试场景中，GUI Agent 面临的主要挑战通常不是长链路规划，而是 UI 定位（Grounding）的准确性——它直接决定了 Agent 的执行稳定性。基于这一背景，我们构建了 Midscene grounding benchmark，旨在为实际工程中的模型选型提供客观参考：
+本文重点对比各模型在 **UI 定位（Grounding）** 上的表现。在当前 E2E 测试场景中，GUI Agent 面临的主要挑战通常不是长链路规划，而是定位的准确性——它直接决定了 Agent 的执行稳定性。基于这一背景，我们构建了 Midscene grounding benchmark，旨在为实际工程中的模型选型提供客观参考：
 
 - **贴近真实场景**：覆盖 PC 网页端与移动端等日常 E2E 环境，涵盖常规控件识别、小图标定位、颜色区分、相对位置判断及结合页面状态的逻辑推理等复杂场景，而非探索模型能力上限的通用测评。
 - **聚焦实际表现**：基于 Midscene 的自然语言定位指令，评估各模型在准确度、响应速度与调用成本上的综合表现，反映 E2E 测试中的真实使用体验。
@@ -30,6 +29,15 @@ import {
 | <strong><GroundingMetricBadge metric="economy">Economy</GroundingMetricBadge></strong>         | 平均每 **1 美元**可运行的题数，根据 token 用量和供应商参考单价数据估算。数值越高，模型越经济适用，相同预算下可覆盖的题目越多。                                                                                  |
 | <strong><GroundingMetricBadge metric="balance">Balance</GroundingMetricBadge></strong>         | 反映模型 Accuracy、Performance 和 Economy 的整体均衡性，根据模型三个指标归一化雷达图的相对面积计算（各模型雷达图详见<GroundingBenchmarkReportLink><strong>完整报告</strong></GroundingBenchmarkReportLink>）。  |
 
+## 模型选型指南
+
+在根据 benchmark 结果做选型时，建议重点关注以下两点：
+
+- **看懂 Accuracy 分数区间**：Accuracy 在 **75%～85% 左右**通常就能满足大多数常规 E2E 场景；**90% 以上**的模型则更适合复杂场景，例如涉及复杂业务逻辑、难以理解的交互状态，或比较小众、非标准化的 UI。需要注意的是，越接近顶部 Accuracy，往往意味着调用成本也会随之上升。
+- **在可承受预算内优先选最好的模型**：你可以参考完整报告中的 Economy 数据或首页的成本估算器来评估预算。在可承受的价格范围内，建议优先选择准确率最高、综合表现最好的模型——这能帮你省去大量排查定位失败和反复调优提示词的时间成本。
+
+当然，实际选型仍需结合具体业务情况来决定。如果不确定从哪款开始，不妨先选一个手头可用且符合预算的模型跑通流程，再结合实际表现做合理比对。
+
 ## 题目构成
 
 Midscene grounding benchmark 覆盖了网页和移动端常见的 E2E 定位场景，两端各 100 道题。题目的难度、场景、考点各异，从最简单的按钮识别，到在复杂的地图或者图表中根据页面状态和组合逻辑条件寻找微小的半透明元素。
@@ -46,49 +54,9 @@ Midscene grounding benchmark 覆盖了网页和移动端常见的 E2E 定位场�
 | 复杂推理与边界 (85) | Reasoning         | 70   | ⭐️⭐️⭐️⭐️   | 根据页面状态和组合逻辑条件寻找目标元素。             |
 |                     | Refusal           | 15   | ⭐️⭐️⭐️⭐️⭐️ | 界面上实际没有符合条件的元素，考察模型是否如实报告。 |
 
-## 选型指南
+## 模型自测
 
-根据本轮 Midscene grounding benchmark 的测试结果，事实上并没有哪一款模型是“最好的”或“碾压一切的”：准确度很高的模型往往非常昂贵或者非常慢或者又贵又慢，速度非常快的模型往往在定位准确度上不够理想，而经济适用的模型则往往在准确度或速度方面都不够亮眼。因此你需要做的是根据具体的 E2E 场景和需求，权衡利弊，选择最适合的定位模型。
-
-### 复杂页面
-
-如果你需要测试非常复杂的页面，例如涉及细小的交互控件、标注非常密集的地图、数据量庞大的表格、逻辑复杂的交互流程等，在预算等条件允许的情况下，建议优先考虑 Accuracy 高于 P50（79.5%）的模型，例如本轮参测的 `gemini-4` 系列（98%～99%）、`gpt-6` 及后续系列（90.5%～98%）、`qwen3.8-max`（90%）、`hy4`（82.5%）、`kimi-k3`（81%）和 `qwen4-max`（81%）等。
-
-这些模型能够更准确地理解复杂的界面布局、处理精细的定位指令，因此在复杂页面测试中使用这些模型可以大幅减少反复调试定位提示词的工作，从而帮助你更轻松稳定地取得理想的 E2E 测试效果。
-
-### 速度优先
-
-如果你需要尽快拿到 E2E 测试结果（例如敏捷开发中你在发版前只有总共 1 小时的全量回归时间），或者在单个测试脚本中涉及非常多串行的定位相关操作，或者你需要在很短的时间窗口内完成特定定位操作（例如在弹窗弹出到自动消失的 5 秒时间内完成点击以验证跳转功能），建议优先考虑使用 `jev-1.14`（0.08 秒）、`deepseek-v4.1-flash`（0.20 秒）、`kimi-k3`（0.38 秒）、`kimi-k3.1-pro`（0.46 秒）、`gpt-5.6-luna`（0.59 秒）、`mimo-v2.6-flash`（0.67 秒）、`gpt-6-luna`（0.83 秒）和 `gpt-6.2-sol`（0.83 秒）等。
-
-如果你同时还对准确率有一定要求（需要测试的页面比较复杂），那么上述模型中 Accuracy 最高的 `gpt-6.2-sol`（98%）、`gpt-6-luna`（90.5%）和 `kimi-k3`（81%）是较好的选择。如果你的预算非常有限，那么 `deepseek-v4.1-flash`（16,093 cases / $1）、`jev-1.14`（6,704 cases / $1）和 `mimo-v2.6-flash`（2,263 cases / $1）则能在追求性能的同时提供良好经济适用性。
-
-### 费用优化
-
-如果你期望以更低的或者相对固定的经济成本覆盖尽可能多的测试用例，例如你需要周期性地运行项目中不断沉淀下来的回归测试脚本（测试用例数量在不断上涨，但你并不希望预算也快速膨胀），建议优先使用 Economy 指标比较优秀的模型，例如 `deepseek-v4.1-flash`（16,093 cases / $1）、`hy4-flash`（10,835 cases / $1）、`seed-2.0-mini`（4,366 cases / $1）、`seed-2.1-lite`（3,973 cases / $1）和 `mimo-v2.6-flash`（2,263 cases / $1）等。
-
-一般而言，经济适用性较好的模型在准确度方面不够顶尖，但你可以通过补充定位指令上下文的方式来提升这类模型的定位效果。以 <GroundingBenchmarkReportLink testcaseId="MOBILE-v1-026">MOBILE-v1-026</GroundingBenchmarkReportLink> 为例，用例定位指令只有“一键清除所有未读消息”的信息，有部分模型就无法正确处理，但是如果在指令中再追加“你可以在页面右上角寻找一个扫把形状的按钮来完成这一功能”，几乎所有模型都可以正确完成。
-
-### 限定家族
-
-如果你受相关法律法规、安全风控、公司政策、地域限制或上下游基础设施等条件约束，只能使用特定的模型家族，可通过下表比较可用家族中各模型的各项指标 top1，从而找到最合适的模型。更多详细数据见<GroundingBenchmarkReportLink><strong>完整报告</strong></GroundingBenchmarkReportLink>。
-
-<GroundingFamilyTable locale="zh" />
-
-### 一般场景
-
-如果你没有特定的场景或偏好，只是想跑通 E2E 测试流程，那建议优先尝试平衡性较好的模型，例如 `gpt-6-luna`（39.8）、`deepseek-v4.1-flash`（38.9）、`kimi-k3`（33.3）、`gemini-3.8-flash`（29.6） 和 `gemini-4-hydrogen`（29.5） 等。
-
-## 进阶指南
-
-### 测试原理
-
-Midscene grounding benchmark 的测试对象是 Midscene 的 [`aiLocate()` API](./reference/#agentailocate)，该 API 是 [`aiTap()`](./reference/#agentaitap)、[`aiInput()`](./reference/#agentaiinput)、[`aiHover()`](./reference/#agentaihover)、[`aiDoubleClick()`](./reference/#agentaidoubleclick)、[`aiRightClick()`](./reference/#agentairightclick)、[`aiMiddleClick()`](./reference/#agentaimiddleclick)、[`aiLongPress()`](./reference/#agentailongpress) 和 [`aiClearInput()`](./reference/#agentaiclearinput) 等 API 的底层能力或前置操作，因此 `aiLocate()` 表现的好坏会极大地影响 Midscene 整体的 E2E 测试效果。
-
-测试过程使用页面的固定截图直接调用 `aiLocate()` API，确保每个模型看到的是相同且稳定的页面状态，然后判断 `aiLocate()` 返回的矩形定位框的中心点是否落在用例的 ground truth 矩形框中。特别地，对于目标不存在的拒识题，模型需要准确报告没有匹配的元素。
-
-### 模型自测
-
-如果你准备试用供应商提供的新模型或者期望对比本轮测试未涵盖的热门模型（例如 Claude 家族模型），可以在同一套题上对比新模型和报告已涵盖的模型，判断新模型是否适合你的测试场景。通过 Midscene CLI，你可以查看官方 **200 道题**、用这套题测试新模型，并把结果合并到上方的完整报告中。
+如果你准备试用供应商提供的新模型，或者想对比本轮测试尚未覆盖的其他模型，可以在同一套题上测试并与报告中的现有结果进行对比，判断它是否适合你的测试场景。通过 Midscene CLI，你可以查看官方 **200 道题**、用这套题测试目标模型，并把结果合并到上方的完整报告中。
 
 **0. 查看/下载题集**
 
@@ -162,10 +130,18 @@ pnpm dlx @midscene/cli model benchmark-grounding run --models '<YOUR_MODEL>'
 pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-c9f13c207d54ccfb475e2627858720189af44efa974fa696e93f771bf89edfb6.html' '<本地报告路径>' --output ./comparison-report
 ```
 
-## 开源许可与免责声明
+## 更多
 
-Midscene 原创题目在 Midscene 权利范围内采用 MIT 许可。收录和改编的题目沿用来源许可，包括 MIT 和 Apache-2.0。复用题目或截图时，可在报告的 **Licenses** 页查看许可和归属，并在题目详情查看来源和修改记录。[**题集许可与归属声明**](https://github.com/web-infra-dev/midscene/blob/main/packages/benchmark-grounding/LICENSE)
+**测试原理**
 
-如果你是相关内容的权利人或其授权代表，并认为题目或截图涉及未经授权的使用，请联系 Midscene 团队，提供题目编号、相关内容链接和简要的权利说明。团队会核实并处理。[通过 GitHub Issues 提交反馈](https://github.com/web-infra-dev/midscene/issues)
+本评测基于固定页面截图直接调用 Midscene 的 [`aiLocate()` API](./reference/#agentailocate)（`aiTap()`、`aiInput()` 等交互能力的底层定位接口），通过校验返回定位框中心点是否落在 ground truth 区域（拒识题需正确报告无匹配元素）来评估定位表现；完整评测代码与公开题集均托管在 [packages/benchmark-grounding](https://github.com/web-infra-dev/midscene/tree/main/packages/benchmark-grounding)，可按需查阅或复用。
 
-测试报告仅反映各模型在本轮题集和测试配置下的表现，实际生产环境里模型的表现会随页面复杂程度、测试需求、供应商和接入方式的不同而变化。
+**开源许可**
+
+Midscene 原创题目在 Midscene 权利范围内采用 MIT 许可，收录和改编的题目沿用各自来源的许可（包括 MIT 和 Apache-2.0）。复用题目或截图时，可在完整报告的 **Licenses** 页查看具体许可与归属信息，并在题目详情中查看来源及修改记录（详见[题集许可与归属声明](https://github.com/web-infra-dev/midscene/blob/main/packages/benchmark-grounding/LICENSE)）。如你是相关内容的权利人或授权代表，认为题目或截图存在未经授权的使用，欢迎[通过 GitHub Issues 提交反馈](https://github.com/web-infra-dev/midscene/issues)，附上题目编号、相关链接及简要权利说明，团队会核实并处理。
+
+**免责声明**
+
+本评测旨在反映各模型在 E2E 业务场景下的实际使用表现，是一份面向工程实践的选型指引，并非严格意义上的科学测评，也不能代表模型在 GUI Agent 方向上的整体能力。实际生产环境中的表现还会受到页面复杂度、具体测试需求、供应商及接入方式等因素的影响。
+
+此外，我们会持续维护并定期更新该评测。随着时间推移与题集版本的迭代，题目内容与测试配置均可能发生调整，不同版本或不同时期测得的绝对数值未必具备直接可比性，建议结合当轮报告的语境理性看待。

@@ -214,7 +214,7 @@ export default defineConfig(async () => {
             sectionHeaderText: 'Models',
           },
           {
-            text: 'Model selection guide',
+            text: 'Model overview',
             link: '/model-selection',
           },
           {
@@ -235,6 +235,10 @@ export default defineConfig(async () => {
                 link: '/model-config',
               },
             ],
+          },
+          {
+            text: 'Model comparison',
+            link: '/model-comparison',
           },
           {
             sectionHeaderText: 'Platform environment setup',
@@ -446,10 +450,6 @@ export default defineConfig(async () => {
             sectionHeaderText: 'Benchmark',
           },
           {
-            text: 'Grounding benchmark',
-            link: '/grounding-benchmark',
-          },
-          {
             text: 'AndroidWorld benchmark',
             link: '/android-world-benchmark-report',
           },
@@ -493,7 +493,7 @@ export default defineConfig(async () => {
             sectionHeaderText: '模型',
           },
           {
-            text: '模型选择指南',
+            text: '模型概览',
             link: '/zh/model-selection',
           },
           {
@@ -514,6 +514,10 @@ export default defineConfig(async () => {
                 link: '/zh/model-config',
               },
             ],
+          },
+          {
+            text: '模型对比',
+            link: '/zh/model-comparison',
           },
           {
             sectionHeaderText: '平台环境配置',
@@ -723,10 +727,6 @@ export default defineConfig(async () => {
           },
           {
             sectionHeaderText: 'Benchmark',
-          },
-          {
-            text: 'Grounding benchmark',
-            link: '/zh/grounding-benchmark',
           },
           {
             text: 'AndroidWorld benchmark',

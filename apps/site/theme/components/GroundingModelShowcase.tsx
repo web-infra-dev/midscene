@@ -278,7 +278,7 @@ export function GroundingModelShowcase() {
     mobile: platformOptions.mobile.resolutions[0],
     web: platformOptions.web.resolutions[0],
   });
-  const reportUrl = tUrl('/grounding-benchmark');
+  const reportUrl = tUrl('/model-comparison');
 
   if (import.meta.env.SSG_MD) {
     return (

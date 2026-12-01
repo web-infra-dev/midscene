@@ -1,13 +1,12 @@
-# Midscene Grounding Benchmark Test Report
+# Model Comparison
 
 import {
   GroundingBenchmarkPreview,
   GroundingBenchmarkReportLink,
-  GroundingFamilyTable,
   GroundingMetricBadge,
 } from '@theme';
 
-In current E2E testing scenarios, the primary challenge for a GUI Agent is rarely long-horizon planning—it is UI grounding accuracy, which directly determines execution reliability. With this in mind, we built the Midscene Grounding Benchmark to provide an objective reference for model selection:
+This page focuses on comparing models' **UI grounding** performance—how accurately and efficiently they locate target elements on screen. In current E2E testing scenarios, the primary challenge for a GUI Agent is rarely long-horizon planning; it is grounding accuracy, which directly determines execution reliability. With this in mind, we built the Midscene Grounding Benchmark to provide an objective reference for model selection:
 
 - **Realistic E2E coverage**: Spans desktop web and mobile environments, testing everything from standard control recognition to small icon localization, color distinction, relative positioning, and state-based logical reasoning—rather than probing theoretical capability limits.
 - **Practical evaluation**: Measures accuracy, response latency, and cost when executing Midscene's natural-language grounding instructions, reflecting real-world E2E performance.
@@ -30,6 +29,15 @@ The chart below compares models across two dimensions: **Accuracy** and **Perfor
 | <strong><GroundingMetricBadge metric="economy">Economy</GroundingMetricBadge></strong>         | The average number of test cases that can be run per **US dollar**, estimated from token usage and provider reference pricing data. A higher value indicates a more economical model that can cover more test cases on the same budget.                                                                                                                                                  |
 | <strong><GroundingMetricBadge metric="balance">Balance</GroundingMetricBadge></strong>         | Reflects how well a model balances Accuracy, Performance, and Economy. It is calculated as the area of the model's normalized radar triangle relative to the full-scale triangle. See the <GroundingBenchmarkReportLink><strong>full report</strong></GroundingBenchmarkReportLink> for each model's radar chart.                                                                                  |
 
+## Model selection guide
+
+When choosing a grounding model from these benchmark results, focus on two key guidelines:
+
+- **Understand the Accuracy tiers**: An Accuracy of **around 75%–85%** is usually sufficient for most standard E2E scenarios. Models scoring **90% or higher** are better suited for demanding cases—such as intricate business logic, hard-to-interpret UI states, or niche, non-standard interfaces. Keep in mind that pursuing top-tier Accuracy typically comes with higher API costs.
+- **Pick the best model within your budget**: Use the Economy metrics in the full report or the cost estimator on the homepage to gauge your budget. Within what you can afford, prioritize the highest-performing model available—it will save substantial time on debugging grounding failures and tuning prompts.
+
+Ultimately, your choice should still fit your actual business needs. If you are unsure where to start, pick an accessible model within your budget, get your workflow running, and compare alternatives from there.
+
 ## Test cases
 
 The Midscene Grounding Benchmark covers common E2E grounding scenarios on web and mobile, with 100 test cases per platform. The test cases vary in difficulty, context, and the grounding skills they assess. Tasks range from basic button recognition to locating tiny, semitransparent elements in complex maps or charts based on the current UI state and a combination of logical conditions.
@@ -46,49 +54,9 @@ Of these, 167 test cases were collected and adapted from publicly available data
 | Reasoning & Boundary (85)      | Reasoning         | 70    | ⭐️⭐️⭐️⭐️   | Locate an element using the current UI state and a combination of conditions. |
 |                                | Refusal           | 15    | ⭐️⭐️⭐️⭐️⭐️ | Correctly report that the screenshot contains no matching element.            |
 
-## Selection guide
+## Test your own model
 
-Different models lead on accuracy, speed, and economy in this round of the Midscene Grounding Benchmark. Highly accurate models tend to be expensive, slow, or both. The fastest models often have lower grounding accuracy, and economical models tend to offer more modest accuracy or speed. Weigh these trade-offs against the needs of your E2E tests to choose the most suitable grounding model.
-
-### Complex pages
-
-If you need to test especially complex pages with small interactive controls, densely annotated maps, large tables, or intricate interaction flows, prioritize models with Accuracy above P50 (the median Accuracy, 79.5%) when your budget and other constraints allow. Examples from this round include the `gemini-4` series (98%–99%), `gpt-6` and later series (90.5%–98%), `qwen3.8-max` (90%), `hy4` (82.5%), `kimi-k3` (81%), and `qwen4-max` (81%).
-
-These models can interpret complex UI layouts and follow precise grounding instructions more accurately. Using them to test complex pages can substantially reduce the need to repeatedly refine grounding prompts, making it easier to achieve reliable E2E test results.
-
-### Latency-sensitive tests
-
-If you need E2E test results quickly (for example, when you have only one hour to run the full regression suite before a release), run many grounding steps in sequence within one script, or need to complete a grounding step within a short window (for example, clicking a pop-up within five seconds to verify navigation before it disappears), consider using models such as `jev-1.14` (0.08 s), `deepseek-v4.1-flash` (0.20 s), `kimi-k3` (0.38 s), `kimi-k3.1-pro` (0.46 s), `gpt-5.6-luna` (0.59 s), `mimo-v2.6-flash` (0.67 s), `gpt-6-luna` (0.83 s), and `gpt-6.2-sol` (0.83 s).
-
-If you also need higher grounding accuracy, such as when testing complex pages, consider `gpt-6.2-sol` (98%), `gpt-6-luna` (90.5%), and `kimi-k3` (81%), which have the highest Accuracy among the models above. If your budget is very limited, `deepseek-v4.1-flash` (16,093 cases / $1), `jev-1.14` (6,704 cases / $1), and `mimo-v2.6-flash` (2,263 cases / $1) offer good economy while keeping grounding times short.
-
-### Cost optimization
-
-If you want to cover as many test cases as possible at a lower or relatively stable cost, prioritize models with high Economy, such as `deepseek-v4.1-flash` (16,093 cases / $1), `hy4-flash` (10,835 cases / $1), `seed-2.0-mini` (4,366 cases / $1), `seed-2.1-lite` (3,973 cases / $1), and `mimo-v2.6-flash` (2,263 cases / $1). This is useful when you regularly run a growing regression suite and want to keep the budget from growing at the same pace.
-
-Economical models generally have more modest accuracy. You can improve their grounding results by adding context to the instructions. In <GroundingBenchmarkReportLink testcaseId="MOBILE-v1-026">MOBILE-v1-026</GroundingBenchmarkReportLink>, the instruction is simply “Clear all unread messages with one tap.” Some models cannot identify the correct control. With the added hint “You can look for a broom-shaped button in the upper-right corner of the screen to perform this action,” nearly all models can complete the task correctly.
-
-### Family restrictions
-
-If laws and regulations, security controls, company policies, regional restrictions, upstream or downstream infrastructure, or similar constraints limit which model families you can use, the table below shows the top model for each metric in each available family to help you choose the model that best fits your needs. See the <GroundingBenchmarkReportLink><strong>full report</strong></GroundingBenchmarkReportLink> for detailed results.
-
-<GroundingFamilyTable locale="en" />
-
-### General use
-
-If you simply want to get an E2E test workflow running, start with a well-balanced option such as `gpt-6-luna` (39.8), `deepseek-v4.1-flash` (38.9), `kimi-k3` (33.3), `gemini-3.8-flash` (29.6), or `gemini-4-hydrogen` (29.5).
-
-## Advanced guide
-
-### Test methodology
-
-The Midscene Grounding Benchmark tests Midscene's [`aiLocate()` API](./reference/#agentailocate). APIs such as [`aiTap()`](./reference/#agentaitap), [`aiInput()`](./reference/#agentaiinput), [`aiHover()`](./reference/#agentaihover), [`aiDoubleClick()`](./reference/#agentaidoubleclick), [`aiRightClick()`](./reference/#agentairightclick), [`aiMiddleClick()`](./reference/#agentaimiddleclick), [`aiLongPress()`](./reference/#agentailongpress), and [`aiClearInput()`](./reference/#agentaiclearinput) rely on this underlying grounding capability to locate their targets. The quality of `aiLocate()` therefore has a significant impact on Midscene's overall E2E test results.
-
-The benchmark calls the `aiLocate()` API directly on a fixed screenshot of the page so that every model sees the same stable page state. It then checks whether the center of the returned bounding box falls within the bounding box specified in the test case's ground truth. For refusal cases where the target is absent, the model must correctly report that no matching element is present.
-
-### Test your own model
-
-If you want to try a new model from a provider or compare a popular model outside this round, such as a model from the Claude family, test it on the same cases as the models in the report to determine whether it suits your testing scenario. Use the Midscene CLI to view the **200 official test cases**, test the new model, and merge its results into the full report above.
+If you want to evaluate a new model from a provider or compare models not yet covered in this round, you can test them on the same cases and compare the results against the official report to see if they fit your testing scenario. Use the Midscene CLI to view the **200 official test cases**, run the benchmark on your target model, and merge the results into the full report above.
 
 **0. View or download the test set**
 
@@ -162,10 +130,18 @@ After running the full test set, run the following command to combine the existi
 pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-c9f13c207d54ccfb475e2627858720189af44efa974fa696e93f771bf89edfb6.html' '<local-report-path>' --output ./comparison-report
 ```
 
-## Licenses and scope
+## More
 
-Test cases created by Midscene are available under the MIT license to the extent of Midscene's rights. Test cases collected or adapted from other sources retain their source licenses, including MIT and Apache-2.0. To reuse test cases or screenshots, consult **Licenses** in the report for the applicable terms and attribution. The individual test cases record their sources and any modifications. [**Test set license and attribution**](https://github.com/web-infra-dev/midscene/blob/main/packages/benchmark-grounding/LICENSE)
+**Test methodology**
 
-If you are a rights holder or an authorized representative and believe that content in a test case or screenshot was used without permission, contact the Midscene team with the test case ID, a link to the relevant content, and a brief description of the rights at issue. The team will review your report. [Submit a report through GitHub Issues](https://github.com/web-infra-dev/midscene/issues)
+The benchmark calls Midscene's [`aiLocate()` API](./reference/#agentailocate) (the underlying grounding capability behind `aiTap()`, `aiInput()`, and other interaction APIs) on fixed screenshots, checking whether the returned bounding box center falls within the ground truth region (or whether the model reports no match on refusal cases); the evaluation code and public test set are open-sourced at [packages/benchmark-grounding](https://github.com/web-infra-dev/midscene/tree/main/packages/benchmark-grounding) for inspection and reuse.
 
-The report reflects each model's performance only on this test set and under the configurations used in this round of testing. In production, model performance may vary with page complexity, testing requirements, the provider, and how the model is accessed.
+**Open-source licenses**
+
+Test cases created by Midscene are licensed under the MIT License to the extent of Midscene's rights, while test cases collected or adapted from external sources retain their respective licenses (including MIT and Apache-2.0). When reusing test cases or screenshots, check the **Licenses** page in the full report for applicable terms and attribution, or inspect individual test cases for their sources and modification history (see [Test set license and attribution](https://github.com/web-infra-dev/midscene/blob/main/packages/benchmark-grounding/LICENSE)). If you are a rights holder or authorized representative and believe any test case or screenshot was used without permission, please [submit a report via GitHub Issues](https://github.com/web-infra-dev/midscene/issues) with the test case ID, a link to the relevant content, and a brief explanation of the rights at issue so the team can review and address it.
+
+**Disclaimer**
+
+This benchmark is designed as a practical selection guide reflecting how models perform in E2E testing scenarios—it is not a scientific evaluation, nor does it represent a model's overall capability in the broader GUI Agent domain. Actual results in production will also vary with page complexity, testing requirements, the model provider, and how the model is accessed.
+
+In addition, we will continue to maintain and update this benchmark over time. As the test set and evaluation configurations evolve, absolute scores across different test-set versions or evaluation rounds may not be directly comparable and should be interpreted within the context of each round.
