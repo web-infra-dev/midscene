@@ -312,30 +312,19 @@ describe('report bundle merging', () => {
       accuracy: 80,
     });
     expect(JSON.parse(stringifyReportData(bundle.metrics))).toStrictEqual({
-      schemaVersion: 3,
+      schemaVersion: 7,
       evaluationId: bundle.evaluationId,
       summaries: merged.summaries,
       overview: merged.overview,
-      platforms: {
-        web: expect.objectContaining({
-          summaries: expect.objectContaining({ total: 4, count: 3, errors: 1 }),
-          overview: expect.objectContaining({
-            matrix: expect.objectContaining({
-              rows: [
-                expect.objectContaining({ name: 'one' }),
-                expect.objectContaining({ name: 'three' }),
-              ],
-            }),
-          }),
-        }),
-        mobile: expect.objectContaining({
-          summaries: expect.objectContaining({ total: 2, count: 2, errors: 0 }),
-          overview: expect.objectContaining({
-            matrix: expect.objectContaining({
-              rows: [expect.objectContaining({ name: 'two' })],
-            }),
-          }),
-        }),
+      screenshotTokenFits: {
+        model: {
+          input: { slope: 0, intercept: 10 },
+          output: { slope: 0, intercept: 2 },
+        },
+        other: {
+          input: { slope: 0, intercept: 10 },
+          output: { slope: 0, intercept: 2 },
+        },
       },
     });
     expect(payload({ html: bundle.briefHtml })).toMatchObject({

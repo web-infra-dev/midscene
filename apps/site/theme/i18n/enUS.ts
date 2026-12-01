@@ -151,23 +151,22 @@ export const EN_US = {
   modelSupportedDesc:
     'Test with any model you already use—Doubao, Qwen, DeepSeek, Gemini, GPT, Kimi, MiMo, or your own OpenAI-compatible endpoint.',
   groundingShowcaseModels: 'Use your preferred vision model',
-  groundingShowcaseAllModels: 'More models',
-  groundingShowcaseMoreUnit: 'models',
-  groundingShowcaseFewerModels: 'Show fewer models',
+  groundingShowcaseAllModels: 'All {count} models',
   groundingShowcaseRoles:
     'Supports OpenAI-compatible APIs and mixing models by role (Planning / Locate / Insight).',
   groundingShowcaseProviderSetup: 'setup guide',
   groundingShowcaseTitle: 'Cost calculator',
+  groundingShowcasePlatform: 'Platform',
   groundingShowcaseResolution: 'UI screenshot resolution',
   groundingShowcaseLocates: 'UI grounding steps / $1',
   groundingShowcaseTests: 'Estimated test runs',
   groundingShowcaseTestUnit: 'runs',
   groundingShowcaseTestAssumption: ' (~{steps} steps each)',
-  groundingShowcaseTokens: 'Average tokens per grounding step',
+  groundingShowcaseTokens: 'Estimated tokens per grounding step',
   groundingShowcaseInputTokens: 'in',
   groundingShowcaseOutputTokens: 'out',
   groundingShowcaseNote:
-    'Estimated from published reference prices and vision token usage. For reference only.',
+    'Token estimates use a linear fit of observed token usage against screenshot pixel count. Costs use published reference prices.',
   groundingShowcaseSource: 'View the test report',
 
   // Test framework

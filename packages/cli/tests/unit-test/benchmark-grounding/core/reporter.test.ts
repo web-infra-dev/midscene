@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   mkdir,
   mkdtemp,
@@ -24,8 +25,9 @@ import {
   reportMetaSchema,
 } from '@/benchmark-grounding/core/schemas';
 import { presetMeta } from '@/benchmark-grounding/presets';
+import getSharp from '@midscene/shared/img/get-sharp';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
-import { fixture as testcase, writeFixture } from '../fixture';
+import { rewriteJson, fixture as testcase, writeFixture } from '../fixture';
 
 rs.mock('node:fs/promises', () => {
   return {
@@ -54,7 +56,7 @@ afterEach(async () => {
       .map((directory) => rm(directory, { recursive: true, force: true })),
   );
 });
-function result(record: LoadedTestcase): Result {
+function result(record: LoadedTestcase, displayName = 'model'): Result {
   const attempt: Result['attempts'][number] = {
     output: {
       type: 'POINT',
@@ -77,8 +79,8 @@ function result(record: LoadedTestcase): Result {
       testcase: record.testcase.name,
       model: 'api-model',
       family: 'qwen3',
-      displayName: 'model',
-      platform: 'web',
+      displayName,
+      platform: record.testcase.platform,
       instruction: record.testcase.instruction.en,
       groundTruth: record.testcase.groundTruth,
     },
@@ -242,18 +244,15 @@ describe('grounding HTML assembly', () => {
       { metric: 'Performance' },
     ]);
     expect(JSON.parse(stringifyReportData(metrics))).toStrictEqual({
-      schemaVersion: 3,
+      schemaVersion: 7,
       evaluationId: data.evaluationId,
       summaries: data.summaries,
       overview: data.overview,
-      platforms: {
-        web: { summaries: data.summaries, overview: data.overview },
-        mobile: expect.objectContaining({
-          summaries: expect.objectContaining({ total: 0, count: 0 }),
-          overview: expect.objectContaining({
-            matrix: expect.objectContaining({ rows: [] }),
-          }),
-        }),
+      screenshotTokenFits: {
+        model: {
+          input: { slope: 0, intercept: 10 },
+          output: { slope: 0, intercept: 2 },
+        },
       },
     });
     expect(brief).toEqual({
@@ -267,12 +266,112 @@ describe('grounding HTML assembly', () => {
     expect(html).not.toContain('baseUrl');
   });
 
+  it('fits input and output tokens on all complete final attempts per model', async () => {
+    const { directory } = await fixture();
+    const sharp = await getSharp();
+    const [wide, tall, middle, largest] = await Promise.all(
+      [
+        { name: 'a-wide', width: 3, height: 2 },
+        { name: 'z-tall', width: 2, height: 3 },
+        { name: 'middle', width: 2, height: 2 },
+        { name: 'largest', width: 2, height: 4 },
+      ].map(async ({ name, width, height }) => {
+        const record = testcase(name, { platform: 'mobile' });
+        const image = await sharp({
+          create: { width, height, channels: 3, background: '#fff' },
+        })
+          .png()
+          .toBuffer();
+        record.files['image.png'] = image;
+        record.testcase.reference.image.sha256 = createHash('sha256')
+          .update(image)
+          .digest('hex');
+        rewriteJson(record);
+        await writeFixture(path.join(directory, 'testcases'), record);
+        return record;
+      }),
+    );
+    const meta = structuredClone(capturedMeta);
+    meta.models!.other = { ...meta.models!.model, displayName: 'other' };
+    await writeFile(path.join(directory, 'meta.json'), JSON.stringify(meta));
+    await mkdir(path.join(directory, 'results', 'other'));
+
+    const retry = result(wide);
+    Object.assign(retry.attempts[0].profiling, {
+      totalPromptTokens: 21,
+      totalCompletionTokens: 0,
+      totalTokens: 21,
+    });
+    retry.profiling = {
+      ...retry.profiling,
+      totalPromptTokens: 121,
+      totalTokens: 121,
+    };
+    retry.attempts.unshift({
+      output: {
+        type: 'ERROR',
+        correct: false,
+        error: { name: 'Error', message: 'Retry', retryable: true },
+      },
+      profiling: {
+        ...retry.profiling,
+        totalPromptTokens: 100,
+        totalTokens: 100,
+      },
+    });
+    const tallResult = result(tall);
+    Object.assign(tallResult.profiling, {
+      totalPromptTokens: 18,
+      totalCompletionTokens: 0,
+      totalTokens: 18,
+    });
+    const middleResult = result(middle);
+    Object.assign(middleResult.profiling, {
+      totalPromptTokens: 9,
+      totalCompletionTokens: 41,
+      totalTokens: 50,
+    });
+    const missingUsage = result(largest);
+    missingUsage.attempts[0].profiling.usageStatus = 'partial';
+    await Promise.all(
+      [
+        retry,
+        tallResult,
+        middleResult,
+        missingUsage,
+        result(largest, 'other'),
+      ].map((item) =>
+        writeFile(
+          path.join(
+            directory,
+            'results',
+            item.input.displayName,
+            `${item.input.testcase}.json`,
+          ),
+          JSON.stringify(item),
+        ),
+      ),
+    );
+    const { metrics } = await createReport({ runDirectory: directory });
+    expect(metrics.screenshotTokenFits).toStrictEqual({
+      model: {
+        input: { slope: 2, intercept: 6 },
+        output: { slope: -1, intercept: 15 },
+      },
+      other: {
+        input: { slope: 0, intercept: 10 },
+        output: { slope: 0, intercept: 2 },
+      },
+    });
+  });
+
   it('renders an incomplete report when results have not yet been saved', async () => {
     const { directory } = await fixture();
     await unlink(path.join(directory, 'results', 'model', 'one.json'));
-    const { html } = await createReport({ runDirectory: directory });
+    const { html, metrics } = await createReport({ runDirectory: directory });
     const data = payload(html);
     expect(data.results).toEqual([]);
+    expect(metrics.screenshotTokenFits).toEqual({});
     expect(data.datasetLicenses).toBeUndefined();
     expect(data.summaries.missing).toBe(1);
     expect(data.summaries.models[0]).toMatchObject({

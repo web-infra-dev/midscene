@@ -86,14 +86,11 @@ function packagedReport(title: string, id = evaluationId) {
     html,
     briefHtml: `<!doctype html><title>${title} brief</title>`,
     metrics: {
-      schemaVersion: 3,
+      schemaVersion: 7,
       evaluationId: id,
       summaries: { count: 1 },
       overview: { chart: {} },
-      platforms: {
-        web: { summaries: { count: 1 }, overview: { chart: {} } },
-        mobile: { summaries: { count: 0 }, overview: { chart: {} } },
-      },
+      screenshotTokenFits: {},
     },
     files: new Map([['screenshots/case.png', Buffer.from([1, 2, 3])]]),
   };

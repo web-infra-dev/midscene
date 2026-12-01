@@ -10,7 +10,6 @@ import type {
   Result,
 } from '@/benchmark-grounding/core/schemas';
 import {
-  calculatePlatformSummaries,
   calculateSummary,
   summarizeMetric,
 } from '@/benchmark-grounding/core/summary';
@@ -248,7 +247,7 @@ describe('precomputed report overview', () => {
 });
 
 describe('grounding summary', () => {
-  it('recombines platform counts and unrounded samples into the direct summary and overview', () => {
+  it('aggregates mixed-platform results without rounding away individual samples', () => {
     const large = result('large-web', [
       attempt({
         durationMs: 1e16,
@@ -279,43 +278,22 @@ describe('grounding summary', () => {
       'error-mobile',
     ];
     const results = [large, incorrect, retried, error];
-    const direct = calculateSummary({
+    const summary = calculateSummary({
       ...config,
       testcaseCount: testcaseNames.length,
       results,
     });
-    const partitioned = calculatePlatformSummaries(config, {
-      web: { testcaseCount: 3, results: [large, retried] },
-      mobile: { testcaseCount: 2, results: [incorrect, error] },
-    });
-    expect(partitioned.summaries).toStrictEqual(direct);
-    expect(partitioned.summaries.models[0]).toMatchObject({
+    expect(summary.models[0]).toMatchObject({
+      total: 5,
+      missing: 1,
       accuracy: 50,
+      errors: 1,
       duration: { total: 1e16 + 2, count: 3 },
       economy: 2 / (100 * 0.01 + 6 * 0.1),
+      economyCount: 2,
       inputTokens: { total: 115, count: 3 },
       usage: { complete: 1, partial: 2, missing: 1 },
     });
-    expect(partitioned.platforms.web.models[0]).toMatchObject({
-      total: 3,
-      missing: 1,
-      accuracy: 100,
-      economyCount: 1,
-    });
-    expect(partitioned.platforms.mobile.models[0]).toMatchObject({
-      total: 2,
-      accuracy: 0,
-      errors: 1,
-      economyCount: 1,
-    });
-    const combined = calculateReportOverview({
-      summary: partitioned.summaries,
-      testcaseNames,
-      results: [large, retried, incorrect, error],
-    });
-    expect(combined).toStrictEqual(
-      calculateReportOverview({ summary: direct, testcaseNames, results }),
-    );
   });
 
   it('reports the earliest and latest testcase starts, including failed results', () => {

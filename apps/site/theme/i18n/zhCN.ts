@@ -147,22 +147,22 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   modelSupportedDesc:
     '支持豆包、Qwen、DeepSeek、Gemini、GPT、Kimi、MiMo 等主流模型，以及任意 OpenAI 兼容端点。',
   groundingShowcaseModels: '接入你常用的视觉模型',
-  groundingShowcaseAllModels: '更多模型',
-  groundingShowcaseMoreUnit: '个模型',
-  groundingShowcaseFewerModels: '收起模型',
+  groundingShowcaseAllModels: '全部 {count} 个模型',
   groundingShowcaseRoles:
     '支持自定义 Base URL，也支持按 Planning / Locate / Insight 混用不同模型。',
   groundingShowcaseProviderSetup: '配置文档',
   groundingShowcaseTitle: '成本计算器',
+  groundingShowcasePlatform: '平台',
   groundingShowcaseResolution: '界面截图分辨率',
   groundingShowcaseLocates: '次界面定位 / $1',
   groundingShowcaseTests: '约合完整测试',
   groundingShowcaseTestUnit: '次',
   groundingShowcaseTestAssumption: '（按 {steps} 步/次估算）',
-  groundingShowcaseTokens: '单次定位平均 Token',
+  groundingShowcaseTokens: '单次定位预估 Token',
   groundingShowcaseInputTokens: '输入',
   groundingShowcaseOutputTokens: '输出',
-  groundingShowcaseNote: '基于参考公开单价与视觉 Token 口径估算，仅供参考。',
+  groundingShowcaseNote:
+    '根据测试中的截图像素数和 Token 用量进行线性拟合，再按公开参考单价估算费用。',
   groundingShowcaseSource: '查看测试报告',
 
   // Test framework

@@ -2,29 +2,26 @@ import { Link } from '@rspress/core/theme-original';
 import {
   ArrowRight,
   Calculator,
+  Check,
   ChevronDown,
+  type LucideIcon,
   Monitor,
   Smartphone,
 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useI18n, useI18nUrl } from '../i18n';
 import './GroundingModelShowcase.css';
 import {
   GROUNDING_LOCATES_PER_TEST,
-  estimateGroundingBudget,
+  type ScreenshotResolution,
+  type ScreenshotTokenMetrics,
+  estimateGroundingAtResolution,
 } from './grounding-budget';
 import metrics from './grounding-home-metrics.json';
-
-type PlatformEstimate = {
-  economy: number | null;
-  averageInputTokens: number | null;
-  averageOutputTokens: number | null;
-};
 
 type Model = {
   model: string;
   family: string;
-  platforms: Record<Platform, PlatformEstimate>;
 };
 
 const platformOrder = ['mobile', 'web'] as const;
@@ -33,54 +30,223 @@ type Platform = (typeof platformOrder)[number];
 const platformOptions = {
   mobile: {
     name: 'Mobile',
-    resolution: '1080 × 2400',
     Icon: Smartphone,
+    resolutions: [
+      [720, 1280],
+      [1080, 1920],
+      [1080, 2340],
+      [1080, 2400],
+      [1084, 2412],
+      [1170, 2532],
+      [1280, 2832],
+      [1440, 3200],
+    ],
   },
   web: {
     name: 'Web',
-    resolution: '2560 × 1440',
     Icon: Monitor,
+    resolutions: [
+      [1280, 720],
+      [1366, 768],
+      [1920, 1080],
+      [2560, 1440],
+      [3840, 2160],
+    ],
   },
-};
+} as const;
 
-// Use the published Economy value before rounding to estimate a budget.
 const models: Model[] = metrics.models;
 const familyLogos: Record<string, string> = metrics.familyLogos;
+const screenshotTokenMetrics: Record<
+  string,
+  ScreenshotTokenMetrics | undefined
+> = metrics.screenshotTokenSamples;
+// Economy leaders by family, ordered from highest to lowest report Economy.
 const featured = [
-  'seed-2.1-turbo',
-  'qwen3.7-plus',
   'deepseek-v4.1-flash',
-  'gemini-3.5-flash',
-  'gpt-6-sol',
-  'kimi-k3',
+  'hy4-flash',
+  'seed-2.0-mini',
   'mimo-v2.6-flash',
+  'gpt-6-luna',
+  'qwen3.8-flash',
   'step-3.7-flash',
-  'hy4',
-  'jev-1.14',
-  'gemini-4-hydrogen',
+  'kimi-k3',
+  'gemini-3.8-flash',
 ].flatMap((name) => models.filter(({ model }) => model === name));
-const featuredNames = new Set(featured.map(({ model }) => model));
-const moreModels = models.filter(({ model }) => !featuredNames.has(model));
 
-const modelFamilies: Record<string, { setupAnchor: string; prefix: string }> = {
-  DeepSeek: { setupAnchor: 'deepseek', prefix: 'deepseek-' },
-  Doubao: { setupAnchor: 'doubao-seed-model', prefix: 'seed-' },
-  Gemini: { setupAnchor: 'gemini', prefix: 'gemini-' },
-  GPT: { setupAnchor: 'gpt', prefix: 'gpt-' },
-  Hunyuan: { setupAnchor: 'tencent-hy', prefix: 'hy' },
-  Jev: { setupAnchor: 'jev', prefix: 'jev-' },
-  Kimi: { setupAnchor: 'kimi', prefix: 'kimi-' },
-  MiMo: { setupAnchor: 'xiaomi-mimo', prefix: 'mimo-' },
-  Qwen: { setupAnchor: 'qwen', prefix: 'qwen' },
-  StepFun: { setupAnchor: 'stepfun', prefix: 'step-' },
-};
+const modelsByFamily = new Map<string, Model[]>();
+for (const row of models) {
+  const group = modelsByFamily.get(row.family);
+  if (group) group.push(row);
+  else modelsByFamily.set(row.family, [row]);
+}
+for (const group of modelsByFamily.values()) {
+  group.sort((left, right) => right.model.localeCompare(left.model, 'en'));
+}
+const modelGroups = [...modelsByFamily].sort(([left], [right]) =>
+  left.localeCompare(right, 'en'),
+);
+
+const modelFamilies: Record<string, { setupAnchor: string; prefix?: string }> =
+  {
+    DeepSeek: { setupAnchor: 'deepseek', prefix: 'deepseek-' },
+    Doubao: { setupAnchor: 'doubao-seed-model', prefix: 'seed-' },
+    Gemini: { setupAnchor: 'gemini', prefix: 'gemini-' },
+    GPT: { setupAnchor: 'gpt', prefix: 'gpt-' },
+    Hunyuan: { setupAnchor: 'tencent-hy' },
+    Jev: { setupAnchor: 'jev', prefix: 'jev-' },
+    Kimi: { setupAnchor: 'kimi', prefix: 'kimi-' },
+    MiMo: { setupAnchor: 'xiaomi-mimo', prefix: 'mimo-' },
+    Qwen: { setupAnchor: 'qwen', prefix: 'qwen' },
+    StepFun: { setupAnchor: 'stepfun', prefix: 'step-' },
+  };
 
 const wholeNumber = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 0,
 });
 
-function formatTokenCount(value: number | null) {
-  return value === null ? '—' : wholeNumber.format(value);
+function formatTokenCount(value: number | undefined) {
+  return value === undefined ? '—' : wholeNumber.format(value);
+}
+
+function formatResolution([width, height]: ScreenshotResolution) {
+  return `${width} × ${height}`;
+}
+
+function ResolutionMenu({
+  label,
+  resolutions,
+  value,
+  Icon,
+  onChange,
+}: {
+  label: string;
+  resolutions: readonly ScreenshotResolution[];
+  value: string;
+  Icon: LucideIcon;
+  onChange: (resolution: ScreenshotResolution) => void;
+}) {
+  const menuId = useId();
+  const resolutionRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLMenuElement>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+
+    menuRef.current
+      ?.querySelector<HTMLButtonElement>('[aria-checked="true"]')
+      ?.focus({ preventScroll: true });
+
+    function dismissOutside(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !resolutionRef.current?.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener('pointerdown', dismissOutside);
+    return () => document.removeEventListener('pointerdown', dismissOutside);
+  }, [open]);
+
+  function closeMenu() {
+    triggerRef.current?.focus({ preventScroll: true });
+    setOpen(false);
+  }
+
+  function handleOptionKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
+    const last = resolutions.length - 1;
+    let nextIndex: number;
+    switch (event.key) {
+      case 'Escape':
+        event.preventDefault();
+        closeMenu();
+        return;
+      case 'Tab':
+        closeMenu();
+        return;
+      case 'ArrowUp':
+        nextIndex = Math.max(0, index - 1);
+        break;
+      case 'ArrowDown':
+        nextIndex = Math.min(last, index + 1);
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = last;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    menuRef.current?.querySelectorAll('button')[nextIndex]?.focus();
+  }
+
+  return (
+    <div className="grounding-showcase__resolution" ref={resolutionRef}>
+      <button
+        className="grounding-showcase__tag grounding-showcase__resolution-trigger"
+        ref={triggerRef}
+        type="button"
+        aria-label={`${label} ${value}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={open ? closeMenu : () => setOpen(true)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
+      >
+        <Icon size={14} strokeWidth={1.5} aria-hidden="true" />
+        <span>{value}</span>
+        <ChevronDown size={12} aria-hidden="true" />
+      </button>
+      {open && (
+        <menu
+          className="grounding-showcase__resolution-menu"
+          id={menuId}
+          ref={menuRef}
+          role="menu"
+          tabIndex={-1}
+          aria-label={label}
+        >
+          {resolutions.map((resolution, index) => {
+            const text = formatResolution(resolution);
+            const selected = text === value;
+            return (
+              <li key={text} role="presentation">
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  tabIndex={-1}
+                  aria-checked={selected}
+                  onClick={() => {
+                    onChange(resolution);
+                    closeMenu();
+                  }}
+                  onKeyDown={(event) => handleOptionKeyDown(event, index)}
+                >
+                  {text}
+                  {selected && <Check size={14} aria-hidden="true" />}
+                </button>
+              </li>
+            );
+          })}
+        </menu>
+      )}
+    </div>
+  );
 }
 
 function ModelLogo({ family, size = 20 }: { family: string; size?: number }) {
@@ -103,22 +269,16 @@ export function GroundingModelShowcase() {
   const tUrl = useI18nUrl();
   const moreModelsId = useId();
   const platformGroupId = useId();
-  const disclosureRef = useRef<HTMLButtonElement>(null);
-  const firstExtraModelRef = useRef<HTMLButtonElement>(null);
   const [selected, setSelected] = useState(featured[0] ?? models[0]);
   const [expanded, setExpanded] = useState(false);
   const [platform, setPlatform] = useState<Platform>('mobile');
+  const [selectedResolutions, setSelectedResolutions] = useState<
+    Record<Platform, ScreenshotResolution>
+  >({
+    mobile: platformOptions.mobile.resolutions[0],
+    web: platformOptions.web.resolutions[0],
+  });
   const reportUrl = tUrl('/grounding-benchmark');
-
-  useEffect(() => {
-    const button = disclosureRef.current;
-    if (!button || button !== document.activeElement) return;
-    if (expanded) {
-      firstExtraModelRef.current?.focus({ preventScroll: true });
-    } else {
-      button.scrollIntoView({ block: 'nearest' });
-    }
-  }, [expanded]);
 
   if (import.meta.env.SSG_MD) {
     return (
@@ -130,15 +290,30 @@ export function GroundingModelShowcase() {
     );
   }
 
-  const { model, family, platforms } = selected;
-  const { economy, averageInputTokens, averageOutputTokens } =
-    platforms[platform];
-  const { resolution, Icon: PlatformIcon } = platformOptions[platform];
-  const estimate = estimateGroundingBudget(economy);
+  const { model, family } = selected;
+  const { resolutions, Icon: PlatformIcon } = platformOptions[platform];
+  const resolution = selectedResolutions[platform];
+  const resolutionLabel = formatResolution(resolution);
+  const estimate = estimateGroundingAtResolution(
+    resolution,
+    screenshotTokenMetrics[model],
+  );
+  const budget = estimate?.budget;
+  const locates =
+    budget === 'free'
+      ? '∞'
+      : budget
+        ? `≈${wholeNumber.format(budget.locates)}`
+        : '—';
+  const tests =
+    budget === 'free'
+      ? '∞'
+      : budget
+        ? `≈ ${wholeNumber.format(budget.tests)}`
+        : '—';
   const setupAnchor = modelFamilies[family]?.setupAnchor;
   const renderModelButton = (row: Model) => {
-    const prefix =
-      row.model === 'hy4' ? undefined : modelFamilies[row.family]?.prefix;
+    const prefix = modelFamilies[row.family]?.prefix;
     const name =
       prefix && row.model.startsWith(prefix)
         ? row.model.slice(prefix.length)
@@ -146,7 +321,6 @@ export function GroundingModelShowcase() {
     return (
       <button
         key={row.model}
-        ref={row === moreModels[0] ? firstExtraModelRef : undefined}
         type="button"
         title={row.model}
         aria-pressed={model === row.model}
@@ -172,41 +346,36 @@ export function GroundingModelShowcase() {
         </header>
         <div className="grounding-showcase__choices">
           {featured.map(renderModelButton)}
-          {moreModels.length > 0 && (
-            <>
-              <div
-                className="grounding-showcase__more-models"
-                id={moreModelsId}
-                hidden={!expanded}
-              >
-                {expanded && moreModels.map(renderModelButton)}
-              </div>
-              <button
-                ref={disclosureRef}
-                className="grounding-showcase__toggle"
-                type="button"
-                aria-controls={moreModelsId}
-                aria-expanded={expanded}
-                onClick={() => setExpanded((value) => !value)}
-              >
-                <span className="grounding-showcase__model-label">
-                  <span>
-                    {t(
-                      expanded
-                        ? 'groundingShowcaseFewerModels'
-                        : 'groundingShowcaseAllModels',
-                    )}
-                  </span>
-                  {!expanded && (
-                    <small>
-                      +{moreModels.length} {t('groundingShowcaseMoreUnit')}
-                    </small>
-                  )}
-                </span>
-                <ChevronDown size={16} aria-hidden="true" />
-              </button>
-            </>
-          )}
+        </div>
+        <button
+          className="grounding-showcase__toggle"
+          type="button"
+          aria-controls={moreModelsId}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          <span>
+            {t('groundingShowcaseAllModels').replace(
+              '{count}',
+              String(models.length),
+            )}
+            <ChevronDown size={14} aria-hidden="true" />
+          </span>
+        </button>
+        <div
+          className="grounding-showcase__more-models"
+          id={moreModelsId}
+          hidden={!expanded}
+        >
+          {expanded &&
+            modelGroups.map(([family, group]) => (
+              <section className="grounding-showcase__family" key={family}>
+                <h5 className="grounding-showcase__family-title">{family}</h5>
+                <div className="grounding-showcase__choices">
+                  {group.map(renderModelButton)}
+                </div>
+              </section>
+            ))}
         </div>
         <p className="grounding-showcase__roles">
           {t('groundingShowcaseRoles')}
@@ -237,10 +406,12 @@ export function GroundingModelShowcase() {
           {t('groundingShowcaseTitle')}
         </h4>
         <fieldset className="grounding-showcase__platform">
-          <legend>{t('groundingShowcaseResolution')}</legend>
+          <legend className="grounding-showcase__control-label">
+            {t('groundingShowcasePlatform')}
+          </legend>
           <div className="grounding-showcase__platform-options">
             {platformOrder.map((value) => {
-              const { name, resolution, Icon } = platformOptions[value];
+              const { name, Icon } = platformOptions[value];
               return (
                 <label key={value}>
                   <input
@@ -251,32 +422,36 @@ export function GroundingModelShowcase() {
                     onChange={() => setPlatform(value)}
                   />
                   <span className="grounding-showcase__platform-option">
-                    <strong>
-                      <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
-                      {name}
-                    </strong>
-                    <span>{resolution}</span>
+                    <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
+                    <strong>{name}</strong>
                   </span>
                 </label>
               );
             })}
           </div>
         </fieldset>
-        <div className="grounding-showcase__result-card" aria-live="polite">
+        <div className="grounding-showcase__result-card">
           <header className="grounding-showcase__result-tags">
             <div className="grounding-showcase__tag">
               <ModelLogo family={family} size={14} />
               <span>{model}</span>
             </div>
-            <span className="grounding-showcase__tag">
-              <PlatformIcon size={14} strokeWidth={1.5} aria-hidden="true" />
-              {resolution}
-            </span>
+            <ResolutionMenu
+              key={platform}
+              label={t('groundingShowcaseResolution')}
+              resolutions={resolutions}
+              value={resolutionLabel}
+              Icon={PlatformIcon}
+              onChange={(option) => {
+                setSelectedResolutions((previous) => ({
+                  ...previous,
+                  [platform]: option,
+                }));
+              }}
+            />
           </header>
-          <p className="grounding-showcase__locates">
-            <strong>
-              {estimate ? `≈${wholeNumber.format(estimate.locates)}` : '—'}
-            </strong>
+          <p className="grounding-showcase__locates" aria-live="polite">
+            <strong>{locates}</strong>
             <span>{t('groundingShowcaseLocates')}</span>
           </p>
           <dl className="grounding-showcase__details">
@@ -284,10 +459,7 @@ export function GroundingModelShowcase() {
               <dt>{t('groundingShowcaseTests')}</dt>
               <dd>
                 <span className="grounding-showcase__test-count">
-                  <strong>
-                    {estimate ? `≈ ${wholeNumber.format(estimate.tests)}` : '—'}
-                  </strong>{' '}
-                  {t('groundingShowcaseTestUnit')}
+                  <strong>{tests}</strong> {t('groundingShowcaseTestUnit')}
                 </span>
                 <wbr />
                 <span>
@@ -302,12 +474,12 @@ export function GroundingModelShowcase() {
               <dt>{t('groundingShowcaseTokens')}</dt>
               <dd className="grounding-showcase__tokens">
                 <span>
-                  <strong>{formatTokenCount(averageInputTokens)}</strong>{' '}
+                  <strong>{formatTokenCount(estimate?.inputTokens)}</strong>{' '}
                   {t('groundingShowcaseInputTokens')}
                 </span>
                 <span aria-hidden="true">/</span>
                 <span>
-                  <strong>{formatTokenCount(averageOutputTokens)}</strong>{' '}
+                  <strong>{formatTokenCount(estimate?.outputTokens)}</strong>{' '}
                   {t('groundingShowcaseOutputTokens')}
                 </span>
               </dd>

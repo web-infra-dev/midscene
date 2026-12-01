@@ -1,7 +1,8 @@
 import { lstat, readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { chunk, groupBy, sortBy } from 'es-toolkit';
+import { encodedImageInfoOfBuffer } from '@midscene/shared/img';
+import { chunk, sortBy } from 'es-toolkit';
 import { z } from 'zod';
 import { readDatasetLicense } from './dataset';
 import { type ReportOverview, calculateReportOverview } from './overview';
@@ -20,7 +21,7 @@ import {
   sha256Schema,
   testcaseSchema,
 } from './schemas';
-import { calculatePlatformSummaries } from './summary';
+import { calculateSummary } from './summary';
 import {
   cloneLoadedTestcases,
   imageFilename,
@@ -48,15 +49,20 @@ export type BriefData = {
   firstTestcase?: string;
 };
 
-type MetricsScope = {
-  summaries: ReportSummary;
-  overview: ReportOverview;
+type ScreenshotTokenSample = {
+  area: number;
+  inputTokens: number;
+  outputTokens: number;
 };
 
-export type ReportMetrics = MetricsScope & {
-  schemaVersion: 3;
+type TokenFit = { slope: number; intercept: number };
+
+export type ReportMetrics = {
+  schemaVersion: 7;
   evaluationId: string;
-  platforms: Record<Result['input']['platform'], MetricsScope>;
+  summaries: ReportSummary;
+  overview: ReportOverview;
+  screenshotTokenFits: Record<string, { input: TokenFit; output: TokenFit }>;
 };
 
 export type ReportBundle = {
@@ -123,6 +129,77 @@ async function assembleHTML(data: UIData | BriefData): Promise<string> {
 const screenshotPath = ({ reference }: LoadedTestcase['testcase']) =>
   `screenshots/${reference.image.sha256}.${reference.image.format === 'jpeg' ? 'jpg' : 'png'}`;
 
+function fitScreenshotTokens(samples: ScreenshotTokenSample[]) {
+  let totalArea = 0;
+  let totalInputTokens = 0;
+  let totalOutputTokens = 0;
+  for (const { area, inputTokens, outputTokens } of samples) {
+    totalArea += area;
+    totalInputTokens += inputTokens;
+    totalOutputTokens += outputTokens;
+  }
+  const meanArea = totalArea / samples.length;
+  const meanInputTokens = totalInputTokens / samples.length;
+  const meanOutputTokens = totalOutputTokens / samples.length;
+
+  let areaVariance = 0;
+  let inputCovariance = 0;
+  let outputCovariance = 0;
+  // Center the observations before taking products to avoid subtracting large sums.
+  for (const { area, inputTokens, outputTokens } of samples) {
+    const centeredArea = area - meanArea;
+    areaVariance += centeredArea ** 2;
+    inputCovariance += centeredArea * (inputTokens - meanInputTokens);
+    outputCovariance += centeredArea * (outputTokens - meanOutputTokens);
+  }
+
+  const inputSlope = areaVariance === 0 ? 0 : inputCovariance / areaVariance;
+  const outputSlope = areaVariance === 0 ? 0 : outputCovariance / areaVariance;
+  return {
+    input: {
+      slope: inputSlope,
+      intercept: meanInputTokens - inputSlope * meanArea,
+    },
+    output: {
+      slope: outputSlope,
+      intercept: meanOutputTokens - outputSlope * meanArea,
+    },
+  };
+}
+
+function collectScreenshotTokenFits(
+  results: Result[],
+  screenshotAreas: Map<string, number>,
+): ReportMetrics['screenshotTokenFits'] {
+  const samplesByModel = new Map<string, ScreenshotTokenSample[]>();
+  for (const { input, attempts } of results) {
+    const final = attempts.at(-1);
+    if (
+      final?.profiling.usageStatus !== 'complete' ||
+      final.output.type === 'ERROR'
+    )
+      continue;
+    const {
+      totalPromptTokens: inputTokens,
+      totalCompletionTokens: outputTokens,
+    } = final.profiling;
+    if (inputTokens === undefined || outputTokens === undefined) continue;
+    const area = screenshotAreas.get(input.testcase);
+    if (area === undefined)
+      throw new Error(`Missing screenshot area for ${input.testcase}`);
+    const sample = { area, inputTokens, outputTokens };
+    const samples = samplesByModel.get(input.displayName);
+    if (samples) samples.push(sample);
+    else samplesByModel.set(input.displayName, [sample]);
+  }
+  return Object.fromEntries(
+    [...samplesByModel].map(([model, samples]) => [
+      model,
+      fitScreenshotTokens(samples),
+    ]),
+  );
+}
+
 async function assembleReport({
   testcases,
   results,
@@ -139,55 +216,35 @@ async function assembleReport({
   datasetLicenses?: string[];
 }): Promise<ReportBundle> {
   const files: ReportBundle['files'] = new Map();
+  const screenshotAreas = new Map<string, number>();
   const entries = browserTestcases(
     testcases,
     ({ testcase, files: snapshots }) => {
       const image = screenshotPath(testcase);
-      files.set(image, snapshots[imageFilename(testcase)]);
+      const bytes = snapshots[imageFilename(testcase)];
+      files.set(image, bytes);
+      const { width, height } = encodedImageInfoOfBuffer(bytes);
+      screenshotAreas.set(testcase.name, width * height);
       return image;
     },
   );
-  const casesByPlatform = groupBy(entries, ({ platform }) => platform);
-  const resultsByPlatform = groupBy(results, ({ input }) => input.platform);
-  const web = casesByPlatform.web ?? [];
-  const mobile = casesByPlatform.mobile ?? [];
-  const webResults = resultsByPlatform.web ?? [];
-  const mobileResults = resultsByPlatform.mobile ?? [];
-  const { summaries, platforms } = calculatePlatformSummaries(
-    { models, meta },
-    {
-      web: { testcaseCount: web.length, results: webResults },
-      mobile: { testcaseCount: mobile.length, results: mobileResults },
-    },
-  );
+  const summaries = calculateSummary({
+    models,
+    meta,
+    testcaseCount: entries.length,
+    results,
+  });
   const overview = calculateReportOverview({
     summary: summaries,
     testcaseNames: entries.map(({ name }) => name),
     results,
   });
   const metrics: ReportMetrics = {
-    schemaVersion: 3,
+    schemaVersion: 7,
     evaluationId,
     summaries,
     overview,
-    platforms: {
-      web: {
-        summaries: platforms.web,
-        overview: calculateReportOverview({
-          summary: platforms.web,
-          testcaseNames: web.map(({ name }) => name),
-          results: webResults,
-        }),
-      },
-      mobile: {
-        summaries: platforms.mobile,
-        overview: calculateReportOverview({
-          summary: platforms.mobile,
-          testcaseNames: mobile.map(({ name }) => name),
-          results: mobileResults,
-        }),
-      },
-    },
+    screenshotTokenFits: collectScreenshotTokenFits(results, screenshotAreas),
   };
   const html = await assembleHTML({
     mode: 'report',

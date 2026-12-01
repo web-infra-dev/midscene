@@ -52,7 +52,21 @@
 }
 
 .grounding-showcase__more-models:not([hidden]) {
-  display: contents;
+  display: grid;
+  gap: 16px;
+}
+
+.grounding-showcase__family {
+  display: grid;
+  gap: 6px;
+}
+
+.grounding-showcase .grounding-showcase__family-title {
+  margin: 0;
+  color: var(--showcase-strong, var(--rp-c-text-1));
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .grounding-showcase__choices button,
@@ -105,6 +119,8 @@
 
 .grounding-showcase__choices button:hover,
 .grounding-showcase__choices button[aria-pressed="true"],
+.grounding-showcase__resolution-trigger:hover,
+.grounding-showcase__resolution-trigger[aria-expanded="true"],
 label:hover > .grounding-showcase__platform-option,
 input:checked + .grounding-showcase__platform-option {
   border-color: var(--rp-c-brand);
@@ -121,18 +137,38 @@ input:focus-visible + .grounding-showcase__platform-option {
   outline-offset: 2px;
 }
 
-.grounding-showcase__choices .grounding-showcase__toggle {
+.grounding-showcase__toggle {
   display: flex;
+  min-height: 32px;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  padding: 0;
+  color: var(--showcase-text, var(--rp-c-text-2));
+  font: inherit;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.grounding-showcase__toggle:hover {
-  border-color: var(--rp-c-brand);
+.grounding-showcase__toggle::before,
+.grounding-showcase__toggle::after {
+  flex: 1;
+  border-block-start: 1px solid
+    var(--showcase-border, var(--rp-c-divider-light));
+  content: "";
+}
+
+.grounding-showcase__toggle > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.grounding-showcase__toggle:is(:hover, :focus-visible) {
+  color: var(--showcase-accent, var(--rp-c-brand));
 }
 
 .grounding-showcase__toggle[aria-expanded="true"] svg {
@@ -158,7 +194,8 @@ input:focus-visible + .grounding-showcase__platform-option {
   padding: 0;
 }
 
-.grounding-showcase__platform legend {
+.grounding-showcase__control-label {
+  display: block;
   margin-block-end: 6px;
   padding: 0;
   color: var(--rp-c-text-2);
@@ -193,23 +230,73 @@ input:focus-visible + .grounding-showcase__platform-option {
   flex: 1;
   min-height: 42px;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 2px 8px;
+  gap: 5px;
   padding: 6px 10px;
   font-size: 13px;
 }
 
 .grounding-showcase__platform-option strong {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
   font-weight: 600;
 }
 
-.grounding-showcase__platform-option > span {
-  color: var(--rp-c-text-2);
-  font-size: 12px;
+.grounding-showcase__resolution {
+  position: relative;
+}
+
+.grounding-showcase__resolution-trigger {
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.grounding-showcase__resolution svg {
+  flex: none;
+}
+
+.grounding-showcase__resolution-menu {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-end: 0;
+  inline-size: max-content;
+  min-inline-size: 100%;
+  max-block-size: min(280px, 45vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--rp-c-divider-light);
+  border-radius: var(--rp-radius-small);
+  background: var(--rp-c-bg);
+  color: var(--rp-c-text-1);
+  box-shadow: var(--rp-shadow-2);
+  list-style: none;
+}
+
+.grounding-showcase__resolution-menu button {
+  display: flex;
+  width: 100%;
+  min-height: 32px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.grounding-showcase__resolution-menu button:is(:hover, :focus-visible) {
+  background: var(--rp-c-bg-soft);
+  outline-offset: -2px;
+}
+
+.grounding-showcase__resolution-menu button[aria-checked="true"] {
+  color: var(--rp-c-brand);
   font-weight: 600;
 }
 
@@ -377,12 +464,15 @@ input:focus-visible + .grounding-showcase__platform-option {
 
 .dark .grounding-showcase__choices button,
 .dark .grounding-showcase__platform-option,
+.dark .grounding-showcase__resolution-menu,
 .dark .grounding-showcase__result-card {
   border-color: var(--showcase-border);
   background: var(--showcase-card);
 }
 
 .dark .grounding-showcase__choices button:hover,
+.dark .grounding-showcase__resolution-trigger:hover,
+.dark .grounding-showcase__resolution-trigger[aria-expanded="true"],
 .dark label:hover > .grounding-showcase__platform-option {
   border-color: var(--showcase-accent-border);
   background: var(--showcase-subtle);
@@ -421,9 +511,7 @@ input:focus-visible + .grounding-showcase__platform-option {
 }
 
 .dark .grounding-showcase__choices small,
-.dark .grounding-showcase__platform legend,
-.dark .grounding-showcase__platform-option > span,
-.dark .grounding-showcase__toggle svg,
+.dark .grounding-showcase__control-label,
 .dark .grounding-showcase__roles,
 .dark .grounding-showcase__footnote p,
 .dark .grounding-showcase__details {
@@ -433,13 +521,19 @@ input:focus-visible + .grounding-showcase__platform-option {
 .dark .grounding-showcase h4,
 .dark .grounding-showcase__choices strong,
 .dark .grounding-showcase__platform-option strong,
+.dark .grounding-showcase__resolution-menu,
 .dark .grounding-showcase__locates strong,
 .dark .grounding-showcase__details strong {
   color: var(--showcase-strong);
 }
 
+.dark .grounding-showcase__resolution-menu button:is(:hover, :focus-visible) {
+  background: var(--showcase-subtle);
+}
+
 .dark .grounding-showcase__choices button[aria-pressed="true"] strong,
 .dark input:checked + .grounding-showcase__platform-option strong,
+.dark .grounding-showcase__resolution-menu button[aria-checked="true"],
 .dark .grounding-showcase .grounding-showcase__calculator-title,
 .dark .grounding-showcase__locates > span,
 .dark .grounding-showcase .grounding-showcase__link {
@@ -460,12 +554,6 @@ input:focus-visible + .grounding-showcase__platform-option {
   .grounding-showcase__choices strong {
     font-size: 12px;
     line-height: 16px;
-  }
-
-  .grounding-showcase__choices .grounding-showcase__toggle {
-    flex-direction: column;
-    justify-content: center;
-    padding: 6px;
   }
 }
 

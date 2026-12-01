@@ -178,13 +178,19 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
     ]);
     const metrics = JSON.parse(metricsContents.toString('utf8'));
     expect(metrics).toMatchObject({
-      schemaVersion: 3,
+      schemaVersion: 7,
       evaluationId,
-      platforms: {
-        web: { overview: { matrix: { rows: [{ name: 'case-a' }] } } },
-        mobile: { overview: { matrix: { rows: [{ name: 'case-b' }] } } },
+      overview: { matrix: { rows: [{ name: 'case-a' }, { name: 'case-b' }] } },
+      screenshotTokenFits: {
+        'fast-and-correct': {
+          input: { slope: 0, intercept: 200 },
+          output: { slope: 0, intercept: 200 },
+        },
       },
     });
+    expect(metrics).not.toHaveProperty('platforms');
+    expect(metrics).not.toHaveProperty('screenshotTokenSamples');
+    expect(metrics.screenshotTokenFits).not.toHaveProperty('timed-out');
 
     const browser = await puppeteer.launch({
       args: buildChromeArgs(),

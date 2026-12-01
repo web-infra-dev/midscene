@@ -5,14 +5,13 @@ const nonnegative = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
 type ModelMetadata = NonNullable<ReportMeta['models']>[string];
-type Platform = Result['input']['platform'];
 type MetricTally = { count: number; units: bigint };
 
 const float = new Float64Array(1);
 const floatBits = new BigUint64Array(float.buffer);
 
 // An IEEE-754 sample is an integer multiple of 2^-1074. Summing in
-// these units gives the same result with or without platform grouping.
+// these units avoids rounding partial sums before calculating a metric.
 function sampleUnits(value: number): bigint {
   float[0] = value;
   const bits = floatBits[0];
@@ -39,10 +38,6 @@ function tallyMetric(values: (number | null | undefined)[]): MetricTally {
     count: samples.length,
     units: samples.reduce((units, value) => units + sampleUnits(value), 0n),
   };
-}
-
-function combineMetric(a: MetricTally, b: MetricTally): MetricTally {
-  return { count: a.count + b.count, units: a.units + b.units };
 }
 
 function finishMetric({ count, units }: MetricTally) {
@@ -206,37 +201,6 @@ function collectModelTally(items: Result[], configured?: ModelMetadata) {
   };
 }
 
-function combineModelTallies(
-  a: ReturnType<typeof collectModelTally>,
-  b: ReturnType<typeof collectModelTally>,
-): ReturnType<typeof collectModelTally> {
-  return {
-    modelId: a.modelId ?? b.modelId,
-    snapshotIds: [...a.snapshotIds, ...b.snapshotIds],
-    firstStart: Math.min(a.firstStart, b.firstStart),
-    lastStart: Math.max(a.lastStart, b.lastStart),
-    count: a.count + b.count,
-    passed: a.passed + b.passed,
-    errors: a.errors + b.errors,
-    economy: {
-      completed: a.economy.completed + b.economy.completed,
-      count: a.economy.count + b.economy.count,
-      inputUnits: a.economy.inputUnits + b.economy.inputUnits,
-      outputUnits: a.economy.outputUnits + b.economy.outputUnits,
-    },
-    duration: combineMetric(a.duration, b.duration),
-    inputTokens: combineMetric(a.inputTokens, b.inputTokens),
-    outputTokens: combineMetric(a.outputTokens, b.outputTokens),
-    totalTokens: combineMetric(a.totalTokens, b.totalTokens),
-    performance: combineMetric(a.performance, b.performance),
-    usage: {
-      complete: a.usage.complete + b.usage.complete,
-      partial: a.usage.partial + b.usage.partial,
-      missing: a.usage.missing + b.usage.missing,
-    },
-  };
-}
-
 type SummaryScope = { testcaseCount: number; results: Result[] };
 type SummaryConfig = { models: string[]; meta?: ReportMeta };
 
@@ -323,27 +287,4 @@ function finishSummary(
 
 export function calculateSummary(input: SummaryConfig & SummaryScope) {
   return finishSummary(input, collectTallies(input));
-}
-
-export function calculatePlatformSummaries(
-  config: SummaryConfig,
-  scopes: Record<Platform, SummaryScope>,
-) {
-  const web = collectTallies({ ...config, ...scopes.web });
-  const mobile = collectTallies({ ...config, ...scopes.mobile });
-  return {
-    summaries: finishSummary(config, {
-      testcaseCount: web.testcaseCount + mobile.testcaseCount,
-      count: web.count + mobile.count,
-      correct: web.correct + mobile.correct,
-      errors: web.errors + mobile.errors,
-      models: web.models.map((model, index) =>
-        combineModelTallies(model, mobile.models[index]),
-      ),
-    }),
-    platforms: {
-      web: finishSummary(config, web),
-      mobile: finishSummary(config, mobile),
-    },
-  };
 }
