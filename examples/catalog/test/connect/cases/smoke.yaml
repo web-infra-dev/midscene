@@ -1,0 +1,5 @@
+cases:
+  - name: Check the connected device screen
+    steps:
+      - aiAssert: The device screen is powered on and displays a clear interface.
+      - aiAsk: Describe the main content currently shown on the screen.

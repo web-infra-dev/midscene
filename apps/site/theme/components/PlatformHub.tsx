@@ -1,12 +1,17 @@
 import { Link } from '@rspress/core/theme-original';
 import {
-  ArrowUpRight,
-  Blocks,
+  ArrowRight,
+  Bluetooth,
+  Bot,
+  Car,
+  Eye,
   Globe,
   type LucideIcon,
   Monitor,
+  Plug,
   Smartphone,
   TabletSmartphone,
+  Wrench,
 } from 'lucide-react';
 import { useI18n, useI18nUrl } from '../i18n';
 import './AgentVision.css';
@@ -18,10 +23,16 @@ interface Platform {
   icon: LucideIcon;
 }
 
+interface ConnectTarget {
+  label: string;
+  icon: LucideIcon;
+}
+
 export function PlatformHub() {
   const t = useI18n();
   const tUrl = useI18nUrl();
-  const platforms: Platform[] = [
+
+  const builtInPlatforms: Platform[] = [
     {
       name: t('platformWeb'),
       packageName: '@midscene/web',
@@ -52,51 +63,83 @@ export function PlatformHub() {
       href: '/platforms/desktop',
       icon: Monitor,
     },
-    {
-      name: t('platformCustom'),
-      packageName: '@midscene/core',
-      href: '/integrate-with-any-interface',
-      icon: Blocks,
-    },
+  ];
+
+  const connectTargets: ConnectTarget[] = [
+    { label: t('platformTargetRobot'), icon: Bot },
+    { label: t('platformTargetHid'), icon: Bluetooth },
+    { label: t('platformTargetCar'), icon: Car },
+    { label: t('platformTargetCustom'), icon: Wrench },
   ];
 
   return (
     <div className="platform-hub">
-      <div className="platform-hub__header">
-        <span className="platform-hub__eyebrow">
-          <span aria-hidden="true">{'//'}</span>
-          <span>{t('platformsApiLabel')}</span>
-        </span>
-        <code className="platform-hub__code">
-          <span className="platform-hub__kw">await</span> agent.
-          <strong>aiAct</strong>(
-          <span className="platform-hub__str">'{t('platformsApiPrompt')}'</span>
-          )
-        </code>
-      </div>
-
-      <div className="platform-hub__grid">
-        {platforms.map(({ name, packageName, href, icon: Icon }) => (
+      <div className="platform-hub__builtins">
+        {builtInPlatforms.map(({ name, packageName, href, icon: Icon }) => (
           <Link
             key={packageName}
             href={tUrl(href)}
             className="platform-hub__tile"
           >
-            <div className="platform-hub__tile-top">
+            <div className="platform-hub__tile-head">
               <span className="platform-hub__icon" aria-hidden="true">
-                <Icon size={16} strokeWidth={1.6} />
+                <Icon size={16} strokeWidth={1.75} />
               </span>
               <strong>{name}</strong>
-              <ArrowUpRight
-                className="platform-hub__arrow"
-                size={14}
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
             </div>
-            <code className="platform-hub__pkg">{packageName}</code>
+            <code>{packageName}</code>
           </Link>
         ))}
+      </div>
+
+      <div className="platform-hub__api">
+        <div className="platform-hub__api-call">
+          <span className="platform-hub__api-label">
+            {t('platformsApiLabel')}
+          </span>
+          <code>
+            <span>await</span> agent.<strong>aiAct</strong>(
+            <span>'{t('platformsApiPrompt')}'</span>)
+          </code>
+        </div>
+        <span className="platform-hub__contract">
+          <Eye size={13} strokeWidth={1.85} aria-hidden="true" />
+          <span>{t('platformsVisionContract')}</span>
+        </span>
+      </div>
+
+      <div className="platform-hub__bridge" aria-hidden="true">
+        <span>{t('platformsConnectBridge')}</span>
+      </div>
+
+      <div className="platform-hub__connect">
+        <div className="platform-hub__connect-head">
+          <div className="platform-hub__connect-title">
+            <Plug size={14} strokeWidth={1.8} aria-hidden="true" />
+            <strong>{t('platformsConnectTitle')}</strong>
+            <span className="platform-hub__connect-desc">
+              {t('platformsConnectDesc')}
+            </span>
+          </div>
+          <div className="platform-hub__connect-actions">
+            <Link
+              href={tUrl('/midscene-connect')}
+              className="platform-hub__connect-link"
+            >
+              <span>{t('platformsConnectGuide')}</span>
+              <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+
+        <ul className="platform-hub__targets">
+          {connectTargets.map(({ label, icon: Icon }) => (
+            <li key={label} className="platform-hub__target">
+              <Icon size={13} strokeWidth={1.8} aria-hidden="true" />
+              <span>{label}</span>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );

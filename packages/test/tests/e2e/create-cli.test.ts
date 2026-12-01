@@ -87,6 +87,8 @@ const linkDependencies = (root: string) => {
     'ios',
     'harmony',
     'computer',
+    'connect',
+    'core',
     'web-integration',
   ]) {
     symlinkSync(
@@ -346,7 +348,7 @@ describe('generated project integration', () => {
 
   it.each([
     ...createPlatforms
-      .filter((platform) => platform !== 'web')
+      .filter((platform) => platform !== 'web' && platform !== 'connect')
       .map((platform) => ({ platform, state: 'dirty' })),
     { platform: 'android', state: 'clean' },
     { platform: 'android', state: 'model-error' },
@@ -737,11 +739,13 @@ describe('generated project integration', () => {
         'utf8',
       );
       expect(markdown).toContain('## `aiAssert`');
-      expect(markdown).toContain('## `todo.setup`');
+      if (platform !== 'connect') {
+        expect(markdown).toContain('## `todo.setup`');
+      }
       expect(markdown).toContain(
         platform === 'web'
           ? '## `gotoUrl`'
-          : platform === 'computer'
+          : platform === 'computer' || platform === 'connect'
             ? '## `aiAsk`'
             : '## `launch`',
       );
@@ -763,12 +767,21 @@ describe('generated project integration', () => {
           'COMPUTER_DISPLAY_ID=',
         );
       }
+      if (platform === 'connect') {
+        expect(markdown).toContain('## `action`');
+        expect(markdown).not.toContain('## `home`');
+        expect(readFileSync(join(cwd, '.env.example'), 'utf8')).toContain(
+          'MIDSCENE_CONNECT_URL=',
+        );
+      }
       if (platform === 'harmony') {
         expect(markdown).toContain('## `runHdcShell`');
         expect(readFileSync(join(cwd, '.env.example'), 'utf8')).toContain(
           'HARMONY_DEVICE_ID=',
         );
       }
+      const starterCase =
+        platform === 'connect' ? 'cases/smoke.yaml' : 'cases/todo.yaml';
       const collected = await execFileAsync(
         process.execPath,
         [
@@ -779,7 +792,7 @@ describe('generated project integration', () => {
         import { loadTestProject } from '@midscene/test/config';
         import { resolve } from 'node:path';
         const project = await loadTestProject(resolve('midscene.config.ts'));
-        const document = collectWorkflowDocument({ projectId: 'example', sourcePath: 'cases/todo.yaml', absolutePath: resolve('cases/todo.yaml') }, { resolveNode: name => project.resolveNode(name) });
+        const document = collectWorkflowDocument({ projectId: 'example', sourcePath: '${starterCase}', absolutePath: resolve('${starterCase}') }, { resolveNode: name => project.resolveNode(name) });
         console.log(String(document.cases.length));
       `,
         ],

@@ -63,6 +63,7 @@ pnpm exec playwright install chromium
 | iOS | `ios` | 启动 WebDriverAgent。本地直连可配置 `WDA_HOST` 与 `WDA_PORT`，通过网关转发可配置 `WDA_BASE_URL`；视频流直连使用 `WDA_MJPEG_PORT`，远程视频流使用 `WDA_MJPEG_URL`。 | [配置指南](../platforms/ios) |
 | HarmonyOS | `harmony` | 运行 `hdc list targets` 检查设备连接，可通过 `HARMONY_DEVICE_ID` 指定设备；若 `PATH` 中未配置 HDC，需设置 `HDC_HOME`。 | [配置指南](../platforms/harmonyos) |
 | 桌面端 | `computer` | 安装系统依赖并授予相应权限，可通过 `COMPUTER_DISPLAY_ID` 指定显示器。无界面 Linux 环境还需安装 Xvfb 并开启 `MIDSCENE_COMPUTER_HEADLESS_LINUX`。 | [配置指南](../platforms/desktop) |
+| Connect（任意界面） | `connect` | 先通过 `npx @midscene/connect serve <device.mjs>` 启动设备服务，并在 `.env` 中配置 `MIDSCENE_CONNECT_URL`（默认 `http://127.0.0.1:5820`）以及鉴权用的 `MIDSCENE_CONNECT_TOKEN`（如已启用）。 | [接入任意界面](../midscene-connect) |
 
 ### 3. 运行示例并查看结果
 
@@ -112,7 +113,7 @@ YAML 用例中的每一种操作都对应一个 Node。安装依赖时自动生�
 | 参数 | 说明 |
 | --- | --- |
 | `[directory]` | 项目目录，支持相对路径或绝对路径（`.` 表示当前目录）。省略时会交互提示输入；已存在的文件不会被覆盖。 |
-| `--platform <value>` | 目标平台：可选 `web`（Playwright）、`android`、`ios`、`harmony`（HarmonyOS）或 `computer`（桌面端）。省略时会交互提示选择。 |
+| `--platform <value>` | 目标平台：可选 `web`（Playwright）、`android`、`ios`、`harmony`（HarmonyOS）、`computer`（桌面端）或 `connect`（通过 `@midscene/connect` 接入的任意界面）。省略时会交互提示选择。 |
 | `--package-manager <value>` | 包管理器：可选 `npm` 或 `pnpm`。省略时，交互式终端会提示选择；非交互式环境会自动检测调用命令的包管理器，无法识别时默认使用 `npm`。 |
 | `--yes`、`-y` | 跳过交互提示并自动安装依赖。需同时指定项目目录和 `--platform`；若与 `--skip-install` 同时传入，则仅生成项目文件。 |
 | `--skip-install` | 仅生成项目文件，跳过依赖安装与 Node 说明书生成。后续手动安装依赖时会自动生成说明书。 |
