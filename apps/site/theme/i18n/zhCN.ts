@@ -220,16 +220,30 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
     '用自然语言描述预期颜色、布局与状态，通过视觉断言检查界面实际呈现的效果。',
   modelAssertMetric: '颜色 · 布局 · 状态',
   modelSupportedLink: '查看模型配置',
-  modelSupportedName: '支持多种模型',
   modelSupportedDesc:
-    '支持豆包、DeepSeek、Qwen、GPT、Gemini、Kimi 等模型，按效果与预算选择。',
-  modelCostName: '低模型调用成本',
-  modelCostDesc:
-    '以豆包 Seed 2.1 Turbo 为例：在这次 AppControlBench 评测的 60 项任务中通过了 58 项，模型调用总费用为 $0.59。',
-  modelCostExample: '评测案例 · AppControlBench',
-  modelCostReport: '查看评测报告',
-  modelCostMetric: '模型调用总费用',
-  modelCostTasks: '/ 60 项任务',
+    '支持豆包、Qwen、DeepSeek、Gemini、GPT、Kimi、MiMo 等主流模型，以及任意 OpenAI 兼容端点。',
+  groundingShowcaseModels: '选择模型查看成本消耗',
+  groundingShowcaseDesc:
+    '选择一个你已有访问权限的模型，查看它在不同分辨率下的 Token 消耗与调用成本。',
+  groundingShowcaseFeatured: '常用模型',
+  groundingShowcaseByFamily: '按模型家族分类',
+  groundingShowcaseAllModels: '按模型家族分类',
+  groundingShowcaseRoles:
+    '支持自定义 Base URL，也支持按 Planning / Locate / Insight 混用不同模型。',
+  groundingShowcaseProviderSetup: '配置文档',
+  groundingShowcaseTitle: '成本计算器',
+  groundingShowcasePlatform: '平台',
+  groundingShowcaseResolution: '界面截图分辨率',
+  groundingShowcaseLocates: '次界面定位 / $1',
+  groundingShowcaseTests: '约合完整测试',
+  groundingShowcaseTestUnit: '次',
+  groundingShowcaseTestAssumption: '（按 {steps} 步/次估算）',
+  groundingShowcaseTokens: '单次定位预估 Token',
+  groundingShowcaseInputTokens: '输入',
+  groundingShowcaseOutputTokens: '输出',
+  groundingShowcaseNote:
+    '根据截图像素数估算输入和输出 Token，再按公开参考单价估算费用。',
+  groundingShowcaseSource: '查看测试报告',
 
   // Test framework
   frameworkHeading: '交互操作与业务操作\n写在同一个 YAML 里',

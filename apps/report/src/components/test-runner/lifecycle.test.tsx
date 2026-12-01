@@ -21,7 +21,6 @@ import {
   getRunnerHealth,
 } from './model';
 import { SingleCaseRunInfo } from './single-case-run-info';
-import { getWorkspaceStepSummary } from './use-case-workspace';
 
 const source = {
   sources: [
@@ -108,8 +107,8 @@ describe('report lifecycle failures', () => {
         (group) => group.steps,
       );
       expect(steps).toContainEqual(item.document.afterAll[0]);
-      expect(getWorkspaceStepSummary(steps).failed).toBe(1);
-      expect(getWorkspaceStepSummary(steps).notRun).toBe(
+      expect(steps.filter((step) => step.status === 'failed').length).toBe(1);
+      expect(steps.filter((step) => step.status === 'not-run').length).toBe(
         hasPlannedStep ? 1 : 0,
       );
     },
@@ -386,7 +385,8 @@ describe('report lifecycle failures', () => {
     expect(html).not.toContain('Test plan');
     expect(html).not.toContain('aria-label="Attempts"');
     expect(html).not.toContain('Attempt 1');
-    expect(html).toContain('aria-label="Execution visual timeline"');
+    expect(html).toContain('aria-label="Screenshot timeline"');
+    expect(html).not.toContain('aria-label="Execution visual timeline"');
   });
 
   it('shows planned steps with the setup failure reason and no artificial attempt or timestamps', () => {

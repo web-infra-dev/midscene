@@ -3,18 +3,22 @@ import type {
   TestRunReportDocumentPlan,
   TestRunReportStep,
 } from '@midscene/core';
-import { Segmented } from 'antd';
-import { type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { RunnerStepGroup } from './case-workspace-model';
 import { revealExecutionStep } from './execution-panel-scroll';
 import { ExecutionYaml } from './execution-yaml';
 import type { ReportIssues } from './issues';
-import { getStepDisplayName } from './model';
+import {
+  type RunnerVisualIndex,
+  getStepDisplayName,
+  getVisualFrames,
+} from './model';
+import { StudioIcon } from './studio-primitives';
 import { useExecutionSidebar } from './use-execution-sidebar';
 import { StepStatus, formatDuration } from './view-primitives';
 
 export function RunnerExecutionPanel({
-  renderToolbar,
+  visualIndex,
   groups,
   issues,
   selectedStepId,
@@ -27,7 +31,7 @@ export function RunnerExecutionPanel({
   onViewChange,
   onSelect,
 }: {
-  renderToolbar?(viewSwitch: ReactNode): ReactNode;
+  visualIndex?: RunnerVisualIndex;
   groups: readonly RunnerStepGroup[];
   issues?: ReportIssues['nodes'];
   selectedStepId?: string;
@@ -40,13 +44,95 @@ export function RunnerExecutionPanel({
   onViewChange?(view: 'visual' | 'yaml'): void;
   onSelect(step: TestRunReportStep): void;
 }): JSX.Element {
+  const displayGroups = useMemo(
+    () =>
+      ['Setup', 'Steps', 'Teardown']
+        .map((label, index) => ({
+          label,
+          steps: groups
+            .flatMap((group) => group.steps)
+            .filter((step) =>
+              index === 0
+                ? ['beforeAll', 'beforeEach'].includes(step.phase)
+                : index === 1
+                  ? step.phase === 'steps'
+                  : ['afterEach', 'afterAll'].includes(step.phase),
+            ),
+        }))
+        .filter((group) => group.steps.length),
+    [groups],
+  );
+  const [closedGroups, setClosedGroups] = useState<Set<string>>(
+    () =>
+      new Set(
+        displayGroups
+          .filter(
+            (group) =>
+              group.label !== 'Steps' &&
+              !group.steps.some((step) => step.id === selectedStepId),
+          )
+          .map((group) => group.label),
+      ),
+  );
+  useEffect(() => {
+    const selectedGroup = displayGroups.find((group) =>
+      group.steps.some((step) => step.id === selectedStepId),
+    );
+    if (selectedGroup)
+      setClosedGroups((current) => {
+        if (!current.has(selectedGroup.label)) return current;
+        const next = new Set(current);
+        next.delete(selectedGroup.label);
+        return next;
+      });
+  }, [selectedStepId, displayGroups]);
+  const [sidebarMode, setSidebarMode] = useState<'list' | 'table' | 'rail'>(
+    'list',
+  );
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(peekTimer.current), []);
   const yaml =
     typeof sourceYaml?.value === 'string' ? sourceYaml.value : undefined;
   const showYaml = view === 'yaml' && yaml !== undefined;
   const steps = useMemo(() => groups.flatMap((group) => group.steps), [groups]);
   const selectedButton = useRef<HTMLButtonElement>(null);
   const executionBody = useRef<HTMLDivElement>(null);
-  const sidebar = useExecutionSidebar(executionBody);
+  useEffect(() => {
+    const body = executionBody.current;
+    const header = body
+      ?.closest('.runner-case-workspace')
+      ?.querySelector('.runner-studio-header');
+    if (!body) return;
+    const fitSidebar = () => {
+      const top = Math.max(
+        header?.getBoundingClientRect().bottom ?? 0,
+        body.getBoundingClientRect().top,
+      );
+      body.style.setProperty(
+        '--runner-step-sidebar-height',
+        `${Math.max(160, window.innerHeight - top)}px`,
+      );
+    };
+    const observer = new ResizeObserver(fitSidebar);
+    observer.observe(body);
+    if (header) observer.observe(header);
+    const filmstrip = body
+      .closest('.runner-detail-step-panel')
+      ?.querySelector('.runner-filmstrip');
+    if (filmstrip) observer.observe(filmstrip);
+    window.addEventListener('resize', fitSidebar);
+    window.addEventListener('scroll', fitSidebar, true);
+    fitSidebar();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', fitSidebar);
+      window.removeEventListener('scroll', fitSidebar, true);
+    };
+  }, [Boolean(timeline), showYaml]);
+  const listSidebar = useExecutionSidebar(executionBody);
+  const tableSidebar = useExecutionSidebar(executionBody, 665);
+  const sidebar = sidebarMode === 'table' ? tableSidebar : listSidebar;
   const openingYamlStep = useRef(false);
   const selectedStepFailed = steps.some(
     (step) => step.id === selectedStepId && step.status === 'failed',
@@ -81,30 +167,8 @@ export function RunnerExecutionPanel({
       ?.querySelector('.runner-detail-evidence-heading')
       ?.scrollIntoView({ block: 'nearest' });
   }, [showYaml, selectedStepId]);
-  const viewSwitch = (
-    <Segmented
-      aria-label="Execution view"
-      value={showYaml ? 'yaml' : 'visual'}
-      options={[
-        { label: 'Visual', value: 'visual' },
-        {
-          label: 'YAML',
-          value: 'yaml',
-          disabled: yaml === undefined,
-          title:
-            yaml === undefined
-              ? 'Source YAML is unavailable for this document.'
-              : undefined,
-        },
-      ]}
-      onChange={(value) => onViewChange?.(value as 'visual' | 'yaml')}
-    />
-  );
   return (
     <section className="runner-detail-step-panel" aria-label="Execution">
-      <div className="runner-detail-panel-heading">
-        {renderToolbar ? renderToolbar(viewSwitch) : viewSwitch}
-      </div>
       <div className="runner-execution-content">
         {showYaml ? (
           <section className="runner-execution-yaml" aria-label="Source YAML">
@@ -131,22 +195,121 @@ export function RunnerExecutionPanel({
         <div className="runner-execution-visual" hidden={showYaml}>
           {timeline}
           <div
-            className="runner-detail-execution-body"
+            className={`runner-detail-execution-body is-${sidebarMode}${peek ? ' is-peeking' : ''}`}
             ref={executionBody}
             style={sidebar.style}
           >
             <nav
               className="runner-detail-step-scroll"
               aria-label="Execution steps"
+              onMouseEnter={() => {
+                clearTimeout(peekTimer.current);
+                if (sidebarMode === 'rail') setPeek(true);
+              }}
+              onMouseLeave={() => {
+                peekTimer.current = setTimeout(() => setPeek(false), 180);
+              }}
+              onFocusCapture={() => {
+                if (sidebarMode === 'rail') setPeek(true);
+              }}
+              onBlurCapture={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node))
+                  setPeek(false);
+              }}
             >
-              {groups.map((group) => (
+              <div className="runner-steps-heading">
+                <strong>Steps</strong>
+                <button
+                  type="button"
+                  aria-label={
+                    sidebarMode === 'table' ? 'List view' : 'Table view'
+                  }
+                  aria-pressed={sidebarMode === 'table'}
+                  onClick={() =>
+                    setSidebarMode((mode) =>
+                      mode === 'table' ? 'list' : 'table',
+                    )
+                  }
+                >
+                  <StudioIcon
+                    name={sidebarMode === 'table' ? 'list' : 'table'}
+                  />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Collapse steps"
+                  aria-pressed={sidebarMode === 'rail'}
+                  onClick={() =>
+                    setSidebarMode((mode) =>
+                      mode === 'rail' ? 'list' : 'rail',
+                    )
+                  }
+                >
+                  <StudioIcon name="panel" />
+                </button>
+              </div>
+              {sidebarMode === 'table' ? (
+                <div className="runner-step-table-head">
+                  <span>#</span>
+                  <span />
+                  <span>Node</span>
+                  <span>Description</span>
+                  <span>Tokens</span>
+                  <span>Shot</span>
+                  <span>Time</span>
+                </div>
+              ) : null}
+              {displayGroups.map((group) => (
                 <section className="runner-detail-step-group" key={group.label}>
                   <h3>
-                    <span>{group.label}</span>
+                    <button
+                      type="button"
+                      aria-expanded={!closedGroups.has(group.label)}
+                      onClick={() =>
+                        setClosedGroups((current) => {
+                          const next = new Set(current);
+                          if (next.has(group.label)) next.delete(group.label);
+                          else next.add(group.label);
+                          return next;
+                        })
+                      }
+                    >
+                      <StudioIcon
+                        name="chevron"
+                        style={{
+                          transform: closedGroups.has(group.label)
+                            ? undefined
+                            : 'rotate(90deg)',
+                        }}
+                      />
+                      <span>{group.label}</span>
+                      <span>
+                        {group.steps.length}
+                        {sidebarMode === 'table' && group.label !== 'Steps'
+                          ? ' hooks'
+                          : ''}
+                      </span>
+                    </button>
                   </h3>
-                  <div className="runner-detail-step-list">
+                  <div
+                    className="runner-detail-step-list"
+                    hidden={closedGroups.has(group.label)}
+                  >
                     {group.steps.map((step) => {
                       const isSelected = selectedStepId === step.id;
+                      const shot =
+                        sidebarMode === 'table' && visualIndex
+                          ? getVisualFrames(
+                              step.agentDetails,
+                              visualIndex,
+                              1,
+                            )[0]?.screenshot.base64
+                          : undefined;
+                      const tokens = step.metrics?.totalTokens;
+                      const description =
+                        (sidebarMode === 'table'
+                          ? step.error?.message
+                          : undefined) || getStepDisplayName(step);
 
                       return (
                         <button
@@ -157,6 +320,10 @@ export function RunnerExecutionPanel({
                           aria-pressed={isSelected}
                           onClick={() => onSelect(step)}
                         >
+                          <span className="runner-step-number">
+                            {steps.indexOf(step) + 1}
+                          </span>
+                          <StepStatus status={step.status} />
                           <span className="runner-detail-step-copy">
                             <strong>
                               <span
@@ -184,12 +351,30 @@ export function RunnerExecutionPanel({
                                 />
                               ) : null}
                             </strong>
-                            <small title={getStepDisplayName(step)}>
-                              {getStepDisplayName(step)}
-                            </small>
+                            <small title={description}>{description}</small>
                           </span>
+                          {sidebarMode === 'table' ? (
+                            <>
+                              <span className="runner-step-tokens">
+                                {tokens
+                                  ? new Intl.NumberFormat('en', {
+                                      notation: 'compact',
+                                      maximumFractionDigits: 1,
+                                    }).format(tokens)
+                                  : ''}
+                              </span>
+                              <span className="runner-step-shot">
+                                {shot ? (
+                                  <img
+                                    src={shot}
+                                    alt={`Screenshot for ${step.node}`}
+                                    loading="lazy"
+                                  />
+                                ) : null}
+                              </span>
+                            </>
+                          ) : null}
                           <span className="runner-detail-step-tail">
-                            <StepStatus status={step.status} />
                             <time>
                               {step.status === 'not-run'
                                 ? 'Not run'
@@ -202,6 +387,22 @@ export function RunnerExecutionPanel({
                   </div>
                 </section>
               ))}
+              <footer
+                className="runner-shortcut-hint"
+                aria-label="Keyboard shortcuts"
+              >
+                <span>
+                  <kbd>J</kbd>
+                  <kbd>K</kbd> case
+                </span>
+                <span>
+                  <kbd>↑</kbd>
+                  <kbd>↓</kbd> step
+                </span>
+                <span>
+                  <kbd>Esc</kbd> back
+                </span>
+              </footer>
             </nav>
             <div
               className="runner-execution-resize-handle"

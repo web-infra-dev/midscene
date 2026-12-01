@@ -217,13 +217,16 @@ tasks:
     });
     expect(projects[0].files[0].document!.beforeAll).toEqual([]);
     expect(projects[0].files[0].document!.afterAll).toEqual([]);
-    const filtered = filterOverviewProjects(projects, {
-      ...createOverviewState(projects),
-      statuses: ['failed'],
-    });
-    expect(
-      filtered[0].files[0].cases.filter((item) => item.status === 'failed'),
-    ).toHaveLength(2);
+    const visible = filterOverviewProjects(
+      projects,
+      createOverviewState(projects),
+    );
+    expect(visible[0].files[0].cases.map((item) => item.status)).toEqual([
+      'failed',
+      'passed',
+      'failed',
+      'not-run',
+    ]);
     expect(cases[1].finalAttempt!.steps[0].agentDetails).toHaveLength(1);
     expect(cases[3].testCase.attempts).toEqual([]);
   });

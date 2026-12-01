@@ -1,9 +1,5 @@
 @media (max-width: 980px) {
   .test-runner-report {
-    .runner-header-inner {
-      padding-inline: 24px;
-    }
-
     .runner-page,
     .runner-overview,
     .runner-case-workspace {
@@ -33,18 +29,6 @@
 
 @media (max-width: 640px) {
   .test-runner-report {
-    .runner-header-inner {
-      padding-inline: 16px;
-    }
-
-    .runner-header-actions {
-      gap: 0;
-    }
-
-    .runner-header-version {
-      display: none;
-    }
-
     .runner-main {
       margin-inline: 4px;
     }
@@ -59,16 +43,6 @@
       gap: 20px;
     }
 
-    .runner-overview-title-row {
-      flex-wrap: wrap;
-      gap: 4px 8px;
-    }
-
-    .runner-detail-title-line h1 {
-      font-size: 24px;
-      line-height: 32px;
-    }
-
     .runner-run-meta {
       padding-right: 0;
       gap: 4px 12px;
@@ -81,18 +55,6 @@
       white-space: normal;
     }
 
-    .runner-case-step-summary {
-      width: 100%;
-      margin-left: 0;
-      overflow-x: auto;
-    }
-
-    .runner-case-step-summary > div {
-      flex: 1;
-      min-width: max-content;
-      padding: 0 10px;
-    }
-
     .runner-detail-tabs-row {
       display: flex;
       flex-direction: column;
@@ -100,11 +62,6 @@
 
     .runner-detail-tabs-row > .runner-detail-inspector-content {
       order: 3;
-    }
-
-    .runner-detail-io-grid > section {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 8px;
     }
 
     .runner-run-meta > span + span,
@@ -119,15 +76,6 @@
       display: none;
     }
 
-    .runner-detail-title-line {
-      flex-wrap: wrap;
-    }
-
-    .runner-detail-title-line h1 {
-      white-space: normal;
-      overflow-wrap: anywhere;
-    }
-
     .runner-detail-inline-trace .runner-detail-trace-view {
       min-height: 680px;
       height: 680px;
@@ -135,11 +83,6 @@
 
     .runner-detail-inspector-content.has-stable-trace-height {
       min-height: 704px;
-    }
-
-    .runner-detail-inline-trace .page-side {
-      width: 100% !important;
-      max-width: none;
     }
   }
 }

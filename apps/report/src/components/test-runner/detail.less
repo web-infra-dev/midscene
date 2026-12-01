@@ -26,32 +26,7 @@
   }
 
   .runner-detail-case-header {
-    position: relative;
     isolation: isolate;
-  }
-
-  .runner-detail-heading-row {
-    position: relative;
-    z-index: 1;
-    align-items: center;
-  }
-
-  .runner-detail-title-line {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-  }
-
-  .runner-detail-title-line h1 {
-    min-width: 0;
-  }
-
-  .runner-detail-title-line .runner-status-pill {
-    flex: 0 0 auto;
-  }
-
-  .runner-detail-debug-workbench {
-    gap: 0;
   }
 
   .runner-detail-screenshot-stage {
@@ -68,27 +43,6 @@
   .runner-detail-inspector {
     min-height: 0;
   }
-
-  .runner-detail-io-grid > section {
-    overflow: hidden;
-  }
-
-  .runner-detail-io-body > p {
-    margin: 7px 0 0;
-  }
-
-  .runner-detail-io-grid .runner-json-block pre {
-    max-height: 190px;
-  }
-}
-
-@media (max-width: 620px) {
-  .test-runner-report {
-    .runner-detail-title-line {
-      align-items: flex-start;
-      flex-wrap: wrap;
-    }
-  }
 }
 .test-runner-report {
   .runner-detail-evidence-heading > div:first-child {
@@ -99,13 +53,5 @@
 
   .runner-back-button {
     border-radius: 8px;
-  }
-}
-
-@media (max-width: 620px) {
-  .test-runner-report {
-    .runner-header-actions {
-      display: flex;
-    }
   }
 }

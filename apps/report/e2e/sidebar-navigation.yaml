@@ -39,4 +39,4 @@ cases:
       - aiTap: Model Call Details
       - aiAssert: Model Call Details is enabled and an Intent column is shown in the task list.
       - aiTap: Model Call Details
-      - aiAssert: Model Call Details is disabled and the task list returns to its normal columns.
+      - aiAssert: In the Execution task list, the Intent column is hidden while the Type and Time columns remain visible.

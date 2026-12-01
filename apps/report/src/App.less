@@ -53,7 +53,7 @@ footer.mt-8 {
 // ----------
 
 .page-container {
-  --report-surface: var(--runner-surface, #fff);
+  --report-surface: #fff;
 
   blockquote,
   dl,
@@ -81,11 +81,65 @@ footer.mt-8 {
   font-size: 14px;
   border-top: 1px solid @border-color;
   border-bottom: 1px solid @border-color;
+  // Own the report defaults in both standalone and embedded usage.
+  scrollbar-color: auto;
+  scrollbar-width: auto;
   font-synthesis: style;
   text-rendering: optimizelegibility;
   -webkit-font-smoothing: antialiased;
   line-height: 1.5;
   padding: 0 8px;
+}
+
+// Keep embedding adaptations with the shared report instead of styling its
+// internals from the Test report shell. The host owns the outer card.
+.page-container.embedded {
+  --report-surface: var(--report-embedded-surface, #fff);
+  --report-divider: var(--report-embedded-border, @border-color);
+
+  &[data-theme='dark'] {
+    --report-surface: var(--report-embedded-surface, #191c20);
+    --report-divider: var(--report-embedded-border, rgba(255, 255, 255, 0.12));
+  }
+
+  box-sizing: border-box;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: var(--report-surface);
+
+  .page-side,
+  .main-right {
+    height: 100%;
+    margin-bottom: 0;
+    background: var(--report-surface);
+  }
+
+  .side-bar,
+  .side-bar .page-nav,
+  .main-right,
+  .main-right .main-content {
+    border-radius: 0;
+  }
+
+  .main-layout > .resize-handle {
+    background: linear-gradient(
+      to right,
+      transparent 3px,
+      var(--report-divider) 3px,
+      var(--report-divider) 4px,
+      transparent 4px
+    );
+  }
+
+  // The host already presents the selected step's outcome and navigation.
+  .report-overview,
+  .side-bar .page-nav-title {
+    display: none;
+  }
 }
 
 // Player-only mode: embedding pages pass `?playerOnly=1` to keep just the Player.
@@ -322,7 +376,7 @@ footer.mt-8 {
   background: #141414;
 
   .page-container {
-    --report-surface: var(--runner-surface, #191c20);
+    --report-surface: #191c20;
 
     color: #f8fafd;
     border-top-color: rgba(255, 255, 255, 0.12);

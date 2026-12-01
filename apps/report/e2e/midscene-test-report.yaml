@@ -7,37 +7,22 @@ beforeAll:
       deviceScaleFactor: 1
 
 cases:
-  - name: Test report filters, navigation, retries, tokens and evidence
+  - name: Test report search, navigation, retries, tokens and evidence
     steps:
-      # filter Cases and inspect detailed evidence
-      - aiAssert: The overview shows 2 of 2 Cases passed. Checkout with retry and Verify cart summary are both Passed; Checkout with retry has a warning about an earlier failure.
-      - aiTap: the Passed status checkbox
-      - aiAssert: Both Cases remain visible under Passed, and checkout.yaml retains its 2 of 2 passed result.
-      - aiTap: the Failed status checkbox
-      - aiAssert: Both Cases remain visible with Passed and Failed selected.
-      - aiTap: the Passed status checkbox
-      - aiAssert: No files or cases match these filters, because no Case finally failed.
-      - aiTap: Clear filters in the empty results
-      - aiAssert: All is selected and both Cases are visible.
-      - aiTap: Detailed
-      - aiAssert: Checkout with retry has screenshot evidence and an Earlier attempt error summary containing Inventory was not ready.
-      - aiHover: a screenshot in the Checkout with retry timeline
-      - aiAssert: A screenshot preview is visible.
-      - aiHover: Compact, outside the timeline preview
-      - aiTap: the Earlier attempt error summary for Checkout with retry
-      - aiAssert: The Case opens on the failed order.create Step in Attempt 1, showing Inventory was not ready.
-      - aiTap: the Overview back link
-      - wait:
-          duration: 500
-          unit: ms
-      - aiTap: the Compact view button
-      - aiAssert: Compact is selected and both Case rows are visible without their detailed evidence.
+      - aiAssert: The overview shows 2 of 2 Cases passed. Checkout with retry and Verify cart summary are both Passed; Checkout with retry has an earlier failure summary containing Inventory was not ready.
+      - aiInput:
+          prompt: the report search input
+          value: Verify cart summary
+      - aiAssert: Verify cart summary is the only visible Case. checkout.yaml retains its aggregate 2 of 2 passed result.
+      - aiTap: Clear breakdown search, the clear button inside the report search input
+      - aiTap: Detailed in the view switch above the File list
+      - aiAssert: Beneath the Checkout with retry name, a step timeline and a count line containing steps, 2 attempts and AI call are visible. Its Earlier attempt summary still contains Inventory was not ready.
+      - aiTap: Compact in the view switch above the File list
+      - aiAssert: Checkout with retry and Verify cart summary are both visible. Neither Case has a step timeline or a count line with steps and AI call beneath its name. The File pass-rate bar, Case durations and Retry badge remain visible.
 
-      # browser history navigates between overview and Case
+      # Browser history navigates between overview and Case.
       - aiTap: the Verify cart summary Case
-      - aiAssert: Verify cart summary is open with cart.verify selected and Tokens 0. No retry attempt can be selected.
-      # Browser history is a route integration check; keep visible results on AI.
-      # browserBackFromCase
+      - aiAssert: Verify cart summary is open with cart.verify selected and 0 token in its header. It has only Attempt 1.
       - javascript:
           script: |
             new Promise((resolve, reject) => {
@@ -46,7 +31,6 @@ cases:
               history.back();
             });
       - aiAssert: The overview shows Web regression and its Case rows.
-      # browserForwardToCase
       - javascript:
           script: |
             new Promise((resolve, reject) => {
@@ -57,52 +41,52 @@ cases:
       - aiAssert: Verify cart summary is open again with cart.verify selected.
       - aiTap: the Overview back link
 
-      # inspect retry errors and cumulative Case token usage
+      # A recovered Case opens the final attempt; earlier failures remain accessible.
       - aiTap: the Checkout with retry Case
-      # The recovery message is a tooltip; expose it before asserting its meaning.
-      - aiHover: the small warning icon between the Checkout with retry title and its passed badge
-      - aiAssert: The warning tooltip says passed after retry. The Case is Passed, Attempt 2 is selected, and aiAct succeeded with a recorded execution.
-      - aiTap: the Attempt 2 selector
-      - aiTap: Attempt 1 in the open attempt menu
-      - aiAssert: Attempt 1 is selected. order.create failed with Inventory was not ready, and the Case has a nonzero Tokens total. Information shows input sku demo-item and a redacted apiKey.
-      - aiHover: the Tokens total in the Case header
-      - aiAssert: A model usage tooltip shows model calls and input, cached input, output, and total tokens.
-      - aiHover: the Case title
-      # captureCumulativeCaseTokens
+      - aiHover: the warning icon immediately after the Checkout with retry title and case counter in the header
+      - aiAssert: The warning tooltip says passed after retry. The Case is Passed, Attempt 2 is selected and aiAct succeeded with recorded execution.
+      - aiHover: the aiAct Step heading above the recording
+      - aiTap: Attempt 1 in the top header
+      - aiAssert: Attempt 1 is selected. order.create failed with Inventory was not ready. Input contains sku demo-item and a redacted apiKey, while the Case result remains Passed.
+      - aiHover: the token usage total and information icon in the top Case header
+      - aiAssert: The Model usage tooltip shows model calls and input, cached input, output and total tokens.
+      # Compare the exact cumulative total, rather than its compact K/M display.
       - javascript:
           script: |
             (() => {
-              const tokens = document.querySelector('[aria-label="Case model token usage"] strong')?.textContent;
-              const total = Number(tokens?.replaceAll(',', ''));
-              if (!Number.isFinite(total) || total <= 0) throw new Error('Expected cumulative Case tokens');
-              window.caseTokensBeforeRetrySwitch = tokens;
+              const total = document.querySelector('[aria-label="Case model token usage"] [title]')?.getAttribute('title');
+              if (!total || !/^[\d,]+ tokens$/.test(total) || Number(total.replace(/[^\d]/g, '')) <= 0) {
+                throw new Error('Expected a positive cumulative Case token total');
+              }
+              window.caseTokensBeforeRetrySwitch = total;
             })();
+      - aiHover: the order.create Step heading
       - aiTap:
           prompt: the collapsed details control in the Step failed card
           options:
             deepLocate: true
       - aiAssert: The error details include NODE_EXECUTION_ERROR.
-      - aiTap: the Attempt 1 selector
-      - aiTap: Attempt 2 in the open attempt menu
+      - aiTap: Attempt 2 in the top header
       - aiAssert: Attempt 2 succeeded. aiAct is selected and its recorded Agent execution is available.
-      # cumulativeCaseTokensSurviveAttemptSwitch
       - javascript:
           script: |
             (() => {
-              const tokens = document.querySelector('[aria-label="Case model token usage"] strong')?.textContent;
-              if (tokens !== window.caseTokensBeforeRetrySwitch) throw new Error('Case tokens must include all attempts and remain unchanged when switching');
+              const total = document.querySelector('[aria-label="Case model token usage"] [title]')?.getAttribute('title');
+              if (total !== window.caseTokensBeforeRetrySwitch) throw new Error('Case tokens must include all attempts and remain unchanged when switching');
               delete window.caseTokensBeforeRetrySwitch;
             })();
 
-      # inspect recorded evidence information and events
-      # Closing the attempt menu can leave the pointer over a timeline preview.
-      - aiHover: the Checkout with retry Case title, outside screenshot timelines
+      # Details combines step metadata and execution events; Record keeps Agent evidence.
+      - aiHover: the aiAct Step heading above the recording
       - aiTap:
-          prompt: the Information tab between Record and Events in the selected aiAct Step's inspector, above the embedded Agent recording
+          prompt: the Details tab beside Record in the selected aiAct Step inspector, above the embedded Agent recording
           options:
             deepLocate: true
-      - aiAssert: The selected Step's Information shows Input, Output and Stable IDs.
-      - aiTap: the Events tab beside Information in the selected Step's inspector
-      - aiAssert: Runtime events include Started and Finished, with success reported for the finished operation.
-      - aiTap: the Record tab beside Information in the selected Step's inspector
+      - aiAssert: The Step Details panel shows Phase steps and No input or output recorded for this step. Execution events shows a count of 2, with its event entries collapsed.
+      - aiTap:
+          prompt: the collapsed Execution events disclosure header below the empty input/output message
+          options:
+            deepLocate: true
+      - aiAssert: Execution events shows Run step Started and Run step Finished.
+      - aiTap: Record beside Details in the Step inspector
       - aiAssert: The recorded Agent task list and screenshot viewer are available.

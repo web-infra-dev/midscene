@@ -8,87 +8,51 @@
   height: 100vh;
   color: var(--runner-text);
 
-  * {
+  *:not(:where(.page-container, .page-container *)) {
     box-sizing: border-box;
     scrollbar-width: thin;
     scrollbar-color: var(--runner-scroll-thumb) var(--runner-surface);
   }
 
-  *::-webkit-scrollbar {
+  *:not(:where(.page-container, .page-container *))::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
 
-  *::-webkit-scrollbar-track,
-  *::-webkit-scrollbar-corner {
+  *:not(:where(.page-container, .page-container *))::-webkit-scrollbar-track,
+  *:not(:where(.page-container, .page-container *))::-webkit-scrollbar-corner {
     background: var(--runner-surface);
   }
 
-  *::-webkit-scrollbar-thumb {
+  *:not(:where(.page-container, .page-container *))::-webkit-scrollbar-thumb {
     border: 2px solid var(--runner-surface);
     border-radius: 999px;
     background: var(--runner-scroll-thumb);
   }
 
-  button,
-  input {
+  button:not(:where(.page-container *)),
+  input:not(:where(.page-container *)) {
     font: inherit;
   }
 
-  :where(button, a, summary, input):focus-visible {
+  :where(button, a, summary, input):not(
+      :where(.page-container *)
+    ):focus-visible {
     outline: 2px solid var(--runner-primary);
     outline-offset: 3px;
   }
 
-  ::selection {
+  :not(:where(.page-container, .page-container *))::selection {
     color: var(--runner-text);
     background: var(--runner-primary-soft);
   }
 
-  input {
+  input:not(:where(.page-container *)) {
     caret-color: var(--runner-primary);
   }
 
-  .runner-header {
-    z-index: 20;
-    align-items: center;
-    border-bottom: 1px solid var(--runner-border);
-    flex-shrink: 0;
-  }
-
-  .runner-header-title,
-  .runner-header-actions {
-    display: flex;
-    align-items: center;
-  }
-
-  .runner-header-title {
-    min-width: 0;
-  }
-
-  .runner-header-title a {
-    display: block;
-    min-width: 0;
-  }
-
-  .runner-report-logo {
-    display: block;
-    width: 206px;
-    max-width: 100%;
-    height: auto;
-  }
-
-  .runner-header-actions {
-    min-width: 0;
-    justify-content: flex-end;
-  }
-
   .runner-theme-toggle {
-    display: grid;
     padding: 0;
-    background: transparent;
-    cursor: pointer;
-    place-items: center;
   }
 
   .runner-theme-toggle:hover {
@@ -103,13 +67,11 @@
   }
 
   .runner-page {
-    min-height: 100%;
     margin: 0 auto;
   }
 
   .runner-case-meta {
     overflow: hidden;
-    white-space: nowrap;
   }
 
   .runner-case-meta span {
@@ -153,14 +115,6 @@
     color: var(--runner-primary);
   }
 
-  .runner-step-status.is-success {
-    color: var(--runner-success);
-  }
-
-  .runner-step-status.is-failed {
-    color: var(--runner-danger);
-  }
-
   .runner-json-block pre {
     max-height: 280px;
     margin: 0;
@@ -181,11 +135,6 @@
   .runner-data-note {
     margin-top: 5px;
     color: var(--runner-warning);
-    font-size: 14px;
-  }
-
-  .runner-muted {
-    color: var(--runner-subtle);
     font-size: 14px;
   }
 
@@ -213,27 +162,6 @@
     box-shadow: 0 1px 2px rgba(31, 35, 41, 0.025);
   }
 
-  .runner-detail-heading-row {
-    display: flex;
-    justify-content: space-between;
-    gap: 20px;
-  }
-
-  .runner-detail-heading-row > div {
-    min-width: 0;
-  }
-
-  .runner-detail-heading-row h1 {
-    margin: 8px 0 7px;
-    overflow: hidden;
-    font-size: clamp(22px, 2.6vw, 32px);
-    font-weight: 650;
-    letter-spacing: -0.035em;
-    line-height: 1.15;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .runner-detail-timeline-card {
     --runner-timeline-frame-half-width: 52px;
     margin-top: 12px;
@@ -244,9 +172,7 @@
   .runner-detail-timeline-toolbar,
   .runner-detail-timeline-toolbar > span,
   .runner-detail-screenshot-toolbar,
-  .runner-detail-screenshot-caption,
-  .runner-detail-panel-heading,
-  .runner-detail-panel-heading > span {
+  .runner-detail-screenshot-caption {
     display: flex;
     align-items: center;
   }
@@ -475,29 +401,11 @@
     flex-direction: column;
   }
 
-  .runner-detail-panel-heading {
-    justify-content: space-between;
-  }
-
-  .runner-detail-panel-heading > span {
-    gap: 8px;
-  }
-
-  .runner-detail-panel-heading strong {
-    font-size: 14px;
-  }
-
-  .runner-detail-panel-heading small {
-    color: var(--runner-subtle);
-  }
-
   .runner-detail-step-scroll {
     flex: 1;
   }
 
   .runner-detail-step-list > button {
-    display: grid;
-    align-items: center;
     color: var(--runner-text);
     text-align: left;
     cursor: pointer;
@@ -505,8 +413,6 @@
 
   .runner-detail-step-copy,
   .runner-detail-step-tail {
-    display: flex;
-    min-width: 0;
     flex-direction: column;
   }
 
@@ -517,10 +423,6 @@
     white-space: nowrap;
   }
 
-  .runner-detail-step-copy small {
-    color: var(--runner-subtle);
-  }
-
   .runner-detail-step-tail {
     align-items: flex-end;
     gap: 4px;
@@ -528,10 +430,6 @@
 
   .runner-detail-step-tail svg {
     font-size: 14px;
-  }
-
-  .runner-detail-step-tail time {
-    color: var(--runner-subtle);
   }
 
   .runner-detail-evidence-heading {
@@ -653,43 +551,15 @@
     flex: 1;
   }
 
-  .runner-detail-io-grid p {
-    font-size: 14px;
-    line-height: 1.55;
-  }
-
-  .runner-detail-io-grid .runner-json-block pre {
-    margin-top: 8px;
-  }
-
   .runner-detail-trace-view {
     height: 720px;
     min-height: 0;
     overflow: hidden;
   }
-
-  .runner-detail-trace-view > .page-container,
-  .runner-detail-trace-view .page-container.embedded {
-    height: 100% !important;
-    padding: 0;
-    border: 0;
-  }
-}
-
-@media (max-width: 860px) {
-  .test-runner-report {
-    .runner-detail-heading-row h1 {
-      white-space: normal;
-    }
-  }
 }
 
 @media (max-width: 620px) {
   .test-runner-report {
-    .runner-header-actions {
-      display: none;
-    }
-
     .runner-case-meta {
       flex-wrap: wrap;
       overflow: visible;
@@ -709,10 +579,6 @@
     .runner-detail-case-header {
       padding-right: 14px;
       padding-left: 14px;
-    }
-
-    .runner-detail-heading-row {
-      flex-direction: column;
     }
 
     .runner-detail-timeline-card {
@@ -735,12 +601,12 @@
 @import './detail.less';
 @import './refinements.less';
 @import './figma-shell.less';
-@import './figma-overview.less';
 @import './figma-detail.less';
 @import './figma-evidence.less';
 @import './figma-theme.less';
 @import './figma-responsive.less';
-@import './select.less';
 
 @import './error-card.less';
 @import './case-navigation.less';
+
+@import './studio.less';

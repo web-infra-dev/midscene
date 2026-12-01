@@ -2,7 +2,7 @@ import { Link } from '@rspress/core/theme-original';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useI18n, useI18nUrl } from '../i18n';
-import { FeatureCard, FeatureCardGrid, FeatureCardImage } from './FeatureCard';
+import { GroundingModelShowcase } from './GroundingModelShowcase';
 import { HomeChapter } from './HomeChapter';
 import { PlatformHub } from './PlatformHub';
 import { SectionDivider } from './SectionDivider';
@@ -83,21 +83,21 @@ function FeatureSection({
 
 interface BenchmarkLinkCardProps {
   href: string;
-  score: string;
+  value: string;
   title: string;
   details: string;
 }
 
 function BenchmarkLinkCard({
   href,
-  score,
+  value,
   title,
   details,
 }: BenchmarkLinkCardProps) {
   return (
     <Link href={href} className="bench-strip__item">
       <div className="bench-strip__top">
-        <strong>{score}</strong>
+        <strong>{value}</strong>
         <ArrowUpRight
           className="bench-strip__arrow"
           size={14}
@@ -155,7 +155,6 @@ export function AgentModels({
   hideHeading = false,
 }: { hideHeading?: boolean }) {
   const t = useI18n();
-  const tUrl = useI18nUrl();
   return (
     <FeatureSection
       eyebrow={t('modelsTitle')}
@@ -163,36 +162,7 @@ export function AgentModels({
       variant="models"
       hideHeading={hideHeading}
     >
-      <FeatureCardGrid>
-        <FeatureCard
-          href={tUrl('/model-selection')}
-          title={t('modelSupportedName')}
-          description={t('modelSupportedDesc')}
-          actionLabel={t('modelSupportedLink')}
-        >
-          <FeatureCardImage
-            light="/images/models/supported-models-light.svg"
-            dark="/images/models/supported-models-dark.svg"
-          />
-        </FeatureCard>
-        <FeatureCard
-          href={tUrl('/app-control-bench-report')}
-          title={t('modelCostName')}
-          description={t('modelCostDesc')}
-          actionLabel={t('modelCostReport')}
-        >
-          <div className="home-model-cost">
-            <span className="home-model-cost__eyebrow">
-              {t('modelCostExample')}
-            </span>
-            <div className="home-model-cost__amount">
-              <strong>$0.59</strong>
-              <span>{t('modelCostTasks')}</span>
-            </div>
-            <span>{t('modelCostMetric')}</span>
-          </div>
-        </FeatureCard>
-      </FeatureCardGrid>
+      <GroundingModelShowcase />
     </FeatureSection>
   );
 }
@@ -212,19 +182,19 @@ export function AgentBenchmarks({
       <div className="bench-strip">
         <BenchmarkLinkCard
           href={tUrl(t('featureBenchmarkLink'))}
-          score="93.1%"
+          value="93.1%"
           title="AndroidWorld"
           details={`${t('benchmark')} · Pass@3 97.4%`}
         />
         <BenchmarkLinkCard
           href={tUrl(t('featureMobileWorldBenchmarkLink'))}
-          score="78.6%"
+          value="78.6%"
           title="MobileWorld"
           details="Pass@1 · 92 / 117 tasks"
         />
         <BenchmarkLinkCard
           href={tUrl(t('featureAppControlBenchLink'))}
-          score="96.7%"
+          value="96.7%"
           title="AppControlBench"
           details="Pass@1 · 58 / 60 tasks"
         />

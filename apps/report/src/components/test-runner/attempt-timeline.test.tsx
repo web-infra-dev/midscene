@@ -3,6 +3,8 @@ import { describe, expect, it } from '@rstest/core';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   RunnerAttemptTimeline,
+  getFilmstripOverlap,
+  getFilmstripScrollLeft,
   resolveTimelinePreviewPlacement,
 } from './attempt-timeline';
 import type { RunnerPositionedVisualFrame } from './model';
@@ -61,6 +63,37 @@ const renderTimeline = ({
   );
 
 describe('attempt timeline', () => {
+  it('overlaps close captures while keeping step boundaries and distant captures separate', () => {
+    const close = { ...frames[1], offsetMs: 101 };
+    const overlap = getFilmstripOverlap(frames[0], close);
+    expect(overlap).toBeGreaterThan(0);
+    // A raised frame must not completely cover either neighboring hit target.
+    expect(overlap * 2).toBeLessThan(132);
+    expect(getFilmstripOverlap(frames[0], { ...close, stepId: 'step-2' })).toBe(
+      0,
+    );
+    expect(getFilmstripOverlap(frames[0], { ...close, offsetMs: 2_000 })).toBe(
+      0,
+    );
+    expect(getFilmstripOverlap(undefined, close)).toBe(0);
+  });
+
+  it('reveals an offscreen selection without moving the strip when it is already visible', () => {
+    const viewport = { scrollLeft: 200, viewportWidth: 600, frameWidth: 132 };
+    expect(getFilmstripScrollLeft({ ...viewport, frameLeft: 300 })).toBe(200);
+    expect(getFilmstripScrollLeft({ ...viewport, frameLeft: 0 })).toBe(0);
+    const scrolled = getFilmstripScrollLeft({ ...viewport, frameLeft: 900 });
+    expect(scrolled).toBeGreaterThan(200);
+    expect(scrolled + viewport.viewportWidth).toBeGreaterThanOrEqual(1032);
+    expect(
+      getFilmstripScrollLeft({
+        ...viewport,
+        scrollLeft: scrolled,
+        frameLeft: 900,
+      }),
+    ).toBe(scrolled);
+  });
+
   it('reserves the timeline and hides individual frames until their group is prepared', () => {
     const html = renderTimeline();
     expect(html).toContain('aria-busy="true"');
@@ -89,32 +122,17 @@ describe('attempt timeline', () => {
     ).toBe('below');
   });
 
-  it('highlights every frame that belongs to the selected step', () => {
-    const initialHtml = renderTimeline();
-    expect(initialHtml).toContain(
-      'left:clamp(var(--runner-timeline-frame-half-width), 10%, calc(100% - var(--runner-timeline-frame-half-width)))',
-    );
-    expect(initialHtml).toMatch(
-      /aria-label="First frame[^"]*" aria-pressed="true"/,
-    );
-    expect(initialHtml).toMatch(
-      /aria-label="Second frame[^"]*" aria-pressed="true"/,
-    );
-
-    const lockedHtml = renderTimeline({ lockedFrameKey: 'frame-2' });
-    expect(lockedHtml).toMatch(
-      /aria-label="First frame[^"]*" aria-pressed="true"/,
-    );
-    expect(lockedHtml).toMatch(
-      /aria-label="Second frame[^"]*" aria-pressed="true"/,
-    );
+  it('selects the locked frame in the filmstrip without selecting other frames of the same step', () => {
+    const html = renderTimeline({ lockedFrameKey: 'frame-2' });
+    expect(html).toMatch(/aria-label="First frame[^"]*" aria-pressed="false"/);
+    expect(html).toMatch(/aria-label="Second frame[^"]*" aria-pressed="true"/);
+    expect(html).toContain('aria-label="Play all screenshots"');
   });
 
   it('renders the hovered frame as an enlarged image preview', () => {
     const html = renderTimeline({ previewFrameKey: 'frame-2' });
-    expect(html).toContain('runner-detail-timeline-preview-callout');
-    expect(html).toContain('left:clamp(228px, 60%, calc(100% - 228px))');
-    expect(html).toContain('alt="Preview of Second frame"');
+    expect(html).toContain('runner-filmstrip-player');
+    expect(html).toContain('alt="Second frame"');
     expect(html).toContain('src="data:image/png;base64,second"');
   });
 
@@ -167,8 +185,12 @@ describe('attempt timeline', () => {
             onSelectFrame={() => {}}
           />,
         );
-        expect(html).toContain(`>${tickLabel}</span>`);
-        expect(html).toContain(`<small>${previewLabel}</small>`);
+        if (variant === 'detail') {
+          expect(html).toContain(`+${previewLabel}</span>`);
+        } else {
+          expect(html).toContain(`>${tickLabel}</span>`);
+          expect(html).toContain(`<small>${previewLabel}</small>`);
+        }
         expect(html).toContain(`aria-label="Second frame at ${previewLabel}"`);
       }
     },

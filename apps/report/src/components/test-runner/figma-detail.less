@@ -1,8 +1,6 @@
 .test-runner-report {
   .runner-detail-case-header {
-    padding: 0;
     overflow: visible;
-    border: 0;
     border-radius: 0;
     background: transparent;
     box-shadow: none;
@@ -19,180 +17,8 @@
     font-size: 12px;
   }
 
-  .runner-detail-heading-row {
-    margin-top: 8px;
-    padding-bottom: 0;
-  }
-
   .runner-case-meta {
-    display: flex;
     margin-top: 8px;
-    align-items: center;
-    gap: 0;
-  }
-
-  .runner-case-run-bar {
-    display: flex;
-    width: 100%;
-    min-width: 0;
-    min-height: 46px;
-    margin: 0;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px 20px;
-    padding-block: 6px;
-  }
-
-  .runner-execution-controls {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .runner-detail-panel-heading .ant-segmented {
-    padding: 2px;
-    border: 1px solid var(--runner-border);
-    border-radius: 12px;
-    background: var(--runner-control-bg);
-    color: var(--runner-muted);
-    font-size: 14px;
-  }
-
-  .runner-detail-panel-heading .ant-segmented-item {
-    min-width: 70px;
-    border-radius: 10px;
-  }
-
-  .runner-detail-panel-heading .ant-segmented-group {
-    gap: 4px;
-  }
-
-  .runner-detail-panel-heading .ant-segmented-item-selected,
-  .runner-detail-panel-heading .ant-segmented-thumb {
-    border-radius: 10px;
-    color: var(--runner-text);
-    background: var(--runner-surface);
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
-  }
-
-  .runner-attempt-select-shell {
-    display: inline-flex;
-    min-height: 34px;
-    align-items: center;
-    color: var(--runner-text);
-    border: 1px solid var(--runner-border-strong);
-    border-radius: 12px;
-    background: var(--runner-surface);
-    font-size: 14px;
-    padding: 0;
-  }
-
-  .runner-attempt-select-shell > .ant-select {
-    width: 236px;
-    max-width: calc(100vw - 40px);
-    height: 32px;
-    color: var(--runner-text);
-  }
-
-  .runner-attempt-select-shell > .runner-report-select,
-  .runner-attempt-select-shell > .runner-report-select:hover,
-  .runner-attempt-select-shell > .runner-report-select.ant-select-focused,
-  .runner-attempt-select-shell > .runner-report-select.ant-select-open {
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .runner-attempt-select-shell .ant-select-selector {
-    height: 32px;
-    padding-inline: 4px 28px;
-    background: transparent !important;
-    box-shadow: none !important;
-    font-size: 14px;
-  }
-
-  .runner-attempt-select-shell .ant-select-selection-item {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    padding-inline-end: 0;
-  }
-
-  .runner-attempt-select-shell .ant-select-arrow {
-    inset-inline-end: 10px;
-    color: var(--runner-muted);
-  }
-
-  .runner-attempt-select-shell:focus-within {
-    border-color: color-mix(
-      in srgb,
-      var(--runner-muted) 22%,
-      var(--runner-border-strong)
-    );
-    background: color-mix(
-      in srgb,
-      var(--runner-control-bg) 28%,
-      var(--runner-surface)
-    );
-    box-shadow: none;
-  }
-
-  .runner-case-step-summary {
-    display: flex;
-    margin: 0 0 0 auto;
-    align-items: center;
-    gap: 0;
-  }
-
-  .runner-case-step-summary > div {
-    display: flex;
-    position: relative;
-    min-width: 0;
-    padding: 0 12px;
-    align-items: baseline;
-    justify-content: center;
-    gap: 8px;
-  }
-
-  .runner-case-step-summary > div + div::before {
-    position: absolute;
-    top: 2px;
-    left: 0;
-    height: 16px;
-    border-left: 1px solid var(--runner-border);
-    content: '';
-  }
-
-  .runner-case-step-summary dt {
-    order: 2;
-    color: var(--runner-muted);
-    font-size: 12px;
-    line-height: 20px;
-    white-space: nowrap;
-  }
-
-  .runner-case-step-summary dd {
-    margin: 0;
-    color: var(--runner-muted);
-    font-family: 'DIN Alternate', 'Report Inter', sans-serif;
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 20px;
-  }
-
-  .runner-case-step-summary .is-passed dd {
-    color: var(--runner-success);
-  }
-
-  .runner-case-step-summary .is-failed dd {
-    color: var(--runner-danger);
-  }
-
-  .runner-case-step-summary .is-timeout dd {
-    color: #f28773;
   }
 
   .runner-detail-debug-workbench {
@@ -201,9 +27,6 @@
     margin-top: 24px;
     overflow: visible;
     flex-direction: column;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
     box-shadow: none;
   }
 
@@ -213,17 +36,7 @@
     min-height: 0;
     max-height: none;
     overflow: visible;
-    border: 1px solid var(--runner-border);
-    border-radius: 16px;
-    background: var(--runner-surface);
     box-shadow: none;
-  }
-
-  .runner-detail-panel-heading {
-    height: auto;
-    min-height: 48px;
-    padding: 0 8px;
-    border-bottom: 1px solid var(--runner-border);
   }
 
   .runner-execution-content {
@@ -241,18 +54,6 @@
     display: flow-root;
     visibility: hidden;
     pointer-events: none;
-  }
-
-  .runner-detail-execution-body {
-    display: grid;
-    grid-template-columns: var(--runner-step-sidebar-width, 320px) 8px minmax(
-        0,
-        1fr
-      );
-    min-height: 440px;
-    padding: 8px;
-    align-items: stretch;
-    gap: 0;
   }
 
   .runner-execution-resize-handle {
@@ -283,7 +84,6 @@
     display: flex;
     min-width: 0;
     min-height: 0;
-    padding: 8px;
     flex-direction: column;
 
     > strong,
@@ -503,18 +303,9 @@
   }
 
   .runner-detail-step-scroll {
-    position: sticky;
-    top: 16px;
-    display: flex;
     height: auto;
     min-height: 0;
-    max-height: calc(100vh - 96px);
-    padding: 8px;
-    overflow: hidden auto;
-    flex-direction: column;
     gap: 0;
-    border-radius: 16px;
-    background: var(--runner-code-bg);
     overscroll-behavior-y: contain;
   }
 
@@ -526,7 +317,6 @@
     min-height: 0;
     flex: none;
     flex-direction: column;
-    padding: 0;
     overflow: hidden;
     border-radius: 0;
     background: transparent;
@@ -574,8 +364,6 @@
     z-index: 2;
     display: flex;
     flex: none;
-    margin: 0;
-    padding: 5px 12px;
     align-items: center;
     justify-content: space-between;
     color: var(--runner-subtle);
@@ -597,14 +385,6 @@
     position: relative;
     grid-template-columns: minmax(0, 1fr) auto;
     width: 100%;
-    min-height: 64px;
-    margin: 0 0 8px;
-    padding: 8px 12px;
-    gap: 8px;
-    border: 0;
-    border-radius: 12px;
-    background: transparent;
-    overflow: hidden;
   }
 
   .runner-detail-step-list > button:last-child {
@@ -618,17 +398,12 @@
 
   .runner-detail-step-list > button.is-selected,
   .runner-detail-step-list > button:hover {
-    background: var(--runner-list-active-bg);
     box-shadow: none;
   }
 
   .runner-detail-step-copy strong {
-    display: flex;
-    align-items: center;
-    gap: 8px;
     font-size: 14px;
     font-weight: 500;
-    line-height: 22px;
   }
 
   .runner-detail-recording-icon {
@@ -652,25 +427,10 @@
 
   .runner-detail-step-copy small {
     margin-top: 4px;
-    line-height: 22px;
   }
 
   .runner-detail-step-tail {
     align-self: stretch;
     justify-content: space-between;
-  }
-
-  .runner-detail-panel-heading strong {
-    font-weight: 500;
-  }
-
-  .runner-detail-panel-heading small {
-    font-size: 12px;
-    font-weight: 400;
-  }
-
-  .runner-detail-step-copy small,
-  .runner-detail-step-tail time {
-    font-size: 14px;
   }
 }
