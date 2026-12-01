@@ -1,43 +1,55 @@
 import type { TestRunReportAttempt } from '@midscene/core';
+import { Popover } from 'antd';
+import { useRef, useState } from 'react';
 import type { RunnerCaseView } from './model';
-import { Select } from './select';
-import { StatusBadge } from './status-badge';
-import { formatDuration } from './view-primitives';
+import { StudioIcon } from './studio-primitives';
+import { StepStatus, formatDuration } from './view-primitives';
 
-function AttemptStatusBadge({
-  status,
-  label = status === 'success' ? 'passed' : 'failed',
-  className,
-}: {
+interface AttemptOption {
+  value: number;
+  label: string;
   status: TestRunReportAttempt['status'];
-  label?: string;
-  className?: string;
-}): JSX.Element {
-  return (
-    <StatusBadge
-      label={label}
-      tone={status === 'success' ? 'success' : 'failed'}
-      quiet
-      className={className}
-    />
-  );
+  durationMs: number;
+  selected: boolean;
+  select(): void;
 }
 
-function AttemptOptionLabel({
-  title,
-  status,
+export function AttemptMenu({
+  label,
+  options,
+  onSelect,
+  onEscape,
 }: {
-  title: string;
-  status: TestRunReportAttempt['status'];
+  label: string;
+  options: readonly AttemptOption[];
+  onSelect(option: AttemptOption): void;
+  onEscape?(): void;
 }): JSX.Element {
   return (
-    <span className="runner-attempt-option">
-      <AttemptStatusBadge
-        className="runner-attempt-option-status"
-        status={status}
-      />
-      <span className="runner-attempt-option-title">{title}</span>
-    </span>
+    <dialog
+      open
+      className="runner-attempt-menu"
+      aria-label={label}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          onEscape?.();
+        }
+      }}
+    >
+      {options.map((option) => (
+        <button
+          type="button"
+          aria-current={option.selected ? 'true' : undefined}
+          key={option.value}
+          onClick={() => onSelect(option)}
+        >
+          <StepStatus status={option.status} />
+          <span className="runner-attempt-option-label">{option.label}</span>
+          <time>{formatDuration(option.durationMs)}</time>
+        </button>
+      ))}
+    </dialog>
   );
 }
 
@@ -47,66 +59,129 @@ export function AttemptSelect({
   selectedDocumentAttemptIndex,
   onSelectAttempt,
   onSelectDocumentAttempt,
+  defaultOpen = false,
 }: {
   item: RunnerCaseView;
   selectedAttempt?: TestRunReportAttempt;
   selectedDocumentAttemptIndex?: number;
   onSelectAttempt(attempt: TestRunReportAttempt): void;
   onSelectDocumentAttempt?(attemptIndex: number): void;
+  defaultOpen?: boolean;
 }): JSX.Element | null {
+  const [open, setOpen] = useState(defaultOpen);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const documentAttempts = item.document.attempts;
-  if (documentAttempts && documentAttempts.length > 1) {
+  const isDocumentRetry = Boolean(
+    documentAttempts && documentAttempts.length > 1,
+  );
+  const options: AttemptOption[] = isDocumentRetry
+    ? documentAttempts!.map((attempt) => ({
+        value: attempt.attemptIndex!,
+        label: `File attempt ${attempt.attemptIndex! + 1}`,
+        status: attempt.status,
+        durationMs: attempt.durationMs ?? 0,
+        selected: selectedDocumentAttemptIndex === attempt.attemptIndex,
+        select: () => onSelectDocumentAttempt?.(attempt.attemptIndex!),
+      }))
+    : item.testCase.attempts.map((attempt) => ({
+        value: attempt.attemptIndex,
+        label: `Attempt ${attempt.attemptIndex + 1}`,
+        status: attempt.status,
+        durationMs: attempt.durationMs,
+        selected: selectedAttempt?.attemptId === attempt.attemptId,
+        select: () => onSelectAttempt(attempt),
+      }));
+
+  if (!options.length) return null;
+
+  if (options.length > 3) {
+    const activeIndex = Math.max(
+      0,
+      options.findIndex((option) => option.selected),
+    );
+    const active = options[activeIndex];
     return (
-      <div className="runner-attempt-select-shell">
-        <Select<number>
-          aria-label="File attempts"
-          popupMatchSelectWidth
-          optionLabelProp="label"
-          value={selectedDocumentAttemptIndex}
-          onChange={onSelectDocumentAttempt}
-          options={documentAttempts.map((attempt) => {
-            const title = `File attempt ${attempt.attemptIndex! + 1} (${formatDuration(attempt.durationMs ?? 0)})`;
-            return {
-              value: attempt.attemptIndex,
-              title,
-              label: (
-                <AttemptOptionLabel title={title} status={attempt.status} />
-              ),
-            };
-          })}
-        />
+      <div className="runner-attempt-picker">
+        <Popover
+          trigger="click"
+          placement="bottomLeft"
+          arrow={false}
+          open={open}
+          onOpenChange={setOpen}
+          rootClassName="runner-attempt-popover"
+          getPopupContainer={(trigger) =>
+            trigger.closest<HTMLElement>('.test-runner-report') ?? document.body
+          }
+          destroyOnHidden
+          content={
+            <AttemptMenu
+              label={isDocumentRetry ? 'File attempts' : 'Attempts'}
+              options={options}
+              onSelect={(option) => {
+                setOpen(false);
+                option.select();
+              }}
+              onEscape={() => {
+                setOpen(false);
+                triggerRef.current?.focus();
+              }}
+            />
+          }
+        >
+          <button
+            ref={triggerRef}
+            type="button"
+            className="runner-attempt-picker-trigger"
+            aria-label="Select attempt"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+          >
+            <StepStatus status={active.status} />
+            <span className="runner-attempt-picker-label">{active.label}</span>
+            <time>({formatDuration(active.durationMs)})</time>
+            <span className="runner-attempt-picker-count">
+              {activeIndex + 1}/{options.length}
+            </span>
+            <StudioIcon name="down" className="runner-attempt-picker-chevron" />
+          </button>
+        </Popover>
       </div>
     );
   }
 
-  if (item.testCase.attempts.length > 1) {
+  if (isDocumentRetry) {
     return (
-      <div className="runner-attempt-select-shell">
-        <Select<string>
-          aria-label="Attempts"
-          popupMatchSelectWidth
-          optionLabelProp="label"
-          value={selectedAttempt?.attemptId}
-          onChange={(attemptId) => {
-            const attempt = item.testCase.attempts.find(
-              (candidate) => candidate.attemptId === attemptId,
-            );
-            if (attempt) onSelectAttempt(attempt);
-          }}
-          options={item.testCase.attempts.map((attempt) => {
-            const title = `Attempt ${attempt.attemptIndex + 1} (${formatDuration(attempt.durationMs)})`;
-            return {
-              value: attempt.attemptId,
-              title,
-              label: (
-                <AttemptOptionLabel title={title} status={attempt.status} />
-              ),
-            };
-          })}
-        />
+      <div className="runner-attempt-tabs" aria-label="File attempts">
+        {documentAttempts!.map((attempt) => (
+          <button
+            type="button"
+            key={attempt.attemptIndex}
+            aria-pressed={selectedDocumentAttemptIndex === attempt.attemptIndex}
+            onClick={() => onSelectDocumentAttempt?.(attempt.attemptIndex!)}
+          >
+            <StepStatus status={attempt.status} /> File attempt{' '}
+            {attempt.attemptIndex! + 1}{' '}
+            <time>({formatDuration(attempt.durationMs ?? 0)})</time>
+          </button>
+        ))}
       </div>
     );
   }
 
-  return null;
+  return (
+    <div className="runner-attempt-tabs" aria-label="Attempts">
+      {item.testCase.attempts.map((attempt) => (
+        <button
+          type="button"
+          key={attempt.attemptId}
+          aria-pressed={selectedAttempt?.attemptId === attempt.attemptId}
+          onClick={() => onSelectAttempt(attempt)}
+        >
+          <StepStatus status={attempt.status} /> Attempt{' '}
+          {attempt.attemptIndex + 1}{' '}
+          <time>({formatDuration(attempt.durationMs)})</time>
+        </button>
+      ))}
+    </div>
+  );
 }

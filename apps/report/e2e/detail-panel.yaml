@@ -16,7 +16,7 @@ cases:
       # inspect task information
       - aiAssert: The selected task's information shows Param and Output or Element data.
       - aiTap: the Param section heading in the task information
-      - aiAssert: Param is collapsed and the other information sections remain available.
+      - aiAssert: In the task information panel, the Param heading remains visible but its value is collapsed. Output or Element data remains visible.
 
       # Playground entry is available for a Plan task
       - aiAssert: An Open in Playground action is available for the selected Plan task.

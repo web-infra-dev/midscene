@@ -17,14 +17,6 @@ import {
 } from './model';
 import { getReportDocuments } from './report-documents';
 
-export type OverviewStatus = RunnerCaseStatus;
-export type OverviewSort = 'file' | 'passed-rate' | 'result' | 'duration';
-export type OverviewDirection = 'asc' | 'desc';
-export interface OverviewSorting {
-  sort: OverviewSort;
-  direction: OverviewDirection;
-}
-
 export interface RunnerFileView {
   key: string;
   document?: TestRunReportDocument;
@@ -58,9 +50,6 @@ export interface ProjectBreakdown {
 }
 export interface OverviewFilters {
   query: string;
-  /** Empty means All; specific statuses are an OR selection. */
-  statuses: readonly OverviewStatus[];
-  projectSorts: ReadonlyMap<string, OverviewSorting>;
 }
 export interface OverviewState extends OverviewFilters {
   expandedFileKeys: Set<string>;
@@ -133,7 +122,7 @@ export function selectOverviewProject(
   state: OverviewState,
   key: string,
 ): OverviewState {
-  return { ...state, selectedProjectKey: key, statuses: [] };
+  return { ...state, selectedProjectKey: key };
 }
 
 /** Toggle only visible Files, preserving expansion in other Projects and filters. */
@@ -206,48 +195,6 @@ const counts = (cases: readonly RunnerCaseView[]) => ({
   retryPassedCount: cases.filter(caseRecoveredAfterFailure).length,
   notRunCount: cases.filter((item) => item.status === 'not-run').length,
 });
-export function toggleOverviewStatus(
-  current: readonly OverviewStatus[],
-  status: OverviewStatus | 'all',
-): OverviewStatus[] {
-  if (status === 'all') return [];
-  return current.includes(status)
-    ? current.filter((value) => value !== status)
-    : [...current, status];
-}
-export const defaultOverviewDirection = (
-  sort: OverviewSort,
-): OverviewDirection => (sort === 'file' || sort === 'result' ? 'asc' : 'desc');
-export function getOverviewProjectSort(
-  state: Pick<OverviewFilters, 'projectSorts'>,
-  projectKey: string,
-): OverviewSorting {
-  return (
-    state.projectSorts.get(projectKey) ?? { sort: 'file', direction: 'asc' }
-  );
-}
-export function changeOverviewSort(
-  state: OverviewState,
-  projectKey: string,
-  sort: OverviewSort,
-): OverviewState {
-  const current = getOverviewProjectSort(state, projectKey);
-  const projectSorts = new Map(state.projectSorts);
-  projectSorts.set(projectKey, {
-    sort,
-    direction:
-      current.sort === sort
-        ? current.direction === 'asc'
-          ? 'desc'
-          : 'asc'
-        : defaultOverviewDirection(sort),
-  });
-  return {
-    ...state,
-    projectSorts,
-  };
-}
-
 export function buildOverviewProjects(
   dump: TestRunReportDump,
   cases: RunnerCaseView[],
@@ -400,8 +347,6 @@ export function createOverviewState(
 ): OverviewState {
   return {
     query: '',
-    statuses: [],
-    projectSorts: new Map(),
     selectedProjectKey: getSelectedOverviewProject(projects)?.key,
     collapsedProjectGroups: new Set(),
     expandedFileKeys: new Set(
@@ -427,140 +372,41 @@ const issueMatches = (query: string, issues: readonly ReportIssue[]) =>
     query,
     issues.flatMap((issue) => [issue.message, issue.title, issue.error?.code]),
   );
-const matchesStatus = (
-  item: RunnerCaseView,
-  statuses: readonly OverviewStatus[],
-) => !statuses.length || statuses.includes(item.status);
-const rank = (status: RunnerCaseStatus) =>
-  ({ failed: 0, 'not-run': 1, passed: 2 })[status];
-const knownNumber = (
-  a: number | undefined,
-  b: number | undefined,
-  multiplier: number,
-) =>
-  a === undefined || b === undefined
-    ? a === b
-      ? 0
-      : a === undefined
-        ? 1
-        : -1
-    : multiplier * (a - b);
-const passRate = (file: RunnerFileView) =>
-  file.totalCaseCount ? file.passedCount / file.totalCaseCount : undefined;
-const attentionCount = (file: RunnerFileView) =>
-  file.status === 'failed'
-    ? file.failedCount +
-      file.issues.filter((issue) => issue.severity === 'error').length
-    : file.status === 'not-run'
-      ? file.notRunCount
-      : file.retryPassedCount;
-
 export function filterOverviewProjects(
   projects: readonly OverviewProject[],
   options: OverviewFilters,
 ): ProjectBreakdown[] {
   const query = options.query.trim().toLocaleLowerCase();
-  const failedSelected =
-    !options.statuses.length || options.statuses.includes('failed');
   return projects.flatMap((item) => {
-    const { sort, direction } = getOverviewProjectSort(options, item.key);
-    const multiplier = direction === 'asc' ? 1 : -1;
     const projectMatches =
       !query || includes(query, [item.project.name, item.project.projectId]);
     const projectErrorMatches =
-      failedSelected &&
       item.hasScopeError &&
       (projectMatches || issueMatches(query, item.issues));
     const files = item.files.flatMap((file) => {
       const parentMatches =
         projectMatches || includes(query, [file.sourcePath]);
       const scopeErrorMatches =
-        failedSelected &&
         (file.hasScopeError || (item.hasScopeError && file.notRunCount > 0)) &&
         (parentMatches ||
           issueMatches(query, file.issues) ||
           projectErrorMatches);
-      const cases = file.cases.filter(
-        (testCase) =>
-          (matchesStatus(testCase, options.statuses) ||
-            (scopeErrorMatches && testCase.status === 'not-run')) &&
-          (parentMatches ||
+      const cases = file.cases
+        .filter(
+          (testCase) =>
+            parentMatches ||
             scopeErrorMatches ||
-            Boolean(getCaseSearchMatch(testCase, query))),
-      );
-      if (
-        !cases.length &&
-        !scopeErrorMatches &&
-        !(parentMatches && !options.statuses.length)
-      )
-        return [];
-      cases.sort((a, b) => {
-        let comparison = 0;
-        if (sort === 'passed-rate')
-          comparison =
-            multiplier *
-            (Number(a.status === 'passed') - Number(b.status === 'passed'));
-        else if (sort === 'result')
-          comparison = multiplier * (rank(a.status) - rank(b.status));
-        else if (sort === 'duration')
-          comparison = knownNumber(
-            a.testCase.attempts.length ? a.durationMs : undefined,
-            b.testCase.attempts.length ? b.durationMs : undefined,
-            multiplier,
-          );
-        return comparison || a.testCase.caseIndex - b.testCase.caseIndex;
-      });
-      return [{ item: file, cases }];
+            Boolean(getCaseSearchMatch(testCase, query)),
+        )
+        .sort((a, b) => a.testCase.caseIndex - b.testCase.caseIndex);
+      return cases.length || scopeErrorMatches || parentMatches
+        ? [{ item: file, cases }]
+        : [];
     });
-    files.sort((a, b) => {
-      let comparison = 0;
-      if (sort === 'file')
-        comparison = multiplier * (a.item.order - b.item.order);
-      else if (sort === 'passed-rate')
-        comparison = knownNumber(
-          passRate(a.item),
-          passRate(b.item),
-          multiplier,
-        );
-      else if (sort === 'duration')
-        comparison = knownNumber(
-          a.item.durationMs,
-          b.item.durationMs,
-          multiplier,
-        );
-      else if (sort === 'result')
-        comparison =
-          multiplier *
-          (rank(a.item.status) - rank(b.item.status) ||
-            attentionCount(b.item) - attentionCount(a.item));
-      return comparison || (sort === 'file' ? 0 : a.item.order - b.item.order);
-    });
-    return files.length ||
-      projectErrorMatches ||
-      (!options.statuses.length && projectMatches)
+    return files.length || projectErrorMatches || projectMatches
       ? [{ item, files }]
       : [];
   });
-}
-
-export function getOverviewStatusCounts(
-  projects: readonly OverviewProject[],
-  query: string,
-) {
-  const all = filterOverviewProjects(projects, {
-    query,
-    statuses: [],
-    projectSorts: new Map(),
-  });
-  const cases = all.flatMap((project) =>
-    project.files.flatMap((file) => file.cases),
-  );
-  return {
-    all: cases.length,
-    failed: cases.filter((item) => item.status === 'failed').length,
-    passed: cases.filter((item) => item.status === 'passed').length,
-    'not-run': cases.filter((item) => item.status === 'not-run').length,
-  };
 }
 
 export const fileDisplayName = (file: RunnerFileView) =>

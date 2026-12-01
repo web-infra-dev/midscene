@@ -1,7 +1,5 @@
 import groupChevron from './assets/overview-group-chevron.svg';
 import groupDivider from './assets/overview-group-divider.svg';
-import failedIcon from './assets/overview-project-failed.svg';
-import passedIcon from './assets/overview-project-passed.svg';
 import type { RunnerCaseStatus } from './model';
 import {
   type OverviewProject,
@@ -10,7 +8,6 @@ import {
   projectDisplayName,
   projectRecoveredAfterFailure,
 } from './overview-model';
-import { RecoveryWarning } from './status-badge';
 import { StepStatus } from './view-primitives';
 
 export function ProjectNavigation({
@@ -29,15 +26,9 @@ export function ProjectNavigation({
   const groups = groupOverviewProjects(projects);
   return (
     <nav className="runner-project-navigation" aria-label="Projects">
-      <h2>Projects</h2>
+      <h2>Project</h2>
       {groups.map((group, index) => {
         const expanded = !collapsedGroups.has(group.status);
-        const icon =
-          group.status === 'failed'
-            ? failedIcon
-            : group.status === 'passed'
-              ? passedIcon
-              : undefined;
         return (
           <section className="runner-project-nav-group" key={group.status}>
             {index > 0 ? (
@@ -88,27 +79,25 @@ export function ProjectNavigation({
                       <span className="runner-project-nav-copy">
                         <span className="runner-project-nav-name">
                           <strong title={name}>{name}</strong>
-                          {projectRecoveredAfterFailure(item) ? (
-                            <RecoveryWarning />
-                          ) : null}
                         </span>
                         <small
                           id={`project-summary-${item.key}`}
+                          className={item.failedCount ? 'is-failed' : undefined}
                           title={summary}
                         >
-                          {summary}
+                          {item.passedCount}/{item.cases.length}
                         </small>
                       </span>
-                      {icon ? (
-                        <img
-                          src={icon}
-                          width={16}
-                          height={16}
-                          alt={group.label}
-                        />
-                      ) : (
-                        <StepStatus status="not-run" />
-                      )}
+                      <StepStatus
+                        recovered={projectRecoveredAfterFailure(item)}
+                        status={
+                          group.status === 'passed'
+                            ? 'success'
+                            : group.status === 'failed'
+                              ? 'failed'
+                              : 'not-run'
+                        }
+                      />
                     </button>
                   );
                 })}

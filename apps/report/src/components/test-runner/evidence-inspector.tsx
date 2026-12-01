@@ -1,4 +1,9 @@
-import { EyeOutlined, PictureOutlined } from '@ant-design/icons';
+import {
+  DownOutlined,
+  EyeOutlined,
+  PictureOutlined,
+  UpOutlined,
+} from '@ant-design/icons';
 import type {
   TestRunReportAttempt,
   TestRunReportError,
@@ -19,9 +24,13 @@ import type {
 } from './model';
 import { getStepDisplayName, isStepTimeout } from './model';
 import { StatusBadge } from './status-badge';
+import { formatDuration } from './view-primitives';
 
 export function RunnerEvidenceInspector({
   item,
+  stepNumber,
+  onPrevious,
+  onNext,
   attempt,
   step,
   plannedStep,
@@ -35,6 +44,9 @@ export function RunnerEvidenceInspector({
   onTabChange,
 }: {
   item: RunnerCaseView;
+  stepNumber?: number;
+  onPrevious?(): void;
+  onNext?(): void;
   attempt?: TestRunReportAttempt;
   step: TestRunReportStep;
   plannedStep?: TestRunReportPlannedStep;
@@ -122,9 +134,14 @@ export function RunnerEvidenceInspector({
   ) : undefined;
 
   return (
-    <section className="runner-detail-evidence-panel">
+    <section
+      className={`runner-detail-evidence-panel${hasAgentTrace ? ' has-agent-trace' : ''}`}
+    >
       <header className="runner-detail-evidence-heading">
         <div className="runner-detail-evidence-title">
+          <span className="runner-step-number">
+            #{stepNumber ?? step.stepIndex + 1}
+          </span>
           <h2>{step.node}</h2>
           <StatusBadge
             label={
@@ -132,7 +149,9 @@ export function RunnerEvidenceInspector({
                 ? 'Timeout'
                 : step.status === 'not-run'
                   ? 'Not run'
-                  : step.status
+                  : step.status === 'success'
+                    ? 'Passed'
+                    : 'Failed'
             }
             tone={
               step.status === 'success'
@@ -143,21 +162,51 @@ export function RunnerEvidenceInspector({
             }
             quiet
           />
+          <span className="runner-step-metrics">
+            {formatDuration(
+              step.status === 'not-run' ? undefined : step.durationMs,
+            )}
+          </span>
+          <div className="runner-step-navigation">
+            <button
+              type="button"
+              aria-label="Previous step"
+              disabled={!onPrevious}
+              onClick={onPrevious}
+            >
+              <UpOutlined />
+            </button>
+            <button
+              type="button"
+              aria-label="Next step"
+              disabled={!onNext}
+              onClick={onNext}
+            >
+              <DownOutlined />
+            </button>
+          </div>
         </div>
         {stepDescription !== step.node ? (
           <p className="runner-detail-step-description">{stepDescription}</p>
         ) : null}
       </header>
-      <ErrorCards
-        issues={nodeIssues}
-        label="Node issues"
-        navigableStepIds={stepIds}
-        currentStepId={step.id}
-      />
+      {recordContent ? (
+        <ErrorCards
+          issues={nodeIssues}
+          label="Node issues"
+          navigableStepIds={stepIds}
+          currentStepId={step.id}
+        />
+      ) : null}
       <section className="runner-detail-inspector">
         <div className="runner-detail-tabs-row">
           <EvidenceTabs
             step={step}
+            attemptNumber={
+              attempt ? item.testCase.attempts.indexOf(attempt) + 1 : undefined
+            }
+            attemptCount={item.testCase.attempts.length}
+            attemptStartedAt={attempt?.startedAt}
             plannedStep={plannedStep}
             issues={nodeIssues}
             navigableStepIds={stepIds}

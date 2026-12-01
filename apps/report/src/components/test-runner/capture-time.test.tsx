@@ -30,7 +30,9 @@ describe('information capture time', () => {
     expect(html).toContain(
       'title="Information is shown as captured at this time.',
     );
-    expect(html).toContain('See Events for later completion or cancellation.');
+    expect(html).toContain(
+      'See the event timeline for later completion or cancellation.',
+    );
     const visible = html.replace(/<[^>]*>/g, '');
     expect(visible).toBe(formatCaptureTime(at));
     expect(visible).not.toContain('See Events');

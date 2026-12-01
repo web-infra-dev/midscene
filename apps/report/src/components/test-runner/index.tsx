@@ -4,15 +4,11 @@ import { globalThemeConfig, useGlobalPreference } from '@midscene/visualizer';
 import { App as AntdApp, ConfigProvider, theme } from 'antd';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import ThemeDarkIcon from '../../icons/theme-dark.svg?react';
-import ThemeLightIcon from '../../icons/theme-light.svg?react';
 import type { PlaywrightTasks } from '../../types';
 import {
   type RunnerRoute,
   runnerHashForRoute,
 } from '../../utils/test-run-report';
-import reportLogoDark from './assets/test-report-logo-dark.png';
-import reportLogoLight from './assets/test-report-logo-light.png';
 import { CaseNavigation } from './case-navigation';
 import { CaseWorkspace } from './case-workspace';
 import { ErrorCards } from './error-card';
@@ -30,6 +26,7 @@ import {
   resolveRunnerNavigation,
 } from './navigation';
 import { buildOverviewProjects, createOverviewState } from './overview-model';
+import { ReportThemeContext } from './report-header';
 import { RunOverview } from './run-overview';
 import { getSelectTheme } from './select';
 import type { RunnerCaseDisplayMode } from './view-primitives';
@@ -47,7 +44,7 @@ export default function TestRunnerReport({
   reports,
   renderAgentReport,
 }: TestRunnerReportProps): JSX.Element {
-  const { darkModeEnabled: isDarkMode, setDarkModeEnabled: setIsDarkMode } =
+  const { darkModeEnabled: isDarkMode, setDarkModeEnabled } =
     useGlobalPreference();
   const issues = useMemo(() => collectReportIssues(dump), [dump]);
   const cases = useMemo(() => flattenRunnerCases(dump), [dump]);
@@ -77,13 +74,6 @@ export default function TestRunnerReport({
   const { page, selectedCaseKey, deepLinkedStepId, navigationIssue } =
     navigation;
   const selectedCase = cases.find((item) => item.key === selectedCaseKey);
-  const midsceneVersion = useMemo(() => {
-    for (const report of reports) {
-      const version = report.get().sdkVersion.trim();
-      if (version) return version.startsWith('v') ? version : `v${version}`;
-    }
-    return undefined;
-  }, [reports]);
 
   useEffect(() => {
     document.documentElement.setAttribute(
@@ -189,93 +179,70 @@ export default function TestRunnerReport({
       }}
     >
       <AntdApp component={false}>
-        <div
-          className="test-runner-report"
-          data-theme={isDarkMode ? 'dark' : 'light'}
-          data-page={page}
+        <ReportThemeContext.Provider
+          value={{ darkModeEnabled: isDarkMode, setDarkModeEnabled }}
         >
-          <header className="runner-header">
-            <div className="runner-header-inner">
-              <div className="runner-header-title">
-                <a
-                  href="https://www.midscenejs.com/"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <img
-                    className="runner-report-logo"
-                    src={isDarkMode ? reportLogoDark : reportLogoLight}
-                    alt="Midscene.js Test Report"
-                    width={412}
-                    height={61}
-                  />
-                </a>
-              </div>
-              <div className="runner-header-actions">
-                {midsceneVersion ? (
-                  <span className="runner-header-version">
-                    Midscene {midsceneVersion}
-                  </span>
-                ) : null}
-                <div className="runner-header-theme-control">
-                  <button
-                    type="button"
-                    className="runner-theme-toggle"
-                    onClick={() => setIsDarkMode(!isDarkMode)}
-                    aria-label="Toggle theme"
-                  >
-                    {isDarkMode ? <ThemeDarkIcon /> : <ThemeLightIcon />}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </header>
-          <main
-            ref={mainRef}
-            className="runner-main"
-            tabIndex={-1}
-            aria-label="Test report content"
+          <div
+            className="test-runner-report"
+            data-theme={isDarkMode ? 'dark' : 'light'}
+            data-page={page}
           >
-            {navigationIssue ? (
-              <ErrorCards label="Navigation issue" issues={[navigationIssue]} />
-            ) : null}
-            {page === 'case' && selectedCase ? (
-              <CaseWorkspace
-                key={selectedCase.key}
-                backLabel="Overview"
-                item={selectedCase}
-                issues={issues}
-                standaloneRun={isSingleCaseReport(projects) ? dump : undefined}
-                visualIndex={visualIndex}
-                reports={reports}
-                initialStepId={deepLinkedStepId}
-                renderAgentReport={renderAgentReport}
-                onBack={backFromCase}
-                caseNavigation={
-                  <CaseNavigation
-                    projects={projects}
-                    currentCaseKey={selectedCase.key}
-                    onOpenCase={openCase}
-                  />
-                }
-              />
-            ) : (
-              <RunOverview
-                visualIndex={visualIndex}
-                dump={dump}
-                issues={issues}
-                cases={cases}
-                health={health}
-                projects={projects}
-                caseDisplayMode={caseDisplayMode}
-                onCaseDisplayModeChange={setCaseDisplayMode}
-                state={overviewState}
-                onStateChange={setOverviewState}
-                onOpenCase={openCase}
-              />
-            )}
-          </main>
-        </div>
+            <main
+              ref={mainRef}
+              className="runner-main"
+              tabIndex={-1}
+              aria-label="Test report content"
+            >
+              {navigationIssue ? (
+                <ErrorCards
+                  label="Navigation issue"
+                  issues={[navigationIssue]}
+                />
+              ) : null}
+              {page === 'case' && selectedCase ? (
+                <CaseWorkspace
+                  key={selectedCase.key}
+                  backLabel="Overview"
+                  item={selectedCase}
+                  issues={issues}
+                  standaloneRun={
+                    isSingleCaseReport(projects) ? dump : undefined
+                  }
+                  visualIndex={visualIndex}
+                  reports={reports}
+                  initialStepId={deepLinkedStepId}
+                  renderAgentReport={renderAgentReport}
+                  onBack={backFromCase}
+                  onNavigateCase={(direction) => {
+                    const next = cases[cases.indexOf(selectedCase) + direction];
+                    if (next) openCase(next);
+                  }}
+                  caseNavigation={
+                    <CaseNavigation
+                      projects={projects}
+                      currentCaseKey={selectedCase.key}
+                      onOpenCase={openCase}
+                    />
+                  }
+                />
+              ) : (
+                <RunOverview
+                  visualIndex={visualIndex}
+                  dump={dump}
+                  issues={issues}
+                  cases={cases}
+                  health={health}
+                  projects={projects}
+                  caseDisplayMode={caseDisplayMode}
+                  onCaseDisplayModeChange={setCaseDisplayMode}
+                  state={overviewState}
+                  onStateChange={setOverviewState}
+                  onOpenCase={openCase}
+                />
+              )}
+            </main>
+          </div>
+        </ReportThemeContext.Provider>
       </AntdApp>
     </ConfigProvider>
   );

@@ -90,7 +90,7 @@ describe('case evidence inspection', () => {
   };
 
   it.each([
-    ['success', undefined, 'success'],
+    ['success', undefined, 'passed'],
     ['failed', { name: 'Error', message: 'Assertion failed' }, 'failed'],
     ['failed', { name: 'TimeoutError', message: 'Timed out' }, 'timeout'],
     ['not-run', undefined, 'not run'],
@@ -116,7 +116,8 @@ describe('case evidence inspection', () => {
         html.indexOf('</header>'),
       );
       expect(heading).toContain(`<span>${label}</span>`);
-      expect(heading).not.toContain('<span>passed</span>');
+      if (status !== 'success')
+        expect(heading).not.toContain('<span>passed</span>');
     },
   );
 
@@ -134,7 +135,7 @@ describe('case evidence inspection', () => {
   });
 
   it('distinguishes Runner return from actual operation settlement at the snapshot boundary', () => {
-    const { html } = render('logs', [report], {
+    const { html } = render('io', [report], {
       ...step,
       operations: {
         capturedAt: '2026-10-08T11:00:00.000Z',
@@ -151,30 +152,39 @@ describe('case evidence inspection', () => {
       },
     });
     expect(html).not.toContain('Operation lifecycle');
-    expect(html).toContain('Execution still running');
+    expect(html).toContain('Still running');
     expect(html).toContain('>Result returned</span>');
+    expect(html).toContain('open=""');
+    expect(html).toContain('Captured at');
     const { html: information } = render('io', [report], {
       ...step,
       operations: { capturedAt: '2026-10-08T11:00:00.000Z', events: [] },
     });
-    expect(information).toContain('Information captured at');
+    expect(information).toContain('Captured at');
     expect(information).toContain(
-      'See Events for later completion or cancellation.',
+      'See the event timeline for later completion or cancellation.',
     );
     expect(information).toContain('dateTime="2026-10-08T11:00:00.000Z"');
     expect(information).not.toContain('Capture boundary');
     expect(information).not.toContain('this snapshot does not update');
   });
 
-  it('does not mount the player when inspecting data or events', () => {
-    for (const tab of ['io', 'logs'] as const) {
-      const { html, renderAgentReport } = render(tab);
-      expect(renderAgentReport).not.toHaveBeenCalled();
-      expect(html).toContain(tab === 'io' ? 'Input</h4>' : 'Step started:');
-      expect(html).toContain(
-        'runner-detail-inspector-content has-stable-trace-height',
-      );
-    }
+  it('shows unified step details without mounting the player and keeps normal events collapsed', () => {
+    const { html, renderAgentReport } = render('io', [report], {
+      ...step,
+      input: { value: { prompt: 'Check cart badge' } },
+    });
+    expect(renderAgentReport).not.toHaveBeenCalled();
+    expect(html.match(/role="tab"/g)).toHaveLength(2);
+    expect(html).toContain('>Details</button>');
+    expect(html).toContain('class="runner-step-details"');
+    expect(html).toContain('aria-label="Operation events"');
+    expect(html).toContain('Execution events');
+    expect(html).toContain('<h4>Input</h4>');
+    expect(html).not.toContain('<h4>Output</h4>');
+    expect(html).not.toContain('Stable IDs');
+    expect(html).not.toContain('Raw data &amp; diagnostics');
+    expect(html).not.toMatch(/<details[^>]* open/);
   });
 
   it('reports missing agent data instead of presenting a blank player', () => {
@@ -205,18 +215,21 @@ describe('case evidence inspection', () => {
     );
   });
 
-  it('hides Record and falls back to Information when the step has no recording or screenshot', () => {
+  it('uses the same unified details layout when the step has no recording or screenshot', () => {
     const { html, renderAgentReport } = render('record', [], {
       ...step,
       node: 'custom.verify',
       agentDetails: undefined,
+      input: { value: { target: 'cart' } },
     });
     expect(renderAgentReport).not.toHaveBeenCalled();
     expect(html).not.toContain('>Record</button>');
-    expect(html).toMatch(
-      /aria-selected="true" class="is-selected">Information<\/button>/,
-    );
+    expect(html).toContain('class="runner-step-details"');
+    expect(html).not.toContain('<h4>Properties</h4>');
+    expect(html).not.toContain('Stable IDs');
+    expect(html).toContain('aria-label="Operation events"');
     expect(html).toContain('<h4>Input</h4>');
+    expect(html).not.toContain('<h4>Output</h4>');
     expect(html).not.toContain('Open AI trace in new tab');
     expect(html).not.toContain('has-stable-trace-height');
   });
