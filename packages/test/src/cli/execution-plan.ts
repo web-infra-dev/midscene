@@ -3,6 +3,7 @@ import type {
   RunWorkflowDocumentOptions,
   WorkflowDocumentSource,
 } from '@midscene/core/internal/test-runner';
+import type { TestRunLifecycleHandle } from './lifecycle-diagnostics';
 import type { TestReporterEvent } from './reporter-events';
 import type {
   LoadedExecutionProject,
@@ -108,4 +109,5 @@ export interface PreparedTestRunPlan {
   publications: readonly PreparedRunPublication[];
   onProgress(message: string): void;
   onEvent?(event: TestReporterEvent): void;
+  lifecycle?: TestRunLifecycleHandle;
 }

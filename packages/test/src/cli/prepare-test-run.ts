@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import {
@@ -12,29 +11,16 @@ import type {
   TestProjectRunOptions,
   TestRunInput,
 } from './execution-plan';
+import type { TestRunLifecycleHandle } from './lifecycle-diagnostics';
 import {
   discoverTestConfig,
   prepareProject,
   selectProjects,
 } from './project-preparation';
+import { createTestRunId } from './run-id';
 import { loadTestProject } from './test-project';
 
-const padDatePart = (value: number): string => String(value).padStart(2, '0');
-
-export const createTestRunId = (
-  date = new Date(),
-  uuid = randomUUID(),
-): string => {
-  const timestamp = [
-    date.getFullYear(),
-    padDatePart(date.getMonth() + 1),
-    padDatePart(date.getDate()),
-    padDatePart(date.getHours()),
-    padDatePart(date.getMinutes()),
-    padDatePart(date.getSeconds()),
-  ].join('');
-  return `${timestamp}-${uuid.slice(0, 8)}`;
-};
+export { createTestRunId };
 
 const assertDirectory = (path: string, label: string): void => {
   if (!existsSync(path) || !statSync(path).isDirectory()) {
@@ -87,17 +73,27 @@ export const resolveRunInput = (
 /** Composition boundary only: execution receives no raw input syntax or host options. */
 export async function prepareTestRun(
   options: TestProjectRunOptions,
+  lifecycle?: TestRunLifecycleHandle,
 ): Promise<PreparedTestRunPlan> {
-  const startedAt = new Date();
-  const runId = createTestRunId(startedAt);
+  const startedAt = lifecycle?.startedAt ?? new Date();
+  const runId = lifecycle?.runId ?? createTestRunId(startedAt);
   const input = resolveRunInput(options);
   const { configPath } = input;
+  if (lifecycle) {
+    lifecycle.projectRoot = input.projectRoot;
+    lifecycle.configPath = configPath;
+  }
   const standalonePath = configPath ? undefined : input.testPath;
   const discovery =
     standalonePath && statSync(standalonePath).isFile()
       ? { files: [standalonePath] }
       : { discoveryRoot: standalonePath };
   const definition = await loadTestProject<unknown>(configPath);
+  lifecycle?.emitConfigLoaded(
+    input.projectRoot,
+    configPath,
+    definition.projects.map((project) => project.name),
+  );
   const artifactDir = resolveMidsceneRunDir(input.projectRoot);
   return runWithMidsceneRunDir(artifactDir, async () => {
     const resultDir = options.resultDir
@@ -170,6 +166,7 @@ export async function prepareTestRun(
       publications: [],
       onProgress: options.onProgress ?? (() => {}),
       onEvent: options.onEvent,
+      ...(lifecycle ? { lifecycle } : {}),
     };
   });
 }
