@@ -82,7 +82,7 @@ describe('create arguments', () => {
       ]).packageManager,
     ).toBe(packageManager);
   });
-  it.each(['web', 'android', 'ios', 'harmony', 'computer'])(
+  it.each(['web', 'android', 'ios', 'harmony', 'computer', 'connect'])(
     'accepts the documented %s platform',
     (platform) => {
       expect(
@@ -382,6 +382,7 @@ describe('create project', () => {
           { name: 'iOS', value: 'ios' },
           { name: 'HarmonyOS', value: 'harmony' },
           { name: 'Desktop (Computer)', value: 'computer' },
+          { name: 'Connect (Any UI / Custom Device)', value: 'connect' },
         ],
       }),
     );

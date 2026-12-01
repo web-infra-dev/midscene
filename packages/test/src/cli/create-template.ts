@@ -13,6 +13,7 @@ export const createPlatforms = [
   'ios',
   'harmony',
   'computer',
+  'connect',
 ] as const;
 export type CreatePlatform = (typeof createPlatforms)[number];
 
@@ -22,6 +23,7 @@ export const createPlatformLabels: Record<CreatePlatform, string> = {
   ios: 'iOS',
   harmony: 'HarmonyOS',
   computer: 'Desktop (Computer)',
+  connect: 'Connect (Any UI / Custom Device)',
 };
 
 function catalogRoot(): string {

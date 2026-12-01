@@ -413,6 +413,43 @@ steps:
 
 `runHdcShell` 的完整命令输出会保存在该步骤的执行结果中。
 
+### Connect（接入任意界面）
+
+若要对通过 `midscene-connect serve` 启动的设备运行测试，可以在 `fileSetup`（或 `setup`）中调用 `@midscene/connect` 的 `agentOverConnectProtocol` 创建 Agent，并使用基础 `Agent` 类注册通用 AI Node：
+
+```ts
+import { agentOverConnectProtocol } from '@midscene/connect';
+import { Agent } from '@midscene/core/agent';
+import { defineFileSetup, defineTestProject } from '@midscene/test/config';
+import { createMidsceneNodes } from '@midscene/test/midscene';
+
+interface FileContext {
+  agent: Agent;
+}
+
+const fileSetup = defineFileSetup<FileContext, undefined>({
+  name: 'connect',
+  async setup({ env, onTeardown }) {
+    const agent = await agentOverConnectProtocol({
+      url: env.MIDSCENE_CONNECT_URL || undefined,
+      token: env.MIDSCENE_CONNECT_TOKEN || undefined,
+    });
+    onTeardown(() => agent.destroy());
+    return { agent };
+  },
+});
+
+export default defineTestProject<FileContext, undefined>({
+  fileSetup,
+  nodes: createMidsceneNodes<FileContext>({
+    agentClass: Agent,
+    getAgent: ({ context }) => context.agent,
+  }),
+});
+```
+
+测试文件结束时，`agent.destroy()` 只会释放客户端资源，设备服务本身继续运行。设备端定义的自定义动作会直接加入 `aiAct` 的动作空间，也可以在 YAML 中通过内置的 `action` Node（`action: { name, params }`）显式调用，或在 `midscene.config.ts` 中使用 `defineNode` 封装为独立 Node。启动设备服务的方式见[接入任意界面](../midscene-connect)。
+
 ## 配置执行项目
 
 执行项目（Project）用于将特定的运行环境与一组测试用例绑定。即便工程里只有一个执行项目，你也可以在其中配置用例筛选规则、项目变量和失败重试次数；当需要在不同浏览器、设备或环境上运行测试时，则可以在 `projects` 数组中声明多个执行项目。
