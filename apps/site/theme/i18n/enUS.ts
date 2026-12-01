@@ -130,53 +130,97 @@ export const EN_US = {
   visionStepVerify: 'Verify',
   visionStepVerifyDesc: 'Assert on what users actually see',
   visionShowcaseLink: 'See real-world examples',
+  visionFeaturePlanTitle: 'Plan & adapt',
+  visionFeaturePlanDesc:
+    'Reads the screen like a user and decides the next step across multi-step flows, scrolling, or unexpected popups.',
+  visionFeaturePlanTag: 'aiAct · multi-step',
+  visionFeatureActTitle: 'Pinpoint & act',
+  visionFeatureActDesc:
+    'Locates exact (x, y) coordinates visually without DOM or selectors — including banner artwork and canvas elements.',
+  visionFeatureActTag: 'exact (x, y) point',
+  visionFeatureVerifyTitle: 'Verify visually',
+  visionFeatureVerifyDesc:
+    'Asserts on what users actually see on screen — content, color, layout, and state — not just whether a DOM node exists.',
+  visionFeatureVerifyTag: 'aiAssert · rendered UI',
+  visionCompareTabVisual: 'Visual content',
+  visionCompareTabScroll: 'Viewport & scroll',
+  visionCompareTabPopup: 'Popup blocker',
   visionComparePromptLabel: 'Intent',
-  visionComparePromptText: 'Tap the red headphones in the banner',
-  visionCompareDomTitle: 'DOM-based AI',
+  visionComparePromptText:
+    'Tap the red headphones in the banner and check it is selected',
+  visionCompareDomTitle: 'Traditional selector-based E2E',
   visionCompareDomBadge: 'Selector replay',
-  visionCompareDomPhase0: 'Read DOM',
-  visionCompareDomPhase1: 'Capture selector',
-  visionCompareDomPhase2: 'Verify DOM',
-  visionCompareDomPhase3: 'False positive',
+  visionCompareDomPhase0: 'Capture selector',
+  visionCompareDomPhase1: 'False positive',
   visionCompareDomStep0:
-    'Reads raw DOM placeholders, not what is actually drawn',
+    'Saves a positional selector (.banner img:first-child) tied to the DOM',
   visionCompareDomStep1:
-    'Saves a positional selector like .banner img:first-child',
-  visionCompareDomStep2:
-    'Only checks DOM state (e.g. toBeVisible), blind to rendered visuals',
-  visionCompareDomStep3:
-    'Next UI change: same <img> swaps to green "Sold Out" → false positive',
-  visionCompareDomCaption0:
-    'READ: #3 <img src="b.png"> · the first image in banner',
-  visionCompareDomCaption1: "CAPTURED: page.click('.banner img:first-child')",
-  visionCompareDomCaption2:
-    "VERIFY: expect('.banner img:first-child').toBeVisible() ✓",
-  visionCompareDomCaption3:
+    'Same <img> swaps to green "Sold Out" — selector still matches',
+  visionCompareDomCaption0: "CAPTURED: page.click('.banner img:first-child')",
+  visionCompareDomCaption1:
     'FALSE POSITIVE: same <img> selector still matched green "Sold Out"',
-  visionCompareVisionTitle: 'Midscene',
+  visionCompareVisionTitle: 'Vision-driven Midscene',
   visionCompareVisionBadge: 'Vision-driven',
-  visionCompareVisionPhase0: 'Read screen',
-  visionCompareVisionPhase1: 'Plan & Act',
-  visionCompareVisionPhase2: 'Verify visually',
-  visionCompareVisionPhase3: 'Diff caught',
+  visionCompareVisionPhase0: 'Pinpoint & act',
+  visionCompareVisionPhase1: 'Diff caught',
   visionCompareVisionStep0:
-    'Reads the actual rendered visuals just like a real user',
+    'Locates the red headphones visually and clicks exact point (328, 118)',
   visionCompareVisionStep1:
-    'Pinpoints the exact (x, y) point on the red headphones and clicks',
-  visionCompareVisionStep2:
-    'Verifies the rendered screen state directly with aiAssert',
-  visionCompareVisionStep3:
-    'Next UI change: spots green "Sold Out" instead of red headphones',
+    'Spots green "Sold Out" on screen and catches the intent mismatch',
   visionCompareVisionCaption0:
-    'READ: "Red headphones on the right side of the banner"',
-  visionCompareVisionCaption1:
     'ACT: Tap exact point (328, 118) on the red headphones',
-  visionCompareVisionCaption2:
-    'VERIFY: aiAssert passed · red headphones selected on screen',
-  visionCompareVisionCaption3:
+  visionCompareVisionCaption1:
     'CAUGHT: Expected red headphones, saw green "Sold Out" instead',
-  visionCompareUiChangedTag: 'Next release · same <img>',
   visionCompareSoldOut: 'SOLD OUT',
+  // Scenario 2: Viewport & scroll
+  visionCompareScrollPrompt:
+    'Tap "Confirm payment" at the bottom and verify payment succeeds',
+  visionCompareScrollDomPhase0: 'Below fold',
+  visionCompareScrollDomPhase1: 'Replay failed',
+  visionCompareScrollDomStep0:
+    'Layout height grows and pushes #pay-btn outside the viewport',
+  visionCompareScrollDomStep1:
+    'Cached replay fails — requires manual scroll code for new heights',
+  visionCompareScrollDomCaption0:
+    "REPLAY: page.click('#pay-btn') · pushed below fold",
+  visionCompareScrollDomCaption1:
+    'FAILED: Element not in viewport — must patch script for new layout',
+  visionCompareScrollVisionPhase0: 'Auto scroll',
+  visionCompareScrollVisionPhase1: 'Act & verify',
+  visionCompareScrollVisionStep0:
+    'Sees the button is off-screen and scrolls down automatically',
+  visionCompareScrollVisionStep1:
+    'Clicks exact point (246, 128) and verifies payment with zero edits',
+  visionCompareScrollVisionCaption0:
+    'PLAN: Not in current view — scrolling down automatically',
+  visionCompareScrollVisionCaption1:
+    'PASS: Tapped (246, 128) on "Confirm payment" · verified',
+  visionCompareScrollPromo: 'Free express shipping unlocked',
+  visionCompareScrollBtn: 'Confirm payment',
+  // Scenario 3: Popup blocker
+  visionComparePopupPrompt: 'Click "Checkout" to place the order',
+  visionComparePopupDomPhase0: 'Click blocked',
+  visionComparePopupDomPhase1: 'Replay failed',
+  visionComparePopupDomStep0:
+    'Promo modal covers #checkout and intercepts the cached click',
+  visionComparePopupDomStep1:
+    'Fails until dismissal logic is hardcoded for each new popup',
+  visionComparePopupDomCaption0:
+    'BLOCKED: #checkout click intercepted by <div class="promo-modal">',
+  visionComparePopupDomCaption1:
+    'FAILED: Must hardcode modal dismissal for every new popup',
+  visionComparePopupVisionPhase0: 'Dismiss popup',
+  visionComparePopupVisionPhase1: 'Act & verify',
+  visionComparePopupVisionStep0:
+    'Spots the blocking modal and taps × at (318, 38) first',
+  visionComparePopupVisionStep1:
+    'Taps "Checkout" at (284, 118) once clear and verifies on screen',
+  visionComparePopupVisionCaption0:
+    'PLAN: Promo modal blocking target — tap × at (318, 38)',
+  visionComparePopupVisionCaption1:
+    'PASS: Modal closed → tapped "Checkout" at (284, 118)',
+  visionComparePopupModalTitle: '20% OFF Today',
+  visionComparePopupCheckout: 'Checkout',
   visionCompareHint: 'Click any step to pause and inspect',
   platformCustom: 'Custom interfaces',
   platformCustomDoc: 'Extension guide',

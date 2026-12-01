@@ -33,6 +33,7 @@ export { CTAButtons } from './components/CTAButtons';
 
 export { AgentInstructions } from './components/AgentInstructions';
 export { AgentVisionComparison } from './components/AgentVisionComparison';
+export { AgentVisionFeatures } from './components/AgentVisionFeatures';
 export { AgentVisionDemo } from './components/AgentVisionDemo';
 export { AgentVisionSteps } from './components/AgentVisionSteps';
 

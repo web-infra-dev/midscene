@@ -1,20 +1,21 @@
 import { Link } from '@rspress/core/theme-original';
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowRight,
   Check,
   Code2,
-  Hash,
   MousePointer2,
-  ScanEye,
   ShieldCheck,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useI18n, useI18nUrl } from '../i18n';
 import './AgentVisionComparison.css';
 
-type Phase = 0 | 1 | 2 | 3;
+type Scenario = 'visual' | 'scroll' | 'popup';
+type Phase = 0 | 1;
 
 function HeadphonesIcon({ variant }: { variant: 'neutral' | 'red' }) {
   return (
@@ -50,211 +51,377 @@ function HeadphonesIcon({ variant }: { variant: 'neutral' | 'red' }) {
   );
 }
 
+function PointTarget({
+  active,
+  coord,
+}: {
+  active: boolean;
+  coord: string;
+}) {
+  return (
+    <>
+      <span
+        className="vc-point"
+        data-active={active || undefined}
+        aria-hidden="true"
+      >
+        <span className="vc-point__ripple" />
+        <span className="vc-point__dot" />
+        <span className="vc-point__coord">{coord}</span>
+      </span>
+      <span
+        className="vc-point-cursor"
+        data-active={active || undefined}
+        aria-hidden="true"
+      >
+        <MousePointer2 size={15} strokeWidth={1.9} />
+      </span>
+    </>
+  );
+}
+
 export function AgentVisionComparison() {
   const t = useI18n();
   const tUrl = useI18nUrl();
+  const [scenario, setScenario] = useState<Scenario>('visual');
   const [phase, setPhase] = useState<Phase>(0);
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     if (paused) return;
     const timer = window.setInterval(() => {
-      setPhase((prev) => ((prev + 1) % 4) as Phase);
+      setPhase((prev) => ((prev + 1) % 2) as Phase);
     }, 3200);
     return () => window.clearInterval(timer);
   }, [paused]);
+
+  const selectScenario = (next: Scenario) => {
+    setScenario(next);
+    setPhase(0);
+    setPaused(false);
+  };
 
   const selectPhase = (next: Phase) => {
     setPhase(next);
     setPaused(true);
   };
 
-  const domPhaseLabels = [
-    `01 · ${t('visionCompareDomPhase0')}`,
-    `02 · ${t('visionCompareDomPhase1')}`,
-    `03 · ${t('visionCompareDomPhase2')}`,
-    `04 · ${t('visionCompareDomPhase3')}`,
-  ] as const;
+  const scenarioTabs: Array<{
+    id: Scenario;
+    index: string;
+    label: string;
+    prompt: string;
+  }> = [
+    {
+      id: 'visual',
+      index: '01',
+      label: t('visionCompareTabVisual'),
+      prompt: t('visionComparePromptText'),
+    },
+    {
+      id: 'scroll',
+      index: '02',
+      label: t('visionCompareTabScroll'),
+      prompt: t('visionCompareScrollPrompt'),
+    },
+    {
+      id: 'popup',
+      index: '03',
+      label: t('visionCompareTabPopup'),
+      prompt: t('visionComparePopupPrompt'),
+    },
+  ];
 
-  const visionPhaseLabels = [
-    `01 · ${t('visionCompareVisionPhase0')}`,
-    `02 · ${t('visionCompareVisionPhase1')}`,
-    `03 · ${t('visionCompareVisionPhase2')}`,
-    `04 · ${t('visionCompareVisionPhase3')}`,
-  ] as const;
+  const scenarioConfig = {
+    visual: {
+      prompt: t('visionComparePromptText'),
+      domPhases: [
+        `01 · ${t('visionCompareDomPhase0')}`,
+        `02 · ${t('visionCompareDomPhase1')}`,
+      ],
+      visionPhases: [
+        `01 · ${t('visionCompareVisionPhase0')}`,
+        `02 · ${t('visionCompareVisionPhase1')}`,
+      ],
+      domSteps: [t('visionCompareDomStep0'), t('visionCompareDomStep1')],
+      visionSteps: [
+        t('visionCompareVisionStep0'),
+        t('visionCompareVisionStep1'),
+      ],
+      domCaptions: [
+        t('visionCompareDomCaption0'),
+        t('visionCompareDomCaption1'),
+      ],
+      visionCaptions: [
+        t('visionCompareVisionCaption0'),
+        t('visionCompareVisionCaption1'),
+      ],
+    },
+    scroll: {
+      prompt: t('visionCompareScrollPrompt'),
+      domPhases: [
+        `01 · ${t('visionCompareScrollDomPhase0')}`,
+        `02 · ${t('visionCompareScrollDomPhase1')}`,
+      ],
+      visionPhases: [
+        `01 · ${t('visionCompareScrollVisionPhase0')}`,
+        `02 · ${t('visionCompareScrollVisionPhase1')}`,
+      ],
+      domSteps: [
+        t('visionCompareScrollDomStep0'),
+        t('visionCompareScrollDomStep1'),
+      ],
+      visionSteps: [
+        t('visionCompareScrollVisionStep0'),
+        t('visionCompareScrollVisionStep1'),
+      ],
+      domCaptions: [
+        t('visionCompareScrollDomCaption0'),
+        t('visionCompareScrollDomCaption1'),
+      ],
+      visionCaptions: [
+        t('visionCompareScrollVisionCaption0'),
+        t('visionCompareScrollVisionCaption1'),
+      ],
+    },
+    popup: {
+      prompt: t('visionComparePopupPrompt'),
+      domPhases: [
+        `01 · ${t('visionComparePopupDomPhase0')}`,
+        `02 · ${t('visionComparePopupDomPhase1')}`,
+      ],
+      visionPhases: [
+        `01 · ${t('visionComparePopupVisionPhase0')}`,
+        `02 · ${t('visionComparePopupVisionPhase1')}`,
+      ],
+      domSteps: [
+        t('visionComparePopupDomStep0'),
+        t('visionComparePopupDomStep1'),
+      ],
+      visionSteps: [
+        t('visionComparePopupVisionStep0'),
+        t('visionComparePopupVisionStep1'),
+      ],
+      domCaptions: [
+        t('visionComparePopupDomCaption0'),
+        t('visionComparePopupDomCaption1'),
+      ],
+      visionCaptions: [
+        t('visionComparePopupVisionCaption0'),
+        t('visionComparePopupVisionCaption1'),
+      ],
+    },
+  }[scenario];
 
-  const domSteps = [
-    t('visionCompareDomStep0'),
-    t('visionCompareDomStep1'),
-    t('visionCompareDomStep2'),
-    t('visionCompareDomStep3'),
-  ] as const;
-
-  const visionSteps = [
-    t('visionCompareVisionStep0'),
-    t('visionCompareVisionStep1'),
-    t('visionCompareVisionStep2'),
-    t('visionCompareVisionStep3'),
-  ] as const;
-
-  const domCaptions = [
-    t('visionCompareDomCaption0'),
-    t('visionCompareDomCaption1'),
-    t('visionCompareDomCaption2'),
-    t('visionCompareDomCaption3'),
-  ] as const;
-
-  const visionCaptions = [
-    t('visionCompareVisionCaption0'),
-    t('visionCompareVisionCaption1'),
-    t('visionCompareVisionCaption2'),
-    t('visionCompareVisionCaption3'),
-  ] as const;
-
-  const isNextRelease = phase === 3;
+  const isDomWarn = phase === 1 || scenario === 'popup';
+  const isVisionOk = phase === 1;
 
   return (
     <div
       className="vision-compare"
+      data-scenario={scenario}
       data-phase={phase}
-      aria-label="DOM-based AI vs Vision-driven Midscene comparison"
+      aria-label="Selector-based E2E vs Vision-driven Midscene comparison"
     >
-      {/* Shared natural-language intent bar */}
-      <div className="vision-compare__prompt-bar">
-        <span className="vision-compare__prompt-label">
-          {t('visionComparePromptLabel')}
-        </span>
-        <code className="vision-compare__prompt-code">
-          &quot;{t('visionComparePromptText')}&quot;
-        </code>
-        {isNextRelease && (
-          <span className="vision-compare__changed-pill">
-            {t('visionCompareUiChangedTag')}
-          </span>
-        )}
+      {/* Combined scenario tabs + intent bar */}
+      <div className="vision-compare__tabs-bar" role="tablist">
+        {scenarioTabs.map((tab) => {
+          const active = tab.id === scenario;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className="vision-compare__tab"
+              data-active={active || undefined}
+              onClick={() => selectScenario(tab.id)}
+            >
+              <span className="vision-compare__tab-head">
+                <span className="vision-compare__tab-idx">{tab.index}</span>
+                <strong>{tab.label}</strong>
+              </span>
+              <code className="vision-compare__tab-intent">
+                &quot;{tab.prompt}&quot;
+              </code>
+            </button>
+          );
+        })}
       </div>
 
       <div className="vision-compare__grid">
-        {/* Left column: DOM-based AI */}
+        {/* Left column: Selector-based E2E */}
         <div className="vision-compare__col vision-compare__col--dom">
           <div className="vision-compare__head">
             <div className="vision-compare__title">
               <Code2 size={15} strokeWidth={1.7} aria-hidden="true" />
               <strong>{t('visionCompareDomTitle')}</strong>
             </div>
-            <span className="vision-compare__badge vision-compare__badge--dom">
-              {t('visionCompareDomBadge')}
+            <span
+              className="vc-window__phase vc-window__phase--dom"
+              data-warn={isDomWarn || undefined}
+            >
+              {phase === 0 && scenario !== 'popup' && (
+                <Sparkles size={11} strokeWidth={1.8} />
+              )}
+              {(phase === 1 || scenario === 'popup') && (
+                <AlertTriangle size={11} strokeWidth={2} />
+              )}
+              <span>{scenarioConfig.domPhases[phase]}</span>
             </span>
           </div>
 
           <div className="vision-compare__stage">
             <div className="vc-window">
-              <div className="vc-window__bar">
-                <span className="vc-window__dots" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                </span>
-                <span className="vc-window__url">your-shop.example</span>
-                <span
-                  className="vc-window__phase vc-window__phase--dom"
-                  data-phase={phase}
-                >
-                  {phase === 0 && <Hash size={11} strokeWidth={2} />}
-                  {phase === 1 && <Sparkles size={11} strokeWidth={1.8} />}
-                  {phase === 2 && <Check size={11} strokeWidth={2.2} />}
-                  {phase === 3 && <AlertTriangle size={11} strokeWidth={2} />}
-                  <span>{domPhaseLabels[phase]}</span>
-                </span>
-              </div>
-
               <div className="vc-viewport">
-                <div className="vc-toolbar">
-                  <div
-                    className="vc-search vc-dom-target"
-                    data-dim={phase >= 1}
-                  >
-                    <span className="vc-search-text">headphones</span>
-                    <span className="vc-dom-tag" data-dim={phase >= 1}>
-                      #1
-                    </span>
-                  </div>
-                  <div
-                    className="vc-filter vc-dom-target"
-                    data-dim={phase >= 1}
-                  >
-                    <span>Sale</span>
-                    <span className="vc-dom-tag" data-dim={phase >= 1}>
-                      #2
-                    </span>
-                  </div>
-                </div>
-
-                <div className="vc-content">
-                  <div className="vc-item vc-dom-target" data-dim={phase >= 1}>
-                    <div className="vc-thumb" />
-                    <div className="vc-lines">
-                      <span className="vc-line vc-line--lg" />
-                      <span className="vc-line vc-line--sm" />
-                    </div>
-                    <span className="vc-price">$79</span>
-                    <span className="vc-dom-tag" data-dim={phase >= 1}>
-                      #4
-                    </span>
-                  </div>
-
-                  {/* Same <img> banner across all 4 phases; in phase 3 its artwork swaps to green "SOLD OUT" */}
-                  <div
-                    className="vc-banner vc-dom-target"
-                    data-picked={phase >= 1}
-                  >
-                    <span className="vc-dom-tag" data-picked={phase >= 1}>
-                      {phase === 0 ? '#3 <img>' : '.banner img:first-child'}
-                    </span>
-                    <span className="vc-banner__eyebrow">
-                      {isNextRelease ? 'V2 · SAME <img>' : 'NEW ARRIVAL'}
-                    </span>
-
-                    <div className="vc-banner__items">
-                      <div className="vc-banner__product">
-                        <HeadphonesIcon variant="neutral" />
+                {scenario === 'visual' && (
+                  <div className="vc-scene vc-scene--visual">
+                    <div className="vc-toolbar">
+                      <div className="vc-search vc-dom-target" data-dim="true">
+                        <span className="vc-search-text">headphones</span>
+                        <span className="vc-dom-tag" data-dim="true">
+                          #1
+                        </span>
                       </div>
-                      <div className="vc-banner__product">
-                        {isNextRelease ? (
-                          <span className="vc-soldout-badge">
-                            {t('visionCompareSoldOut')}
+                      <div className="vc-filter vc-dom-target" data-dim="true">
+                        <span>Sale</span>
+                        <span className="vc-dom-tag" data-dim="true">
+                          #2
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="vc-content">
+                      <div className="vc-item vc-dom-target" data-dim="true">
+                        <div className="vc-thumb" />
+                        <div className="vc-lines">
+                          <span className="vc-line vc-line--lg" />
+                          <span className="vc-line vc-line--sm" />
+                        </div>
+                        <span className="vc-price">$79</span>
+                        <span className="vc-dom-tag" data-dim="true">
+                          #4
+                        </span>
+                      </div>
+
+                      <div
+                        className="vc-banner vc-dom-target"
+                        data-picked="true"
+                      >
+                        <span className="vc-dom-tag" data-picked="true">
+                          .banner img:first-child
+                        </span>
+                        <span className="vc-banner__eyebrow">
+                          {phase === 1 ? 'V2 · SAME <img>' : 'NEW ARRIVAL'}
+                        </span>
+
+                        <div className="vc-banner__items">
+                          <div className="vc-banner__product">
+                            <HeadphonesIcon variant="neutral" />
+                          </div>
+                          <div className="vc-banner__product">
+                            {phase === 1 ? (
+                              <span className="vc-soldout-badge">
+                                {t('visionCompareSoldOut')}
+                              </span>
+                            ) : (
+                              <HeadphonesIcon variant="red" />
+                            )}
+                          </div>
+                        </div>
+
+                        {phase === 1 && (
+                          <span className="vc-dom-fp" aria-hidden="true">
+                            <Check size={10} strokeWidth={2.5} />
+                            <span>matched · false positive</span>
                           </span>
-                        ) : (
-                          <HeadphonesIcon variant="red" />
                         )}
                       </div>
                     </div>
-
-                    {phase === 2 && (
-                      <span className="vc-dom-verified" aria-hidden="true">
-                        <Check size={10} strokeWidth={2.5} />
-                        <span>&lt;img&gt; visible</span>
-                      </span>
-                    )}
-
-                    {phase === 3 && (
-                      <span className="vc-dom-fp" aria-hidden="true">
-                        <Check size={10} strokeWidth={2.5} />
-                        <span>matched · false positive</span>
-                      </span>
-                    )}
                   </div>
-                </div>
+                )}
 
-                <div className="vc-caption vc-caption--dom" data-phase={phase}>
-                  <code>{domCaptions[phase]}</code>
-                </div>
+                {scenario === 'scroll' && (
+                  <div className="vc-scene vc-scene--scroll">
+                    <div className="vc-scroll-box">
+                      <div className="vc-scroll-track">
+                        <div className="vc-promo-strip vc-dom-target">
+                          <span className="vc-dom-tag">#1</span>
+                          <span>{t('visionCompareScrollPromo')}</span>
+                        </div>
+                        <div className="vc-order-card vc-dom-target">
+                          <span className="vc-dom-tag">#2</span>
+                          <div className="vc-order-row">
+                            <span className="vc-line vc-line--lg" />
+                            <span className="vc-price">$79.00</span>
+                          </div>
+                          <div className="vc-order-row">
+                            <span className="vc-line vc-line--sm" />
+                            <span className="vc-order-muted">Express</span>
+                          </div>
+                        </div>
+                        <div className="vc-pay-btn vc-pay-btn--cut">
+                          <span>{t('visionCompareScrollBtn')}</span>
+                        </div>
+                      </div>
+                      <span className="vc-scrollbar" aria-hidden="true">
+                        <span className="vc-scrollbar__thumb" />
+                      </span>
+                      {phase === 1 && (
+                        <span
+                          className="vc-dom-fp vc-badge--bl"
+                          aria-hidden="true"
+                        >
+                          <AlertTriangle size={11} strokeWidth={2.2} />
+                          <span>#pay-btn below fold</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {scenario === 'popup' && (
+                  <div className="vc-scene vc-scene--popup">
+                    <div className="vc-popup-base">
+                      <div className="vc-order-card">
+                        <div className="vc-order-row">
+                          <span className="vc-line vc-line--lg" />
+                          <span className="vc-price">$79.00</span>
+                        </div>
+                        <div className="vc-order-row">
+                          <span className="vc-line vc-line--sm" />
+                          <span className="vc-order-muted">1 item</span>
+                        </div>
+                      </div>
+                      <div className="vc-checkout-row">
+                        <span className="vc-checkout-btn vc-dom-target">
+                          <span className="vc-dom-tag" data-picked="true">
+                            #checkout
+                          </span>
+                          <span>{t('visionComparePopupCheckout')}</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="vc-modal-backdrop">
+                      <div className="vc-modal" data-warn="true">
+                        <div className="vc-modal__top">
+                          <strong>{t('visionComparePopupModalTitle')}</strong>
+                          <span className="vc-modal__close" aria-hidden="true">
+                            <X size={12} strokeWidth={2.2} />
+                          </span>
+                        </div>
+                        <span className="vc-modal__sub">intercepted click</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
           <ol className="vision-compare__steps">
-            {domSteps.map((step, idx) => {
+            {scenarioConfig.domSteps.map((step, idx) => {
               const stepPhase = idx as Phase;
               return (
                 <li key={step}>
@@ -277,141 +444,208 @@ export function AgentVisionComparison() {
         <div className="vision-compare__col vision-compare__col--vision">
           <div className="vision-compare__head">
             <div className="vision-compare__title">
-              <ScanEye size={15} strokeWidth={1.7} aria-hidden="true" />
+              <img
+                src="/images/brand/midscene-icon.png"
+                alt=""
+                className="vision-compare__logo no-zoom"
+                aria-hidden="true"
+              />
               <strong>{t('visionCompareVisionTitle')}</strong>
             </div>
-            <span className="vision-compare__badge vision-compare__badge--vision">
-              {t('visionCompareVisionBadge')}
+            <span
+              className="vc-window__phase vc-window__phase--vision"
+              data-ok={isVisionOk || undefined}
+            >
+              {phase === 0 && scenario === 'scroll' && (
+                <ArrowDown size={11} strokeWidth={2} />
+              )}
+              {phase === 0 && scenario !== 'scroll' && (
+                <MousePointer2 size={11} strokeWidth={1.8} />
+              )}
+              {phase === 1 && scenario === 'visual' && (
+                <ShieldCheck size={11} strokeWidth={2} />
+              )}
+              {phase === 1 && scenario !== 'visual' && (
+                <Check size={11} strokeWidth={2.2} />
+              )}
+              <span>{scenarioConfig.visionPhases[phase]}</span>
             </span>
           </div>
 
           <div className="vision-compare__stage">
             <div className="vc-window">
-              <div className="vc-window__bar">
-                <span className="vc-window__dots" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                </span>
-                <span className="vc-window__url">your-shop.example</span>
-                <span
-                  className="vc-window__phase vc-window__phase--vision"
-                  data-phase={phase}
-                >
-                  {phase === 0 && <ScanEye size={11} strokeWidth={1.8} />}
-                  {phase === 1 && <MousePointer2 size={11} strokeWidth={1.8} />}
-                  {phase === 2 && <Check size={11} strokeWidth={2.2} />}
-                  {phase === 3 && <ShieldCheck size={11} strokeWidth={2} />}
-                  <span>{visionPhaseLabels[phase]}</span>
-                </span>
-              </div>
-
-              <div
-                className="vc-viewport vc-viewport--vision"
-                data-phase={phase}
-              >
-                {/* Phase 0: Vision scan overlay floating above all elements */}
-                <div className="vc-scan" aria-hidden="true">
-                  <span className="vc-corner vc-corner--tl" />
-                  <span className="vc-corner vc-corner--tr" />
-                  <span className="vc-corner vc-corner--bl" />
-                  <span className="vc-corner vc-corner--br" />
-                  <span className="vc-scanline" />
-                </div>
-
-                <div className="vc-toolbar">
-                  <div className="vc-search">
-                    <span className="vc-search-text">headphones</span>
-                  </div>
-                  <div className="vc-filter">
-                    <span>Sale</span>
-                  </div>
-                </div>
-
-                <div className="vc-content">
-                  <div className="vc-item">
-                    <div className="vc-thumb" />
-                    <div className="vc-lines">
-                      <span className="vc-line vc-line--lg" />
-                      <span className="vc-line vc-line--sm" />
-                    </div>
-                    <span className="vc-price">$79</span>
-                  </div>
-
-                  <div
-                    className="vc-banner"
-                    data-verified={phase === 2 || undefined}
-                    data-caught={phase === 3 || undefined}
-                  >
-                    <span className="vc-banner__eyebrow">
-                      {isNextRelease ? 'V2 · SAME <img>' : 'NEW ARRIVAL'}
-                    </span>
-
-                    <div className="vc-banner__items">
-                      <div className="vc-banner__product">
-                        <HeadphonesIcon variant="neutral" />
+              <div className="vc-viewport vc-viewport--vision">
+                {scenario === 'visual' && (
+                  <div className="vc-scene vc-scene--visual">
+                    <div className="vc-toolbar">
+                      <div className="vc-search">
+                        <span className="vc-search-text">headphones</span>
                       </div>
+                      <div className="vc-filter">
+                        <span>Sale</span>
+                      </div>
+                    </div>
+
+                    <div className="vc-content">
+                      <div className="vc-item">
+                        <div className="vc-thumb" />
+                        <div className="vc-lines">
+                          <span className="vc-line vc-line--lg" />
+                          <span className="vc-line vc-line--sm" />
+                        </div>
+                        <span className="vc-price">$79</span>
+                      </div>
+
                       <div
-                        className="vc-banner__product vc-banner__product--red"
-                        data-selected={phase === 2 || undefined}
+                        className="vc-banner"
+                        data-caught={phase === 1 || undefined}
                       >
-                        {isNextRelease ? (
-                          <span className="vc-soldout-badge">
-                            {t('visionCompareSoldOut')}
-                          </span>
-                        ) : (
-                          <HeadphonesIcon variant="red" />
-                        )}
-
-                        {/* Point-based locate target (dot + ripple + exact coordinate, no box) */}
-                        <span
-                          className="vc-point"
-                          data-active={phase === 1 || undefined}
-                          aria-hidden="true"
-                        >
-                          <span className="vc-point__ripple" />
-                          <span className="vc-point__dot" />
-                          <span className="vc-point__coord">328, 118</span>
+                        <span className="vc-banner__eyebrow">
+                          {phase === 1 ? 'V2 · SAME <img>' : 'NEW ARRIVAL'}
                         </span>
 
+                        <div className="vc-banner__items">
+                          <div className="vc-banner__product">
+                            <HeadphonesIcon variant="neutral" />
+                          </div>
+                          <div className="vc-banner__product vc-banner__product--red">
+                            {phase === 1 ? (
+                              <span className="vc-soldout-badge">
+                                {t('visionCompareSoldOut')}
+                              </span>
+                            ) : (
+                              <HeadphonesIcon variant="red" />
+                            )}
+                            <PointTarget
+                              active={phase === 0}
+                              coord="328, 118"
+                            />
+                          </div>
+                        </div>
+
+                        {phase === 1 && (
+                          <span className="vc-vision-caught" aria-hidden="true">
+                            <ShieldCheck size={10} strokeWidth={2.2} />
+                            <span>mismatch caught</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {scenario === 'scroll' && (
+                  <div className="vc-scene vc-scene--scroll">
+                    <div className="vc-scroll-box">
+                      <div
+                        className="vc-scroll-track"
+                        data-scrolled={phase === 1 || undefined}
+                      >
+                        <div className="vc-promo-strip">
+                          <span>{t('visionCompareScrollPromo')}</span>
+                        </div>
+                        <div className="vc-order-card">
+                          <div className="vc-order-row">
+                            <span className="vc-line vc-line--lg" />
+                            <span className="vc-price">$79.00</span>
+                          </div>
+                          <div className="vc-order-row">
+                            <span className="vc-line vc-line--sm" />
+                            <span className="vc-order-muted">Express</span>
+                          </div>
+                        </div>
+                        <div
+                          className="vc-pay-btn"
+                          data-confirmed={phase === 1 || undefined}
+                        >
+                          <span>{t('visionCompareScrollBtn')}</span>
+                          <PointTarget active={phase === 1} coord="246, 128" />
+                        </div>
+                      </div>
+                      <span className="vc-scrollbar" aria-hidden="true">
                         <span
-                          className="vc-point-cursor"
-                          data-active={phase === 1 || undefined}
+                          className="vc-scrollbar__thumb"
+                          data-scrolled={phase === 1 || undefined}
+                        />
+                      </span>
+                      {phase === 0 && (
+                        <span className="vc-scroll-pill" aria-hidden="true">
+                          <ArrowDown size={10} strokeWidth={2.4} />
+                          <span>scroll down</span>
+                        </span>
+                      )}
+                      {phase === 1 && (
+                        <span
+                          className="vc-vision-caught vc-badge--tl"
                           aria-hidden="true"
                         >
-                          <MousePointer2 size={15} strokeWidth={1.9} />
+                          <Check size={11} strokeWidth={2.5} />
+                          <span>aiAssert · passed</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {scenario === 'popup' && (
+                  <div className="vc-scene vc-scene--popup">
+                    <div className="vc-popup-base">
+                      <div className="vc-order-card">
+                        <div className="vc-order-row">
+                          <span className="vc-line vc-line--lg" />
+                          <span className="vc-price">$79.00</span>
+                        </div>
+                        <div className="vc-order-row">
+                          <span className="vc-line vc-line--sm" />
+                          <span className="vc-order-muted">1 item</span>
+                        </div>
+                      </div>
+                      <div className="vc-checkout-row">
+                        {phase === 1 && (
+                          <span
+                            className="vc-vision-inline-ok"
+                            aria-hidden="true"
+                          >
+                            <Check size={11} strokeWidth={2.5} />
+                            <span>aiAssert · passed</span>
+                          </span>
+                        )}
+                        <span
+                          className="vc-checkout-btn"
+                          data-confirmed={phase === 1 || undefined}
+                        >
+                          <span>{t('visionComparePopupCheckout')}</span>
+                          <PointTarget active={phase === 1} coord="284, 118" />
                         </span>
                       </div>
                     </div>
 
-                    {phase === 2 && (
-                      <span className="vc-vision-caught" aria-hidden="true">
-                        <Check size={10} strokeWidth={2.5} />
-                        <span>aiAssert · passed</span>
-                      </span>
-                    )}
-
-                    {phase === 3 && (
-                      <span className="vc-vision-caught" aria-hidden="true">
-                        <ShieldCheck size={10} strokeWidth={2.2} />
-                        <span>mismatch caught</span>
-                      </span>
-                    )}
+                    <div
+                      className="vc-modal-backdrop"
+                      data-dismissed={phase === 1 || undefined}
+                    >
+                      <div className="vc-modal">
+                        <div className="vc-modal__top">
+                          <strong>{t('visionComparePopupModalTitle')}</strong>
+                          <span
+                            className="vc-modal__close vc-modal__close--target"
+                            aria-hidden="true"
+                          >
+                            <X size={12} strokeWidth={2.2} />
+                            <PointTarget active={phase === 0} coord="318, 38" />
+                          </span>
+                        </div>
+                        <span className="vc-modal__sub">Apply at checkout</span>
+                      </div>
+                    </div>
                   </div>
-                </div>
-
-                <div
-                  className="vc-caption vc-caption--vision"
-                  data-phase={phase}
-                >
-                  <code>{visionCaptions[phase]}</code>
-                </div>
+                )}
               </div>
             </div>
           </div>
 
           <ol className="vision-compare__steps">
-            {visionSteps.map((step, idx) => {
+            {scenarioConfig.visionSteps.map((step, idx) => {
               const stepPhase = idx as Phase;
               return (
                 <li key={step}>

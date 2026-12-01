@@ -6,7 +6,7 @@ footer: true
 title: Midscene.js — GUI Agent and E2E Testing Framework
 ---
 
-import { HeroActions, HeroStats, TestExample, AgentVisionComparison, AgentInstructions, AgentModels, AgentBenchmarks, AgentPlatforms, WhoIsUsing } from '@theme';
+import { HeroActions, HeroStats, TestExample, AgentVisionFeatures, AgentVisionComparison, AgentInstructions, AgentModels, AgentBenchmarks, AgentPlatforms, WhoIsUsing } from '@theme';
 import TestPhilosophy from './common/test-philosophy.mdx';
 import TestWorkflow from './common/test-workflow.mdx';
 import TestCollaboration from './common/test-collaboration.mdx';
@@ -31,38 +31,18 @@ Real users look at the screen, not the DOM. As AI writes code faster, testing sh
 Midscene drives E2E testing the way humans use UI — looking at the screen, acting, and verifying what's rendered.
 
 <div className="rp-not-doc introduction-block">
+  <AgentVisionFeatures />
+</div>
+
+### Compared with selector-based E2E {#compare-with-selector}
+
+See how vision-driven execution behaves differently from positional selectors when the UI changes.
+
+<div className="rp-not-doc introduction-block">
   <AgentVisionComparison />
 </div>
 
-## Describe steps and expectations in natural language {#test-intent}
-
-Describe what a user wants to do and what they should see. Express the same intent in YAML with Midscene Test, or in your existing JavaScript tests.
-
-<div className="rp-not-doc introduction-block">
-  <TestExample hideHeading />
-</div>
-
-### From autonomous flows to precise control {#core-instructions}
-
-You do not need to hand every step to autonomous planning. Depending on how fixed a flow is, mix autonomous goals, deterministic single actions, and read-only checks in the same test.
-
-<div className="rp-not-doc introduction-block">
-  <AgentInstructions />
-</div>
-
-## GUI Agent for your existing test suite {#gui-agent}
-
-If you already have a test suite, Midscene’s GUI Agent adds screen-based actions and assertions directly into your JavaScript tests. We recommend [Playwright Test](./integrate-with-playwright) for web apps and [Rstest](./sdk/rstest) or [Vitest](./sdk/vitest) for mobile and desktop apps.
-
-### One API, across platforms {#platforms}
-
-Because localization does not depend on the UI rendering stack or code structure, the same API works on web, mobile, desktop, and canvas-based interfaces.
-
-<div className="rp-not-doc introduction-block">
-  <AgentPlatforms hideHeading />
-</div>
-
-### Model options and cost {#model-options}
+### Models, cost, and accuracy {#model-options}
 
 Reasoning directly from screenshots avoids sending large DOM trees to the model. With today’s models, accuracy and API cost reach a practical balance for E2E testing.
 
@@ -70,10 +50,32 @@ Reasoning directly from screenshots avoids sending large DOM trees to the model.
   <AgentModels hideHeading />
 </div>
 
-### Benchmarks {#benchmarks}
+<div className="rp-not-doc introduction-block" style={{ marginTop: 16 }}>
+  <AgentBenchmarks hideHeading />
+</div>
+
+## Integrate with your workflow {#test-intent}
+
+Use the same visual Agent in YAML with Midscene Test, or integrate it directly into existing JavaScript test suites such as [Playwright Test](./integrate-with-playwright), [Rstest](./sdk/rstest), or [Vitest](./sdk/vitest).
 
 <div className="rp-not-doc introduction-block">
-  <AgentBenchmarks hideHeading />
+  <TestExample hideHeading />
+</div>
+
+### Core APIs {#core-instructions}
+
+Mix autonomous flows, instant single actions, and read-only visual checks in the same test.
+
+<div className="rp-not-doc introduction-block">
+  <AgentInstructions />
+</div>
+
+### One API, across platforms {#platforms}
+
+Because localization does not depend on the UI rendering stack or code structure, the same API works on web, mobile, desktop, and canvas-based interfaces.
+
+<div className="rp-not-doc introduction-block">
+  <AgentPlatforms hideHeading />
 </div>
 
 ## Midscene Test: what an E2E framework looks like when tests are pure intent {#midscene-test}

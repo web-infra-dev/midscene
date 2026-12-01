@@ -1,96 +1,35 @@
-/* Three categories of instructions: monochrome 1x3 hairline cards matching homepage system */
+/* Compact API summary strip: lightweight monochrome rows under TestExample */
 
 .agent-instructions {
-  --inst-border: var(--home-border);
-  --inst-border-hover: var(--home-border-hover);
-  --inst-canvas: var(--home-canvas);
-  --inst-dot: var(--home-dot);
-  --inst-surface: var(--home-surface);
-  --inst-surface-hover: var(--home-surface-hover);
-  --inst-strong: var(--home-strong);
-  --inst-muted: var(--home-muted);
-  --inst-subtle: var(--home-subtle);
-  --inst-str: var(--home-accent-green);
-
   overflow: hidden;
-  border: 1px solid var(--inst-border);
+  border: 1px solid var(--home-border);
   border-radius: var(--home-radius);
-  background: var(--inst-surface);
+  background: var(--home-surface);
 }
 
-.agent-instructions__grid {
+.agent-instructions__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-instructions__row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--inst-border);
-}
-
-.agent-instructions__card {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 14px;
-  padding: 20px;
-  background: var(--inst-surface);
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 20px;
+  margin: 0;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--home-border);
   transition: background-color 150ms ease;
 }
 
-.agent-instructions__card:hover {
-  background: var(--inst-surface-hover);
+.agent-instructions__row:last-child {
+  border-bottom: 0;
 }
 
-.agent-instructions__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.agent-instructions__icon {
-  display: inline-flex;
-  width: 30px;
-  height: 30px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--inst-border);
-  border-radius: 7px;
-  background: var(--inst-canvas);
-  color: var(--inst-muted);
-  transition: color 150ms ease, border-color 150ms ease;
-}
-
-.agent-instructions__card:hover .agent-instructions__icon {
-  border-color: var(--inst-border-hover);
-  color: var(--inst-strong);
-}
-
-.agent-instructions__index {
-  color: var(--inst-subtle);
-  font-family: "Chivo Mono", var(--rp-font-family-mono, monospace);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  line-height: 20px;
-}
-
-.agent-instructions__body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.agent-instructions__body strong {
-  color: var(--inst-strong);
-  font-size: 14.5px;
-  font-weight: 600;
-  line-height: 21px;
-}
-
-.agent-instructions__body p {
-  margin: 0;
-  color: var(--inst-muted);
-  font-size: 13px;
-  line-height: 20px;
+.agent-instructions__row:hover {
+  background: var(--home-surface-hover);
 }
 
 .agent-instructions__methods {
@@ -103,11 +42,11 @@
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  border: 1px solid var(--inst-border);
+  border: 1px solid var(--home-border);
   border-radius: 5px;
-  background: var(--inst-canvas);
-  color: var(--inst-strong);
-  font-family: "Chivo Mono", var(--rp-font-family-mono, monospace);
+  background: var(--home-canvas);
+  color: var(--home-strong);
+  font-family: var(--home-font-mono);
   font-size: 11.5px;
   line-height: 18px;
   text-decoration: none;
@@ -115,39 +54,30 @@
 }
 
 .agent-instructions .agent-instructions__pill:hover {
-  border-color: var(--inst-border-hover);
-  background: var(--inst-surface);
+  border-color: var(--home-border-hover);
+  background: var(--home-surface);
 }
 
-.agent-instructions__example {
-  margin-top: auto;
-  padding: 10px 12px;
-  border: 1px solid var(--inst-border);
-  border-radius: 7px;
-  background-color: var(--inst-canvas);
-  background-image: radial-gradient(var(--inst-dot) 1px, transparent 1px);
-  background-size: 16px 16px;
+.agent-instructions__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
 }
 
-.agent-instructions__example code {
-  display: block;
-  padding: 0;
-  background: none;
-  color: var(--inst-muted);
-  font-family: "Chivo Mono", var(--rp-font-family-mono, monospace);
-  font-size: 11.5px;
-  line-height: 18px;
-  white-space: normal;
-  word-break: break-word;
-}
-
-.agent-instructions__fn {
-  color: var(--inst-strong);
+.agent-instructions__summary strong {
+  color: var(--home-strong);
+  font-size: 13.5px;
   font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
 }
 
-.agent-instructions__str {
-  color: var(--inst-str);
+.agent-instructions__summary span {
+  color: var(--home-muted);
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .agent-instructions__footer {
@@ -156,13 +86,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  padding: 13px 20px;
-  border-top: 1px solid var(--inst-border);
-  background: var(--inst-canvas);
+  padding: 12px 18px;
+  border-top: 1px solid var(--home-border);
+  background: var(--home-canvas);
 }
 
 .agent-instructions__note {
-  color: var(--inst-muted);
+  color: var(--home-muted);
   font-size: 12.5px;
   line-height: 19px;
 }
@@ -172,7 +102,7 @@
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
-  color: var(--inst-strong);
+  color: var(--home-strong);
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
@@ -191,16 +121,13 @@
   transform: translateX(3px);
 }
 
-@container (max-width: 720px) {
-  .agent-instructions__grid {
+@container (max-width: 680px) {
+  .agent-instructions__row {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .agent-instructions__card {
-    padding: 16px;
+    padding: 12px 14px;
   }
 
   .agent-instructions__footer {
-    padding: 12px 16px;
+    padding: 11px 14px;
   }
 }

@@ -1,0 +1,106 @@
+/* 1x3 vision capabilities cards: monochrome hairline system */
+
+.vision-features {
+  overflow: hidden;
+  border: 1px solid var(--home-border);
+  border-radius: var(--home-radius);
+  background: var(--home-surface);
+}
+
+.vision-features__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--home-border);
+}
+
+.vision-features__card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  background: var(--home-surface);
+  transition: background-color 150ms ease;
+}
+
+.vision-features__card:hover {
+  background: var(--home-surface-hover);
+}
+
+.vision-features__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vision-features__icon {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--home-border);
+  border-radius: var(--home-radius-sm);
+  background: var(--home-canvas);
+  color: var(--home-muted);
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.vision-features__card:hover .vision-features__icon {
+  border-color: var(--home-border-hover);
+  color: var(--home-strong);
+}
+
+.vision-features__index {
+  color: var(--home-subtle);
+  font-family: var(--home-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 20px;
+}
+
+.vision-features__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vision-features__body strong {
+  color: var(--home-strong);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 21px;
+}
+
+.vision-features__body p {
+  margin: 0;
+  color: var(--home-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.vision-features__tag {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--home-border);
+  border-radius: 5px;
+  background: var(--home-canvas);
+  color: var(--home-accent-green);
+  font-family: var(--home-font-mono);
+  font-size: 11px;
+  line-height: 17px;
+}
+
+@container (max-width: 720px) {
+  .vision-features__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vision-features__card {
+    padding: 16px;
+  }
+}

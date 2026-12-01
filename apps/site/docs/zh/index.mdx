@@ -6,7 +6,7 @@ footer: true
 title: Midscene.js — GUI Agent 与 E2E 测试框架
 ---
 
-import { HeroActions, HeroStats, TestExample, AgentVisionComparison, AgentInstructions, AgentModels, AgentBenchmarks, AgentPlatforms, WhoIsUsing } from '@theme';
+import { HeroActions, HeroStats, TestExample, AgentVisionFeatures, AgentVisionComparison, AgentInstructions, AgentModels, AgentBenchmarks, AgentPlatforms, WhoIsUsing } from '@theme';
 import TestPhilosophy from './common/test-philosophy.mdx';
 import TestWorkflow from './common/test-workflow.mdx';
 import TestCollaboration from './common/test-collaboration.mdx';
@@ -31,38 +31,18 @@ import TestExecutionSection from './common/test-execution.mdx';
 Midscene 用视觉模型还原人类使用 UI 的方式——直接看屏幕、操作并验证结果。
 
 <div className="rp-not-doc introduction-block">
+  <AgentVisionFeatures />
+</div>
+
+### 与基于 Selector 的传统方案对比 {#compare-with-selector}
+
+当界面内容、高度或弹窗发生变化时，看看视觉驱动与位置选择器的实际表现差异。
+
+<div className="rp-not-doc introduction-block">
   <AgentVisionComparison />
 </div>
 
-## 用自然语言描述步骤与预期 {#test-intent}
-
-按用户的操作意图写步骤，按用户看到的结果写预期。同一个测试意图，可以用 Midscene Test 写成 YAML，也可以接入现有 JavaScript 测试。
-
-<div className="rp-not-doc introduction-block">
-  <TestExample hideHeading />
-</div>
-
-### 从自主执行到精确控制，按需选择粒度 {#core-instructions}
-
-不需要把每一步都交给模型自由规划。根据流程的确定程度，你可以在同一个用例里自由组合自主执行、单步精确交互与只读校验。
-
-<div className="rp-not-doc introduction-block">
-  <AgentInstructions />
-</div>
-
-## 可接入现有工程的 GUI Agent {#gui-agent}
-
-如果你已有测试工程，可以直接用 Midscene 的 GUI Agent 为现有 JavaScript 测试补充屏幕级操作与断言能力。Web 场景推荐接入 [Playwright Test](./integrate-with-playwright)，移动端和桌面端推荐接入 [Rstest](./sdk/rstest) 或 [Vitest](./sdk/vitest)。
-
-### 一套 API，覆盖不同平台 {#platforms}
-
-不依赖界面渲染结构或底层代码，同一套 API 可用于 Web、移动端、桌面端以及 canvas 等自定义界面。
-
-<div className="rp-not-doc introduction-block">
-  <AgentPlatforms hideHeading />
-</div>
-
-### 模型选择与成本 {#model-options}
+### 模型选择、成本与准确率 {#model-options}
 
 直接基于截图推理，无需向模型发送庞大的 DOM 树。随着模型能力提升和价格下降，准确率和调用成本已经达到工程可用的平衡点。
 
@@ -70,10 +50,32 @@ Midscene 用视觉模型还原人类使用 UI 的方式——直接看屏幕、�
   <AgentModels hideHeading />
 </div>
 
-### Benchmark 成绩 {#benchmarks}
+<div className="rp-not-doc introduction-block" style={{ marginTop: 16 }}>
+  <AgentBenchmarks hideHeading />
+</div>
+
+## 多种集成方式，适配你的工程 {#test-intent}
+
+同一套视觉 Agent 既可以用 Midscene Test 写成 YAML，也可以直接接入 [Playwright Test](./integrate-with-playwright)、[Rstest](./sdk/rstest) 或 [Vitest](./sdk/vitest) 等现有 JavaScript 测试工程。
 
 <div className="rp-not-doc introduction-block">
-  <AgentBenchmarks hideHeading />
+  <TestExample hideHeading />
+</div>
+
+### 核心 API {#core-instructions}
+
+在同一个用例里，按需组合自主规划、单步精确交互与只读视觉校验。
+
+<div className="rp-not-doc introduction-block">
+  <AgentInstructions />
+</div>
+
+### 一套 API，覆盖不同平台 {#platforms}
+
+不依赖界面渲染结构或底层代码，同一套 API 可用于 Web、移动端、桌面端以及 canvas 等自定义界面。
+
+<div className="rp-not-doc introduction-block">
+  <AgentPlatforms hideHeading />
 </div>
 
 ## Midscene Test：当用例只剩下意图，测试框架应该长什么样 {#midscene-test}
