@@ -561,9 +561,12 @@ describe('Project → File → Case overview', () => {
       expect(html).not.toContain('0 / 0');
       expect(html.match(/title="checkout.yaml"/g)).toHaveLength(1);
       expect(html.includes('variant="overview"')).toBe(false);
-      expect(html.includes('runner-case-evidence-row')).toBe(
-        displayMode === 'detailed',
-      );
+      expect(html).toContain('Checkout with retry');
+      expect(html).toContain('Verify cart summary');
+      expect(html).toContain('Inventory was not ready.');
+      expect(html.includes('Open step 1:')).toBe(displayMode === 'detailed');
+      expect(html.includes('2 attempts')).toBe(displayMode === 'detailed');
+      expect(html.includes('AI call')).toBe(displayMode === 'detailed');
     },
   );
 

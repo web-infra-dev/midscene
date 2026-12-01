@@ -15,10 +15,10 @@ cases:
           value: Verify cart summary
       - aiAssert: Verify cart summary is the only visible Case. checkout.yaml retains its aggregate 2 of 2 passed result.
       - aiTap: Clear breakdown search, the clear button inside the report search input
-      - aiTap: Detailed
-      - aiAssert: Checkout with retry shows its step duration bar and statistics for 2 attempts. Its Earlier attempt summary still contains Inventory was not ready.
-      - aiTap: Compact
-      - aiAssert: Both Case rows remain visible and their detailed step bars and statistics are hidden.
+      - aiTap: Detailed in the view switch above the File list
+      - aiAssert: Beneath the Checkout with retry name, a step timeline and a count line containing steps, 2 attempts and AI call are visible. Its Earlier attempt summary still contains Inventory was not ready.
+      - aiTap: Compact in the view switch above the File list
+      - aiAssert: Checkout with retry and Verify cart summary are both visible. Neither Case has a step timeline or a count line with steps and AI call beneath its name. The File pass-rate bar, Case durations and Retry badge remain visible.
 
       # Browser history navigates between overview and Case.
       - aiTap: the Verify cart summary Case
@@ -82,7 +82,7 @@ cases:
           prompt: the Details tab beside Record in the selected aiAct Step inspector, above the embedded Agent recording
           options:
             deepLocate: true
-      - aiAssert: Details shows Phase steps, an empty input/output message and a collapsed Execution events section with 2 events.
+      - aiAssert: The Step Details panel shows Phase steps and No input or output recorded for this step. Execution events shows a count of 2, with its event entries collapsed.
       - aiTap:
           prompt: the collapsed Execution events disclosure header below the empty input/output message
           options:
