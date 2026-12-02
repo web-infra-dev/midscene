@@ -1,7 +1,7 @@
 <p align="center">
   <img alt="Midscene.js" width="180" src="https://github.com/user-attachments/assets/f60de3c1-dd6f-4213-97a1-85bf7c6e79e4"><br />
-  <strong>像用户一样使用界面</strong><br />
-  视觉驱动的自然语言 E2E 测试 — 面向 Web、移动端和桌面应用的 GUI Agent 与 E2E 测试框架。
+  <strong>像用户一样使用界面<br />视觉驱动的自然语言 E2E 测试</strong><br />
+  面向 Web、移动端和桌面应用的 GUI Agent 与 E2E 测试框架。
 </p>
 
 <p align="center">
@@ -19,11 +19,11 @@
   <a href="https://trendshift.io/repositories/12524"><img src="https://img.shields.io/badge/GitHub_Trending-featured-00a8f0?style=flat-square&logo=github" alt="Featured on GitHub Trending" /></a>
 </p>
 
-## 用视觉还原用户使用路径
+## 还原用户使用路径，验证真实的产品体验
 
-真实用户面对的是屏幕，而不是 DOM。当 AI 写代码和重构越来越快，E2E 测试真正关键的是还原用户使用路径、验证真实体验，而不是追着代码改动修选择器。
+真实用户面对的是屏幕，而不是 DOM。当 AI 写代码和重构变得越来越快，E2E 测试真正关键的是**还原用户使用路径、验证真实的用户体验**，而不是追着代码改动去修选择器。
 
-Midscene 只依赖截图驱动测试，不依赖 DOM 树或原生控件树：
+Midscene 用视觉模型驱动 E2E 测试，不依赖 DOM 树或原生控件树：
 
 - **自主规划**：遇到多步流程、滚动或突发弹窗时自主决策并适配。
 - **视觉落点操作**：直接定位精确坐标 `(x, y)`，覆盖纯图标按钮、`<canvas>` 与跨域 iframe。

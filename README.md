@@ -1,7 +1,7 @@
 <p align="center">
   <img alt="Midscene.js" width="180" src="https://github.com/user-attachments/assets/f60de3c1-dd6f-4213-97a1-85bf7c6e79e4"><br />
-  <strong>Use the UI like a user.</strong><br />
-  Vision-driven E2E testing in natural language — a GUI Agent and E2E testing framework for web, mobile, and desktop apps.
+  <strong>Use the UI like a user<br />Vision-driven E2E testing in natural language</strong><br />
+  A GUI Agent and E2E testing framework for web, mobile, and desktop.
 </p>
 
 <p align="center">
@@ -19,11 +19,11 @@
   <a href="https://trendshift.io/repositories/12524"><img src="https://img.shields.io/badge/GitHub_Trending-featured-00a8f0?style=flat-square&logo=github" alt="Featured on GitHub Trending" /></a>
 </p>
 
-## Recreate user journeys with vision
+## Recreate user journeys to verify real experience
 
-Real users interact with what is on the screen, not your DOM. As AI writes and refactors code faster than ever, E2E testing should verify real user journeys rather than chasing code changes to patch selectors.
+Real users interact with what is on the screen, not your DOM. As AI writes and refactors code faster than ever, what matters in E2E testing is **recreating real user journeys to verify the user experience** — not chasing code changes to patch selectors.
 
-Midscene works from screenshots alone — no DOM trees or selectors required:
+Midscene drives E2E testing from screenshots alone — no DOM trees or selectors required:
 
 - **Plan & adapt:** handles multi-step flows, scrolling, and unexpected popups autonomously.
 - **Pinpoint & act:** operates on exact `(x, y)` coordinates, including icon-only buttons, `<canvas>`, and cross-origin iframes.
