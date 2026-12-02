@@ -421,12 +421,12 @@ describe.skipIf(!supportsReleaseShell)('Feishu release notification', () => {
       .map((line) => JSON.parse(line));
     expect(payloads).toHaveLength(targets.length);
     expect(payloads[0].card.body.elements[0].content).toContain(
-      '**Features 🎉**',
+      '**新特性 🎉**',
     );
   }, 15_000);
 
   it.each(['## 版本亮点\n\n新增测试报告。', ''])(
-    'prepends each group’s localized highlights (%j)',
+    'sends the same Chinese card for every webhook language (%j)',
     async (chineseHighlights) => {
       const englishHighlights = chineseHighlights
         ? '## Highlights\n\nAdded test reports.'
@@ -453,25 +453,34 @@ describe.skipIf(!supportsReleaseShell)('Feishu release notification', () => {
             {
               url: 'https://open.feishu.cn/open-apis/bot/v2/hook/english',
               secret: 'english-secret',
+              language: 'en',
+            },
+            {
+              url: 'https://open.feishu.cn/open-apis/bot/v2/hook/default',
+              secret: 'default-secret',
             },
           ]),
         },
         stdio: 'pipe',
       });
 
-      const [zh, en] = (await fs.readFile(harness.curlPayloadLog, 'utf8'))
+      const cards = (await fs.readFile(harness.curlPayloadLog, 'utf8'))
         .trim()
         .split('\n')
         .map((line) => JSON.parse(line).card);
-      expect(zh.header.subtitle.content).toBe('稳定版发布');
-      const { markdown } = buildReleaseNotification(defaultGeneratedNotes);
-      expect(zh.body.elements[0].content).toBe(
-        [chineseHighlights, markdown].filter(Boolean).join('\n\n'),
-      );
-      expect(en.body.elements[0].content).toBe(
-        [englishHighlights, markdown].filter(Boolean).join('\n\n'),
-      );
-      for (const card of [zh, en]) {
+      expect(cards).toHaveLength(3);
+      for (const card of cards) {
+        expect(card.header.subtitle.content).toBe('稳定版发布');
+        expect(card.header.text_tag_list[0].text.content).toBe('发布');
+        expect(card.body.elements[0].content).toBe(
+          [
+            chineseHighlights,
+            '**新特性 🎉**\n[PR #1](https://github.com/web-infra-dev/midscene/pull/1)',
+          ]
+            .filter(Boolean)
+            .join('\n\n'),
+        );
+        expect(card.body.elements[1].text.content).toBe('GitHub 发布说明');
         expect(card.body.elements).toHaveLength(2);
         expect(card.body.elements[1].behaviors).toEqual([
           {
@@ -509,7 +518,7 @@ describe.skipIf(!supportsReleaseShell)('Feishu release notification', () => {
       (await fs.readFile(harness.curlPayloadLog, 'utf8')).trim(),
     );
     expect(payload.card.body.elements[0].content).toContain(
-      '**Breaking Changes 🍭**',
+      '**不兼容变更 🍭**',
     );
     expect(payload.card.body.elements[0].content).toContain('PR #2');
   });

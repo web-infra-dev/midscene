@@ -663,8 +663,7 @@ jobs:
       continue-on-error: true
       env:
         # All internal and external groups are configured as a JSON array of
-        # {"url":"...","secret":"...","language":"zh"} webhook targets.
-        # Omit language for English.
+        # {"url":"...","secret":"..."} webhook targets. All receive the Chinese card.
         FEISHU_WEBHOOK_TARGETS_JSON: ${{ secrets.FEISHU_WEBHOOK_TARGETS_JSON }}
         GH_TOKEN: ${{ github.token }}
         RELEASE_NOTES_METADATA_PATH: ${{ runner.temp }}/release-notes/release-notification.json
@@ -688,10 +687,9 @@ jobs:
             and (.url | length) > 0
             and (.secret | type) == "string"
             and (.secret | length) > 0
-            and ((has("language") | not) or .language == "en" or .language == "zh")
           )
         ' >/dev/null <<< "$FEISHU_WEBHOOK_TARGETS_JSON"; then
-          echo "::warning::FEISHU_WEBHOOK_TARGETS_JSON must be a JSON array of non-empty url and secret strings and optional language en or zh."
+          echo "::warning::FEISHU_WEBHOOK_TARGETS_JSON must be a JSON array of non-empty url and secret strings."
           exit 1
         fi
 
@@ -706,16 +704,12 @@ jobs:
 
         WEBHOOK_URLS=()
         WEBHOOK_SECRETS=()
-        WEBHOOK_LANGUAGES=()
         for ((JSON_TARGET_INDEX = 0; JSON_TARGET_INDEX < JSON_TARGET_COUNT; JSON_TARGET_INDEX += 1)); do
           WEBHOOK_URLS+=("$(
             jq -r --argjson index "$JSON_TARGET_INDEX" '.[$index].url' <<< "$FEISHU_WEBHOOK_TARGETS_JSON"
           )")
           WEBHOOK_SECRETS+=("$(
             jq -r --argjson index "$JSON_TARGET_INDEX" '.[$index].secret' <<< "$FEISHU_WEBHOOK_TARGETS_JSON"
-          )")
-          WEBHOOK_LANGUAGES+=("$(
-            jq -r --argjson index "$JSON_TARGET_INDEX" '.[$index].language // "en"' <<< "$FEISHU_WEBHOOK_TARGETS_JSON"
           )")
         done
 
@@ -741,10 +735,6 @@ jobs:
           )
           and (if .changeCount > 0 then (.markdown | test("\\S")) else .markdown == "" end)
         ' "$RELEASE_NOTES_METADATA_PATH" >/dev/null
-        NOTIFICATION_MARKDOWN="$(jq -r '.markdown' "$RELEASE_NOTES_METADATA_PATH")"
-        CHANGE_COUNT="$(jq -r '.changeCount' "$RELEASE_NOTES_METADATA_PATH")"
-        CATEGORY_COUNT="$(jq -r '.categoryCount' "$RELEASE_NOTES_METADATA_PATH")"
-
         ENCODED_RELEASE_VERSION="$(jq -rn --arg value "$RELEASE_VERSION" '$value | @uri')"
         RELEASE_JSON="$(
           curl \
@@ -764,71 +754,40 @@ jobs:
             and (.html_url | type == "string" and length > 0)
             and (.published_at | type == "string" and length > 0)
           ' >/dev/null <<< "$RELEASE_JSON"
-        RELEASE_NAME="$(jq -r '.name // empty' <<< "$RELEASE_JSON")"
         RELEASE_URL="$(jq -r '.html_url' <<< "$RELEASE_JSON")"
 
-        render_card() {
-          jq -cn \
-            --arg language "$1" \
-            --arg highlights "$(jq -r --arg lang "$1" '.highlights[$lang] // ""' "$RELEASE_NOTES_METADATA_PATH")" \
-            --arg notes "$NOTIFICATION_MARKDOWN" \
-            --arg release_name "$RELEASE_NAME" \
+        CARD_CONTENT="$(
+          jq -c \
             --arg release_url "$RELEASE_URL" \
             --arg version "$RELEASE_VERSION" \
-            --argjson category_count "$CATEGORY_COUNT" \
-            --argjson change_count "$CHANGE_COUNT" \
             '
-              def localized($en; $zh):
-                if $language == "zh" then $zh else $en end;
-              def release_title:
-                ($release_name | gsub("^\\s+|\\s+$"; "")) as $name
-                | if $name == "" or $name == $version or $name == ($version | ltrimstr("v")) then
-                    "Midscene.js \($version)"
-                  else
-                    $name
-                  end;
-              ([$highlights, $notes] | map(select(length > 0)) | join("\n\n"))
-              | (if length > 0 then . else localized(
-                  "Midscene.js \($version) is now available.";
-                  "Midscene.js \($version) 已发布。"
-                ) end)
-              | (.
-                  | if length > 7500 then
-                      .[0:7400] + localized(
-                        "\n\n… [View the full release notes](\($release_url))";
-                        "\n\n… [查看完整发布说明](\($release_url))"
-                      )
-                    else
-                      .
-                    end
-                ) as $description
-              | (if $language == "zh" then
-                    "稳定版发布"
-                  elif $change_count > 0 then
-                    "\($change_count) \(if $change_count == 1 then "change" else "changes" end)"
-                    + " · \($category_count) \(if $category_count == 1 then "category" else "categories" end)"
-                  else
-                    "Latest stable release"
-                  end
-                ) as $summary
-              | (release_title | .[0:100]) as $title
+              def group_notes:
+                {breaking: "不兼容变更 🍭", feat: "新特性 🎉", fix: "问题修复 🐞"} as $labels
+                | "**\($labels[.key] // "其他变更")**\n"
+                  + ([.items[] | "[PR #\(.pr)](\(.url))"] | join("、"));
+              ([.highlights.zh // "", (.groups[] | group_notes)]
+                | map(select(length > 0)) | join("\n\n")
+                | if length == 0 then "Midscene.js \($version) 已发布。"
+                  elif length > 7500 then .[0:7400] + "\n\n… [查看完整发布说明](\($release_url))"
+                  else . end) as $description
+              | "Midscene.js \($version)" as $title
               | {
                   schema: "2.0",
                   config: {
                     update_multi: true,
                     width_mode: "default",
                     summary: {
-                      content: "\($title) · \($summary)"
+                      content: "\($title) · 稳定版发布"
                     }
                   },
                   header: {
                     title: {tag: "plain_text", content: $title},
-                    subtitle: {tag: "plain_text", content: $summary},
+                    subtitle: {tag: "plain_text", content: "稳定版发布"},
                     template: "blue",
                     icon: {tag: "standard_icon", token: "bell_outlined"},
                     text_tag_list: [{
                       tag: "text_tag",
-                      text: {tag: "plain_text", content: localized("Release"; "发布")},
+                      text: {tag: "plain_text", content: "发布"},
                       color: "blue"
                     }]
                   },
@@ -843,7 +802,7 @@ jobs:
                       },
                       {
                         tag: "button",
-                        text: {tag: "plain_text", content: localized("GitHub Release"; "GitHub 发布说明")},
+                        text: {tag: "plain_text", content: "GitHub 发布说明"},
                         type: "primary_filled",
                         width: "fill",
                         behaviors: [{type: "open_url", default_url: $release_url}]
@@ -851,8 +810,8 @@ jobs:
                     ]
                   }
                 }
-            '
-        }
+            ' "$RELEASE_NOTES_METADATA_PATH"
+        )"
         echo "## Feishu notification" >> "$GITHUB_STEP_SUMMARY"
         echo "" >> "$GITHUB_STEP_SUMMARY"
         DELIVERY_FAILURES=0
@@ -864,7 +823,6 @@ jobs:
             continue
           fi
 
-          CARD_CONTENT="$(render_card "${WEBHOOK_LANGUAGES[$TARGET_INDEX]}")"
           TIMESTAMP="$(date +%s)"
           SIGNING_KEY="$(printf '%s\n%s' "$TIMESTAMP" "$WEBHOOK_SECRET")"
           SIGNATURE="$(
