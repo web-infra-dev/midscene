@@ -68,14 +68,10 @@ const executionTracingChannel = tracingChannel<
   TestRunExecutionContext
 >(TEST_RUN_EXECUTION_CHANNEL);
 
-/** Publish a lifecycle notification without letting subscriber errors affect test execution. */
+/** Publish a lifecycle notification when subscribers are attached. Subscribers must handle their own errors. */
 export function publishTestRunLifecycle(event: TestRunLifecycleEvent): void {
   if (!lifecycleChannel.hasSubscribers) return;
-  try {
-    lifecycleChannel.publish(event);
-  } catch {
-    // Observers must never alter test execution or results.
-  }
+  lifecycleChannel.publish(event);
 }
 
 function hasExecutionSubscribers(): boolean {
