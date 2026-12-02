@@ -1,27 +1,14 @@
 .agent-vision-intro,
 .agent-vision-steps,
 .platform-hub {
-  --vision-border: rgb(16 24 40 / 10%);
-  --vision-canvas: #fbfbfb;
-  --vision-dot: rgb(16 24 40 / 7%);
-  --vision-surface: #fff;
-  --vision-surface-hover: #f7f8fa;
-  --vision-muted: rgb(16 24 40 / 52%);
-  --vision-subtle: rgb(16 24 40 / 38%);
-  --vision-strong: rgb(16 24 40 / 92%);
-}
-
-.dark .agent-vision-intro,
-.dark .agent-vision-steps,
-.dark .platform-hub {
-  --vision-border: rgb(255 255 255 / 10%);
-  --vision-canvas: #111;
-  --vision-dot: rgb(255 255 255 / 8%);
-  --vision-surface: #151517;
-  --vision-surface-hover: #1c1c20;
-  --vision-muted: rgb(255 255 255 / 50%);
-  --vision-subtle: rgb(255 255 255 / 35%);
-  --vision-strong: rgb(255 255 255 / 92%);
+  --vision-border: var(--home-border);
+  --vision-canvas: var(--home-canvas);
+  --vision-dot: var(--home-dot);
+  --vision-surface: var(--home-surface);
+  --vision-surface-hover: var(--home-surface-hover);
+  --vision-muted: var(--home-muted);
+  --vision-subtle: var(--home-subtle);
+  --vision-strong: var(--home-strong);
 }
 
 /* Observe, act, and verify: monochrome hairline step list paired with visual demo */

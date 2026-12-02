@@ -1,12 +1,16 @@
-import { CodeBlockRuntime, Tab, Tabs } from '@rspress/core/theme';
+import { CodeBlockRuntime } from '@rspress/core/theme';
+import { useState } from 'react';
 import { useI18n } from '../i18n';
 import { SectionDivider } from './SectionDivider';
 import './TestExample.css';
+
+type ExampleTab = 'yaml' | 'rstest' | 'vitest';
 
 export function TestExample({
   hideHeading = false,
 }: { hideHeading?: boolean }) {
   const t = useI18n();
+  const [activeTab, setActiveTab] = useState<ExampleTab>('yaml');
   const name = JSON.stringify(t('exampleCase'));
   const act = JSON.stringify(t('exampleAct'));
   const wait = JSON.stringify(t('exampleWait'));
@@ -33,6 +37,34 @@ test(${name}, async () => {
   await agent.aiAssert(${assert});
 }, 180_000);`;
 
+  const tabs: Array<{
+    value: ExampleTab;
+    label: string;
+    lang: string;
+    code: string;
+  }> = [
+    {
+      value: 'yaml',
+      label: 'YAML · @midscene/test',
+      lang: 'yaml',
+      code: yaml,
+    },
+    {
+      value: 'rstest',
+      label: 'Rstest + JavaScript',
+      lang: 'javascript',
+      code: javascript('rstest'),
+    },
+    {
+      value: 'vitest',
+      label: 'Vitest + JavaScript',
+      lang: 'javascript',
+      code: javascript('vitest'),
+    },
+  ];
+
+  const current = tabs.find((tab) => tab.value === activeTab) ?? tabs[0];
+
   return (
     <>
       <section
@@ -54,25 +86,39 @@ test(${name}, async () => {
           )}
 
           <div className="home-example__code">
-            <Tabs defaultValue="yaml">
-              <Tab label="YAML · @midscene/test" value="yaml">
-                <CodeBlockRuntime lang="yaml" code={yaml} wrapCode />
-              </Tab>
-              <Tab label="Rstest + JavaScript" value="rstest">
-                <CodeBlockRuntime
-                  lang="javascript"
-                  code={javascript('rstest')}
-                  wrapCode
-                />
-              </Tab>
-              <Tab label="Vitest + JavaScript" value="vitest">
-                <CodeBlockRuntime
-                  lang="javascript"
-                  code={javascript('vitest')}
-                  wrapCode
-                />
-              </Tab>
-            </Tabs>
+            <div className="home-example__bar" role="tablist">
+              <span className="home-example__dots" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              <div className="home-example__tabs">
+                {tabs.map((tab) => {
+                  const selected = tab.value === activeTab;
+                  return (
+                    <button
+                      key={tab.value}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      className="home-example__tab"
+                      data-active={selected || undefined}
+                      onClick={() => setActiveTab(tab.value)}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="home-example__panel" role="tabpanel">
+              <CodeBlockRuntime
+                key={current.value}
+                lang={current.lang}
+                code={current.code}
+                wrapCode
+              />
+            </div>
           </div>
         </div>
       </section>

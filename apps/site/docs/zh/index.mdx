@@ -6,8 +6,7 @@ footer: true
 title: Midscene.js — GUI Agent 与 E2E 测试框架
 ---
 
-import { HeroActions, HeroStats, TestExample, AgentVisionDemo, AgentVisionSteps, AgentModels, AgentBenchmarks, AgentPlatforms, WhoIsUsing } from '@theme';
-import TestPhilosophy from './common/test-philosophy.mdx';
+import { HeroActions, HeroStats, TestExample, AgentVisionFeatures, AgentVisionComparison, AgentInstructions, AgentModels, AgentBenchmarks, AgentPlatforms, WhoIsUsing } from '@theme';
 import TestWorkflow from './common/test-workflow.mdx';
 import TestCollaboration from './common/test-collaboration.mdx';
 import TestReportSection from './common/test-report.mdx';
@@ -24,37 +23,52 @@ import TestExecutionSection from './common/test-execution.mdx';
   <HeroStats />
 </div>
 
-## 用视觉回归 E2E 测试的本质 {#why-vision}
+## 还原用户使用路径，验证真实的产品体验 {#why-vision}
 
-E2E 测试要验证的是界面，不是代码结构。依赖 UI 代码结构的测试用例永远是脆弱的，更无法真正反映用户能不能顺利使用这个界面、界面的表达是否正确。
+真实用户面对的是屏幕，而不是 DOM。当 AI 写代码和重构变得越来越快，E2E 测试真正关键的是**还原用户使用路径、验证真实的用户体验**，而不是追着代码改动去修选择器。
 
-在 AI-native 的时代，模型让我们有能力回归测试的本质——直接看屏幕，像用户一样操作和判断。随着视觉模型的准确率与成本达到平衡，E2E 测试的下一个阶段已经到来。
+Midscene 用视觉模型还原人类使用 UI 的方式——直接看屏幕、按视觉所见去操作，并验证最终呈现的结果。
 
-## 用自然语言描述步骤与预期 {#test-intent}
+<div className="rp-not-doc introduction-block">
+  <AgentVisionFeatures />
+</div>
 
-按用户的操作意图写步骤，按用户看到的结果写预期。同一个测试意图，可以用 Midscene Test 写成 YAML，也可以接入现有 JavaScript 测试。
+### 与基于 Selector 的传统方案对比 {#compare-with-selector}
+
+面对视觉内容变更、突发弹窗遮挡或 Canvas 等无 DOM 界面时，看看视觉驱动与传统选择器的实际表现差异。
+
+<div className="rp-not-doc introduction-block">
+  <AgentVisionComparison />
+</div>
+
+### 模型选择、成本与准确率 {#model-options}
+
+业界已经有一批视觉模型在准确率、速度与成本上越过了生产使用所需的门槛。Midscene 不绑定特定厂商，你可以直接使用自己已有的模型供应商，按实际业务场景选型即可。
+
+<div className="rp-not-doc introduction-block">
+  <AgentModels hideHeading />
+</div>
+
+以下公开 GUI Agent Benchmark 成绩反映了 Midscene 在真实多步任务中的通过率与实际开销，点击卡片可查看完整评测报告。
+
+<div className="rp-not-doc introduction-block">
+  <AgentBenchmarks hideHeading />
+</div>
+
+## 多种集成方式，适配你的工程 {#test-intent}
+
+同一套视觉 Agent 既可以用 Midscene Test 写成 YAML，也可以直接接入 [Playwright Test](./integrate-with-playwright)、[Rstest](./sdk/rstest) 或 [Vitest](./sdk/vitest) 等现有 JavaScript 测试工程。
 
 <div className="rp-not-doc introduction-block">
   <TestExample hideHeading />
 </div>
 
-## 为视觉测试而生的 GUI Agent {#gui-agent}
+### 核心 API {#core-instructions}
 
-如果你已有测试工程，Midscene 的 GUI Agent 可以直接为现有 JavaScript 测试提供视觉操作与断言能力。Web 场景推荐接入 [Playwright Test](./integrate-with-playwright)，移动端和桌面端推荐接入 [Rstest](./sdk/rstest) 或 [Vitest](./sdk/vitest)。
+在同一个用例里，按需组合自主规划、单步精确交互与只读视觉校验。
 
-### 只靠视觉规划、操作并验证结果 {#visual-capabilities}
-
-Midscene 只看屏幕、不看代码，按真实用户的方式使用界面。
-
-<div className="agent-vision-intro">
-<div className="rp-not-doc">
-
-<AgentVisionSteps />
-
-</div>
-<div className="rp-not-doc">
-  <AgentVisionDemo />
-</div>
+<div className="rp-not-doc introduction-block">
+  <AgentInstructions />
 </div>
 
 ### 一套 API，覆盖不同平台 {#platforms}
@@ -65,23 +79,11 @@ Midscene 只看屏幕、不看代码，按真实用户的方式使用界面。
   <AgentPlatforms hideHeading />
 </div>
 
-### 模型选择与成本 {#model-options}
+## Midscene Test：面向 AI 的测试框架 {#midscene-test}
 
-纯视觉方案无需向模型发送庞大的 DOM 树。随着视觉模型能力提升和价格下降，准确率和调用成本已经达到工程可用的平衡点。
+除了上面的 GUI Agent SDK，Midscene 还额外提供了一套独立的 E2E 测试框架（`@midscene/test`）。如果你已有 Playwright、Vitest 或自己的自动化脚本，可以直接沿用上面的 SDK；如果你希望从零搭建一套面向 AI 的测试工程，可以直接使用它。
 
-<div className="rp-not-doc introduction-block">
-  <AgentModels hideHeading />
-</div>
-
-### Benchmark 成绩 {#benchmarks}
-
-<div className="rp-not-doc introduction-block">
-  <AgentBenchmarks hideHeading />
-</div>
-
-## Midscene Test：当用例只剩下意图，测试框架应该长什么样 {#midscene-test}
-
-<TestPhilosophy />
+Midscene Test 把测试主线写在简洁的 YAML 里，将确定性的业务操作沉淀为可复用的代码模块，让人和 AI Agent 都聚焦于业务路径本身。[开始使用 Midscene Test](/zh/midscene-test/use)
 
 ### 交互操作与业务操作写在同一个 YAML 里 {#ai-and-nodes}
 
@@ -95,7 +97,7 @@ Midscene 只看屏幕、不看代码，按真实用户的方式使用界面。
 
 <TestReportSection />
 
-### 为视觉 Agent 重建的工程底座 {#framework-capabilities}
+### 面向 AI 测试的工程底座 {#framework-capabilities}
 
 <TestExecutionSection />
 
@@ -107,7 +109,6 @@ Midscene 只看屏幕、不看代码，按真实用户的方式使用界面。
 
 ## 下一步 {#next-steps}
 
-- **了解基本概念**：阅读[基础概念](./basics)，了解 GUI Agent 的工作方式与核心能力
 - **开始使用**：在[开始使用](./get-started)中回答几个问题，完成第一次运行
 - **创建测试工程**：用 [Midscene Test](./midscene-test/use) 编写并运行 YAML 用例
 - **通过代码编写测试**：Web 场景接入 [Playwright Test](./integrate-with-playwright)，移动端和桌面端接入 [Rstest](./sdk/rstest) 或 [Vitest](./sdk/vitest)

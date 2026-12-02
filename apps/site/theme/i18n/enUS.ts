@@ -140,6 +140,122 @@ export const EN_US = {
   visionStepVerify: 'Verify',
   visionStepVerifyDesc: 'Assert on what users actually see',
   visionShowcaseLink: 'See real-world examples',
+  visionFeaturePlanTitle: 'Plan & adapt',
+  visionFeaturePlanDesc:
+    'Reads the screen like a user and decides the next step across multi-step flows, scrolling, or unexpected popups.',
+  visionFeaturePlanTag: 'aiAct · multi-step',
+  visionFeatureActTitle: 'Pinpoint & act',
+  visionFeatureActDesc:
+    'Locates exact (x, y) coordinates visually without DOM or selectors — including banner artwork and canvas elements.',
+  visionFeatureActTag: 'exact (x, y) point',
+  visionFeatureVerifyTitle: 'Verify visually',
+  visionFeatureVerifyDesc:
+    'Asserts on what users actually see on screen — content, color, layout, and state — not just whether a DOM node exists.',
+  visionFeatureVerifyTag: 'aiAssert · rendered UI',
+  visionCompareTabVisual: 'Visual content',
+  visionCompareTabPopup: 'Popup blocker',
+  visionCompareTabCanvas: 'Canvas / Non-DOM',
+  visionComparePromptLabel: 'Intent',
+  visionComparePromptText:
+    'Tap the red headphones in the banner and check it is selected',
+  visionCompareDomTitle: 'Traditional selector-based E2E',
+  visionCompareDomBadge: 'Selector replay',
+  visionCompareDomPhase0: 'Selector bound',
+  visionCompareDomPhase1: 'False positive',
+  visionCompareVisualPhase0Label: 'V1 Original',
+  visionCompareVisualPhase1Label: 'V2 Swapped',
+  visionCompareScrollPhase0Label: '1 Below fold',
+  visionCompareScrollPhase1Label: '2 Result',
+  visionComparePopupPhase0Label: '1 Popup blocks',
+  visionComparePopupPhase1Label: '2 Result',
+  visionCompareRedHeadphones: 'Red Edition',
+  visionCompareDomStep0:
+    'Saves a positional selector (.banner > img) tied to the DOM',
+  visionCompareDomStep1:
+    'Same <img> swaps to "Sold Out" — selector still matches',
+  visionCompareDomCaption0: "click('.banner > img') · matched node",
+  visionCompareDomCaption1:
+    'Node still exists — clicked "SOLD OUT" & false-passed',
+  visionCompareVisionTitle: 'Vision-driven Midscene',
+  visionCompareVisionBadge: 'Vision-driven',
+  visionCompareVisionPhase0: 'Pinpoint & act',
+  visionCompareVisionPhase1: 'Diff caught',
+  visionCompareVisionStep0:
+    'Locates the red headphones visually and clicks exact point (328, 118)',
+  visionCompareVisionStep1:
+    'Spots "Sold Out" on screen and catches the intent mismatch',
+  visionCompareVisionCaption0: 'Saw red headphones · tapped (328, 118)',
+  visionCompareVisionCaption1:
+    'No red headphones on screen · regression caught',
+  visionCompareSoldOut: 'SOLD OUT',
+  visionCompareFalsePositiveLabel: 'False Positive · wrong click',
+  visionCompareCaughtLabel: 'No red headphones · caught',
+  // Scenario 2: Viewport & scroll
+  visionCompareScrollPrompt:
+    'Tap "Confirm payment" at the bottom and verify payment succeeds',
+  visionCompareScrollDomPhase0: 'Below fold',
+  visionCompareScrollDomPhase1: 'Replay failed',
+  visionCompareScrollDomStep0:
+    'Layout height grows and pushes #pay-btn outside the viewport',
+  visionCompareScrollDomStep1:
+    'Cached replay fails — requires manual scroll code for new heights',
+  visionCompareScrollDomCaption0: '#pay-btn pushed below visible fold',
+  visionCompareScrollDomCaption1: 'No scroll step — replay fails off-screen',
+  visionCompareScrollVisionPhase0: 'Auto scroll',
+  visionCompareScrollVisionPhase1: 'Scrolled & passed',
+  visionCompareScrollVisionStep0:
+    'Sees the button is off-screen and scrolls down automatically',
+  visionCompareScrollVisionStep1:
+    'Clicks exact point (246, 128) and verifies payment with zero edits',
+  visionCompareScrollVisionCaption0:
+    'Target off-screen · scrolling down automatically',
+  visionCompareScrollVisionCaption1: 'Scrolled & tapped (246, 128) · verified',
+  visionCompareScrollPromo: 'Free express shipping unlocked',
+  visionCompareScrollBtn: 'Confirm payment',
+  // Scenario 3: Popup blocker
+  visionComparePopupPrompt: 'Click "Checkout" to place the order',
+  visionComparePopupDomPhase0: 'Click blocked',
+  visionComparePopupDomPhase1: 'Replay failed',
+  visionComparePopupDomStep0:
+    'Promo modal covers #checkout and intercepts the cached click',
+  visionComparePopupDomStep1:
+    'Fails until dismissal logic is hardcoded for each new popup',
+  visionComparePopupDomCaption0:
+    '#checkout covered by modal — click intercepted',
+  visionComparePopupDomCaption1: 'Fails until popup dismissal is hardcoded',
+  visionComparePopupVisionPhase0: 'Dismiss popup',
+  visionComparePopupVisionPhase1: 'Dismissed & passed',
+  visionComparePopupVisionStep0:
+    'Spots the blocking modal and taps × at (318, 38) first',
+  visionComparePopupVisionStep1:
+    'Taps "Checkout" at (284, 118) once clear and verifies on screen',
+  visionComparePopupVisionCaption0:
+    'Spots blocking modal · taps × at (318, 38)',
+  visionComparePopupVisionCaption1:
+    'Modal closed · tapped "Checkout" at (284, 118)',
+  visionComparePopupModalTitle: '20% OFF Today',
+  visionComparePopupCheckout: 'Checkout',
+  visionCompareVisualDomSummary:
+    'Goal "Red headphones": image swaps to "SOLD OUT", yet selector still false-passes.',
+  visionCompareVisualVisionSummary:
+    'Goal "Red headphones": sees "SOLD OUT" on screen and catches the regression.',
+  visionCompareScrollDomSummary:
+    'Goal "Confirm payment": button falls below fold; selector fails without scrolling.',
+  visionCompareScrollVisionSummary:
+    'Goal "Confirm payment": sees it off-screen, scrolls down, clicks, and verifies.',
+  visionComparePopupDomSummary:
+    'Goal "Checkout": promo modal blocks #checkout; selector fails on occlusion.',
+  visionComparePopupVisionSummary:
+    'Goal "Checkout": spots the modal, clicks × to dismiss it, then clicks Checkout.',
+  visionCompareCanvasDomPhase1: 'No DOM nodes',
+  visionCompareCanvasVisionPhase1: 'Direct visual tap',
+  visionCompareCanvasDomSummary:
+    'Goal "Start Game" on canvas: DOM only exposes <canvas> with no child selectors.',
+  visionCompareCanvasVisionSummary:
+    'Goal "Start Game" on canvas: reads pixels directly and taps exact coordinates.',
+  visionCompareCanvasStartBtn: 'Start Game',
+  visionCompareCanvasNoDom: '0 child nodes · cannot query inside',
+  visionCompareHint: 'Click any phase to pause and inspect',
   platformCustom: 'Connect any UI',
   platformCustomDoc: 'Extension guide',
   platformBridgeDoc: 'Bridge Mode',
@@ -270,6 +386,7 @@ export const EN_US = {
   // Feature Sections - BENCHMARKS
   benchmarksTitle: 'EVALUATION',
   benchmarksHeading: 'Benchmarks',
+  benchmarkAppControlCostNote: 'for 60 tasks',
 
   // Feature Cards
   featureRichAPIs: 'Rich APIs',
@@ -292,10 +409,36 @@ export const EN_US = {
   featureMobileWorldBenchmarkLink: '/mobile-world-benchmark-report',
   featureAppControlBenchLink: '/app-control-bench-report',
 
+  // Grounding Benchmark Footer inside Model Showcase
+  groundingCardTitle: 'Find a balanced model for your tests',
+  groundingCardDesc:
+    'See how 35 vision models perform across accuracy, speed, and cost in our 200-case E2E grounding benchmark report.',
+  groundingCardCta: 'View benchmark report',
+
   // View All APIs
   apiMoreLink: 'View All APIs',
   apiMoreDesc:
     'Explore the complete API documentation for more automation capabilities.',
+
+  // Three categories of instructions
+  instructionPlanTitle: 'Autonomous goal',
+  instructionPlanDesc:
+    'Observes the screen, plans steps, locates targets, and adapts to popups or branches until the goal is met.',
+  instructionPlanExample:
+    'Complete the checkout form and stop before placing the order',
+  instructionInstantTitle: 'Precise single action',
+  instructionInstantDesc:
+    'Skips multi-step planning to locate one target and run a fixed action — faster, lower token cost, and more predictable.',
+  instructionInstantExample:
+    'The "Save changes" button in the top-right corner',
+  instructionInsightTitle: 'Read-only insight',
+  instructionInsightDesc:
+    'Reads the current screenshot to assert UI state or extract structured data without triggering any interaction.',
+  instructionInsightExample:
+    'The order confirmation banner shows status "Paid"',
+  instructionMoreNote:
+    'Also includes aiHover, aiKeyboardPress, domIncluded, and deepThink / deepLocate options.',
+  instructionApiLink: 'API reference',
 
   // Who is Using
   whoIsUsingEyebrow: 'USERS',

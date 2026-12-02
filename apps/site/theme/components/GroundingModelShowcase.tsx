@@ -1,6 +1,7 @@
 import { Link } from '@rspress/core/theme-original';
 import {
   ArrowRight,
+  BarChart3,
   Calculator,
   Check,
   ChevronDown,
@@ -495,8 +496,8 @@ export function GroundingModelShowcase({
             {t('groundingShowcaseNote')}
           </p>
         </div>
-        <div className="grounding-showcase__links">
-          {setupAnchor && (
+        {setupAnchor && (
+          <div className="grounding-showcase__links">
             <Link
               className="grounding-showcase__link"
               href={tUrl(`/model-api-setup#${setupAnchor}`)}
@@ -504,15 +505,27 @@ export function GroundingModelShowcase({
               {family} {t('groundingShowcaseProviderSetup')}
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
-          )}
-          {showSourceLink && (
-            <Link className="grounding-showcase__link" href={reportUrl}>
-              {t('groundingShowcaseSource')}
-              <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-          )}
-        </div>
+          </div>
+        )}
       </div>
+
+      {showSourceLink && (
+        <div className="grounding-showcase__benchmark">
+          <div className="grounding-showcase__benchmark-copy">
+            <div className="grounding-showcase__benchmark-title">
+              <BarChart3 size={15} strokeWidth={1.7} aria-hidden="true" />
+              <strong>{t('groundingCardTitle')}</strong>
+            </div>
+            <p className="grounding-showcase__benchmark-desc">
+              {t('groundingCardDesc')}
+            </p>
+          </div>
+          <Link className="grounding-showcase__benchmark-cta" href={reportUrl}>
+            <span>{t('groundingCardCta')}</span>
+            <ArrowRight size={14} strokeWidth={1.8} aria-hidden="true" />
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

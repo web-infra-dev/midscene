@@ -7,6 +7,7 @@ import {
 import { ModelConfigCard } from './components/ModelConfigCard';
 import { AppControlBenchComparison } from './components/app-control-bench-comparison';
 import { AppControlBenchReport } from './components/app-control-bench-report';
+import './components/HomeTokens.css';
 import './components/IntroductionPage.css';
 import './components/HomeChapter.css';
 
@@ -36,6 +37,9 @@ export { TestReportReplay } from './components/TestReportReplay';
 export { WhoIsUsing } from './components/WhoIsUsing';
 export { CTAButtons } from './components/CTAButtons';
 
+export { AgentInstructions } from './components/AgentInstructions';
+export { AgentVisionComparison } from './components/AgentVisionComparison';
+export { AgentVisionFeatures } from './components/AgentVisionFeatures';
 export { AgentVisionDemo } from './components/AgentVisionDemo';
 export { AgentVisionSteps } from './components/AgentVisionSteps';
 export { GroundingFamilyTable } from './components/GroundingFamilyTable';

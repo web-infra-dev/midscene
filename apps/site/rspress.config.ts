@@ -192,10 +192,6 @@ export default defineConfig(async () => {
             link: '/',
           },
           {
-            text: 'The basics',
-            link: '/basics',
-          },
-          {
             text: 'Showcases',
             link: '/showcases',
           },
@@ -469,10 +465,6 @@ export default defineConfig(async () => {
           {
             text: '介绍',
             link: '/zh/',
-          },
-          {
-            text: '基本概念',
-            link: '/zh/basics',
           },
           {
             text: '案例展示',
@@ -806,7 +798,7 @@ export default defineConfig(async () => {
           ...['', '/zh'].flatMap((locale) => [
             {
               from: `^${locale}/sdk(?:/index(?:\\.html)?|\\.html)?/?$`,
-              to: `${locale}/basics#choose-your-path`,
+              to: `${locale}/#next-steps`,
             },
             {
               from: `^${locale}/(?:introduction(?:\\.html)?/?|index\\.html)$`,
@@ -817,6 +809,7 @@ export default defineConfig(async () => {
               to: `${locale}/reference/`,
             },
             ...[
+              ['basics', '#core-instructions'],
               ['reporting', 'consume-report-file'],
               ['model-strategy', 'model-selection'],
               ['model-common-config', 'model-api-setup'],
@@ -828,7 +821,7 @@ export default defineConfig(async () => {
               ['quick-start', 'get-started?scene=playground&platform=web'],
               [
                 'blog-programming-practice-using-structured-api',
-                'basics#javascript-orchestration',
+                '#core-instructions',
               ],
             ].map(([previous, current]) => ({
               from: `^${locale}/${previous}(?:\\.html)?/?$`,
@@ -975,11 +968,11 @@ export default defineConfig(async () => {
           },
           {
             from: '^/blog-use-javascript-to-optimize-ai-automation-code(?:\\.html)?/?$',
-            to: '/basics#javascript-orchestration',
+            to: '/#core-instructions',
           },
           {
             from: '^/use-javascript-to-optimize-ai-automation-code(?:\\.html)?/?$',
-            to: '/basics#javascript-orchestration',
+            to: '/#core-instructions',
           },
           {
             from: '^/bridge-mode-by-chrome-extension(?:\\.html)?/?$',
@@ -1067,11 +1060,11 @@ export default defineConfig(async () => {
           },
           {
             from: '^/zh/blog-use-javascript-to-optimize-ai-automation-code(?:\\.html)?/?$',
-            to: '/zh/basics#javascript-orchestration',
+            to: '/zh/#core-instructions',
           },
           {
             from: '^/zh/use-javascript-to-optimize-ai-automation-code(?:\\.html)?/?$',
-            to: '/zh/basics#javascript-orchestration',
+            to: '/zh/#core-instructions',
           },
           {
             from: '^/zh/bridge-mode-by-chrome-extension(?:\\.html)?/?$',

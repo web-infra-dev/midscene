@@ -6,8 +6,7 @@ footer: true
 title: Midscene.js — GUI Agent and E2E Testing Framework
 ---
 
-import { HeroActions, HeroStats, TestExample, AgentVisionDemo, AgentVisionSteps, AgentModels, AgentBenchmarks, AgentPlatforms, WhoIsUsing } from '@theme';
-import TestPhilosophy from './common/test-philosophy.mdx';
+import { HeroActions, HeroStats, TestExample, AgentVisionFeatures, AgentVisionComparison, AgentInstructions, AgentModels, AgentBenchmarks, AgentPlatforms, WhoIsUsing } from '@theme';
 import TestWorkflow from './common/test-workflow.mdx';
 import TestCollaboration from './common/test-collaboration.mdx';
 import TestReportSection from './common/test-report.mdx';
@@ -24,37 +23,52 @@ A GUI Agent and E2E testing framework for web, mobile, and desktop.
   <HeroStats />
 </div>
 
-## Back to the essence of E2E testing with vision {#why-vision}
+## Recreate user journeys to verify real experience {#why-vision}
 
-E2E testing should verify the interface, not its code structure. Tests tied to UI code structure are inherently fragile — and even more importantly, they cannot tell whether a user can actually understand and use the interface, or whether the UI conveys the right information.
+Real users interact with what's on the screen, not your DOM. As AI writes and refactors code faster than ever, what actually matters is **recreating real user journeys to verify the user experience**—not chasing code changes to patch selectors.
 
-In the AI-native era, vision models give us the ability to test closer to the essence of E2E — looking at the screen to act and judge like a user. With accuracy and cost now in balance, the next stage of E2E testing is already here.
+Midscene drives E2E testing the way humans use UI: looking at the screen, acting on what's visible, and verifying the rendered result.
 
-## Describe steps and expectations in natural language {#test-intent}
+<div className="rp-not-doc introduction-block">
+  <AgentVisionFeatures />
+</div>
 
-Describe what a user wants to do and what they should see. Express the same intent in YAML with Midscene Test, or in your existing JavaScript tests.
+### Compared with selector-based E2E {#compare-with-selector}
+
+See how vision-driven execution compares with positional selectors across visual changes, unexpected popups, and non-DOM canvas UIs.
+
+<div className="rp-not-doc introduction-block">
+  <AgentVisionComparison />
+</div>
+
+### Models, cost, and accuracy {#model-options}
+
+A growing set of vision models now meet the bar for production use across accuracy, speed, and cost. Midscene is not tied to any single provider—use your existing model vendor and pick what fits your workload.
+
+<div className="rp-not-doc introduction-block">
+  <AgentModels hideHeading />
+</div>
+
+These public GUI Agent benchmark results show Midscene's pass rates and actual cost on real multi-step tasks. Click any card for the full report.
+
+<div className="rp-not-doc introduction-block">
+  <AgentBenchmarks hideHeading />
+</div>
+
+## Integrate with your workflow {#test-intent}
+
+Use the same visual Agent in YAML with Midscene Test, or integrate it directly into existing JavaScript test suites such as [Playwright Test](./integrate-with-playwright), [Rstest](./sdk/rstest), or [Vitest](./sdk/vitest).
 
 <div className="rp-not-doc introduction-block">
   <TestExample hideHeading />
 </div>
 
-## A GUI Agent built for vision-driven testing {#gui-agent}
+### Core APIs {#core-instructions}
 
-If you already have a test suite, Midscene’s GUI Agent brings visual actions and assertions directly into it. We recommend [Playwright Test](./integrate-with-playwright) for web apps and [Rstest](./sdk/rstest) or [Vitest](./sdk/vitest) for mobile and desktop apps.
+Mix autonomous flows, instant single actions, and read-only visual checks in the same test.
 
-### Operate and verify by vision alone {#visual-capabilities}
-
-Midscene reads screenshots rather than code, testing the interface the way a user uses it.
-
-<div className="agent-vision-intro">
-<div className="rp-not-doc">
-
-<AgentVisionSteps />
-
-</div>
-<div className="rp-not-doc">
-  <AgentVisionDemo />
-</div>
+<div className="rp-not-doc introduction-block">
+  <AgentInstructions />
 </div>
 
 ### One API, across platforms {#platforms}
@@ -65,23 +79,11 @@ Visual localization reads screenshots instead of DOM trees or native UI hierarch
   <AgentPlatforms hideHeading />
 </div>
 
-### Model options and cost {#model-options}
+## Midscene Test: A testing framework built for AI {#midscene-test}
 
-Pure vision testing avoids sending large DOM trees to the model. With today’s vision models, accuracy and API cost reach a practical balance for E2E testing.
+Beyond the GUI Agent SDK above, Midscene also provides a standalone E2E testing framework (`@midscene/test`). If you already use Playwright Test, Vitest, or your own scripts, you can stick with the SDK directly; if you want a dedicated framework built for AI-driven testing, you can use Midscene Test.
 
-<div className="rp-not-doc introduction-block">
-  <AgentModels hideHeading />
-</div>
-
-### Benchmarks {#benchmarks}
-
-<div className="rp-not-doc introduction-block">
-  <AgentBenchmarks hideHeading />
-</div>
-
-## Midscene Test: what an E2E framework looks like when tests are pure intent {#midscene-test}
-
-<TestPhilosophy />
+It keeps test flows in clean YAML and moves deterministic business logic into reusable code modules, so humans and AI agents focus on the user journey rather than test plumbing. [Get started with Midscene Test](/midscene-test/use)
 
 ### Interactive and business operations in one YAML file {#ai-and-nodes}
 
@@ -95,7 +97,7 @@ Pure vision testing avoids sending large DOM trees to the model. With today’s 
 
 <TestReportSection />
 
-### Engineering foundation built for visual agents {#framework-capabilities}
+### Engineering foundation built for AI testing {#framework-capabilities}
 
 <TestExecutionSection />
 
@@ -107,7 +109,6 @@ Pure vision testing avoids sending large DOM trees to the model. With today’s 
 
 ## Next steps {#next-steps}
 
-- **Understand the basics**: Learn how the GUI Agent works and explore its core capabilities in [The Basics](./basics)
 - **Get started**: Answer a few questions in [Get started](./get-started) and complete a first run on your platform
 - **Create a test project**: Write and run YAML test cases with [Midscene Test](./midscene-test/use)
 - **Write tests with code**: Integrate with [Playwright Test](./integrate-with-playwright) for web apps or [Rstest](./sdk/rstest) or [Vitest](./sdk/vitest) for mobile and desktop apps

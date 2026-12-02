@@ -135,6 +135,102 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   visionStepVerify: '验证结果',
   visionStepVerifyDesc: '断言用户实际看到的内容',
   visionShowcaseLink: '查看实际案例',
+  visionFeaturePlanTitle: '自主规划',
+  visionFeaturePlanDesc:
+    '像用户一样看屏幕，遇到多步流程、滚动或临时弹窗时自主决定下一步并灵活适配。',
+  visionFeaturePlanTag: 'aiAct · 自主规划',
+  visionFeatureActTitle: '视觉落点操作',
+  visionFeatureActDesc:
+    '不依赖 DOM 或 Selector，直接定位屏幕上的精确坐标 (x, y) 执行操作，覆盖横幅图片与 Canvas。',
+  visionFeatureActTag: '精确坐标 (x, y)',
+  visionFeatureVerifyTitle: '根据视觉断言',
+  visionFeatureVerifyDesc:
+    '按用户肉眼实际看到的画面做校验——检查内容、颜色、布局与状态，而不只是节点是否存在。',
+  visionFeatureVerifyTag: 'aiAssert · 所见即所验',
+  visionCompareTabVisual: '视觉内容',
+  visionCompareTabPopup: '弹窗遮挡',
+  visionCompareTabCanvas: 'Canvas / 无 DOM',
+  visionComparePromptLabel: '意图',
+  visionComparePromptText: '点击横幅里的红色耳机，并确认已选中',
+  visionCompareDomTitle: '传统基于 Selector 的 E2E',
+  visionCompareDomBadge: 'Selector 回放',
+  visionCompareDomPhase0: '绑定 Selector',
+  visionCompareDomPhase1: '误报通过',
+  visionCompareVisualPhase0Label: 'V1 原界面',
+  visionCompareVisualPhase1Label: 'V2 图已替换',
+  visionCompareScrollPhase0Label: '1 掉出首屏',
+  visionCompareScrollPhase1Label: '2 执行结果',
+  visionComparePopupPhase0Label: '1 弹窗出现',
+  visionComparePopupPhase1Label: '2 执行结果',
+  visionCompareRedHeadphones: '红色耳机',
+  visionCompareDomStep0: '沉淀为位置选择器（.banner > img），与 DOM 绑定',
+  visionCompareDomStep1: '同一 <img> 换成“已售罄”图，Selector 依然命中',
+  visionCompareDomCaption0: "click('.banner > img') · 命中红色耳机节点",
+  visionCompareDomCaption1: '节点仍在，误点「已售罄」却报告 PASS',
+  visionCompareVisionTitle: '视觉驱动的 Midscene',
+  visionCompareVisionBadge: '视觉驱动',
+  visionCompareVisionPhase0: '视觉落点',
+  visionCompareVisionPhase1: '识别意图偏差',
+  visionCompareVisionStep0: '直接看见横幅中的红色耳机，落点 (328, 118) 点击',
+  visionCompareVisionStep1: '发现画面已变成“已售罄”，准确拦下回归',
+  visionCompareVisionCaption0: '识别红色耳机 · 落点 (328, 118) 点击',
+  visionCompareVisionCaption1: '画面已不是红色耳机 · 准确拦下回归',
+  visionCompareSoldOut: '已售罄',
+  visionCompareFalsePositiveLabel: 'False Positive · 误点节点',
+  visionCompareCaughtLabel: '未见红色耳机 · 已拦截',
+  // Scenario 2: Viewport & scroll
+  visionCompareScrollPrompt: '点击底部的「确认支付」，并确认支付成功',
+  visionCompareScrollDomPhase0: '掉出首屏',
+  visionCompareScrollDomPhase1: '回放失败',
+  visionCompareScrollDomStep0: '上方插入新模块或视口变矮，#pay-btn 掉出首屏',
+  visionCompareScrollDomStep1: '缓存回放没有滚动逻辑，每次布局变化都要改脚本',
+  visionCompareScrollDomCaption0: '#pay-btn 被挤出当前可视区域',
+  visionCompareScrollDomCaption1: '无滚动逻辑，元素不在可视区导致失败',
+  visionCompareScrollVisionPhase0: '自动滚动',
+  visionCompareScrollVisionPhase1: '滚动并完成',
+  visionCompareScrollVisionStep0: '发现按钮不在首屏，自主向下滚动一屏适配',
+  visionCompareScrollVisionStep1: '落点 (246, 128) 点击并校验，无需改用例',
+  visionCompareScrollVisionCaption0: '首屏未见完整按钮 · 自动向下滚动',
+  visionCompareScrollVisionCaption1: '滚动后落点 (246, 128) 点击 · 校验通过',
+  visionCompareScrollPromo: '已解锁免运费特权',
+  visionCompareScrollBtn: '确认支付',
+  // Scenario 3: Popup blocker
+  visionComparePopupPrompt: '点击「去结账」提交订单',
+  visionComparePopupDomPhase0: '点击被遮挡',
+  visionComparePopupDomPhase1: '回放失败',
+  visionComparePopupDomStep0: '突发运营弹窗盖住 #checkout，回放点击被拦截',
+  visionComparePopupDomStep1: '每次新增活动弹窗，都必须硬编码关闭逻辑',
+  visionComparePopupDomCaption0: '#checkout 被弹窗遮挡，点击被拦截',
+  visionComparePopupDomCaption1: '未预置该弹窗关闭逻辑，回放失败',
+  visionComparePopupVisionPhase0: '先关弹窗',
+  visionComparePopupVisionPhase1: '关弹窗并完成',
+  visionComparePopupVisionStep0: '看到弹窗遮挡，自主先落点 (318, 38) 点击 ×',
+  visionComparePopupVisionStep1: '弹窗消失后落点 (284, 118) 点击「去结账」',
+  visionComparePopupVisionCaption0: '看见弹窗遮挡 · 先落点 (318, 38) 点 ×',
+  visionComparePopupVisionCaption1: '弹窗已关 · 落点 (284, 118) 点击「去结账」',
+  visionComparePopupModalTitle: '限时 8 折优惠',
+  visionComparePopupCheckout: '去结账',
+  visionCompareVisualDomSummary:
+    '想点「红色耳机」：换成「已售罄」后，Selector 仍命中误报。',
+  visionCompareVisualVisionSummary:
+    '想点「红色耳机」：看见画面已是「已售罄」，直接拦下回归。',
+  visionCompareScrollDomSummary:
+    '想点「确认支付」：按钮掉出首屏，Selector 无法滚动而失败。',
+  visionCompareScrollVisionSummary:
+    '想点「确认支付」：发现按钮在屏外，自动向下滚动并点击校验。',
+  visionComparePopupDomSummary:
+    '想点「去结账」：活动弹窗挡住按钮，Selector 无法处理遮挡。',
+  visionComparePopupVisionSummary:
+    '想点「去结账」：看见弹窗遮挡，先点 × 关闭后再完成结账。',
+  visionCompareCanvasDomPhase1: '无 DOM 可选',
+  visionCompareCanvasVisionPhase1: '直接落点操作',
+  visionCompareCanvasDomSummary:
+    '想点画布里的「开始游戏」：DOM 只有 <canvas>，无子节点可定位。',
+  visionCompareCanvasVisionSummary:
+    '想点画布里的「开始游戏」：直接看像素画面，精准落点点击。',
+  visionCompareCanvasStartBtn: '开始游戏',
+  visionCompareCanvasNoDom: '0 child nodes · 无法查询内部元素',
+  visionCompareHint: '点击阶段可暂停对比',
   platformCustom: '接入任意界面',
   platformCustomDoc: '扩展指南',
   platformBridgeDoc: 'Bridge 模式',
@@ -261,6 +357,7 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   // Feature Sections - BENCHMARKS
   benchmarksTitle: '评测',
   benchmarksHeading: 'Benchmark 成绩',
+  benchmarkAppControlCostNote: '共 60 个测试',
 
   // Feature Cards
   featureRichAPIs: '丰富的 API',
@@ -283,9 +380,32 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   featureMobileWorldBenchmarkLink: '/mobile-world-benchmark-report',
   featureAppControlBenchLink: '/app-control-bench-report',
 
+  // Grounding Benchmark Footer inside Model Showcase
+  groundingCardTitle: '找到准确率、速度与成本更均衡的模型',
+  groundingCardDesc:
+    '查看基于 200 个真实 E2E 用例的评测报告，了解 35 个主流模型在准确率、速度与成本上的实际表现。',
+  groundingCardCta: '查看评测报告',
+
   // View All APIs
   apiMoreLink: '查看所有 API',
   apiMoreDesc: '探索完整的 API 文档以获取更多自动化能力。',
+
+  // Three categories of instructions
+  instructionPlanTitle: '自主规划执行',
+  instructionPlanDesc:
+    '持续观察屏幕、拆解步骤并自动处理弹窗或分支，直到达成目标，适合路径不固定的完整流程。',
+  instructionPlanExample: '填写结账表单，并在提交订单前停止',
+  instructionInstantTitle: '单步精确交互',
+  instructionInstantDesc:
+    '不做多步规划，只定位目标并执行单个固定动作；更快、更确定、token 开销更低，适合明确步骤。',
+  instructionInstantExample: '右上角的“保存修改”按钮',
+  instructionInsightTitle: '只读校验与提取',
+  instructionInsightDesc:
+    '只分析当前截图，返回断言结果或提取结构化数据，不触发界面操作。',
+  instructionInsightExample: '订单确认横幅显示状态为“已支付”',
+  instructionMoreNote:
+    '更多交互方法（aiHover、aiKeyboardPress 等）、domIncluded 与 deepThink / deepLocate 选项见文档。',
+  instructionApiLink: '查看完整 API 参考',
 
   // Who is Using
   whoIsUsingEyebrow: '用户',
