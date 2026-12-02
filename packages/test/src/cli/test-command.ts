@@ -6,6 +6,7 @@ import { version } from '../../package.json';
 import { formatCliError, formatConciseError } from './error-format';
 import type { CliFailureContext } from './failure-format';
 import { githubFailureAnnotation } from './github-reporter';
+import { createTestRunLifecycleHandle } from './lifecycle-diagnostics';
 import { renderNodeSpec, sortNodesForSpec } from './node-spec';
 import { prepareTestRun } from './prepare-test-run';
 import { runPreparedTestProject } from './run-prepared-project';
@@ -491,35 +492,52 @@ export async function runTestCli(
       return await runWithConsoleLogHandler(
         (entry) => reporter.console(entry),
         async () => {
-          const plan = await prepareTestRun({
-            ...options,
-            onProgress: (message) => reporter.progress(message),
-            onEvent: (event) => reporter.event(event),
-          });
-          const projectRoot = realpathSync(plan.projectRoot);
-          let result: TestProjectRunResult;
+          const lifecycle = createTestRunLifecycleHandle('cli', options.cwd);
+          lifecycle.emitInit();
+          let stage: 'prepare' | 'execution' = 'prepare';
           try {
-            result = await runPreparedTestProject(plan);
-          } catch (error) {
-            if (!(error instanceof WorkflowExecutionFailure)) throw error;
-            reportTestProjectResult(
-              error.result,
+            const plan = await prepareTestRun(
+              {
+                ...options,
+                onProgress: (message) => reporter.progress(message),
+                onEvent: (event) => reporter.event(event),
+              },
+              lifecycle,
+            );
+            stage = 'execution';
+            const projectRoot = realpathSync(plan.projectRoot);
+            let result: TestProjectRunResult;
+            try {
+              result = await runPreparedTestProject(plan);
+            } catch (error) {
+              if (!(error instanceof WorkflowExecutionFailure)) {
+                lifecycle.emitFinish({ stage, error });
+                throw error;
+              }
+              lifecycle.emitFinish({ stage, result: error.result, error });
+              reportTestProjectResult(
+                error.result,
+                io,
+                reporter,
+                projectRoot,
+                error.errors,
+              );
+              onResult?.(error.result);
+              return 1;
+            }
+            lifecycle.emitFinish({ stage, result });
+            const exitCode = reportTestProjectResult(
+              result,
               io,
               reporter,
               projectRoot,
-              error.errors,
             );
-            onResult?.(error.result);
-            return 1;
+            onResult?.(result);
+            return exitCode;
+          } catch (error) {
+            lifecycle.emitFinish({ stage, error });
+            throw error;
           }
-          const exitCode = reportTestProjectResult(
-            result,
-            io,
-            reporter,
-            projectRoot,
-          );
-          onResult?.(result);
-          return exitCode;
         },
       );
     } finally {

@@ -29,6 +29,10 @@ import type {
   PreparedTestRunPlan,
 } from './execution-plan';
 import { runPreparedFiles } from './file-scheduler';
+import {
+  type TestRunExecutionContext,
+  traceTestRunExecution,
+} from './lifecycle-diagnostics';
 import { configuredModelNames } from './model-usage';
 import { createOperationJournal } from './operation-journal';
 import { writeTestProjectRunResult, writeTestRunPlan } from './result-store';
@@ -122,10 +126,21 @@ const notRunSuite = (
 export async function runPreparedTestProject(
   plan: PreparedTestRunPlan,
 ): Promise<TestProjectRunResult> {
-  const reports = new ReportSession(join(plan.runDir, 'records'));
-  return runWithMidsceneRunDir(plan.artifactDir, () =>
-    reports.run(() => runWithReportSession(plan, reports)),
-  );
+  const executionContext: TestRunExecutionContext = {
+    runId: plan.runId,
+    startedAt: plan.startedAt.toISOString(),
+    startedAtMs: plan.startedAt.getTime(),
+    entrypoint: plan.lifecycle?.entrypoint ?? 'sdk',
+    runnerVersion: plan.lifecycle?.runnerVersion ?? '',
+    projectRoot: plan.projectRoot,
+    ...(plan.configPath ? { configPath: plan.configPath } : {}),
+  };
+  return traceTestRunExecution(executionContext, () => {
+    const reports = new ReportSession(join(plan.runDir, 'records'));
+    return runWithMidsceneRunDir(plan.artifactDir, () =>
+      reports.run(() => runWithReportSession(plan, reports)),
+    );
+  });
 }
 
 async function runWithReportSession(
@@ -198,7 +213,9 @@ async function runWithReportSession(
     Math.max(10, effectiveConcurrency + 1),
     rootController.signal,
   );
+  let interruptedBySignal = false;
   const handleSignal = (signal: NodeJS.Signals) => {
+    interruptedBySignal = true;
     rootController.abort(new Error(`Workflow interrupted by ${signal}.`));
   };
   const sigint = () => handleSignal('SIGINT');
@@ -277,8 +294,10 @@ async function runWithReportSession(
     cases: readonly TestProjectCaseRunResult[],
     documents: readonly WorkflowDocumentRunResult[],
     lifecycle?: TestExecutionProjectRunResult['lifecycle'],
+    detectedPlatform?: string,
   ): TestExecutionProjectRunResult => {
     const { project } = prepared;
+    const resolvedPlatform = prepared.platform ?? detectedPlatform;
     const projectFailed =
       prepared.collectionErrors.length > 0 ||
       latestById(cases, (item) => item.caseId).some(
@@ -291,7 +310,7 @@ async function runWithReportSession(
     return {
       projectId: project.projectId,
       name: project.name,
-      ...(prepared.platform ? { platform: prepared.platform } : {}),
+      ...(resolvedPlatform ? { platform: resolvedPlatform } : {}),
       status: projectFailed ? 'failed' : 'success',
       retry: project.retry,
       fileSelection: prepared.fileSelection,
@@ -350,6 +369,7 @@ async function runWithReportSession(
               state.cases,
               state.documents,
               state.lifecycle,
+              state.detectedPlatform,
             ),
           }),
         ),
@@ -361,6 +381,7 @@ async function runWithReportSession(
         state.cases,
         state.documents,
         state.lifecycle,
+        state.detectedPlatform,
       );
     });
   } catch (error) {
@@ -520,6 +541,7 @@ async function runWithReportSession(
   if (completedResult.reportPath && !hasInfrastructureError)
     await publish('write-result', reports.directory, () => reports.prune());
   await writeSummary();
+  if (plan.lifecycle && interruptedBySignal) plan.lifecycle.aborted = true;
   if (hasInfrastructureError)
     throw new WorkflowExecutionFailure(completedResult, infrastructureErrors);
   return completedResult;

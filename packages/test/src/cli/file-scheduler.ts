@@ -24,6 +24,7 @@ import type {
 
 interface FileProjectState {
   prepared: PreparedExecutionProject;
+  detectedPlatform?: string;
   cases: TestProjectCaseRunResult[];
   documents: WorkflowDocumentRunResult[];
   runtime?: ProjectRuntime;
@@ -257,6 +258,18 @@ export async function runPreparedFiles(
           { projectName: project.name, phase: 'setup' },
           () => state.runtime!.start(),
         );
+        if (
+          !prepared.platform &&
+          state.runtime.context &&
+          typeof state.runtime.context === 'object' &&
+          'platform' in state.runtime.context
+        ) {
+          const candidate = (state.runtime.context as { platform?: unknown })
+            .platform;
+          if (typeof candidate === 'string' && candidate.trim()) {
+            state.detectedPlatform = candidate.trim();
+          }
+        }
         options.onEvent?.({
           type: 'project-phase',
           projectName: project.name,
