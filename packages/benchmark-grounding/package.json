@@ -1,6 +1,6 @@
 {
   "name": "@midscene/benchmark-grounding",
-  "version": "1.18.3",
+  "version": "1.19.0",
   "description": "Grounding benchmark testcase dataset with source-specific licenses and attribution for Midscene.",
   "repository": {
     "type": "git",
