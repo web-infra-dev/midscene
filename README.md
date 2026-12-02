@@ -21,9 +21,9 @@
 
 ## Recreate user journeys to verify real experience
 
-Real users interact with what is on the screen, not your DOM. As AI writes and refactors code faster than ever, what matters in E2E testing is **recreating real user journeys to verify the user experience** — not chasing code changes to patch selectors.
+Real users interact with what's on the screen, not your DOM. As AI writes and refactors code faster than ever, what matters most in E2E testing is **recreating real user journeys to verify the actual experience**—yet most AI testing tools and Playwright MCP still translate intent into selector scripts, stuck in DOM replay.
 
-Midscene drives E2E testing from screenshots alone — planning multi-step flows, acting on exact `(x, y)` coordinates, and verifying what users actually see on screen:
+Midscene skips script translation, using vision models to look at the screen, act on what's visible, and verify the rendered result directly:
 
 ![Selector-based E2E vs. Vision-driven Midscene](./apps/site/docs/public/images/vision-vs-selector-en.png)
 

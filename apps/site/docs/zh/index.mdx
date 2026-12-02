@@ -25,9 +25,9 @@ import TestExecutionSection from './common/test-execution.mdx';
 
 ## 还原用户使用路径，验证真实的产品体验 {#why-vision}
 
-真实用户面对的是屏幕，而不是 DOM。当 AI 写代码和重构变得越来越快，E2E 测试真正关键的是**还原用户使用路径、验证真实的用户体验**，而不是追着代码改动去修选择器。
+真实用户面对的是屏幕，而不是 DOM。当 AI 写代码和重构越来越快，E2E 测试真正关键的是**还原用户使用路径、验证真实的产品体验**——但多数 AI 测试工具和 Playwright MCP 仍在把意图翻译成选择器脚本，停留在 DOM 回放的思路里。
 
-Midscene 用视觉模型还原人类使用 UI 的方式——直接看屏幕、按视觉所见去操作，并验证最终呈现的结果。
+Midscene 跳过脚本翻译，直接让视觉模型像用户一样看屏幕、操作界面并验证真实结果。
 
 <div className="rp-not-doc introduction-block">
   <AgentVisionFeatures />
