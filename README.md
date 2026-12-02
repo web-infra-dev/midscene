@@ -1,14 +1,11 @@
 <p align="center">
   <img alt="Midscene.js" width="180" src="https://github.com/user-attachments/assets/f60de3c1-dd6f-4213-97a1-85bf7c6e79e4"><br />
-  <strong>Use the UI like a user<br />Vision-driven E2E testing in natural language</strong><br />
-  A GUI Agent and E2E testing framework for web, mobile, and desktop.
+  <strong>Use the UI like a user.</strong><br />
+  Vision-driven E2E testing &amp; GUI Agent for web, mobile, and desktop.
 </p>
 
 <p align="center">
-  <a href="https://www.midscenejs.com/get-started">Get started</a> ·
-  <a href="https://www.midscenejs.com/get-started?scene=playground&platform=web">Try the Playground</a> ·
-  <a href="https://www.midscenejs.com/">Website</a> ·
-  English / <a href="./README.zh.md">简体中文</a>
+  <a href="https://www.midscenejs.com/">Website</a> · English / <a href="./README.zh.md">简体中文</a>
 </p>
 
 <p align="center">

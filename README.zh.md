@@ -1,14 +1,11 @@
 <p align="center">
   <img alt="Midscene.js" width="180" src="https://github.com/user-attachments/assets/f60de3c1-dd6f-4213-97a1-85bf7c6e79e4"><br />
-  <strong>像用户一样使用界面<br />视觉驱动的自然语言 E2E 测试</strong><br />
-  面向 Web、移动端和桌面应用的 GUI Agent 与 E2E 测试框架。
+  <strong>像用户一样使用界面</strong><br />
+  面向 Web、移动端和桌面应用的视觉驱动 E2E 测试与 GUI Agent。
 </p>
 
 <p align="center">
-  <a href="https://www.midscenejs.com/zh/get-started">开始使用</a> ·
-  <a href="https://www.midscenejs.com/zh/get-started?scene=playground&platform=web">体验 Playground</a> ·
-  <a href="https://www.midscenejs.com/zh/">官网</a> ·
-  <a href="./README.md">English</a> / 简体中文
+  <a href="https://www.midscenejs.com/zh/">官网</a> · <a href="./README.md">English</a> / 简体中文
 </p>
 
 <p align="center">
