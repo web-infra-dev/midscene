@@ -139,7 +139,7 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   visionFeaturePlanDesc:
     '像用户一样看屏幕，遇到多步流程、滚动或临时弹窗时自主决定下一步并灵活适配。',
   visionFeaturePlanTag: 'aiAct · 自主规划',
-  visionFeatureActTitle: '视觉落点操作',
+  visionFeatureActTitle: '视觉定位操作',
   visionFeatureActDesc:
     '不依赖 DOM 或 Selector，直接定位屏幕上的精确坐标 (x, y) 执行操作，覆盖横幅图片与 Canvas。',
   visionFeatureActTag: '精确坐标 (x, y)',
@@ -149,7 +149,7 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   visionFeatureVerifyTag: 'aiAssert · 所见即所验',
   visionCompareTabVisual: '视觉内容',
   visionCompareTabPopup: '弹窗遮挡',
-  visionCompareTabCanvas: 'Canvas / 无 DOM',
+  visionCompareTabCanvas: 'Canvas / 无障碍树不完善',
   visionComparePromptLabel: '意图',
   visionComparePromptText: '点击横幅里的红色耳机，并确认已选中',
   visionCompareDomTitle: '传统基于 Selector 的 E2E',
@@ -210,6 +210,8 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   visionComparePopupVisionCaption1: '弹窗已关 · 落点 (284, 118) 点击「去结账」',
   visionComparePopupModalTitle: '限时 8 折优惠',
   visionComparePopupCheckout: '去结账',
+  visionComparePopupStep1: '1. 先点 ×',
+  visionComparePopupStep2: '2. 去结账',
   visionCompareVisualDomSummary:
     '想点「红色耳机」：换成「已售罄」后，Selector 仍命中误报。',
   visionCompareVisualVisionSummary:
@@ -222,14 +224,14 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
     '想点「去结账」：活动弹窗挡住按钮，Selector 无法处理遮挡。',
   visionComparePopupVisionSummary:
     '想点「去结账」：看见弹窗遮挡，先点 × 关闭后再完成结账。',
-  visionCompareCanvasDomPhase1: '无 DOM 可选',
+  visionCompareCanvasDomPhase1: '无可用节点',
   visionCompareCanvasVisionPhase1: '直接落点操作',
   visionCompareCanvasDomSummary:
-    '想点画布里的「开始游戏」：DOM 只有 <canvas>，无子节点可定位。',
+    '想点画布里的「开始游戏」：Canvas 或无障碍树不完善的界面缺少语义节点，Selector 无法定位。',
   visionCompareCanvasVisionSummary:
-    '想点画布里的「开始游戏」：直接看像素画面，精准落点点击。',
+    '想点画布里的「开始游戏」：不依赖 DOM 或无障碍树，直接看像素画面精准落点点击。',
   visionCompareCanvasStartBtn: '开始游戏',
-  visionCompareCanvasNoDom: '0 child nodes · 无法查询内部元素',
+  visionCompareCanvasNoDom: '缺少语义节点 · 无障碍树不完善',
   visionCompareHint: '点击阶段可暂停对比',
   platformCustom: '接入任意界面',
   platformCustomDoc: '扩展指南',
