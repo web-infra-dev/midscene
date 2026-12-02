@@ -79,11 +79,11 @@ Midscene 用视觉模型还原人类使用 UI 的方式——直接看屏幕、�
   <AgentPlatforms hideHeading />
 </div>
 
-## Midscene Test：未来的测试用例，是「用户故事」而非「代码工程」 {#midscene-test}
+## Midscene Test：面向 AI 的测试框架 {#midscene-test}
 
-传统的 E2E 测试往往意味着：为了测试一个软件，你还需要额外维护一套复杂的测试代码工程。当视觉模型接管了 UI 操作，测试用例可以回归它本来的样子——**把用户旅程写清楚**。
+除了上面的 GUI Agent SDK，Midscene 还额外提供了一套独立的 E2E 测试框架（`@midscene/test`）。如果你已有 Playwright、Vitest 或自己的自动化脚本，可以直接沿用上面的 SDK；如果你希望从零搭建一套面向 AI 的测试工程，可以直接使用它。
 
-代码依然重要，只是应该与用户旅程分层处理。Midscene Test（`@midscene/test`）让测试主线留在简洁的 YAML 里，把确定性的业务操作沉淀到可复用的代码模块中，让人和 AI Agent 都聚焦于业务路径本身，而不必在定位胶水代码上耗费精力。[开始使用 Midscene Test](/zh/midscene-test/use)
+Midscene Test 把测试主线写在简洁的 YAML 里，将确定性的业务操作沉淀为可复用的代码模块，让人和 AI Agent 都聚焦于业务路径本身。[开始使用 Midscene Test](/zh/midscene-test/use)
 
 ### 交互操作与业务操作写在同一个 YAML 里 {#ai-and-nodes}
 
