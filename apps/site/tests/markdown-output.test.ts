@@ -51,6 +51,9 @@ describe('anchor check excludes', () => {
       '../model-api-setup#tencent-hy',
       '/zh/model-api-setup.html#tencent-hy',
       '../platforms/web#chrome-extension-faq',
+      './#core-instructions',
+      '../#core-instructions',
+      '/zh/#core-instructions',
       '#verify-device-connection',
     ]) {
       expect(isAnchorOutsideMarkdown(url)).toBe(true);
@@ -63,6 +66,8 @@ describe('anchor check excludes', () => {
       './faq#tencent-hy',
       // A known anchor on another page.
       './faq#common',
+      './faq#core-instructions',
+      './#does-not-exist',
       './integrate-with-playwright#faq',
       '#does-not-exist',
       './reference/',
