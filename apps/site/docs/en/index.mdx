@@ -23,11 +23,11 @@ A GUI Agent and E2E testing framework for web, mobile, and desktop.
   <HeroStats />
 </div>
 
-## Recreate how humans use UI, focused on real user journeys {#why-vision}
+## Recreate user journeys to verify real experience {#why-vision}
 
-Real users look at the screen, not the DOM. As AI writes code faster, testing should focus on real user journeys, not chasing code changes to fix selectors.
+Real users interact with what's on the screen, not your DOM. As AI writes and refactors code faster than ever, what actually matters is **recreating real user journeys to verify the user experience**—not chasing code changes to patch selectors.
 
-Midscene drives E2E testing the way humans use UI — looking at the screen, acting, and verifying what's rendered.
+Midscene drives E2E testing the way humans use UI: looking at the screen, acting on what's visible, and verifying the rendered result.
 
 <div className="rp-not-doc introduction-block">
   <AgentVisionFeatures />
@@ -35,7 +35,7 @@ Midscene drives E2E testing the way humans use UI — looking at the screen, act
 
 ### Compared with selector-based E2E {#compare-with-selector}
 
-See how vision-driven execution behaves differently from positional selectors when the UI changes.
+See how vision-driven execution compares with positional selectors across visual changes, unexpected popups, and non-DOM canvas UIs.
 
 <div className="rp-not-doc introduction-block">
   <AgentVisionComparison />
@@ -43,13 +43,15 @@ See how vision-driven execution behaves differently from positional selectors wh
 
 ### Models, cost, and accuracy {#model-options}
 
-Reasoning directly from screenshots avoids sending large DOM trees to the model. With today’s models, accuracy and API cost reach a practical balance for E2E testing.
+A growing set of vision models now meet the bar for production use across accuracy, speed, and cost. Midscene is not tied to any single provider—use your existing model vendor and pick what fits your workload.
 
 <div className="rp-not-doc introduction-block">
   <AgentModels hideHeading />
 </div>
 
-<div className="rp-not-doc introduction-block" style={{ marginTop: 16 }}>
+These public GUI Agent benchmark results show Midscene's pass rates and actual cost on real multi-step tasks. Click any card for the full report.
+
+<div className="rp-not-doc introduction-block">
   <AgentBenchmarks hideHeading />
 </div>
 

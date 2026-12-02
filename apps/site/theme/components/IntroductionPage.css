@@ -241,6 +241,14 @@
   gap: 8px;
 }
 
+.bench-strip__values {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
 .bench-strip__top strong {
   color: var(--home-strong);
   font-family: Inter, var(--rp-font-family-base, sans-serif);
@@ -248,6 +256,32 @@
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 32px;
+}
+
+.bench-strip__sep {
+  color: var(--home-subtle);
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.bench-strip__cost {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.bench-strip__cost strong {
+  font-size: 20px;
+  line-height: 26px;
+}
+
+.bench-strip__cost-note {
+  color: var(--home-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
 }
 
 .bench-strip__arrow {

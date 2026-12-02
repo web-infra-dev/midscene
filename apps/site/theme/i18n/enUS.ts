@@ -153,22 +153,29 @@ export const EN_US = {
     'Asserts on what users actually see on screen — content, color, layout, and state — not just whether a DOM node exists.',
   visionFeatureVerifyTag: 'aiAssert · rendered UI',
   visionCompareTabVisual: 'Visual content',
-  visionCompareTabScroll: 'Viewport & scroll',
   visionCompareTabPopup: 'Popup blocker',
+  visionCompareTabCanvas: 'Canvas / Non-DOM',
   visionComparePromptLabel: 'Intent',
   visionComparePromptText:
     'Tap the red headphones in the banner and check it is selected',
   visionCompareDomTitle: 'Traditional selector-based E2E',
   visionCompareDomBadge: 'Selector replay',
-  visionCompareDomPhase0: 'Capture selector',
+  visionCompareDomPhase0: 'Selector bound',
   visionCompareDomPhase1: 'False positive',
+  visionCompareVisualPhase0Label: 'V1 Original',
+  visionCompareVisualPhase1Label: 'V2 Swapped',
+  visionCompareScrollPhase0Label: '1 Below fold',
+  visionCompareScrollPhase1Label: '2 Result',
+  visionComparePopupPhase0Label: '1 Popup blocks',
+  visionComparePopupPhase1Label: '2 Result',
+  visionCompareRedHeadphones: 'Red Edition',
   visionCompareDomStep0:
-    'Saves a positional selector (.banner img:first-child) tied to the DOM',
+    'Saves a positional selector (.banner > img) tied to the DOM',
   visionCompareDomStep1:
-    'Same <img> swaps to green "Sold Out" — selector still matches',
-  visionCompareDomCaption0: "CAPTURED: page.click('.banner img:first-child')",
+    'Same <img> swaps to "Sold Out" — selector still matches',
+  visionCompareDomCaption0: "click('.banner > img') · matched node",
   visionCompareDomCaption1:
-    'FALSE POSITIVE: same <img> selector still matched green "Sold Out"',
+    'Node still exists — clicked "SOLD OUT" & false-passed',
   visionCompareVisionTitle: 'Vision-driven Midscene',
   visionCompareVisionBadge: 'Vision-driven',
   visionCompareVisionPhase0: 'Pinpoint & act',
@@ -176,12 +183,13 @@ export const EN_US = {
   visionCompareVisionStep0:
     'Locates the red headphones visually and clicks exact point (328, 118)',
   visionCompareVisionStep1:
-    'Spots green "Sold Out" on screen and catches the intent mismatch',
-  visionCompareVisionCaption0:
-    'ACT: Tap exact point (328, 118) on the red headphones',
+    'Spots "Sold Out" on screen and catches the intent mismatch',
+  visionCompareVisionCaption0: 'Saw red headphones · tapped (328, 118)',
   visionCompareVisionCaption1:
-    'CAUGHT: Expected red headphones, saw green "Sold Out" instead',
+    'No red headphones on screen · regression caught',
   visionCompareSoldOut: 'SOLD OUT',
+  visionCompareFalsePositiveLabel: 'False Positive · wrong click',
+  visionCompareCaughtLabel: 'No red headphones · caught',
   // Scenario 2: Viewport & scroll
   visionCompareScrollPrompt:
     'Tap "Confirm payment" at the bottom and verify payment succeeds',
@@ -191,20 +199,17 @@ export const EN_US = {
     'Layout height grows and pushes #pay-btn outside the viewport',
   visionCompareScrollDomStep1:
     'Cached replay fails — requires manual scroll code for new heights',
-  visionCompareScrollDomCaption0:
-    "REPLAY: page.click('#pay-btn') · pushed below fold",
-  visionCompareScrollDomCaption1:
-    'FAILED: Element not in viewport — must patch script for new layout',
+  visionCompareScrollDomCaption0: '#pay-btn pushed below visible fold',
+  visionCompareScrollDomCaption1: 'No scroll step — replay fails off-screen',
   visionCompareScrollVisionPhase0: 'Auto scroll',
-  visionCompareScrollVisionPhase1: 'Act & verify',
+  visionCompareScrollVisionPhase1: 'Scrolled & passed',
   visionCompareScrollVisionStep0:
     'Sees the button is off-screen and scrolls down automatically',
   visionCompareScrollVisionStep1:
     'Clicks exact point (246, 128) and verifies payment with zero edits',
   visionCompareScrollVisionCaption0:
-    'PLAN: Not in current view — scrolling down automatically',
-  visionCompareScrollVisionCaption1:
-    'PASS: Tapped (246, 128) on "Confirm payment" · verified',
+    'Target off-screen · scrolling down automatically',
+  visionCompareScrollVisionCaption1: 'Scrolled & tapped (246, 128) · verified',
   visionCompareScrollPromo: 'Free express shipping unlocked',
   visionCompareScrollBtn: 'Confirm payment',
   // Scenario 3: Popup blocker
@@ -216,22 +221,41 @@ export const EN_US = {
   visionComparePopupDomStep1:
     'Fails until dismissal logic is hardcoded for each new popup',
   visionComparePopupDomCaption0:
-    'BLOCKED: #checkout click intercepted by <div class="promo-modal">',
-  visionComparePopupDomCaption1:
-    'FAILED: Must hardcode modal dismissal for every new popup',
+    '#checkout covered by modal — click intercepted',
+  visionComparePopupDomCaption1: 'Fails until popup dismissal is hardcoded',
   visionComparePopupVisionPhase0: 'Dismiss popup',
-  visionComparePopupVisionPhase1: 'Act & verify',
+  visionComparePopupVisionPhase1: 'Dismissed & passed',
   visionComparePopupVisionStep0:
     'Spots the blocking modal and taps × at (318, 38) first',
   visionComparePopupVisionStep1:
     'Taps "Checkout" at (284, 118) once clear and verifies on screen',
   visionComparePopupVisionCaption0:
-    'PLAN: Promo modal blocking target — tap × at (318, 38)',
+    'Spots blocking modal · taps × at (318, 38)',
   visionComparePopupVisionCaption1:
-    'PASS: Modal closed → tapped "Checkout" at (284, 118)',
+    'Modal closed · tapped "Checkout" at (284, 118)',
   visionComparePopupModalTitle: '20% OFF Today',
   visionComparePopupCheckout: 'Checkout',
-  visionCompareHint: 'Click any step to pause and inspect',
+  visionCompareVisualDomSummary:
+    'Goal "Red headphones": image swaps to "SOLD OUT", yet selector still false-passes.',
+  visionCompareVisualVisionSummary:
+    'Goal "Red headphones": sees "SOLD OUT" on screen and catches the regression.',
+  visionCompareScrollDomSummary:
+    'Goal "Confirm payment": button falls below fold; selector fails without scrolling.',
+  visionCompareScrollVisionSummary:
+    'Goal "Confirm payment": sees it off-screen, scrolls down, clicks, and verifies.',
+  visionComparePopupDomSummary:
+    'Goal "Checkout": promo modal blocks #checkout; selector fails on occlusion.',
+  visionComparePopupVisionSummary:
+    'Goal "Checkout": spots the modal, clicks × to dismiss it, then clicks Checkout.',
+  visionCompareCanvasDomPhase1: 'No DOM nodes',
+  visionCompareCanvasVisionPhase1: 'Direct visual tap',
+  visionCompareCanvasDomSummary:
+    'Goal "Start Game" on canvas: DOM only exposes <canvas> with no child selectors.',
+  visionCompareCanvasVisionSummary:
+    'Goal "Start Game" on canvas: reads pixels directly and taps exact coordinates.',
+  visionCompareCanvasStartBtn: 'Start Game',
+  visionCompareCanvasNoDom: '0 child nodes · cannot query inside',
+  visionCompareHint: 'Click any phase to pause and inspect',
   platformCustom: 'Connect any UI',
   platformCustomDoc: 'Extension guide',
   platformBridgeDoc: 'Bridge Mode',
@@ -362,6 +386,7 @@ export const EN_US = {
   // Feature Sections - BENCHMARKS
   benchmarksTitle: 'EVALUATION',
   benchmarksHeading: 'Benchmarks',
+  benchmarkAppControlCostNote: 'for 60 tasks',
 
   // Feature Cards
   featureRichAPIs: 'Rich APIs',

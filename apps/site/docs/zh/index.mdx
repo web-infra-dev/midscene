@@ -23,11 +23,11 @@ import TestExecutionSection from './common/test-execution.mdx';
   <HeroStats />
 </div>
 
-## 还原人类使用 UI 的方式，聚焦真实用户使用路径 {#why-vision}
+## 还原用户使用路径，验证真实的产品体验 {#why-vision}
 
-真实用户看屏幕，不看 DOM。当 AI 写代码越来越快，测试应该聚焦真实用户使用路径，而不是追着代码改动修选择器。
+真实用户面对的是屏幕，而不是 DOM。当 AI 写代码和重构变得越来越快，E2E 测试真正关键的是**还原用户使用路径、验证真实的用户体验**，而不是追着代码改动去修选择器。
 
-Midscene 用视觉模型还原人类使用 UI 的方式——直接看屏幕、操作并验证结果。
+Midscene 用视觉模型还原人类使用 UI 的方式——直接看屏幕、按视觉所见去操作，并验证最终呈现的结果。
 
 <div className="rp-not-doc introduction-block">
   <AgentVisionFeatures />
@@ -35,7 +35,7 @@ Midscene 用视觉模型还原人类使用 UI 的方式——直接看屏幕、�
 
 ### 与基于 Selector 的传统方案对比 {#compare-with-selector}
 
-当界面内容、高度或弹窗发生变化时，看看视觉驱动与位置选择器的实际表现差异。
+面对视觉内容变更、突发弹窗遮挡或 Canvas 等无 DOM 界面时，看看视觉驱动与传统选择器的实际表现差异。
 
 <div className="rp-not-doc introduction-block">
   <AgentVisionComparison />
@@ -43,13 +43,15 @@ Midscene 用视觉模型还原人类使用 UI 的方式——直接看屏幕、�
 
 ### 模型选择、成本与准确率 {#model-options}
 
-直接基于截图推理，无需向模型发送庞大的 DOM 树。随着模型能力提升和价格下降，准确率和调用成本已经达到工程可用的平衡点。
+业界已经有一批视觉模型在准确率、速度与成本上越过了生产使用所需的门槛。Midscene 不绑定特定厂商，你可以直接使用自己已有的模型供应商，按实际业务场景选型即可。
 
 <div className="rp-not-doc introduction-block">
   <AgentModels hideHeading />
 </div>
 
-<div className="rp-not-doc introduction-block" style={{ marginTop: 16 }}>
+以下公开 GUI Agent Benchmark 成绩反映了 Midscene 在真实多步任务中的通过率与实际开销，点击卡片可查看完整评测报告。
+
+<div className="rp-not-doc introduction-block">
   <AgentBenchmarks hideHeading />
 </div>
 

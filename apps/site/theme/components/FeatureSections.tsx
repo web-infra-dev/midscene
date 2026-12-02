@@ -84,6 +84,8 @@ function FeatureSection({
 interface BenchmarkLinkCardProps {
   href: string;
   value: string;
+  secondaryValue?: string;
+  secondaryNote?: string;
   title: string;
   details: string;
 }
@@ -91,13 +93,32 @@ interface BenchmarkLinkCardProps {
 function BenchmarkLinkCard({
   href,
   value,
+  secondaryValue,
+  secondaryNote,
   title,
   details,
 }: BenchmarkLinkCardProps) {
   return (
     <Link href={href} className="bench-strip__item">
       <div className="bench-strip__top">
-        <strong>{value}</strong>
+        <div className="bench-strip__values">
+          <strong>{value}</strong>
+          {secondaryValue && (
+            <>
+              <span className="bench-strip__sep" aria-hidden="true">
+                /
+              </span>
+              <span className="bench-strip__cost">
+                <strong>{secondaryValue}</strong>
+                {secondaryNote && (
+                  <span className="bench-strip__cost-note">
+                    {secondaryNote}
+                  </span>
+                )}
+              </span>
+            </>
+          )}
+        </div>
         <ArrowUpRight
           className="bench-strip__arrow"
           size={14}
@@ -195,6 +216,8 @@ export function AgentBenchmarks({
         <BenchmarkLinkCard
           href={tUrl(t('featureAppControlBenchLink'))}
           value="96.7%"
+          secondaryValue="$0.59"
+          secondaryNote={t('benchmarkAppControlCostNote')}
           title="AppControlBench"
           details="Pass@1 · 58 / 60 tasks"
         />
