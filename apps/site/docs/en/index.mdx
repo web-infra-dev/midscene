@@ -6,7 +6,7 @@ footer: true
 title: Midscene.js — GUI Agent and E2E Testing Framework
 ---
 
-import { HeroActions, HeroStats, TestExample, AgentVisionFeatures, AgentVisionComparison, AgentInstructions, AgentModels, AgentBenchmarks, AgentPlatforms, WhoIsUsing } from '@theme';
+import { HeroActions, HeroStats, MidsceneTestActions, NextStepActions, TestExample, AgentVisionFeatures, AgentVisionComparison, AgentInstructions, AgentModels, AgentBenchmarks, AgentPlatforms, WhoIsUsing } from '@theme';
 import TestWorkflow from './common/test-workflow.mdx';
 import TestCollaboration from './common/test-collaboration.mdx';
 import TestReportSection from './common/test-report.mdx';
@@ -101,6 +101,10 @@ It keeps test flows in clean YAML and moves deterministic business logic into re
 
 <TestExecutionSection />
 
+<div className="rp-not-doc intro-section-actions">
+  <MidsceneTestActions />
+</div>
+
 ## Who is using Midscene {#users}
 
 <div className="rp-not-doc introduction-block">
@@ -109,11 +113,15 @@ It keeps test flows in clean YAML and moves deterministic business logic into re
 
 ## Next steps {#next-steps}
 
-- **Get started**: Answer a few questions in [Get started](./get-started) and complete a first run on your platform
+<div className="rp-not-doc intro-section-actions intro-section-actions--tight">
+  <NextStepActions />
+</div>
+
+Or jump straight to the guide for your workflow:
+
 - **Create a test project**: Write and run YAML test cases with [Midscene Test](./midscene-test/use)
 - **Write tests with code**: Integrate with [Playwright Test](./integrate-with-playwright) for web apps or [Rstest](./sdk/rstest) or [Vitest](./sdk/vitest) for mobile and desktop apps
 - **Run standalone automation workflows**: [Write scripts with the JavaScript SDK](./sdk/standalone)
-
-To let AI coding agents operate your UI, explore [Midscene Skills](./skills).
+- **Let AI coding agents operate your UI**: Explore [Midscene Skills](./skills)
 
 </div>

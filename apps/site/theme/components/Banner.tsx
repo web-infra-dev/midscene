@@ -68,9 +68,53 @@ export function HeroActions() {
       </Link>
       <Link
         className="intro-hero-actions__btn intro-hero-actions__btn--secondary"
+        href={tUrl(t('featureReportsPlaygroundLink'))}
+      >
+        <span>{t('toolkitPlaygroundLink')}</span>
+      </Link>
+    </div>
+  );
+}
+
+export function MidsceneTestActions() {
+  const t = useI18n();
+  const tUrl = useI18nUrl();
+  return (
+    <div className="intro-hero-actions">
+      <Link
+        className="intro-hero-actions__btn intro-hero-actions__btn--primary"
         href={tUrl('/midscene-test/use')}
       >
         <span>{t('frameworkStartLink')}</span>
+        <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
+      </Link>
+      <Link
+        className="intro-hero-actions__btn intro-hero-actions__btn--secondary"
+        href={tUrl('/midscene-test/overview')}
+      >
+        <span>{t('frameworkLink')}</span>
+      </Link>
+    </div>
+  );
+}
+
+export function NextStepActions() {
+  const t = useI18n();
+  const tUrl = useI18nUrl();
+  return (
+    <div className="intro-hero-actions">
+      <Link
+        className="intro-hero-actions__btn intro-hero-actions__btn--primary"
+        href={tUrl('/get-started')}
+      >
+        <span>{t('bottomCtaStart')}</span>
+        <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
+      </Link>
+      <Link
+        className="intro-hero-actions__btn intro-hero-actions__btn--secondary"
+        href={tUrl(t('featureReportsPlaygroundLink'))}
+      >
+        <span>{t('toolkitPlaygroundLink')}</span>
       </Link>
     </div>
   );
