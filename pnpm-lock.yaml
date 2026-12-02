@@ -1155,6 +1155,9 @@ importers:
       '@ui-tars/action-parser':
         specifier: 1.2.3
         version: 1.2.3
+      ajv:
+        specifier: ^8.18.0
+        version: 8.20.0
       dayjs:
         specifier: ^1.11.11
         version: 1.11.23
