@@ -23,11 +23,9 @@
 
 Real users interact with what is on the screen, not your DOM. As AI writes and refactors code faster than ever, what matters in E2E testing is **recreating real user journeys to verify the user experience** — not chasing code changes to patch selectors.
 
-Midscene drives E2E testing from screenshots alone — no DOM trees or selectors required:
+Midscene drives E2E testing from screenshots alone — planning multi-step flows, acting on exact `(x, y)` coordinates, and verifying what users actually see on screen:
 
-- **Plan & adapt:** handles multi-step flows, scrolling, and unexpected popups autonomously.
-- **Pinpoint & act:** operates on exact `(x, y)` coordinates, including icon-only buttons, `<canvas>`, and cross-origin iframes.
-- **Verify visually:** asserts on rendered content, colors, layout, and states instead of DOM existence.
+![Selector-based E2E vs. Vision-driven Midscene](./apps/site/docs/public/images/vision-vs-selector-en.png)
 
 ### Models and cost
 
@@ -128,8 +126,9 @@ Docs: [Create a test project](https://www.midscenejs.com/midscene-test/use) · [
 
 ## Awesome Midscene
 
-Community projects that extend Midscene.js capabilities:
+Projects that extend Midscene.js capabilities:
 
+* [midscene-test-everything](https://github.com/web-infra-dev/midscene-test-everything) - Real-world hardware and platform integrations built on `@midscene/connect`, including a DOBOT MG400 robot arm for physical touchscreens and Bluetooth HID control (`ios-airlink`) for physical iPhones
 * [midscene-ios](https://github.com/lhuanyu/midscene-ios) - iOS Mirror automation support for Midscene
 * [midscene-pc](https://github.com/Mofangbao/midscene-pc) - PC operation device for Windows, macOS, and Linux
 * [midscene-pc-docker](https://github.com/Mofangbao/midscene-pc-docker) - Docker image with Midscene-PC server pre-installed

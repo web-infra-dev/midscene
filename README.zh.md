@@ -23,11 +23,9 @@
 
 真实用户面对的是屏幕，而不是 DOM。当 AI 写代码和重构变得越来越快，E2E 测试真正关键的是**还原用户使用路径、验证真实的用户体验**，而不是追着代码改动去修选择器。
 
-Midscene 用视觉模型驱动 E2E 测试，不依赖 DOM 树或原生控件树：
+Midscene 只依赖界面截图驱动 E2E 测试——自主规划多步流程、按精确 `(x, y)` 坐标操作，并直接验证用户实际看到的画面：
 
-- **自主规划**：遇到多步流程、滚动或突发弹窗时自主决策并适配。
-- **视觉落点操作**：直接定位精确坐标 `(x, y)`，覆盖纯图标按钮、`<canvas>` 与跨域 iframe。
-- **根据视觉断言**：按用户实际看到的画面检查内容、颜色、布局与状态。
+![传统 Selector E2E vs. 视觉驱动 Midscene](./apps/site/docs/public/images/vision-vs-selector-zh.png)
 
 ### 模型选择与成本
 
@@ -128,8 +126,9 @@ await agent.aiAssert('搜索结果中有商品，且每件商品价格都低于 
 
 ## Awesome Midscene
 
-扩展 Midscene.js 能力的社区项目：
+扩展 Midscene.js 能力的项目：
 
+* [midscene-test-everything](https://github.com/web-infra-dev/midscene-test-everything) - 基于 `@midscene/connect` 的真实硬件与平台接入案例，包含 DOBOT MG400 机械臂操作物理触屏，以及蓝牙 HID（`ios-airlink`）免越狱驱动 iPhone 真机
 * [midscene-ios](https://github.com/lhuanyu/midscene-ios) - 面向 Midscene 的 iOS Mirror 自动化支持
 * [midscene-pc](https://github.com/Mofangbao/midscene-pc) - 适配 Windows、macOS、Linux 的 PC 操作设备
 * [midscene-pc-docker](https://github.com/Mofangbao/midscene-pc-docker) - 预装 Midscene-PC 服务端的 Docker 镜像
