@@ -61,7 +61,10 @@ export default defineConfig(async () => {
   });
   return {
     root: path.join(__dirname, 'docs'),
+    globalUIComponents: [path.join(__dirname, 'theme/LocalePreference.tsx')],
     route: {
+      // LocalePreference resolves manual and browser preferences on every visit.
+      localeRedirect: 'never',
       cleanUrls: true,
       // MDX fragments imported by pages. They are not pages themselves.
       exclude: ['**/common/**'],
