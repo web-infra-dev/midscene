@@ -240,6 +240,9 @@ describe('release archives and site changelogs', () => {
 describe('GitHub notes preparation', () => {
   it('uses an explicit commit and previous tag, archives notes, and keeps notification metadata', async () => {
     const root = fixture();
+    const chineseHighlights = '## 版本亮点\n\n新增测试报告。';
+    highlight(root, 'en', '## Highlights\n\nAdded test reports.');
+    highlight(root, 'zh', chineseHighlights);
     const fetchImpl = rs.fn(async () => ({
       ok: true,
       json: async () => ({ body: rawNotes }),
@@ -268,6 +271,10 @@ describe('GitHub notes preparation', () => {
     );
     expect(metadata.groups.map((group) => group.key)).toEqual(['feat', 'fix']);
     expect(metadata.changeCount).toBe(2);
+    expect(metadata.highlights).toEqual({
+      en: '## Highlights\n\nAdded test reports.',
+      zh: chineseHighlights,
+    });
   });
 
   it.each([

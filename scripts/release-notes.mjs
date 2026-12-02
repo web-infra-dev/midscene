@@ -232,8 +232,12 @@ export const prepareReleaseNotes = async ({
   });
   fs.mkdirSync(outputDirectory, { recursive: true });
   fs.writeFileSync(path.join(outputDirectory, 'release-notes.md'), githubBody);
+  const notification = {
+    ...buildReleaseNotification(body),
+    highlights,
+  };
   fs.writeFileSync(
     path.join(outputDirectory, 'release-notification.json'),
-    `${JSON.stringify(buildReleaseNotification(body), null, 2)}\n`,
+    `${JSON.stringify(notification, null, 2)}\n`,
   );
 };
