@@ -36,7 +36,7 @@ Midscene is model-agnostic — bring Doubao Seed, Qwen, DeepSeek, Gemini, GPT, K
 | `qwen3.8-flash` | ≈ 4,141 | ≈ 414 |
 | `gemini-3.8-flash` | ≈ 729 | ≈ 72 |
 
-Estimated from screenshot pixel count and published reference prices. See the 35-model [model comparison report](https://www.midscenejs.com/model-comparison), public benchmark reports ([AndroidWorld](https://www.midscenejs.com/android-world-benchmark-report) 93.1% · [MobileWorld](https://www.midscenejs.com/mobile-world-benchmark-report) 78.6% · [AppControlBench](https://www.midscenejs.com/app-control-bench-report) 96.7%, $0.59 / 60 tasks), and [cross-platform showcases](https://www.midscenejs.com/showcases).
+Estimated from screenshot pixel count and published reference prices. See the full 35-model [model comparison report](https://www.midscenejs.com/model-comparison) for accuracy, speed, and cost across real E2E cases.
 
 ## Integrate with your workflow
 
