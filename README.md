@@ -1,11 +1,14 @@
 <p align="center">
   <img alt="Midscene.js" width="180" src="https://github.com/user-attachments/assets/f60de3c1-dd6f-4213-97a1-85bf7c6e79e4"><br />
   <strong>Use the UI like a user.</strong><br />
-  Vision-driven E2E testing in natural language — a GUI Agent and a newly designed test framework for web, mobile, and desktop apps.
+  Vision-driven E2E testing in natural language — a GUI Agent and E2E testing framework for web, mobile, and desktop apps.
 </p>
 
 <p align="center">
-  <a href="https://www.midscenejs.com/">Website</a> · English / <a href="./README.zh.md">简体中文</a>
+  <a href="https://www.midscenejs.com/get-started">Get started</a> ·
+  <a href="https://www.midscenejs.com/get-started?scene=playground&platform=web">Try the Playground</a> ·
+  <a href="https://www.midscenejs.com/">Website</a> ·
+  English / <a href="./README.zh.md">简体中文</a>
 </p>
 
 <p align="center">
@@ -16,19 +19,35 @@
   <a href="https://trendshift.io/repositories/12524"><img src="https://img.shields.io/badge/GitHub_Trending-featured-00a8f0?style=flat-square&logo=github" alt="Featured on GitHub Trending" /></a>
 </p>
 
-## Back to the essence of E2E testing with vision
+## Recreate user journeys with vision
 
-E2E testing should verify the interface, not its code structure. Tests tied to UI code structure are inherently fragile — and even more importantly, they cannot tell whether a user can actually understand and use the interface, or whether the UI conveys the right information.
+Real users interact with what is on the screen, not your DOM. As AI writes and refactors code faster than ever, E2E testing should verify real user journeys rather than chasing code changes to patch selectors.
 
-In the AI-native era, vision models give us the ability to test closer to the essence of E2E — looking at the screen to act and judge like a user. With accuracy and cost now in balance, the next stage of E2E testing is already here.
+Midscene works from screenshots alone — no DOM trees or selectors required:
 
-## Write a test in natural language
+- **Plan & adapt:** handles multi-step flows, scrolling, and unexpected popups autonomously.
+- **Pinpoint & act:** operates on exact `(x, y)` coordinates, including icon-only buttons, `<canvas>`, and cross-origin iframes.
+- **Verify visually:** asserts on rendered content, colors, layout, and states instead of DOM existence.
 
-Describe what a user wants to do and what they should see. You can organize tests in YAML with **Midscene Test**, or add the **GUI Agent** directly to your existing test suite.
+### Models and cost
 
-### YAML test cases with Midscene Test
+Midscene is model-agnostic — bring Doubao Seed, Qwen, DeepSeek, Gemini, GPT, Kimi, MiMo, or any OpenAI-compatible / self-hosted endpoint ([selection](https://www.midscenejs.com/model-selection) · [setup](https://www.midscenejs.com/model-api-setup)). Because screenshot-based actions avoid sending large DOM trees, everyday E2E runs cost fractions of a cent per step (`1280 × 720` / `720 × 1280` screenshots):
 
-After [creating a Midscene Test project](https://www.midscenejs.com/midscene-test/use) and configuring a model and the Web runtime, write a case like this. Replace the example URL with your app's address:
+| Model | UI grounding steps / $1 | Est. test runs / $1 (10 steps/run) |
+| --- | --- | --- |
+| `deepseek-v4.1-flash` | ≈ 20,164 | ≈ 2,016 |
+| `gpt-6-luna` | ≈ 4,901 | ≈ 490 |
+| `seed-2.0-mini` | ≈ 4,640 | ≈ 464 |
+| `qwen3.8-flash` | ≈ 4,141 | ≈ 414 |
+| `gemini-3.8-flash` | ≈ 729 | ≈ 72 |
+
+Estimated from screenshot pixel count and published reference prices. See the 35-model [model comparison report](https://www.midscenejs.com/model-comparison), public benchmark reports ([AndroidWorld](https://www.midscenejs.com/android-world-benchmark-report) 93.1% · [MobileWorld](https://www.midscenejs.com/mobile-world-benchmark-report) 78.6% · [AppControlBench](https://www.midscenejs.com/app-control-bench-report) 96.7%, $0.59 / 60 tasks), and [cross-platform showcases](https://www.midscenejs.com/showcases).
+
+## Integrate with your workflow
+
+Use the same visual Agent in YAML with [Midscene Test](https://www.midscenejs.com/midscene-test/use), or directly in [Playwright Test](https://www.midscenejs.com/integrate-with-playwright), [Rstest](https://www.midscenejs.com/sdk/rstest), or [Vitest](https://www.midscenejs.com/sdk/vitest):
+
+**YAML (Midscene Test)**
 
 ```yaml
 beforeEach:
@@ -42,9 +61,7 @@ cases:
       - aiAssert: There are products in the search results, and each costs less than $100
 ```
 
-### JavaScript in your existing tests
-
-You can also use the Agent directly in your existing tests. Configure a model and open your app in a Playwright `page`, then describe the same steps in code:
+**JavaScript (Playwright / Rstest / Vitest)**
 
 ```javascript
 import { PlaywrightAgent } from '@midscene/web/playwright';
@@ -56,28 +73,17 @@ await agent.aiWaitFor('The filtered search results are visible');
 await agent.aiAssert('There are products in the search results, and each costs less than $100');
 ```
 
-For mobile and desktop apps, use the platform Agent with [Rstest](https://www.midscenejs.com/sdk/rstest) or [Vitest](https://www.midscenejs.com/sdk/vitest). Open the generated HTML report to inspect screenshots, element locations, the AI decision process, and action and assertion results.
+### Core APIs
 
-## 👁️ Operate and verify by vision alone
+Mix three levels of control in the same test ([API reference](https://www.midscenejs.com/reference/#common)):
 
-Midscene reads screenshots rather than code, testing the interface the way a user uses it: **observe the screen, act on what is visible, and verify what the user actually sees**.
+| Category | APIs | Use case |
+| --- | --- | --- |
+| Autonomous goal | `aiAct` | Multi-step flows with scrolling, branches, or popups |
+| Precise single action | `aiTap`, `aiInput`, `aiHover`, `aiScroll`, `aiKeyboardPress` | Single fixed action — faster, lower cost, more predictable |
+| Read-only insight | `aiAssert`, `aiQuery`, `aiWaitFor`, `aiBoolean`, `aiString`, `aiNumber` | Visual assertions and structured data extraction |
 
-### Locate and act from screenshots
-
-Midscene locates elements by their appearance and position, then clicks, types, or scrolls to carry out your instructions. You can target icon-only buttons, custom controls, `<canvas>`, and elements inside cross-origin iframes without maintaining selectors or adding semantic annotations.
-
-### Verify what users see
-
-Describe the expected appearance in natural language to check colors, selection highlights, layout, and visual feedback — including content drawn on `<canvas>` or displayed in native apps.
-
-```javascript
-await agent.aiAssert('The selected plan has a blue border and a checkmark');
-await agent.aiAssert('The error message is visible below the email field');
-```
-
-## 🌐 One API, across platforms
-
-Visual localization does not depend on the UI rendering stack or code structure, so the same Agent APIs work on every platform:
+### One API, across platforms
 
 | Platform | Integration |
 | --- | --- |
@@ -88,71 +94,39 @@ Visual localization does not depend on the UI rendering stack or code structure,
 | Desktop | [macOS, Windows, and Linux, with remote RDP support](https://www.midscenejs.com/platforms/desktop) |
 | Custom interfaces | [Provide screenshots and action capabilities](https://www.midscenejs.com/integrate-with-any-interface) |
 
-## 📊 Reliability and cost in practice
+## Midscene Test: a testing framework built for AI
 
-Today's vision models strike a strong balance between accuracy and price, making pure vision testing practical for everyday E2E runs.
+Beyond the GUI Agent SDK, Midscene provides a standalone E2E testing framework (`@midscene/test`). Stick with the SDK if you already have Playwright or Vitest suites; use [Midscene Test](https://www.midscenejs.com/midscene-test/overview) if you want a dedicated AI-native test project:
 
-### Choose models for your needs and budget
+- **YAML + TypeScript Nodes:** keep test intent in YAML and encapsulate deterministic business logic (test data, APIs, cleanup) as reusable TypeScript Nodes.
+- **Auto-generated Node Spec:** export registered Nodes and input schemas to Markdown so engineers and AI agents can author cases without reading TypeScript.
+- **Execution & isolation:** multi-project orchestration (`--project`, tags), `maxConcurrentFiles` concurrency with per-file `fileSetup` isolation, reverse-order lifecycle cleanup (even on timeout or Ctrl+C), and retries.
+- **Visual reports & CI:** interactive HTML replay (`Plan`, `Locate`, screenshots), official `midscene-action` with `#runner-step=last-error` deep links, and `summary.json` / `result.md` outputs in `midscene_run/`.
 
-Screenshot-based UI actions avoid sending large DOM trees to the model. In the reported AppControlBench run, Midscene with Doubao Seed 2.1 Turbo passed **58 of 60 tasks with $0.59 in total model cost**. The [report](https://www.midscenejs.com/app-control-bench-report) provides per-task costs and comparisons across models.
+Docs: [Create a test project](https://www.midscenejs.com/midscene-test/use) · [Develop custom Nodes](https://www.midscenejs.com/midscene-test/extend) · [Lifecycle and concurrency](https://www.midscenejs.com/midscene-test/execution) · [Artifacts](https://www.midscenejs.com/midscene-test/running#unified-artifact-root-and-migration)
 
-Midscene supports GPT, Qwen, Doubao Seed, DeepSeek, Gemini, Kimi, and more, including open-source options you can self-host. See [Model Selection Guide](https://www.midscenejs.com/model-selection) to choose a model and [Model Configuration](https://www.midscenejs.com/model-api-setup) to set it up.
+## Get started
 
-### Benchmarks
+- **Interactive setup guide** — answer a few questions in [Get started](https://www.midscenejs.com/get-started) to complete your first run.
+- **Try it before writing tests** — [Web Playground (Chrome extension)](https://www.midscenejs.com/get-started?scene=playground&platform=web) or [mobile / desktop Playground](https://www.midscenejs.com/platforms).
+- **Create a test project** — write YAML cases with [Midscene Test](https://www.midscenejs.com/midscene-test/use).
+- **Write tests with code** — [Playwright Test](https://www.midscenejs.com/integrate-with-playwright) for web, [Rstest](https://www.midscenejs.com/sdk/rstest) / [Vitest](https://www.midscenejs.com/sdk/vitest) for mobile and desktop.
+- **Run standalone scripts** — [JavaScript SDK](https://www.midscenejs.com/sdk/standalone).
+- **Let AI coding agents operate your UI** — [Midscene Skills](https://www.midscenejs.com/skills).
 
-| Benchmark | Pass@1 | Model used in the reported run |
-| --- | --- | --- |
-| [AndroidWorld](https://www.midscenejs.com/android-world-benchmark-report) | 93.1% | Gemini-3.5-Flash |
-| [MobileWorld](https://www.midscenejs.com/mobile-world-benchmark-report) | 78.6% | Gemini-3.6-Flash |
-| [AppControlBench](https://www.midscenejs.com/app-control-bench-report) | 96.7% | Doubao Seed 2.1 Turbo |
-
-Each report includes the run configuration and task results; see AndroidWorld's report for its environment and validator adjustments. Explore [cross-platform showcases](https://www.midscenejs.com/showcases), from web form validation to mobile workflows and community-built in-vehicle testing.
-
-## 🧩 Midscene Test: what an E2E framework looks like when tests are pure intent
-
-Through extensive practice, we found that once vision models handle UI interaction and verification, what remains in a test case is pure intent. At that point, traditional test frameworks built around hand-coded locators and page objects become unnecessary overhead.
-
-[Midscene Test](https://www.midscenejs.com/midscene-test/overview) (`@midscene/test`) starts from that premise to rethink what an AI-native E2E framework should optimize for: expressing test cases as pure intent, encapsulating deterministic business operations as reusable capabilities, and letting engineers and AI agents maintain the same test suite together.
-
-### Separate intent from business logic, maintained by people and AI
-
-- **Describe test cases in YAML.** Combine UI actions, assertions, and business operations to express the flow and expected results.
-- **Reuse business capabilities through TypeScript Nodes.** Wrap data preparation, API calls, and cleanup in Nodes that different cases can share. A refund test can prepare an order through an API, request a refund through the UI, and verify the result in one workflow.
-- **Generate a Node Spec for developers and AI agents.** Export registered Nodes and their inputs as Markdown, so both can write cases without reading TypeScript.
-
-### Engineering foundation built for visual agents
-
-- **Multi-project orchestration:** run web, Android, iOS, and desktop suites from one config with `--project` and tag filtering.
-- **Concurrency and isolation:** `maxConcurrentFiles`, with `fileSetup` giving each file its own page, Agent, or device.
-- **Lifecycle hooks and cleanup:** `setup`, `fileSetup`, `beforeAll`, and `beforeEach` with reverse-order cleanup that still runs after timeouts or Ctrl+C.
-- **Retries and timeouts:** case retries after cleanup, step timeouts, `continue-on-error`, and `bail`.
-- **Visual reports & CI integration:** interactive HTML replay for every `Plan`, `Locate`, and action, official `midscene-action` for GitHub Actions with `#runner-step=last-error` deep links, live badges, `model verify`, and `summary.json` / `result.md` for scripts and AI agents.
-
-Start with [Create and use test projects](https://www.midscenejs.com/midscene-test/use), then learn how to [Develop custom Nodes](https://www.midscenejs.com/midscene-test/extend) and control [lifecycle and concurrency](https://www.midscenejs.com/midscene-test/execution).
-
-Reports, Test results, caches and logs are saved in `midscene_run/`. See [artifact directories](https://www.midscenejs.com/midscene-test/running#unified-artifact-root-and-migration) for configuration and CI archiving.
-
-## 🚀 Get started
-
-- **Write YAML test cases** — [create a Midscene Test project](https://www.midscenejs.com/midscene-test/use).
-- **Add visual capabilities to existing tests** — [Playwright](https://www.midscenejs.com/integrate-with-playwright) for web apps, [Rstest](https://www.midscenejs.com/sdk/rstest) or [Vitest](https://www.midscenejs.com/sdk/vitest) for mobile and desktop apps.
-- **Try it before writing tests** — the [Chrome extension](https://www.midscenejs.com/get-started?scene=playground&platform=web) or a [Playground for mobile or desktop](https://www.midscenejs.com/platforms).
-- **Run standalone automation scripts** — the [JavaScript SDK](https://www.midscenejs.com/sdk/standalone).
-- **Let your AI agent operate the UI** — [Midscene Skills](https://www.midscenejs.com/skills).
-
-## 📄 Resources
+## Resources
 
 * Documentation: [https://www.midscenejs.com](https://www.midscenejs.com/)
 * Sample projects: [midscene-example](https://github.com/web-infra-dev/midscene-example)
 * API reference: [https://www.midscenejs.com/reference/#common](https://www.midscenejs.com/reference/#common)
 
-## 🤝 Community
+## Community
 
 * [Discord](https://discord.gg/2JyBHxszE4)
 * [Follow us on X](https://x.com/midscene_ai)
 * [Lark Group (飞书交流群)](https://applink.larkoffice.com/client/chat/chatter/add_by_link?link_token=693v0991-a6bb-4b44-b2e1-365ca0d199ba)
 
-## 🌟 Awesome Midscene
+## Awesome Midscene
 
 Community projects that extend Midscene.js capabilities:
 
@@ -163,8 +137,7 @@ Community projects that extend Midscene.js capabilities:
 * [midscene-java](https://github.com/Master-Frank/midscene-java) by @Master-Frank - Java SDK for Midscene automation
 * [midscene-java](https://github.com/alstafeev/midscene-java) by @alstafeev - Java SDK for Midscene automation
 
-
-## 📝 Credits
+## Credits
 
 We would like to thank the following projects:
 
@@ -179,7 +152,7 @@ We would like to thank the following projects:
 - [Puppeteer](https://github.com/puppeteer/puppeteer) for browser automation and control.
 - [Playwright](https://github.com/microsoft/playwright) for browser automation, control, and testing.
 
-## 📖 Citation
+## Citation
 
 If you use Midscene.js in your research or project, please cite:
 
@@ -193,12 +166,12 @@ If you use Midscene.js in your research or project, please cite:
 }
 ```
 
-## ⭐ Star Midscene
+## Star Midscene
 
 If Midscene is useful to you, please give it a star.
 
 [![Star History Chart](https://api.star-history.com/svg?repos=web-infra-dev/midscene&type=Date)](https://www.star-history.com/#web-infra-dev/midscene&Date)
 
-## 📝 License
+## License
 
 Midscene.js code is [MIT licensed](https://github.com/web-infra-dev/midscene/blob/main/LICENSE). The separately published `@midscene/benchmark-grounding` test set documents the licenses declared by its direct sources. See the [test set license and attribution](./packages/benchmark-grounding/LICENSE).
