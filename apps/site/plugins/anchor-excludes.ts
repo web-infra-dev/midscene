@@ -7,6 +7,8 @@
 // Keys are the last segment of the target route. Links without a path (`#id`)
 // are checked against every page in the list.
 const anchorsOutsideMarkdown: Record<string, string[]> = {
+  // Homepage headings live inside `<div className="introduction-page">`.
+  '': ['core-instructions'],
   reference: [
     'action-ready',
     'agentlogscreenshot',
@@ -66,13 +68,15 @@ function decode(value: string) {
 }
 
 // The last route segment of a link path, for example `reference` for
-// `../reference/index.mdx` or `/zh/reference/`.
+// `../reference/index.mdx` or `/zh/reference/`. Homepage links (`./`, `../`,
+// `/`, `/zh/`) map to `''`.
 function pageKey(path: string) {
   const segments = path
     .replace(/\.(mdx?|html)$/, '')
     .split('/')
     .filter((segment) => segment && segment !== '.' && segment !== '..');
   if (segments.at(-1) === 'index') segments.pop();
+  if (segments.length === 1 && segments[0] === 'zh') segments.pop();
   return segments.at(-1) ?? '';
 }
 
