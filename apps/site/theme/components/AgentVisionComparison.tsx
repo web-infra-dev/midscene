@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useI18n, useI18nUrl } from '../i18n';
 import './AgentVisionComparison.css';
 
@@ -86,26 +86,6 @@ export function AgentVisionComparison() {
   const t = useI18n();
   const tUrl = useI18nUrl();
   const [scenario, setScenario] = useState<Scenario>('visual');
-  const [settled, setSettled] = useState(true);
-
-  useEffect(() => {
-    if (scenario !== 'popup') {
-      setSettled(true);
-      return;
-    }
-    const reduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) {
-      setSettled(true);
-      return;
-    }
-    setSettled(false);
-    const timer = window.setTimeout(() => {
-      setSettled(true);
-    }, 650);
-    return () => window.clearTimeout(timer);
-  }, [scenario]);
 
   const scenarioTabs: Array<{
     id: Scenario;
@@ -280,24 +260,13 @@ export function AgentVisionComparison() {
                         </div>
                       </div>
                       <div className="vc-checkout-row">
-                        <span
-                          className="vc-checkout-btn"
-                          data-confirmed={settled || undefined}
-                        >
+                        <span className="vc-checkout-btn">
                           <span>{t('visionComparePopupCheckout')}</span>
-                          <PointTarget
-                            active={settled}
-                            offset={true}
-                            coord="284, 118"
-                          />
                         </span>
                       </div>
                     </div>
 
-                    <div
-                      className="vc-modal-backdrop"
-                      data-dismissed={settled || undefined}
-                    >
+                    <div className="vc-modal-backdrop">
                       <div className="vc-modal">
                         <div className="vc-modal__top">
                           <strong>{t('visionComparePopupModalTitle')}</strong>
@@ -306,11 +275,17 @@ export function AgentVisionComparison() {
                             aria-hidden="true"
                           >
                             <X size={12} strokeWidth={2.2} />
-                            <PointTarget active={!settled} coord="318, 38" />
+                            <span className="vc-step-ring" />
+                            <span className="vc-step-pill vc-step-pill--1">
+                              {t('visionComparePopupStep1')}
+                            </span>
                           </span>
                         </div>
                         <span className="vc-modal__sub">Apply at checkout</span>
                       </div>
+                      <span className="vc-step-pill vc-step-pill--2">
+                        {t('visionComparePopupStep2')}
+                      </span>
                     </div>
                   </div>
                 )}

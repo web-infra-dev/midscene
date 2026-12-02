@@ -6,7 +6,7 @@ footer: true
 title: Midscene.js — GUI Agent 与 E2E 测试框架
 ---
 
-import { HeroActions, HeroStats, TestExample, AgentVisionFeatures, AgentVisionComparison, AgentInstructions, AgentModels, AgentBenchmarks, AgentPlatforms, WhoIsUsing } from '@theme';
+import { HeroActions, HeroStats, MidsceneTestActions, NextStepActions, TestExample, AgentVisionFeatures, AgentVisionComparison, AgentInstructions, AgentModels, AgentBenchmarks, AgentPlatforms, WhoIsUsing } from '@theme';
 import TestWorkflow from './common/test-workflow.mdx';
 import TestCollaboration from './common/test-collaboration.mdx';
 import TestReportSection from './common/test-report.mdx';
@@ -25,9 +25,9 @@ import TestExecutionSection from './common/test-execution.mdx';
 
 ## 还原用户使用路径，验证真实的产品体验 {#why-vision}
 
-真实用户面对的是屏幕，而不是 DOM。当 AI 写代码和重构变得越来越快，E2E 测试真正关键的是**还原用户使用路径、验证真实的用户体验**，而不是追着代码改动去修选择器。
+真实用户面对的是屏幕，而不是 DOM。当 AI 写代码和重构越来越快，E2E 测试真正关键的是**还原用户使用路径、验证真实的产品体验**——但多数 AI 测试工具和 Playwright MCP 仍在把意图翻译成选择器脚本，停留在 DOM 回放的思路里。
 
-Midscene 用视觉模型还原人类使用 UI 的方式——直接看屏幕、按视觉所见去操作，并验证最终呈现的结果。
+Midscene 跳过脚本翻译，直接让视觉模型像用户一样看屏幕、操作界面并验证真实结果。
 
 <div className="rp-not-doc introduction-block">
   <AgentVisionFeatures />
@@ -35,7 +35,7 @@ Midscene 用视觉模型还原人类使用 UI 的方式——直接看屏幕、�
 
 ### 与基于 Selector 的传统方案对比 {#compare-with-selector}
 
-面对视觉内容变更、突发弹窗遮挡或 Canvas 等无 DOM 界面时，看看视觉驱动与传统选择器的实际表现差异。
+面对视觉内容变更、突发弹窗遮挡或 Canvas 等无障碍树不完善的界面时，看看视觉驱动与传统选择器的实际表现差异。
 
 <div className="rp-not-doc introduction-block">
   <AgentVisionComparison />
@@ -101,6 +101,10 @@ Midscene Test 把测试主线写在简洁的 YAML 里，将确定性的业务操
 
 <TestExecutionSection />
 
+<div className="rp-not-doc intro-section-actions">
+  <MidsceneTestActions />
+</div>
+
 ## 谁在使用 Midscene {#users}
 
 <div className="rp-not-doc introduction-block">
@@ -109,11 +113,15 @@ Midscene Test 把测试主线写在简洁的 YAML 里，将确定性的业务操
 
 ## 下一步 {#next-steps}
 
-- **开始使用**：在[开始使用](./get-started)中回答几个问题，完成第一次运行
+<div className="rp-not-doc intro-section-actions intro-section-actions--tight">
+  <NextStepActions />
+</div>
+
+也可以按你的使用场景直接进入对应文档：
+
 - **创建测试工程**：用 [Midscene Test](./midscene-test/use) 编写并运行 YAML 用例
 - **通过代码编写测试**：Web 场景接入 [Playwright Test](./integrate-with-playwright)，移动端和桌面端接入 [Rstest](./sdk/rstest) 或 [Vitest](./sdk/vitest)
 - **执行独立自动化流程**：使用 [JavaScript SDK 编写脚本](./sdk/standalone)
-
-如果希望让 AI 编程 Agent 操作界面，可以了解 [Midscene Skills](./skills)。
+- **让 AI 编程 Agent 操作界面**：了解 [Midscene Skills](./skills)
 
 </div>

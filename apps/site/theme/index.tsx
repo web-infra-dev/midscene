@@ -22,7 +22,13 @@ export {
 };
 export * from '@rspress/core/theme-original';
 
-export { Banner, HeroActions, HeroStats } from './components/Banner';
+export {
+  Banner,
+  HeroActions,
+  HeroStats,
+  MidsceneTestActions,
+  NextStepActions,
+} from './components/Banner';
 export { TestExample } from './components/TestExample';
 export {
   AgentModels,

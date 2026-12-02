@@ -154,7 +154,7 @@ export const EN_US = {
   visionFeatureVerifyTag: 'aiAssert · rendered UI',
   visionCompareTabVisual: 'Visual content',
   visionCompareTabPopup: 'Popup blocker',
-  visionCompareTabCanvas: 'Canvas / Non-DOM',
+  visionCompareTabCanvas: 'Canvas / Missing accessibility',
   visionComparePromptLabel: 'Intent',
   visionComparePromptText:
     'Tap the red headphones in the banner and check it is selected',
@@ -235,6 +235,8 @@ export const EN_US = {
     'Modal closed · tapped "Checkout" at (284, 118)',
   visionComparePopupModalTitle: '20% OFF Today',
   visionComparePopupCheckout: 'Checkout',
+  visionComparePopupStep1: '1. Tap ×',
+  visionComparePopupStep2: '2. Checkout',
   visionCompareVisualDomSummary:
     'Goal "Red headphones": image swaps to "SOLD OUT", yet selector still false-passes.',
   visionCompareVisualVisionSummary:
@@ -247,14 +249,14 @@ export const EN_US = {
     'Goal "Checkout": promo modal blocks #checkout; selector fails on occlusion.',
   visionComparePopupVisionSummary:
     'Goal "Checkout": spots the modal, clicks × to dismiss it, then clicks Checkout.',
-  visionCompareCanvasDomPhase1: 'No DOM nodes',
+  visionCompareCanvasDomPhase1: 'No accessible nodes',
   visionCompareCanvasVisionPhase1: 'Direct visual tap',
   visionCompareCanvasDomSummary:
-    'Goal "Start Game" on canvas: DOM only exposes <canvas> with no child selectors.',
+    'Goal "Start Game": Canvas and incomplete accessibility trees lack semantic nodes for selectors.',
   visionCompareCanvasVisionSummary:
-    'Goal "Start Game" on canvas: reads pixels directly and taps exact coordinates.',
+    'Goal "Start Game": reads pixels directly and taps exact coordinates without relying on DOM or a11y trees.',
   visionCompareCanvasStartBtn: 'Start Game',
-  visionCompareCanvasNoDom: '0 child nodes · cannot query inside',
+  visionCompareCanvasNoDom: 'no semantic nodes · incomplete a11y tree',
   visionCompareHint: 'Click any phase to pause and inspect',
   platformCustom: 'Connect any UI',
   platformCustomDoc: 'Extension guide',

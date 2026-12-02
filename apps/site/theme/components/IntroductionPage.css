@@ -146,6 +146,19 @@
   margin: 0 0 28px;
 }
 
+.intro-section-actions {
+  margin-top: 24px;
+}
+
+.intro-section-actions--tight {
+  margin-top: 16px;
+  margin-bottom: 20px;
+}
+
+.intro-section-actions .intro-hero-actions {
+  margin: 0;
+}
+
 .intro-hero-actions__btn {
   display: inline-flex;
   align-items: center;
