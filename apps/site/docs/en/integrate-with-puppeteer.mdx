@@ -196,15 +196,37 @@ Chrome / Chromium is recommended. Midscene’s Puppeteer integration depends on 
 Agents accept existing Puppeteer pages, with the same construction API as local browsers. For example, after connecting over CDP:
 
 ```typescript
-import puppeteer from 'puppeteer';
 import { PuppeteerPageAgent } from '@midscene/web/puppeteer';
+import puppeteer from 'puppeteer';
 
-const browser = await puppeteer.connect({ browserWSEndpoint: cdpWsUrl });
-const page = (await browser.pages())[0] ?? await browser.newPage();
-const agent = new PuppeteerPageAgent(page);
+const browserWSEndpoint = process.env.BROWSER_CDP_URL;
+if (!browserWSEndpoint) {
+  throw new Error('Set BROWSER_CDP_URL to a browser-level CDP WebSocket URL.');
+}
+
+const browser = await puppeteer.connect({
+  browserWSEndpoint,
+  defaultViewport: null,
+});
+try {
+  const page = (await browser.pages())[0] ?? (await browser.newPage());
+  const agent = new PuppeteerPageAgent(page, {
+    forceSameTabNavigation: false,
+    forceChromeSelectRendering: false,
+  });
+  try {
+    console.log(await page.title());
+  } finally {
+    await agent.destroy();
+  }
+} finally {
+  await browser.disconnect();
+}
 ```
 
 The caller manages the connection and authentication. Use `browser.disconnect()` to disconnect Puppeteer from a remote browser while leaving the browser process running; `browser.close()` closes the browser.
+
+The example reads the selected tab title without a model call. Set `defaultViewport: null` to keep the browser's existing viewport. After adding your Agent actions, destroy the Agent before disconnecting Puppeteer so the remote browser remains available.
 
 <GetCdpUrl />
 

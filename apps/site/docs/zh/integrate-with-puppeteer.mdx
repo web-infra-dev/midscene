@@ -198,15 +198,37 @@ try {
 Agent 接受已有的 Puppeteer 页面，创建方式与本地浏览器一致。例如使用 CDP 连接后：
 
 ```typescript
-import puppeteer from 'puppeteer';
 import { PuppeteerPageAgent } from '@midscene/web/puppeteer';
+import puppeteer from 'puppeteer';
 
-const browser = await puppeteer.connect({ browserWSEndpoint: cdpWsUrl });
-const page = (await browser.pages())[0] ?? await browser.newPage();
-const agent = new PuppeteerPageAgent(page);
+const browserWSEndpoint = process.env.BROWSER_CDP_URL;
+if (!browserWSEndpoint) {
+  throw new Error('Set BROWSER_CDP_URL to a browser-level CDP WebSocket URL.');
+}
+
+const browser = await puppeteer.connect({
+  browserWSEndpoint,
+  defaultViewport: null,
+});
+try {
+  const page = (await browser.pages())[0] ?? (await browser.newPage());
+  const agent = new PuppeteerPageAgent(page, {
+    forceSameTabNavigation: false,
+    forceChromeSelectRendering: false,
+  });
+  try {
+    console.log(await page.title());
+  } finally {
+    await agent.destroy();
+  }
+} finally {
+  await browser.disconnect();
+}
 ```
 
 连接和身份验证由调用方管理。远程浏览器使用完毕后，可调用 `browser.disconnect()` 断开 Puppeteer 连接并保留浏览器进程；`browser.close()` 会关闭浏览器。
+
+这个示例读取选中标签页的标题，无需调用模型。设置 `defaultViewport: null` 可保留浏览器现有的视口。添加 Agent 操作后，先销毁 Agent，再断开 Puppeteer，远程浏览器仍可继续使用。
 
 <GetCdpUrl />
 
