@@ -337,9 +337,9 @@ cases:
 
 推荐自定义 Node 使用 **ActionSpace 操作 → Jev 判断 → 报告记录**，以复用跨平台能力。通过 `@midscene/test/midscene` 的 `createAgentTestRunnerNodes` 注册，沿用 Agent 轨迹、截图、取消与资源生命周期。
 
-[可运行示例](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) 将不依赖 Web 的 `save-draft.ts` Node 与浏览器初始化分开。Node 点击已知目标，调用 Jev 判断回执，记录答案及实际用于判断的图片；回执缺失或不确定时抛出错误，不再先用 `aiAssert` 重复判断同一结果。
+[可运行示例](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) 将不依赖 Web 的 `complete-todo.ts` Node 与浏览器初始化分开。Node 在官方 React TodoMVC 页面新增待办、勾选完成，调用 Jev 判断该待办是否已勾选并显示删除线，记录答案及实际用于判断的图片；完成状态缺失或不确定时抛出错误，不再先用 `aiAssert` 重复判断同一结果。
 
-以下代码在 Node 内运行，使用当前 Agent、执行上下文的 `signal`，以及为当前平台提供的坐标 `x`/`y`：
+以下代码在 Node 内运行，使用当前 Agent、执行上下文的 `signal`，待办文字 `task`，以及为当前平台提供的输入框坐标 `x`/`y` 与复选框坐标 `toggleX`/`toggleY`：
 
 ```ts
 import { createJevClient } from '@midscene/core/ai-model';
@@ -350,37 +350,45 @@ await agent.callActionInActionSpace('Tap', {
     cacheable: false,
   },
 }, signal);
+await agent.callActionInActionSpace('Input', { value: task }, signal);
+await agent.callActionInActionSpace('KeyboardPress', { keyName: 'Enter' }, signal);
+await agent.callActionInActionSpace('Tap', {
+  locate: {
+    locatedPixelResult: { center: [toggleX, toggleY] },
+    cacheable: false,
+  },
+}, signal);
 const image = await agent.interface.screenshotBase64();
 const result = await createJevClient().decide({
-  state: { expected: 'Draft saved' },
+  state: { task },
   images: { current: image },
   questions: {
-    receipt: {
+    completion: {
       type: 'choice',
-      instructions: 'Does current show expected?',
+      instructions: 'Is the item named task visible and marked completed in current?',
       criteria: {
-        confirmed: 'The expected receipt is clearly visible.',
-        missing: 'The receipt is absent, different, or uncertain.',
+        confirmed: 'The named todo is checked and its text is struck through.',
+        missing: 'The todo is absent, active, different, or uncertain.',
       },
     },
   },
 }, { signal });
-await agent.recordToReport('Jev receipt decision', {
+await agent.recordToReport('Jev TodoMVC completion decision', {
   content: JSON.stringify({
     model: result.model, answers: result.answers, usage: result.usage,
   }),
   screenshots: [{ base64: result.preparedImages.current.imageBase64 }],
 });
 signal.throwIfAborted();
-const answer = result.answers.receipt;
+const answer = result.answers.completion;
 if (answer.type !== 'choice' || answer.choice !== 'confirmed') {
-  throw new Error('Jev did not confirm the receipt.');
+  throw new Error('Jev did not confirm the completed todo.');
 }
 ```
 
 平台必须提供请求的动作，坐标必须符合当前平台的坐标系；不能把固定 Web 坐标或 XPath 直接用于手机。已知坐标动作不需要默认模型，自然语言定位仍可能需要 Locate 模型；Jev 使用独立配置。可复用的是执行、判断与记录流程，浏览器/设备初始化和动作支持仍有平台差异。本示例在 Web 验证，不代表已实测所有设备。
 
-ActionSpace 动作保留 Agent 的报告、截图与取消机制。异步业务应使用正常的动作就绪机制或显式、有界的业务等待，再判断结果；点击结束不意味着提交完成。本示例页面同步更新回执。Web 特有操作仍可使用 `PlaywrightBrowserAgent.activePage`，但直接驱动调用不会自动形成 Midscene 动作轨迹。
+ActionSpace 动作保留 Agent 的报告、截图与取消机制。异步业务应使用正常的动作就绪机制或显式、有界的业务等待，再判断结果；点击结束不意味着提交完成。本示例在全新浏览器上下文中以 1280 × 720 打开官方 React TodoMVC；示例坐标对应这一布局，页面变化时需重新获取。Web 特有操作仍可使用 `PlaywrightBrowserAgent.activePage`，但直接驱动调用不会自动形成 Midscene 动作轨迹。
 
 ### 独立配置 Jev
 

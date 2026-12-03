@@ -332,9 +332,9 @@ Project-level browser and Agent cleanup is covered in [Create and clean up share
 
 Prefer **ActionSpace operations → Jev decisions → report records** for custom Nodes that should work across platforms. Register them through `createAgentTestRunnerNodes` from `@midscene/test/midscene`: the adapter collects Agent traces and snapshots and preserves cancellation and resource lifetimes.
 
-The [runnable example](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) separates the platform-independent `save-draft.ts` Node from Web browser setup. The Node taps a known target, asks Jev whether the receipt is visible, records the answer with the actual model image, and throws if the receipt is missing or uncertain. It does not require a second `aiAssert` for the same result.
+The [runnable example](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) separates the platform-independent `complete-todo.ts` Node from Web browser setup. The Node adds a TodoMVC item, marks it completed, and asks Jev whether that item is checked and struck through, records the answer with the actual model image, and throws if the completion is missing or uncertain. It does not require a second `aiAssert` for the same result.
 
-The following code runs inside a Node with an Agent, its execution `signal`, and coordinates `x`/`y` supplied for the current platform:
+The following code runs inside a Node with an Agent, its execution `signal`, a todo `task`, and input/checkbox coordinates `x`/`y` and `toggleX`/`toggleY` supplied for the current platform:
 
 ```ts
 import { createJevClient } from '@midscene/core/ai-model';
@@ -345,37 +345,45 @@ await agent.callActionInActionSpace('Tap', {
     cacheable: false,
   },
 }, signal);
+await agent.callActionInActionSpace('Input', { value: task }, signal);
+await agent.callActionInActionSpace('KeyboardPress', { keyName: 'Enter' }, signal);
+await agent.callActionInActionSpace('Tap', {
+  locate: {
+    locatedPixelResult: { center: [toggleX, toggleY] },
+    cacheable: false,
+  },
+}, signal);
 const image = await agent.interface.screenshotBase64();
 const result = await createJevClient().decide({
-  state: { expected: 'Draft saved' },
+  state: { task },
   images: { current: image },
   questions: {
-    receipt: {
+    completion: {
       type: 'choice',
-      instructions: 'Does current show expected?',
+      instructions: 'Is the item named task visible and marked completed in current?',
       criteria: {
-        confirmed: 'The expected receipt is clearly visible.',
-        missing: 'The receipt is absent, different, or uncertain.',
+        confirmed: 'The named todo is checked and its text is struck through.',
+        missing: 'The todo is absent, active, different, or uncertain.',
       },
     },
   },
 }, { signal });
-await agent.recordToReport('Jev receipt decision', {
+await agent.recordToReport('Jev TodoMVC completion decision', {
   content: JSON.stringify({
     model: result.model, answers: result.answers, usage: result.usage,
   }),
   screenshots: [{ base64: result.preparedImages.current.imageBase64 }],
 });
 signal.throwIfAborted();
-const answer = result.answers.receipt;
+const answer = result.answers.completion;
 if (answer.type !== 'choice' || answer.choice !== 'confirmed') {
-  throw new Error('Jev did not confirm the receipt.');
+  throw new Error('Jev did not confirm the completed todo.');
 }
 ```
 
 The platform must implement the requested action. Coordinates must match that platform's current coordinate system; fixed Web coordinates and XPath are not portable to mobile. Known-coordinate actions need no default model, while natural-language locating may require a Locate model. Jev uses its own configuration. The flow is reusable across platforms, but browser/device setup and action availability remain platform-specific; this example is exercised on Web, not certified on every device.
 
-Actions retain Agent reporting, screenshots and cancellation. Use the normal action-readiness mechanism or explicit bounded business waiting before judging an asynchronous outcome: finishing a tap does not necessarily mean submission has completed. This fixture updates its receipt synchronously. `PlaywrightBrowserAgent.activePage` remains available for Web-specific operations; those direct driver calls do not automatically create Midscene action traces.
+Actions retain Agent reporting, screenshots and cancellation. Use the normal action-readiness mechanism or explicit bounded business waiting before judging an asynchronous outcome: finishing a tap does not necessarily mean submission has completed. The example opens official React TodoMVC in a fresh browser context at 1280 × 720. Its sample coordinates assume that layout; update them if the page changes. `PlaywrightBrowserAgent.activePage` remains available for Web-specific operations; those direct driver calls do not automatically create Midscene action traces.
 
 ### Configure Jev independently
 

@@ -2,7 +2,7 @@ import { defineFileSetup, defineTestProject } from '@midscene/test/config';
 import { createAgentTestRunnerNodes } from '@midscene/test/midscene';
 import { PlaywrightBrowserAgent } from '@midscene/web/playwright';
 import { chromium } from 'playwright';
-import { saveDraft } from './save-draft';
+import { completeTodo } from './complete-todo';
 
 type Context = { agent: PlaywrightBrowserAgent };
 
@@ -11,11 +11,12 @@ const fileSetup = defineFileSetup<Context, undefined>({
   async setup({ onTeardown }) {
     const browser = await chromium.launch();
     onTeardown(() => browser.close());
-    const browserContext = await browser.newContext();
+    const browserContext = await browser.newContext({
+      viewport: { width: 1280, height: 720 },
+    });
     const page = await browserContext.newPage();
-    await page.setContent(
-      '<button style="position:fixed;left:20px;top:20px;width:120px;height:40px" onclick="document.querySelector(\'output\').textContent=\'Draft saved\'">Save draft</button><output></output>',
-    );
+    await page.goto('https://todomvc.com/examples/react/dist/');
+    await page.locator('.new-todo').waitFor({ state: 'visible' });
     const agent = new PlaywrightBrowserAgent(browserContext, page, {
       generateReport: false,
     });
@@ -27,7 +28,7 @@ export default defineTestProject({
   fileSetup,
   // The existing adapter tracks Agent traces, cancellation and resource lifetime.
   nodes: createAgentTestRunnerNodes<Context>(
-    [saveDraft],
+    [completeTodo],
     ({ context }) => context.agent,
   ),
 });

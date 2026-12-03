@@ -1,7 +1,10 @@
 cases:
-  - name: Save a draft
+  - name: Add and complete a TodoMVC item
     steps:
-      - draft.save:
-          receipt: The page shows "Draft saved".
-          x: 80
-          y: 40
+      - todo.complete:
+          task: Review the Jev pull request
+          # Official React TodoMVC, fresh context, 1280 × 720 viewport.
+          x: 790
+          y: 162
+          toggleX: 535
+          toggleY: 225

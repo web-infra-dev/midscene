@@ -4,18 +4,20 @@ import { createJevClient } from '@midscene/core/ai-model';
 import { z } from '@midscene/test';
 
 const inputSchema = z.strictObject({
-  receipt: z.string().min(1),
+  task: z.string().min(1),
   x: z.number().nonnegative(),
   y: z.number().nonnegative(),
+  toggleX: z.number().nonnegative(),
+  toggleY: z.number().nonnegative(),
 });
 
 // This is an ordinary custom Node, not an aiAct script attachment.
-export const saveDraft: AgentTestRunnerNodeDefinition<
+export const completeTodo: AgentTestRunnerNodeDefinition<
   z.infer<typeof inputSchema>
 > = {
-  name: 'draft.save',
+  name: 'todo.complete',
   description:
-    'Save through ActionSpace, then judge and record the receipt with Jev.',
+    'Add and complete a TodoMVC item through ActionSpace, then judge it with Jev.',
   inputSchema,
   async execute(host, input, { signal }) {
     const agent = host as Agent;
@@ -33,28 +35,50 @@ export const saveDraft: AgentTestRunnerNodeDefinition<
       signal,
     );
     signal.throwIfAborted();
+    await agent.callActionInActionSpace('Input', { value: input.task }, signal);
+    signal.throwIfAborted();
+    await agent.callActionInActionSpace(
+      'KeyboardPress',
+      { keyName: 'Enter' },
+      signal,
+    );
+    signal.throwIfAborted();
+    await agent.callActionInActionSpace(
+      'Tap',
+      {
+        locate: {
+          locatedPixelResult: { center: [input.toggleX, input.toggleY] },
+          cacheable: false,
+        },
+      },
+      signal,
+    );
+    signal.throwIfAborted();
     const image = await agent.interface.screenshotBase64();
     signal.throwIfAborted();
     const decision = await client.decide(
       {
-        state: { expectedReceipt: input.receipt },
+        state: { task: input.task },
         images: { current: image },
         questions: {
-          receipt: {
+          completion: {
             type: 'choice',
-            instructions: 'Does current show the expectedReceipt?',
+            instructions:
+              'Is the item named task visible and marked completed in current?',
             criteria: {
-              confirmed: 'The expected receipt is clearly visible.',
-              missing: 'The receipt is absent, different, or uncertain.',
+              confirmed:
+                'The named todo is visible with its checkbox checked and text struck through.',
+              missing:
+                'The todo is absent, active, different, or its completion is uncertain.',
             },
           },
         },
       },
       { signal },
     );
-    await agent.recordToReport('Jev receipt decision', {
+    await agent.recordToReport('Jev TodoMVC completion decision', {
       content: JSON.stringify({
-        expectedReceipt: input.receipt,
+        task: input.task,
         model: decision.model,
         answers: decision.answers,
         usage: decision.usage,
@@ -62,11 +86,11 @@ export const saveDraft: AgentTestRunnerNodeDefinition<
       screenshots: [{ base64: decision.preparedImages.current.imageBase64 }],
     });
     signal.throwIfAborted();
-    const answer = decision.answers.receipt;
+    const answer = decision.answers.completion;
     if (answer.type !== 'choice' || answer.choice !== 'confirmed')
-      throw new Error('Jev did not confirm the receipt.');
+      throw new Error('Jev did not confirm the completed todo.');
     return {
-      summary: 'Draft saved and receipt confirmed',
+      summary: 'Todo added and completion confirmed',
       data: { answers: decision.answers },
     };
   },

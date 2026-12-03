@@ -3,7 +3,7 @@ import { PlaywrightBrowserAgent } from '@midscene/web/playwright';
 import { afterAll, afterEach, beforeAll, expect, it, rs } from '@rstest/core';
 import { type Browser, chromium } from 'playwright';
 import puppeteer from 'puppeteer';
-import { saveDraft } from '../examples/custom-web-node/save-draft';
+import { completeTodo } from '../examples/custom-web-node/complete-todo';
 import { NodeRegistry } from '../src';
 import { runCollectedCase } from '../src/engine/run-collected-case';
 import { createAgentTestRunnerNodes } from '../src/midscene';
@@ -42,9 +42,22 @@ it.each(['none', 'decision'] as const)(
   async (failure) => {
     const context = await browser.newContext();
     const page = await context.newPage();
-    await page.setContent(
-      '<button style="position:fixed;left:20px;top:20px;width:120px;height:40px" onclick="document.querySelector(\'output\').textContent=\'Draft saved\'">Save draft</button><output></output>',
-    );
+    // Deterministic local DOM fixture; the runnable example uses official TodoMVC.
+    await page.setContent(`<input class="new-todo" style="position:fixed;left:20px;top:20px;width:200px;height:40px">
+      <ul class="todo-list" style="position:fixed;left:0;top:70px;margin:0;padding:0"></ul>
+      <script>
+        document.querySelector('input').addEventListener('keydown', event => {
+          if (event.key !== 'Enter') return;
+          const item = document.createElement('li');
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox'; checkbox.className = 'toggle';
+          checkbox.style.cssText = 'width:40px;height:40px;margin:0 10px';
+          checkbox.onchange = () => item.classList.toggle('completed', checkbox.checked);
+          const label = document.createElement('label'); label.textContent = event.target.value;
+          item.append(checkbox, label); document.querySelector('ul').append(item);
+          event.target.value = '';
+        });
+      </script>`);
     const agent = new PlaywrightBrowserAgent(context, page, {
       generateReport: false,
       modelConfig: {},
@@ -54,7 +67,7 @@ it.each(['none', 'decision'] as const)(
         new Response(
           JSON.stringify({
             answers: {
-              receipt: {
+              completion: {
                 type: 'choice',
                 choice: failure === 'decision' ? 'missing' : 'confirmed',
               },
@@ -64,20 +77,26 @@ it.each(['none', 'decision'] as const)(
       );
       const snapshot = rs.spyOn(agent, '_createReportSource');
       const registry = new NodeRegistry(
-        createAgentTestRunnerNodes([saveDraft], () => agent),
+        createAgentTestRunnerNodes([completeTodo], () => agent),
       );
       const result = await runCollectedCase(
         {
-          caseId: 'draft',
+          caseId: 'todo',
           projectId: 'web',
           sourcePath: 'case.yaml',
           caseIndex: 0,
           definition: {
-            name: 'Save draft',
+            name: 'Complete todo',
             steps: [
               {
-                node: 'draft.save',
-                input: { receipt: 'Draft saved', x: 80, y: 40 },
+                node: 'todo.complete',
+                input: {
+                  task: 'Review the Jev pull request',
+                  x: 80,
+                  y: 40,
+                  toggleX: 30,
+                  toggleY: 90,
+                },
                 meta: { continueOnError: false },
               },
             ],
@@ -85,14 +104,20 @@ it.each(['none', 'decision'] as const)(
         },
         { resolveNode: registry.require.bind(registry) },
       );
-      expect(await page.locator('output').textContent()).toBe('Draft saved');
+      expect(await page.locator('.todo-list label').textContent()).toBe(
+        'Review the Jev pull request',
+      );
+      expect(await page.locator('.toggle').isChecked()).toBe(true);
+      expect(await page.locator('.todo-list li').getAttribute('class')).toBe(
+        'completed',
+      );
       expect(result.status).toBe(failure === 'none' ? 'success' : 'failed');
       expect(fetch).toHaveBeenCalledTimes(1);
       expect(result.steps[0].report?.traces?.length).toBeGreaterThan(0);
       expect(snapshot).toHaveBeenCalled();
       if (failure === 'none')
         expect(result.steps[0].output?.data).toMatchObject({
-          answers: { receipt: { choice: 'confirmed' } },
+          answers: { completion: { choice: 'confirmed' } },
         });
       if (failure === 'decision')
         expect(result.steps[0].error?.message).toContain('Jev did not confirm');
@@ -122,9 +147,15 @@ it.each(['action failure', 'cancel before action', 'cancel after action'])(
     const fetch = rs.spyOn(globalThis, 'fetch');
     if (scenario === 'cancel before action') controller.abort(error);
     await expect(
-      saveDraft.execute(
+      completeTodo.execute(
         host,
-        { receipt: 'Saved', x: 12, y: 34 },
+        {
+          task: 'Review the Jev pull request',
+          x: 12,
+          y: 34,
+          toggleX: 56,
+          toggleY: 78,
+        },
         {
           signal: controller.signal,
         },
@@ -150,13 +181,19 @@ it('records the exact decision image and answer through the platform-neutral int
   rs.spyOn(globalThis, 'fetch').mockResolvedValue(
     new Response(
       JSON.stringify({
-        answers: { receipt: { type: 'choice', choice: 'confirmed' } },
+        answers: { completion: { type: 'choice', choice: 'confirmed' } },
       }),
     ),
   );
-  await saveDraft.execute(
+  await completeTodo.execute(
     host,
-    { receipt: 'Saved', x: 12, y: 34 },
+    {
+      task: 'Review the Jev pull request',
+      x: 12,
+      y: 34,
+      toggleX: 56,
+      toggleY: 78,
+    },
     {
       signal: controller.signal,
     },
@@ -168,8 +205,24 @@ it('records the exact decision image and answer through the platform-neutral int
     },
     controller.signal,
   );
-  expect(host.recordToReport).toHaveBeenCalledWith('Jev receipt decision', {
-    content: expect.stringContaining('confirmed'),
-    screenshots: [{ base64: image }],
-  });
+  expect(host.callActionInActionSpace).toHaveBeenCalledTimes(4);
+  expect(host.callActionInActionSpace).toHaveBeenNthCalledWith(
+    2,
+    'Input',
+    { value: 'Review the Jev pull request' },
+    controller.signal,
+  );
+  expect(host.callActionInActionSpace).toHaveBeenNthCalledWith(
+    3,
+    'KeyboardPress',
+    { keyName: 'Enter' },
+    controller.signal,
+  );
+  expect(host.recordToReport).toHaveBeenCalledWith(
+    'Jev TodoMVC completion decision',
+    {
+      content: expect.stringContaining('confirmed'),
+      screenshots: [{ base64: image }],
+    },
+  );
 });
