@@ -64,9 +64,9 @@ export function createJevClient(options: JevClientOptions = {}): JevClient {
       'MIDSCENE_JEV_MODEL_TIMEOUT / timeoutMs must be a finite non-negative number.',
     );
   const config: IModelConfig = {
-    modelName: modelName!,
-    openaiBaseURL: baseURL!,
-    openaiApiKey: apiKey!,
+    modelName: modelName!.trim(),
+    openaiBaseURL: baseURL!.trim(),
+    openaiApiKey: apiKey!.trim(),
     modelFamily: 'jev',
     modelDescription: 'Independent Jev decision',
     // Low-level usage labels only; no ModelConfigManager slot is read.
@@ -113,12 +113,28 @@ export function createJevClient(options: JevClientOptions = {}): JevClient {
           preparedImages,
         };
       } catch (error) {
-        throw Object.assign(
-          error instanceof Error
-            ? error
-            : new Error(String(error), { cause: error }),
-          { preparedImages },
-        );
+        if (
+          signal?.aborted &&
+          error === signal.reason &&
+          Object.keys(preparedImages).length === 0
+        ) {
+          throw error;
+        }
+        if (error instanceof Error) {
+          if (Object.isExtensible(error)) {
+            throw Object.assign(error, { preparedImages });
+          }
+          const wrapped = new Error(error.message, { cause: error });
+          if ('status' in error) {
+            Object.assign(wrapped, {
+              status: (error as { status?: unknown }).status,
+            });
+          }
+          throw Object.assign(wrapped, { preparedImages });
+        }
+        throw Object.assign(new Error(String(error), { cause: error }), {
+          preparedImages,
+        });
       }
     },
   };

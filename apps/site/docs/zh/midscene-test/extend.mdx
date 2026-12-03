@@ -335,11 +335,9 @@ cases:
 
 ## 使用 ActionSpace 与独立 Jev 决策
 
-推荐自定义 Node 使用 **ActionSpace 操作 → Jev 判断 → 报告记录**，以复用跨平台能力。通过 `@midscene/test/midscene` 的 `createAgentTestRunnerNodes` 注册，沿用 Agent 轨迹、截图、取消与资源生命周期。
+当流程中某些重复环节使用纯 AI 操作较慢或不够稳定时，可以在自定义 Node 中组合程序化执行与独立的 Jev 视觉判断：**ActionSpace 操作 → Jev 判断 → 报告记录**。程序化动作负责固定路径上的执行速度与稳定性，Jev 负责视觉校验，同时保留一定灵活性来适配局部页面变动（无需为样式、文案或层级微调编写脆弱的 DOM 断言）。通过 `@midscene/test/midscene` 的 `createAgentTestRunnerNodes` 注册这类 Node，可沿用 Agent 轨迹、截图、取消与资源生命周期。
 
-[可运行示例](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) 将`complete-todo.ts` Node 与浏览器初始化分开。操作 Node 在官方 React TodoMVC 页面新增待办、勾选完成；校验 Node 调用 Jev 判断该待办是否已勾选并显示删除线，记录答案及实际用于判断的图片，未确认完成时抛出错误，不再先用 `aiAssert` 重复判断同一结果。
-
-示例拆成两个 Node：`todo.complete` 只通过 ActionSpace 操作，不依赖 Jev 配置；`todo.verifyCompleted` 截取当前画面、调用 Jev 判断并记录结果，未确认完成则抛错。报告分别呈现操作和校验的状态与证据。
+[可运行示例](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) 将 Web 浏览器初始化与业务 Node 分开，拆成两个独立 Node：`todo.complete`（`complete-todo.ts`）通过 ActionSpace 在官方 React TodoMVC 页面新增并勾选完成待办，不依赖 Jev 配置；`todo.verifyCompleted`（`verify-todo.ts`）截取当前画面、调用 Jev 判断待办是否已勾选并显示删除线，记录答案及实际送入模型的图片，未确认完成时抛出错误。报告会分别呈现操作和校验的状态与证据，不需要再叠一层 `aiAssert` 重复判断同一结果。
 
 ```yaml
 cases:

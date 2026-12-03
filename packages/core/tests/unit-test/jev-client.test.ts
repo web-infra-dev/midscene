@@ -260,3 +260,44 @@ it('rejects images larger than 16 MiB before making a request', async () => {
   ).rejects.toThrow('Jev image exceeds 16 MiB');
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it('trims whitespace around model configuration values', async () => {
+  const fetch = rs.spyOn(globalThis, 'fetch').mockResolvedValue(response());
+  await createJevClient({
+    modelName: `  ${settings.modelName}  `,
+    baseURL: `  ${settings.baseURL}  `,
+    apiKey: `  ${settings.apiKey}  `,
+  }).decide(request);
+  expect(fetch.mock.calls[0][0]).toBe(`${settings.baseURL}/systemone`);
+  expect(fetch.mock.calls[0][1]?.headers).toMatchObject({
+    Authorization: `Bearer ${settings.apiKey}`,
+  });
+  const body = JSON.parse(fetch.mock.calls[0][1]?.body as string);
+  expect(body.model).toBe(settings.modelName);
+});
+
+it('preserves frozen errors without mutating them or throwing a TypeError', async () => {
+  const frozen = Object.freeze(
+    Object.assign(new Error('frozen image failure'), { status: 502 }),
+  );
+  rs.spyOn(jevImages, 'prepareJevImage').mockRejectedValueOnce(frozen);
+  await expect(
+    createJevClient(settings).decide({
+      ...request,
+      images: { current: 'data:image/png;base64,AQ==' },
+    }),
+  ).rejects.toMatchObject({
+    message: 'frozen image failure',
+    cause: frozen,
+    status: 502,
+    preparedImages: {},
+  });
+
+  const controller = new AbortController();
+  const frozenReason = Object.freeze(new Error('frozen abort reason'));
+  controller.abort(frozenReason);
+  await expect(
+    createJevClient(settings).decide(request, { signal: controller.signal }),
+  ).rejects.toBe(frozenReason);
+  expect('preparedImages' in frozenReason).toBe(false);
+});

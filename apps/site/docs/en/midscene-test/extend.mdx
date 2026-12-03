@@ -330,11 +330,9 @@ Project-level browser and Agent cleanup is covered in [Create and clean up share
 
 ## Use ActionSpace and independent Jev decisions
 
-Prefer **ActionSpace operations → Jev decisions → report records** for custom Nodes that should work across platforms. Register them through `createAgentTestRunnerNodes` from `@midscene/test/midscene`: the adapter collects Agent traces and snapshots and preserves cancellation and resource lifetimes.
+When a pure AI step is slow or unstable on a repetitive part of a flow, you can combine programmatic execution with independent Jev visual decisions in custom Nodes: **ActionSpace operations → Jev decisions → report records**. Programmatic actions keep execution fast and deterministic on stable paths, while Jev handles visual checks and tolerates minor UI changes without brittle DOM assertions. Register these Nodes through `createAgentTestRunnerNodes` from `@midscene/test/midscene` so the adapter collects Agent traces and snapshots and preserves cancellation and resource lifetimes.
 
-The [runnable example](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) separates the `complete-todo.ts` Node from Web browser setup. The operation Node adds a TodoMVC item and marks it completed; the verification Node checks it with Jev and records the actual model image and answer. It does not require a second `aiAssert` for the same result.
-
-The example separates operations from verification into two Nodes. `todo.complete` only executes ActionSpace actions and needs no Jev configuration. `todo.verifyCompleted` captures the current screen, calls Jev, records the decision and throws if completion is not confirmed. Each Node has its own status and report evidence.
+The [runnable example](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) separates Web browser setup from two reusable custom Nodes: `todo.complete` (`complete-todo.ts`) executes ActionSpace actions on official React TodoMVC to add and complete an item without requiring Jev configuration, while `todo.verifyCompleted` (`verify-todo.ts`) captures the current screen, asks Jev to verify completion, records the actual model image and answer in the report, and throws if completion is not confirmed. Each Node reports its own status and evidence, without running a redundant `aiAssert` for the same outcome.
 
 ```yaml
 cases:
