@@ -61,8 +61,8 @@ export default defineConfig(async () => {
   });
   return {
     root: path.join(__dirname, 'docs'),
+    siteOrigin: SITE_URL,
     route: {
-      cleanUrls: true,
       // MDX fragments imported by pages. They are not pages themselves.
       exclude: ['**/common/**'],
     },
@@ -118,15 +118,8 @@ export default defineConfig(async () => {
     ],
     markdown: {
       link: {
-        checkDeadLinks: true,
         checkAnchors: { excludes: isAnchorOutsideMarkdown },
       },
-    },
-    // Render pages, including imported MDX fragments and components, to
-    // Markdown for llms.txt, llms-full.txt, and per-page .md files.
-    llms: true,
-    sitemap: {
-      siteUrl: SITE_URL,
     },
     mediumZoom: {
       selector: '.rspress-doc img:not(.no-zoom)',
