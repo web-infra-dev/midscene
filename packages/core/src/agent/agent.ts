@@ -16,7 +16,6 @@ import type { WorkflowExecutionRecord } from '../test-runner/execution-record';
 // index.ts -> agent/index.ts -> agent/agent.ts -> index.ts
 import {
   type AIUsageInfo,
-  type ActionExecutionOptions,
   type ActionParam,
   type ActionReturn,
   type AgentAIContextKey,
@@ -149,10 +148,6 @@ class AgentScopedModelConfigManager extends ModelConfigManager {
       ...this.baseManager.getModelConfig(intent),
       createOpenAIClient: this.createOpenAIClient,
     };
-  }
-
-  override getUploadTestServerUrl(): string | undefined {
-    return this.baseManager.getUploadTestServerUrl();
   }
 }
 
@@ -579,7 +574,6 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     for (let attempt = 0; ; attempt++) {
       try {
         return await commonContextParser(this.interface, {
-          uploadServerUrl: this.modelConfigManager.getUploadTestServerUrl(),
           screenshotShrinkFactor: this.opts.screenshotShrinkFactor,
         });
       } catch (error) {
@@ -848,15 +842,9 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     type: string,
     opt?: T, // and all other action params
     abortSignal?: AbortSignal,
-    executionOptions?: ActionExecutionOptions,
   ) {
     return this.withReportOperation(() =>
-      this.executeActionInActionSpace<T>(
-        type,
-        opt,
-        abortSignal,
-        executionOptions,
-      ),
+      this.executeActionInActionSpace<T>(type, opt, abortSignal),
     );
   }
 
@@ -864,7 +852,6 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     type: string,
     opt?: T,
     abortSignal?: AbortSignal,
-    executionOptions?: ActionExecutionOptions,
   ) {
     debug('callActionInActionSpace', type, ',', opt);
 
@@ -893,18 +880,12 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
 
     const locate = () => this.resolveModelRuntime('locate', 'locate');
     const planning = () => this.resolveModelRuntime('planning', 'planning');
-    const deferModels = executionOptions?.deferModelResolution;
-    const locateModel = deferModels ? locate : locate();
-    const planningModel = deferModels ? planning : planning();
     const { output } = await this.taskExecutor.runPlans(
       title,
       plans,
-      planningModel,
-      locateModel,
-      {
-        abortSignal: abortSignal ?? currentYamlSignal(this),
-        skipDefaultWait: executionOptions?.skipDefaultWait,
-      },
+      planning,
+      locate,
+      { abortSignal: abortSignal ?? currentYamlSignal(this) },
     );
     return output;
   }

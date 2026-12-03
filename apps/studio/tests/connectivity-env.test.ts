@@ -145,7 +145,7 @@ describe('resolveModelConnection', () => {
       'OPENAI_API_KEY="test-key"',
       "MIDSCENE_MODEL_NAME='example-vision-model'",
       'MIDSCENE_USE_DOUBAO_VISION=1',
-      'MIDSCENE_OPENAI_INIT_CONFIG_JSON=\'{ "REPORT_SERVER_URL":"https://reports.example.com/events"}\'',
+      'MIDSCENE_OPENAI_INIT_CONFIG_JSON=\'{ "defaultHeaders":{"x-project":"example"}}\'',
     ].join('\n');
 
     expect(hasCompleteModelEnvConfig(source)).toBe(true);

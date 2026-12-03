@@ -117,7 +117,6 @@ interface BuildOptions {
   multimodalPrompt?: TMultimodalPrompt;
   deepLocate?: boolean;
   abortSignal?: AbortSignal;
-  skipDefaultWait?: boolean;
 }
 
 export type ModelRuntimeSource = ModelRuntime | (() => ModelRuntime);
@@ -131,7 +130,6 @@ interface PlanBuildContext {
   multimodalPrompt?: TMultimodalPrompt;
   deepLocate?: boolean;
   abortSignal?: AbortSignal;
-  skipDefaultWait?: boolean;
 }
 
 export class TaskBuilder {
@@ -186,7 +184,6 @@ export class TaskBuilder {
       multimodalPrompt: options?.multimodalPrompt,
       deepLocate: options?.deepLocate,
       abortSignal: options?.abortSignal,
-      skipDefaultWait: options?.skipDefaultWait,
     };
 
     type PlanHandler = (plan: PlanningAction) => Promise<void> | void;
@@ -326,13 +323,10 @@ export class TaskBuilder {
           }
         })();
 
-        const useDefaultWait =
-          !this.actionReadiness && !context.skipDefaultWait;
-        taskContext.task.actionReadiness = this.actionReadiness
-          ? 'custom'
-          : useDefaultWait
-            ? 'default'
-            : 'none';
+        const useDefaultWait = !this.actionReadiness;
+        taskContext.task.actionReadiness = useDefaultWait
+          ? 'default'
+          : 'custom';
         abortSignal?.throwIfAborted();
 
         setTimingFieldOnce(timing, 'beforeInvokeActionHookStart');
@@ -394,8 +388,8 @@ export class TaskBuilder {
               parsedParam,
               abortSignal,
             );
-          } else if (this.actionReadiness) {
-            await this.actionReadiness.wait(
+          } else {
+            await this.actionReadiness!.wait(
               {
                 id: taskContext.task.taskId,
                 name: action.name,

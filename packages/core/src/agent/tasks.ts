@@ -334,7 +334,6 @@ export class TaskExecutor {
       multimodalPrompt?: TMultimodalPrompt;
       deepLocate?: boolean;
       abortSignal?: AbortSignal;
-      skipDefaultWait?: boolean;
     },
   ) {
     return this.taskBuilder.build(plans, planningModel, locateModel, options);
@@ -425,7 +424,6 @@ export class TaskExecutor {
     options?: {
       uiContext?: UIContext;
       abortSignal?: AbortSignal;
-      skipDefaultWait?: boolean;
     },
   ): Promise<ExecutionResult> {
     const abortSignal = options?.abortSignal ?? this.getAbortSignal?.();
@@ -452,7 +450,6 @@ export class TaskExecutor {
       {
         distanceUnit: 'device-logical',
         abortSignal,
-        skipDefaultWait: options?.skipDefaultWait,
       },
     );
     const result = await session.appendAndRun(tasks);
