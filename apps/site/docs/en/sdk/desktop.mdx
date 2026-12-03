@@ -2,6 +2,12 @@
 
 `@midscene/computer` provides Device implementations for local desktops (`ComputerDevice`) and remote RDP desktops (`RDPDevice`), along with `ComputerAgent`, which inherits all [AI methods](../reference/#interaction-methods) from the base `Agent`.
 
+:::info Remote or virtual desktops (cross-platform)
+
+Remote connections in `@midscene/computer` only support Windows over RDP. To control a remote macOS, Linux, or Windows desktop across machines, or to keep the test runner or CI separate from the target desktop, see [`@midscene/screen-relay`](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/screen-relay), built on [Midscene Connect](../midscene-connect) and Vercel Labs' [screen-relay](https://github.com/vercel-labs/screen-relay).
+
+:::
+
 ## Imports and API overview
 
 ```typescript
