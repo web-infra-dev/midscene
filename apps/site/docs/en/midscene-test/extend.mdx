@@ -332,58 +332,21 @@ Project-level browser and Agent cleanup is covered in [Create and clean up share
 
 Prefer **ActionSpace operations → Jev decisions → report records** for custom Nodes that should work across platforms. Register them through `createAgentTestRunnerNodes` from `@midscene/test/midscene`: the adapter collects Agent traces and snapshots and preserves cancellation and resource lifetimes.
 
-The [runnable example](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) separates the `complete-todo.ts` Node from Web browser setup. The Node adds a TodoMVC item, marks it completed, and asks Jev whether that item is checked and struck through, records the answer with the actual model image, and throws if the completion is missing or uncertain. It does not require a second `aiAssert` for the same result.
+The [runnable example](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) separates the `complete-todo.ts` Node from Web browser setup. The operation Node adds a TodoMVC item and marks it completed; the verification Node checks it with Jev and records the actual model image and answer. It does not require a second `aiAssert` for the same result.
 
-The following code runs inside a Node with an Agent, its execution `signal`, and a todo `task`:
+The example separates operations from verification into two Nodes. `todo.complete` only executes ActionSpace actions and needs no Jev configuration. `todo.verifyCompleted` captures the current screen, calls Jev, records the decision and throws if completion is not confirmed. Each Node has its own status and report evidence.
 
-```ts
-import { createJevClient } from '@midscene/core/ai-model';
-
-const taskLiteral = `concat('', ${task.split("'").map(part => `'${part}'`).join(', "\'", ')})`;
-
-await agent.callActionInActionSpace('Tap', {
-  locate: {
-    prompt: 'The new todo input',
-    xpath: '//input[contains(concat(" ", normalize-space(@class), " "), " new-todo ")]',
-    cacheable: false,
-  },
-}, signal);
-await agent.callActionInActionSpace('Input', { value: task }, signal);
-await agent.callActionInActionSpace('KeyboardPress', { keyName: 'Enter' }, signal);
-await agent.callActionInActionSpace('Tap', {
-  locate: {
-    prompt: `The completion checkbox for ${task}`,
-    xpath: `//li[.//label[text()=${taskLiteral}]]//input[@type="checkbox"]`,
-    cacheable: false,
-  },
-}, signal);
-const image = await agent.interface.screenshotBase64();
-const result = await createJevClient().decide({
-  state: { task },
-  images: { current: image },
-  questions: {
-    completion: {
-      type: 'choice',
-      instructions: 'Is the item named task visible and marked completed in current?',
-      criteria: {
-        confirmed: 'The named todo is checked and its text is struck through.',
-        missing: 'The todo is absent, active, different, or uncertain.',
-      },
-    },
-  },
-}, { signal });
-await agent.recordToReport('Jev TodoMVC completion decision', {
-  content: JSON.stringify({
-    model: result.model, answers: result.answers, usage: result.usage,
-  }),
-  screenshots: [{ base64: result.preparedImages.current.imageBase64 }],
-});
-signal.throwIfAborted();
-const answer = result.answers.completion;
-if (answer.type !== 'choice' || answer.choice !== 'confirmed') {
-  throw new Error('Jev did not confirm the completed todo.');
-}
+```yaml
+cases:
+  - name: Add and complete a TodoMVC item
+    steps:
+      - todo.complete:
+          task: Review the Jev pull request
+      - todo.verifyCompleted:
+          task: Review the Jev pull request
 ```
+
+See [operation Node](https://github.com/web-infra-dev/midscene/blob/main/packages/test/examples/custom-web-node/complete-todo.ts) and [verification Node](https://github.com/web-infra-dev/midscene/blob/main/packages/test/examples/custom-web-node/verify-todo.ts). Both check cancellation on entry and before returning. Between those boundaries, they pass `signal` to ActionSpace and Jev, whose APIs handle cancellation; completed decision evidence is still recorded.
 
 The platform must implement the requested action. Coordinates must match that platform's current coordinate system; fixed Web coordinates and XPath are not portable to mobile. Known-coordinate actions need no default model, while natural-language locating may require a Locate model. Jev uses its own configuration. The flow is reusable across platforms, but browser/device setup and action availability remain platform-specific; this example is exercised on Web, not certified on every device.
 

@@ -337,58 +337,21 @@ cases:
 
 推荐自定义 Node 使用 **ActionSpace 操作 → Jev 判断 → 报告记录**，以复用跨平台能力。通过 `@midscene/test/midscene` 的 `createAgentTestRunnerNodes` 注册，沿用 Agent 轨迹、截图、取消与资源生命周期。
 
-[可运行示例](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) 将`complete-todo.ts` Node 与浏览器初始化分开。Node 在官方 React TodoMVC 页面新增待办、勾选完成，调用 Jev 判断该待办是否已勾选并显示删除线，记录答案及实际用于判断的图片；完成状态缺失或不确定时抛出错误，不再先用 `aiAssert` 重复判断同一结果。
+[可运行示例](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) 将`complete-todo.ts` Node 与浏览器初始化分开。操作 Node 在官方 React TodoMVC 页面新增待办、勾选完成；校验 Node 调用 Jev 判断该待办是否已勾选并显示删除线，记录答案及实际用于判断的图片，未确认完成时抛出错误，不再先用 `aiAssert` 重复判断同一结果。
 
-以下代码在 Node 内运行，使用当前 Agent、执行上下文的 `signal`，以及待办文字 `task`：
+示例拆成两个 Node：`todo.complete` 只通过 ActionSpace 操作，不依赖 Jev 配置；`todo.verifyCompleted` 截取当前画面、调用 Jev 判断并记录结果，未确认完成则抛错。报告分别呈现操作和校验的状态与证据。
 
-```ts
-import { createJevClient } from '@midscene/core/ai-model';
-
-const taskLiteral = `concat('', ${task.split("'").map(part => `'${part}'`).join(', "\'", ')})`;
-
-await agent.callActionInActionSpace('Tap', {
-  locate: {
-    prompt: 'The new todo input',
-    xpath: '//input[contains(concat(" ", normalize-space(@class), " "), " new-todo ")]',
-    cacheable: false,
-  },
-}, signal);
-await agent.callActionInActionSpace('Input', { value: task }, signal);
-await agent.callActionInActionSpace('KeyboardPress', { keyName: 'Enter' }, signal);
-await agent.callActionInActionSpace('Tap', {
-  locate: {
-    prompt: `The completion checkbox for ${task}`,
-    xpath: `//li[.//label[text()=${taskLiteral}]]//input[@type="checkbox"]`,
-    cacheable: false,
-  },
-}, signal);
-const image = await agent.interface.screenshotBase64();
-const result = await createJevClient().decide({
-  state: { task },
-  images: { current: image },
-  questions: {
-    completion: {
-      type: 'choice',
-      instructions: 'Is the item named task visible and marked completed in current?',
-      criteria: {
-        confirmed: 'The named todo is checked and its text is struck through.',
-        missing: 'The todo is absent, active, different, or uncertain.',
-      },
-    },
-  },
-}, { signal });
-await agent.recordToReport('Jev TodoMVC completion decision', {
-  content: JSON.stringify({
-    model: result.model, answers: result.answers, usage: result.usage,
-  }),
-  screenshots: [{ base64: result.preparedImages.current.imageBase64 }],
-});
-signal.throwIfAborted();
-const answer = result.answers.completion;
-if (answer.type !== 'choice' || answer.choice !== 'confirmed') {
-  throw new Error('Jev did not confirm the completed todo.');
-}
+```yaml
+cases:
+  - name: Add and complete a TodoMVC item
+    steps:
+      - todo.complete:
+          task: Review the Jev pull request
+      - todo.verifyCompleted:
+          task: Review the Jev pull request
 ```
+
+参见[操作 Node](https://github.com/web-infra-dev/midscene/blob/main/packages/test/examples/custom-web-node/complete-todo.ts) 和[校验 Node](https://github.com/web-infra-dev/midscene/blob/main/packages/test/examples/custom-web-node/verify-todo.ts)。两者只在入口和返回前检查取消，中间向 ActionSpace、Jev 传递 `signal`，由各 API 处理取消；已完成判断的证据仍保留在报告中。
 
 平台必须提供请求的动作，坐标必须符合当前平台的坐标系；不能把固定 Web 坐标或 XPath 直接用于手机。已知坐标动作不需要默认模型，自然语言定位仍可能需要 Locate 模型；Jev 使用独立配置。可复用的是执行、判断与记录流程，浏览器/设备初始化和动作支持仍有平台差异。本示例在 Web 验证，不代表已实测所有设备。
 

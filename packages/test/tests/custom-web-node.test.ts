@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, expect, it, rs } from '@rstest/core';
 import { type Browser, chromium } from 'playwright';
 import puppeteer from 'puppeteer';
 import { completeTodo } from '../examples/custom-web-node/complete-todo';
+import { verifyTodo } from '../examples/custom-web-node/verify-todo';
 import { NodeRegistry } from '../src';
 import { runCollectedCase } from '../src/engine/run-collected-case';
 import { createAgentTestRunnerNodes } from '../src/midscene';
@@ -84,7 +85,7 @@ it.each([
       );
       const snapshot = rs.spyOn(agent, '_createReportSource');
       const registry = new NodeRegistry(
-        createAgentTestRunnerNodes([completeTodo], () => agent),
+        createAgentTestRunnerNodes([completeTodo, verifyTodo], () => agent),
       );
       const result = await runCollectedCase(
         {
@@ -102,6 +103,11 @@ it.each([
                 },
                 meta: { continueOnError: false },
               },
+              {
+                node: 'todo.verifyCompleted',
+                input: { task: 'Review "Jev"\'s pull request' },
+                meta: { continueOnError: false },
+              },
             ],
           },
         },
@@ -117,13 +123,15 @@ it.each([
       expect(result.status).toBe(failure === 'none' ? 'success' : 'failed');
       expect(fetch).toHaveBeenCalledTimes(1);
       expect(result.steps[0].report?.traces?.length).toBeGreaterThan(0);
+      expect(result.steps[0].status).toBe('success');
+      expect(result.steps[1].report?.traces?.length).toBeGreaterThan(0);
       expect(snapshot).toHaveBeenCalled();
       if (failure === 'none')
-        expect(result.steps[0].output?.data).toMatchObject({
+        expect(result.steps[1].output?.data).toMatchObject({
           answers: { completion: { choice: 'confirmed' } },
         });
       if (failure === 'decision')
-        expect(result.steps[0].error?.message).toContain('Jev did not confirm');
+        expect(result.steps[1].error?.message).toContain('Jev did not confirm');
     } finally {
       await agent.destroy();
       await context.close();
@@ -143,6 +151,7 @@ it.each(['action failure', 'cancel before action', 'cancel after action'])(
         expect(signal).toBe(controller.signal);
         if (scenario === 'action failure') throw error;
         controller.abort(error);
+        signal.throwIfAborted();
       }),
       interface: { screenshotBase64: rs.fn() },
       recordToReport: rs.fn(),
@@ -184,7 +193,7 @@ it('records the exact decision image and answer through the platform-neutral int
       }),
     ),
   );
-  await completeTodo.execute(
+  await verifyTodo.execute(
     host,
     {
       task: 'Review "Jev"\'s pull request',
@@ -193,30 +202,7 @@ it('records the exact decision image and answer through the platform-neutral int
       signal: controller.signal,
     },
   );
-  expect(host.callActionInActionSpace).toHaveBeenCalledWith(
-    'Tap',
-    {
-      locate: {
-        prompt: 'The new todo input',
-        xpath: expect.stringContaining('new-todo'),
-        cacheable: false,
-      },
-    },
-    controller.signal,
-  );
-  expect(host.callActionInActionSpace).toHaveBeenCalledTimes(4);
-  expect(host.callActionInActionSpace).toHaveBeenNthCalledWith(
-    2,
-    'Input',
-    { value: 'Review "Jev"\'s pull request' },
-    controller.signal,
-  );
-  expect(host.callActionInActionSpace).toHaveBeenNthCalledWith(
-    3,
-    'KeyboardPress',
-    { keyName: 'Enter' },
-    controller.signal,
-  );
+  expect(host.callActionInActionSpace).not.toHaveBeenCalled();
   expect(host.recordToReport).toHaveBeenCalledWith(
     'Jev TodoMVC completion decision',
     {
@@ -224,4 +210,53 @@ it('records the exact decision image and answer through the platform-neutral int
       screenshots: [{ base64: image }],
     },
   );
+});
+
+it('does not return success when cancelled during report recording', async () => {
+  const controller = new AbortController();
+  const failure = new Error('cancelled during recording');
+  const host = {
+    interface: { screenshotBase64: async () => 'data:image/png;base64,AQ==' },
+    recordToReport: async () => {
+      controller.abort(failure);
+    },
+  };
+  rs.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        answers: { completion: { type: 'choice', choice: 'confirmed' } },
+      }),
+    ),
+  );
+  await expect(
+    verifyTodo.execute(
+      host,
+      { task: 'Review PR' },
+      {
+        signal: controller.signal,
+      },
+    ),
+  ).rejects.toBe(failure);
+});
+
+it('runs the operation Node without Jev configuration or a decision request', async () => {
+  const config = names.map((name) => process.env[name]);
+  const signal = new AbortController().signal;
+  const host = { callActionInActionSpace: rs.fn(async () => undefined) };
+  const fetch = rs.spyOn(globalThis, 'fetch');
+  try {
+    names.forEach((name) => {
+      delete process.env[name];
+    });
+    await completeTodo.execute(host, { task: 'Review PR' }, { signal });
+    expect(
+      host.callActionInActionSpace.mock.calls.map((call) => call[0]),
+    ).toEqual(['Tap', 'Input', 'KeyboardPress', 'Tap']);
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    names.forEach((name, index) => {
+      if (config[index] === undefined) delete process.env[name];
+      else process.env[name] = config[index];
+    });
+  }
 });

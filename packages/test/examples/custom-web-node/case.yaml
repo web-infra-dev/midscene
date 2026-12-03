@@ -3,3 +3,5 @@ cases:
     steps:
       - todo.complete:
           task: Review the Jev pull request
+      - todo.verifyCompleted:
+          task: Review the Jev pull request

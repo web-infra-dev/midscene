@@ -3,6 +3,7 @@ import { createAgentTestRunnerNodes } from '@midscene/test/midscene';
 import { PlaywrightBrowserAgent } from '@midscene/web/playwright';
 import { chromium } from 'playwright';
 import { completeTodo } from './complete-todo';
+import { verifyTodo } from './verify-todo';
 
 type Context = { agent: PlaywrightBrowserAgent };
 
@@ -26,7 +27,7 @@ export default defineTestProject({
   fileSetup,
   // The existing adapter tracks Agent traces, cancellation and resource lifetime.
   nodes: createAgentTestRunnerNodes<Context>(
-    [completeTodo],
+    [completeTodo, verifyTodo],
     ({ context }) => context.agent,
   ),
 });
