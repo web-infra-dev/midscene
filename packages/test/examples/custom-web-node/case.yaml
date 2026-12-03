@@ -3,8 +3,3 @@ cases:
     steps:
       - todo.complete:
           task: Review the Jev pull request
-          # Official React TodoMVC, fresh context, 1280 × 720 viewport.
-          x: 790
-          y: 162
-          toggleX: 535
-          toggleY: 225

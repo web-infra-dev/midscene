@@ -37,14 +37,21 @@ afterAll(async () => {
   });
 });
 
-it.each(['none', 'decision'] as const)(
-  'keeps custom ActionSpace/Jev calls in the native Node lifecycle (failure: %s)',
-  async (failure) => {
-    const context = await browser.newContext();
+it.each([
+  { failure: 'none', width: 1280 },
+  { failure: 'none', width: 800 },
+  { failure: 'none', width: 390 },
+  { failure: 'decision', width: 800 },
+])(
+  'keeps custom ActionSpace/Jev calls in the native Node lifecycle (scenario: %o)',
+  async ({ failure, width }) => {
+    const context = await browser.newContext({
+      viewport: { width, height: 720 },
+    });
     const page = await context.newPage();
     // Deterministic local DOM fixture; the runnable example uses official TodoMVC.
-    await page.setContent(`<input class="new-todo" style="position:fixed;left:20px;top:20px;width:200px;height:40px">
-      <ul class="todo-list" style="position:fixed;left:0;top:70px;margin:0;padding:0"></ul>
+    await page.setContent(`<input class="new-todo" style="position:fixed;left:20vw;top:20px;width:60vw;height:40px">
+      <ul class="todo-list" style="position:fixed;left:20vw;top:70px;margin:0;padding:0"></ul>
       <script>
         document.querySelector('input').addEventListener('keydown', event => {
           if (event.key !== 'Enter') return;
@@ -91,11 +98,7 @@ it.each(['none', 'decision'] as const)(
               {
                 node: 'todo.complete',
                 input: {
-                  task: 'Review the Jev pull request',
-                  x: 80,
-                  y: 40,
-                  toggleX: 30,
-                  toggleY: 90,
+                  task: 'Review "Jev"\'s pull request',
                 },
                 meta: { continueOnError: false },
               },
@@ -105,7 +108,7 @@ it.each(['none', 'decision'] as const)(
         { resolveNode: registry.require.bind(registry) },
       );
       expect(await page.locator('.todo-list label').textContent()).toBe(
-        'Review the Jev pull request',
+        'Review "Jev"\'s pull request',
       );
       expect(await page.locator('.toggle').isChecked()).toBe(true);
       expect(await page.locator('.todo-list li').getAttribute('class')).toBe(
@@ -150,11 +153,7 @@ it.each(['action failure', 'cancel before action', 'cancel after action'])(
       completeTodo.execute(
         host,
         {
-          task: 'Review the Jev pull request',
-          x: 12,
-          y: 34,
-          toggleX: 56,
-          toggleY: 78,
+          task: 'Review "Jev"\'s pull request',
         },
         {
           signal: controller.signal,
@@ -188,11 +187,7 @@ it('records the exact decision image and answer through the platform-neutral int
   await completeTodo.execute(
     host,
     {
-      task: 'Review the Jev pull request',
-      x: 12,
-      y: 34,
-      toggleX: 56,
-      toggleY: 78,
+      task: 'Review "Jev"\'s pull request',
     },
     {
       signal: controller.signal,
@@ -201,7 +196,11 @@ it('records the exact decision image and answer through the platform-neutral int
   expect(host.callActionInActionSpace).toHaveBeenCalledWith(
     'Tap',
     {
-      locate: { locatedPixelResult: { center: [12, 34] }, cacheable: false },
+      locate: {
+        prompt: 'The new todo input',
+        xpath: expect.stringContaining('new-todo'),
+        cacheable: false,
+      },
     },
     controller.signal,
   );
@@ -209,7 +208,7 @@ it('records the exact decision image and answer through the platform-neutral int
   expect(host.callActionInActionSpace).toHaveBeenNthCalledWith(
     2,
     'Input',
-    { value: 'Review the Jev pull request' },
+    { value: 'Review "Jev"\'s pull request' },
     controller.signal,
   );
   expect(host.callActionInActionSpace).toHaveBeenNthCalledWith(

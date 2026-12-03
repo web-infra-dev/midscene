@@ -11,9 +11,7 @@ const fileSetup = defineFileSetup<Context, undefined>({
   async setup({ onTeardown }) {
     const browser = await chromium.launch();
     onTeardown(() => browser.close());
-    const browserContext = await browser.newContext({
-      viewport: { width: 1280, height: 720 },
-    });
+    const browserContext = await browser.newContext();
     const page = await browserContext.newPage();
     await page.goto('https://todomvc.com/examples/react/dist/');
     await page.locator('.new-todo').waitFor({ state: 'visible' });

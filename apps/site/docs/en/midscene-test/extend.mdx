@@ -332,16 +332,19 @@ Project-level browser and Agent cleanup is covered in [Create and clean up share
 
 Prefer **ActionSpace operations → Jev decisions → report records** for custom Nodes that should work across platforms. Register them through `createAgentTestRunnerNodes` from `@midscene/test/midscene`: the adapter collects Agent traces and snapshots and preserves cancellation and resource lifetimes.
 
-The [runnable example](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) separates the platform-independent `complete-todo.ts` Node from Web browser setup. The Node adds a TodoMVC item, marks it completed, and asks Jev whether that item is checked and struck through, records the answer with the actual model image, and throws if the completion is missing or uncertain. It does not require a second `aiAssert` for the same result.
+The [runnable example](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) separates the `complete-todo.ts` Node from Web browser setup. The Node adds a TodoMVC item, marks it completed, and asks Jev whether that item is checked and struck through, records the answer with the actual model image, and throws if the completion is missing or uncertain. It does not require a second `aiAssert` for the same result.
 
-The following code runs inside a Node with an Agent, its execution `signal`, a todo `task`, and input/checkbox coordinates `x`/`y` and `toggleX`/`toggleY` supplied for the current platform:
+The following code runs inside a Node with an Agent, its execution `signal`, and a todo `task`:
 
 ```ts
 import { createJevClient } from '@midscene/core/ai-model';
 
+const taskLiteral = `concat('', ${task.split("'").map(part => `'${part}'`).join(', "\'", ')})`;
+
 await agent.callActionInActionSpace('Tap', {
   locate: {
-    locatedPixelResult: { center: [x, y] },
+    prompt: 'The new todo input',
+    xpath: '//input[contains(concat(" ", normalize-space(@class), " "), " new-todo ")]',
     cacheable: false,
   },
 }, signal);
@@ -349,7 +352,8 @@ await agent.callActionInActionSpace('Input', { value: task }, signal);
 await agent.callActionInActionSpace('KeyboardPress', { keyName: 'Enter' }, signal);
 await agent.callActionInActionSpace('Tap', {
   locate: {
-    locatedPixelResult: { center: [toggleX, toggleY] },
+    prompt: `The completion checkbox for ${task}`,
+    xpath: `//li[.//label[text()=${taskLiteral}]]//input[@type="checkbox"]`,
     cacheable: false,
   },
 }, signal);
@@ -383,7 +387,7 @@ if (answer.type !== 'choice' || answer.choice !== 'confirmed') {
 
 The platform must implement the requested action. Coordinates must match that platform's current coordinate system; fixed Web coordinates and XPath are not portable to mobile. Known-coordinate actions need no default model, while natural-language locating may require a Locate model. Jev uses its own configuration. The flow is reusable across platforms, but browser/device setup and action availability remain platform-specific; this example is exercised on Web, not certified on every device.
 
-Actions retain Agent reporting, screenshots and cancellation. Use the normal action-readiness mechanism or explicit bounded business waiting before judging an asynchronous outcome: finishing a tap does not necessarily mean submission has completed. The example opens official React TodoMVC in a fresh browser context at 1280 × 720. Its sample coordinates assume that layout; update them if the page changes. `PlaywrightBrowserAgent.activePage` remains available for Web-specific operations; those direct driver calls do not automatically create Midscene action traces.
+Actions retain Agent reporting, screenshots and cancellation. Use the normal action-readiness mechanism or explicit bounded business waiting before judging an asynchronous outcome: finishing a tap does not necessarily mean submission has completed. The example opens official React TodoMVC in a fresh browser context. XPath resolves the input and the checkbox of the exact named item at execution time, without fixed coordinates. XPath is a Web-specific hint: if it misses, the existing Agent locator can fall back to model-based locating, which requires model configuration. `PlaywrightBrowserAgent.activePage` remains available for Web-specific operations; those direct driver calls do not automatically create Midscene action traces.
 
 ### Configure Jev independently
 
@@ -400,7 +404,7 @@ Explicit options take precedence. The first three values are required. The clien
 
 `decide` accepts System One `state`, named `images` and `questions` (`noul`, `choice`, `box`). It returns validated `answers`, `model`, `usage` and `preparedImages`. It does not choose business thresholds or implement a retry/handover loop. Images are normalized and checked against the 16 MiB decoded limit, without automatic resizing or padding. Box coordinates are normalized relative to the input image; multiply by its width and height to obtain pixels. Failures expose available `preparedImages` for diagnosis. Images may contain sensitive UI content and are sent to the configured Jev service.
 
-With Jev configured, run from `packages/test/examples/custom-web-node`. This known-coordinate fixture does not need a regular Agent model:
+With Jev configured, run from `packages/test/examples/custom-web-node`. When XPath matches, this example does not need a regular Agent model:
 
 ```sh
 pnpm exec playwright install chromium
