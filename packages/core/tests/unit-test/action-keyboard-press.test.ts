@@ -4,7 +4,6 @@ import {
   actionKeyboardPressParamSchema,
   defineActionKeyboardPress,
 } from '@/device';
-import { ModelConfigManager } from '@midscene/shared/env';
 import { describe, expect, it, rs } from '@rstest/core';
 import { installAgentReportManager } from './test-helpers/agent-report-manager';
 
@@ -49,21 +48,6 @@ describe('KeyboardPress Action', () => {
       keyName: 'Control+X',
       locate: undefined,
     });
-  });
-
-  it('validates model configuration before a targetless keyboard action', async () => {
-    const agent = Object.create(Agent.prototype) as Agent<any>;
-    installAgentReportManager(agent);
-    (agent as any).opts = {};
-    (agent as any).modelConfigManager = new ModelConfigManager({});
-
-    await expect(
-      agent.callActionInActionSpace('KeyboardPress', {
-        keyName: 'Control+X',
-      }),
-    ).rejects.toThrow(
-      'Model configuration is incomplete: model name (MIDSCENE_MODEL_NAME) is required',
-    );
   });
 
   it('keeps the legacy key-only signature working', async () => {

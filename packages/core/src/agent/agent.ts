@@ -350,21 +350,8 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     return this.interface;
   }
 
-  /**
-   * Fails fast for non-web interfaces when the model family is missing.
-   *
-   * Early Midscene web usage allowed running without `modelFamily` and falling
-   * back to a default bbox parser. Non-web users do not have that compatibility
-   * path, so this check helps surface configuration problems before spending a
-   * model call.
-   *
-   * Web flows validate missing locate model family at workflow boundaries:
-   * `Service.locate` throws when aiTap/aiType fallback to the default model for
-   * direct locate, and generic planning throws when aiAct asks a planning model
-   * to return inline locate coordinates. Those checks are intentionally placed
-   * where Midscene knows which model role should provide coordinate parsing.
-   */
-  private assertModelFamilyForNonWebContext() {
+  /** Validate native model configuration at AI boundaries, not screenshot capture. */
+  private assertModelFamilyForNonWeb() {
     if (
       this.interface.interfaceType !== 'puppeteer' &&
       this.interface.interfaceType !== 'playwright' &&
@@ -395,6 +382,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       intent,
       taskType,
     );
+    this.assertModelFamilyForNonWeb();
     return {
       ...runtime,
       onUsage: (usage) => {
@@ -574,11 +562,8 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
   }
 
   async getUIContext(action?: ServiceAction): Promise<UIContext> {
-    // Some non-web flows, such as Android, need an Agent instance before they
-    // can call device methods via ADB, so defer missing modelFamily errors
-    // until UI context is actually requested.
-    this.assertModelFamilyForNonWebContext();
-
+    // Screenshot capture also serves deterministic actions and does not need
+    // model configuration. AI paths validate it when resolving their runtime.
     // If page context is frozen, return the frozen context for all actions
     if (this.frozenUIContext) {
       debug('Using frozen page context for action:', action);
@@ -589,7 +574,6 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     for (let attempt = 0; ; attempt++) {
       try {
         return await commonContextParser(this.interface, {
-          uploadServerUrl: this.modelConfigManager.getUploadTestServerUrl(),
           screenshotShrinkFactor: this.opts.screenshotShrinkFactor,
         });
       } catch (error) {
@@ -894,15 +878,13 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       locateParamStr((opt as any)?.locate || {}),
     );
 
-    // assume all operation in action space is related to locating
-    const locateModel = this.resolveModelRuntime('locate', 'locate');
-    const planningModel = this.resolveModelRuntime('planning', 'planning');
-
+    const locate = () => this.resolveModelRuntime('locate', 'locate');
+    const planning = () => this.resolveModelRuntime('planning', 'planning');
     const { output } = await this.taskExecutor.runPlans(
       title,
       plans,
-      planningModel,
-      locateModel,
+      planning,
+      locate,
       { abortSignal: abortSignal ?? currentYamlSignal(this) },
     );
     return output;
