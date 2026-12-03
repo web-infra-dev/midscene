@@ -332,3 +332,74 @@ cases:
 - **运行中断保护**：即使整次测试运行被外部中断（如收到 `SIGINT`），框架仍会尽力执行 `afterEach`、`afterAll` 以及已注册的 `onTeardown()` 清理函数。
 
 关于超时与取消的完整规则，请参阅[超时与取消机制](./execution#超时与取消机制)；项目级 Browser 与 Agent 的清理方式请参阅[使用 setup 创建和清理共享资源](./configuration#使用-setup-创建和清理共享资源)。
+
+## 使用 ActionSpace 与独立 Jev 决策
+
+推荐自定义 Node 使用 **ActionSpace 操作 → Jev 判断 → 报告记录**，以复用跨平台能力。通过 `@midscene/test/midscene` 的 `createAgentTestRunnerNodes` 注册，沿用 Agent 轨迹、截图、取消与资源生命周期。
+
+[可运行示例](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) 将不依赖 Web 的 `save-draft.ts` Node 与浏览器初始化分开。Node 点击已知目标，调用 Jev 判断回执，记录答案及实际用于判断的图片；回执缺失或不确定时抛出错误，不再先用 `aiAssert` 重复判断同一结果。
+
+以下代码在 Node 内运行，使用当前 Agent、执行上下文的 `signal`，以及为当前平台提供的坐标 `x`/`y`：
+
+```ts
+import { createJevClient } from '@midscene/core/ai-model';
+
+await agent.callActionInActionSpace('Tap', {
+  locate: {
+    locatedPixelResult: { center: [x, y] },
+    cacheable: false,
+  },
+}, signal);
+const image = await agent.interface.screenshotBase64();
+const result = await createJevClient().decide({
+  state: { expected: 'Draft saved' },
+  images: { current: image },
+  questions: {
+    receipt: {
+      type: 'choice',
+      instructions: 'Does current show expected?',
+      criteria: {
+        confirmed: 'The expected receipt is clearly visible.',
+        missing: 'The receipt is absent, different, or uncertain.',
+      },
+    },
+  },
+}, { signal });
+await agent.recordToReport('Jev receipt decision', {
+  content: JSON.stringify({
+    model: result.model, answers: result.answers, usage: result.usage,
+  }),
+  screenshots: [{ base64: result.preparedImages.current.imageBase64 }],
+});
+signal.throwIfAborted();
+const answer = result.answers.receipt;
+if (answer.type !== 'choice' || answer.choice !== 'confirmed') {
+  throw new Error('Jev did not confirm the receipt.');
+}
+```
+
+平台必须提供请求的动作，坐标必须符合当前平台的坐标系；不能把固定 Web 坐标或 XPath 直接用于手机。已知坐标动作不需要默认模型，自然语言定位仍可能需要 Locate 模型；Jev 使用独立配置。可复用的是执行、判断与记录流程，浏览器/设备初始化和动作支持仍有平台差异。本示例在 Web 验证，不代表已实测所有设备。
+
+ActionSpace 动作保留 Agent 的报告、截图与取消机制。异步业务应使用正常的动作就绪机制或显式、有界的业务等待，再判断结果；点击结束不意味着提交完成。本示例页面同步更新回执。Web 特有操作仍可使用 `PlaywrightBrowserAgent.activePage`，但直接驱动调用不会自动形成 Midscene 动作轨迹。
+
+### 独立配置 Jev
+
+`createJevClient` 从 `@midscene/core/ai-model` 导出，也可以脱离 Agent 或 Test Runner 使用。配置以下变量，或向工厂传入 `modelName`、`baseURL`、`apiKey`、`timeoutMs`：
+
+```sh
+MIDSCENE_JEV_MODEL_NAME=<provider-model-id>
+MIDSCENE_JEV_MODEL_BASE_URL=<System-One-base-URL>
+MIDSCENE_JEV_MODEL_API_KEY=<Jev-API-Key>
+MIDSCENE_JEV_MODEL_TIMEOUT=60000
+```
+
+显式参数优先，前三项必填。客户端不借用默认、Planning、Locate 或 Insight 模型配置，模型类型固定为 Jev。超时覆盖每次 HTTP 请求及响应体读取，不包含图片准备；`0` 表示关闭超时。通过 `signal` 取消图片准备期间的等待与模型请求。鉴权、服务端、解析和取消失败仍抛出错误，有 HTTP status 时予以保留，不增加自动重试。
+
+`decide` 接收 System One 的 `state`、命名 `images` 和 `questions`（`noul`、`choice`、`box`），返回校验后的 `answers`、`model`、`usage`、`preparedImages`。它不选择业务阈值，也不实现重试或模型接管循环。图片会规范化并校验解码后不超过 16 MiB，不自动缩放或补边。box 为相对输入图片的归一化坐标，转换像素时乘以图片宽高。失败时也会暴露已准备的 `preparedImages` 供诊断；图片可能含敏感界面信息，并会发送到配置的 Jev 服务。
+
+配置好 Jev 后，在 `packages/test/examples/custom-web-node` 运行。这个已知坐标示例不需要常规模型配置：
+
+```sh
+pnpm exec playwright install chromium
+node ../../bin/midscene-test case.yaml
+```

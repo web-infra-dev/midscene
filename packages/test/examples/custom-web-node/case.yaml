@@ -1,0 +1,7 @@
+cases:
+  - name: Save a draft
+    steps:
+      - draft.save:
+          receipt: The page shows "Draft saved".
+          x: 80
+          y: 40
