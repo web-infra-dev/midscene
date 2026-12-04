@@ -5,3 +5,68 @@ Automate UI actions, extract data, and perform assertions using AI for web brows
 - **Playwright integration**: <https://www.midscenejs.com/integrate-with-playwright.html>
 - **Puppeteer integration**: <https://www.midscenejs.com/integrate-with-puppeteer.html>
 - **Bridge mode**: <https://www.midscenejs.com/bridge-mode.html>
+
+## Web recording (experimental)
+
+Capture browser evidence for later YAML or roadbook authoring. This tool does not
+replay actions or call a model. Install Playwright 1.65 or newer (the recorder uses
+removable page instrumentation) and Google Chrome:
+
+```sh
+pnpm add @midscene/web playwright@^1.65.0
+pnpm exec midscene-record web --url https://todomvc.com/examples/react/dist/ --out ./midscene_run/recordings/todo
+```
+
+Interact with the browser, then press Enter or Ctrl+C. Non-interactive callers
+can keep stdin open and send a newline, or send SIGINT. The selected output directory must not exist; its parent is created if needed.
+
+To retain a dedicated login profile on macOS:
+
+```sh
+pnpm exec midscene-record browser chrome --port 9222 --url https://example.com
+# Sign in manually, then record the matching tab:
+pnpm exec midscene-record web --url https://example.com/ --out ./midscene_run/recordings/example --cdp http://127.0.0.1:9222
+```
+
+CDP connections require an exact URL match. If multiple tabs match, the error
+lists target IDs; pass `--tab <target-id>`. Disconnecting the recorder does not
+close the existing browser. The dedicated launcher also accepts `msedge`; it is
+macOS-only. Other systems can attach to a manually launched Chromium CDP endpoint.
+
+SDK usage with an existing Playwright Chromium page:
+
+```ts
+import { WebRecorder, readTrace } from '@midscene/web/recorder';
+
+const recorder = new WebRecorder(page);
+try {
+  await recorder.start('./midscene_run/recordings/demo');
+  // Let the user interact with the page.
+  await waitForUserToFinish();
+  const directory = await recorder.stop();
+  const trace = readTrace(directory);
+} finally {
+  await recorder.dispose(); // Removes instrumentation, never closes the browser.
+}
+```
+
+Outputs: `trace.json` (status and frame metadata), `events.jsonl`, `frames/*.jpg`,
+and `brief.md` (neutral evidence index). Events and images are written during
+capture. Only successful finalization publishes `status: complete`; `readTrace`
+rejects incomplete recordings. Keep interrupted outputs for diagnosis. Never
+modify the source recording to make a downstream test pass.
+
+**Privacy:** screenshots, entered text (including passwords), file names and URLs
+are not masked. Record only data you intend to retain. A downstream visual model
+may receive screenshots; recording itself makes no model requests.
+
+Current coverage: top-level clicks, keys, text edits, selection, scrolling,
+hover effects, dialog answers, selected file names, navigation and popup pages.
+Iframes are not instrumented; file contents are not saved. Dialogs stay under
+user control unless an explicit SDK callback is supplied. Images include physical
+dimensions and page identity, but CSS-to-image mapping is `unknown`, including
+after resize or zoom. Timestamps use Unix epoch milliseconds. Missing before/after
+images are left absent, not replaced with unrelated frames. Recordable evidence
+does not imply that every operation can be represented in standard YAML.
+
+[中文说明](./README.zh.md)

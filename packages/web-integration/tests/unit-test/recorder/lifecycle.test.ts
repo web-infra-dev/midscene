@@ -1,0 +1,124 @@
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, describe, expect, it } from '@rstest/core';
+import { type Browser, chromium } from 'playwright';
+import { connectToTab } from '../../../src/recorder/browser';
+import { WebRecorder } from '../../../src/recorder/recorder';
+import { readTrace } from '../../../src/recorder/trace-io';
+
+const roots: string[] = [];
+const browsers: Browser[] = [];
+function directory() {
+  const root = mkdtempSync(join(tmpdir(), 'midscene-recording-'));
+  roots.push(root);
+  return join(root, 'capture');
+}
+async function launch() {
+  const browser = await chromium.launch();
+  browsers.push(browser);
+  return browser;
+}
+afterEach(async () => {
+  await Promise.all(browsers.splice(0).map((browser) => browser.close()));
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true });
+});
+
+describe('recording lifecycle', () => {
+  it('protects existing output and rejects incomplete recordings', async () => {
+    const browser = await launch();
+    const page = await browser.newPage();
+    const dir = directory();
+    const recorder = new WebRecorder(page);
+    await recorder.start(dir);
+    expect(() => readTrace(dir)).toThrow('incomplete');
+    const original = readFileSync(join(dir, 'trace.json'), 'utf8');
+    await expect(new WebRecorder(page).start(dir)).rejects.toThrow();
+    expect(readFileSync(join(dir, 'trace.json'), 'utf8')).toBe(original);
+    await recorder.stop();
+    expect(readTrace(dir).meta.status).toBe('complete');
+    expect(browser.isConnected()).toBe(true);
+  });
+
+  it('preserves evidence and marks a failed final screenshot incomplete', async () => {
+    const browser = await launch();
+    const page = await browser.newPage();
+    await page.setContent('<button>Record me</button>');
+    const dir = directory();
+    const recorder = new WebRecorder(page);
+    await recorder.start(dir);
+    await page.getByRole('button').click();
+    const error = new Error('Screenshot failed');
+    page.screenshot = async () => {
+      throw error;
+    };
+    await expect(recorder.stop()).rejects.toBe(error);
+    expect(() => readTrace(dir)).toThrow('incomplete');
+    expect(readFileSync(join(dir, 'events.jsonl'), 'utf8')).toContain(
+      'pointer',
+    );
+    expect(readFileSync(join(dir, 'failure.json'), 'utf8')).toContain(
+      'Screenshot failed',
+    );
+    expect(browser.isConnected()).toBe(true);
+  });
+
+  it.each([1, 2])(
+    'records physical dimensions without inventing a viewport mapping at DPR %s',
+    async (dpr) => {
+      const browser = await launch();
+      const context = await browser.newContext({
+        viewport: { width: 800, height: 600 },
+        deviceScaleFactor: dpr,
+      });
+      const page = await context.newPage();
+      const dir = directory();
+      const recorder = new WebRecorder(page);
+      await recorder.start(dir);
+      await page.setViewportSize({ width: 500, height: 400 });
+      await recorder.stop();
+      const trace = readTrace(dir);
+      const final = trace.meta.frameMeta![trace.meta.end!.frame];
+      expect(final.width).toBe(500 * dpr);
+      expect(final.height).toBe(400 * dpr);
+      expect(final.coordinateMapping).toBe('unknown');
+      expect(final.pageId).toBeTruthy();
+    },
+  );
+
+  it('selects CDP tabs explicitly and disconnects without closing the browser', async () => {
+    const server = createServer();
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const address = server.address();
+    if (!address || typeof address === 'string')
+      throw new Error('Missing port');
+    const port = address.port;
+    await new Promise<void>((done) => server.close(() => done()));
+    const browser = await chromium.launch({
+      args: [`--remote-debugging-port=${port}`],
+    });
+    browsers.push(browser);
+    const context = await browser.newContext();
+    const first = await context.newPage();
+    await context.newPage();
+    const endpoint = `http://127.0.0.1:${port}`;
+    await expect(connectToTab(endpoint, 'about:blank')).rejects.toThrow(
+      'Expected one matching tab',
+    );
+    expect(browser.isConnected()).toBe(true);
+    const session = await context.newCDPSession(first);
+    const { targetInfo } = await session.send('Target.getTargetInfo');
+    await session.detach();
+    const connection = await connectToTab(
+      endpoint,
+      'about:blank',
+      targetInfo.targetId,
+    );
+    await connection.browser.close();
+    expect(browser.isConnected()).toBe(true);
+    expect(context.pages()).toHaveLength(2);
+  });
+});

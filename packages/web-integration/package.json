@@ -79,6 +79,11 @@
       "types": "./dist/types/playwright/test-runner/index.d.ts",
       "require": "./dist/lib/playwright/test-runner/index.js",
       "import": "./dist/es/playwright/test-runner/index.mjs"
+    },
+    "./recorder": {
+      "types": "./dist/types/recorder/index.d.ts",
+      "require": "./dist/lib/recorder/index.js",
+      "import": "./dist/es/recorder/index.mjs"
     }
   },
   "scripts": {
@@ -98,9 +103,17 @@
     "e2e:ui:cache": "MIDSCENE_CACHE=true playwright test --config=tests/playwright.config.ts --ui"
   },
   "bin": {
-    "midscene-web": "./bin/midscene-web"
+    "midscene-web": "./bin/midscene-web",
+    "midscene-record": "./bin/midscene-record"
   },
-  "files": ["static", "dist", "iife-script", "README.md", "bin"],
+  "files": [
+    "static",
+    "dist",
+    "iife-script",
+    "README.md",
+    "README.zh.md",
+    "bin"
+  ],
   "dependencies": {
     "@midscene/core": "workspace:*",
     "@midscene/playground": "workspace:*",
