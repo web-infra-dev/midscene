@@ -1,6 +1,6 @@
 {
   "evaluationId": "1795427046466",
-  "metricsSha256": "11f9fdcd266afff5c5f5296b70d8ba827615350a52993a8f82b3c054bf3d82d6",
+  "metricsSha256": "e768068a6d230b56ef2b7473d47205d6ef4ba551e75ca6ccf2ee9e46ef01d792",
   "models": [
     {
       "model": "deepseek-v4.1-flash",
@@ -91,6 +91,10 @@
       "family": "Kimi"
     },
     {
+      "model": "ling-3.2-flash",
+      "family": "Ling"
+    },
+    {
       "model": "mimo-v2.6-flash",
       "family": "MiMo"
     },
@@ -108,6 +112,10 @@
     },
     {
       "model": "qwen3.8-max",
+      "family": "Qwen"
+    },
+    {
+      "model": "qwen4-35b",
       "family": "Qwen"
     },
     {
@@ -153,7 +161,8 @@
     "MiMo": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/xiaomimimo.svg",
     "Qwen": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/qwen-color.svg",
     "Doubao": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/doubao-color.svg",
-    "StepFun": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/stepfun.svg"
+    "StepFun": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/stepfun.svg",
+    "Ling": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/antgroup-color.svg"
   },
   "screenshotTokenSamples": {
     "deepseek-v4.1-flash": {
@@ -3408,6 +3417,118 @@
         "outputPerToken": 0.0000084023
       }
     },
+    "ling-3.2-flash": {
+      "tokenFit": {
+        "input": {
+          "points": [
+            {
+              "pixels": 838755,
+              "tokens": 1422
+            },
+            {
+              "pixels": 916256,
+              "tokens": 1453.5
+            },
+            {
+              "pixels": 917352,
+              "tokens": 1457
+            },
+            {
+              "pixels": 921600,
+              "tokens": 1468
+            },
+            {
+              "pixels": 925024,
+              "tokens": 1468
+            },
+            {
+              "pixels": 1000500,
+              "tokens": 1548
+            },
+            {
+              "pixels": 1201216,
+              "tokens": 1728.857142857143
+            },
+            {
+              "pixels": 1296000,
+              "tokens": 1813
+            },
+            {
+              "pixels": 2105520,
+              "tokens": 1813
+            },
+            {
+              "pixels": 2527200,
+              "tokens": 1820.1030303030302
+            },
+            {
+              "pixels": 26365500,
+              "tokens": 1820.1030303030302
+            }
+          ]
+        },
+        "output": {
+          "points": [
+            {
+              "pixels": 838755,
+              "tokens": 13.75
+            },
+            {
+              "pixels": 916256,
+              "tokens": 13.75
+            },
+            {
+              "pixels": 917352,
+              "tokens": 16.5
+            },
+            {
+              "pixels": 1000500,
+              "tokens": 16.5
+            },
+            {
+              "pixels": 1201216,
+              "tokens": 23.285714285714285
+            },
+            {
+              "pixels": 1296000,
+              "tokens": 24
+            },
+            {
+              "pixels": 1440000,
+              "tokens": 27.666666666666668
+            },
+            {
+              "pixels": 1782000,
+              "tokens": 27.666666666666668
+            },
+            {
+              "pixels": 2073600,
+              "tokens": 28.17829457364341
+            },
+            {
+              "pixels": 6642432,
+              "tokens": 28.17829457364341
+            },
+            {
+              "pixels": 6649344,
+              "tokens": 28.952380952380953
+            },
+            {
+              "pixels": 18490000,
+              "tokens": 28.952380952380953
+            },
+            {
+              "pixels": 26365500,
+              "tokens": 40
+            }
+          ]
+        }
+      },
+      "pricing": {
+        "inputPerToken": 3e-7,
+        "outputPerToken": 9e-7
+      }
+    },
     "mimo-v2.6-flash": {
       "tokenFit": {
         "input": {
@@ -4276,145 +4397,145 @@
         "outputPerToken": 0.000006
       }
     },
-    "qwen4-max": {
+    "qwen4-35b": {
       "tokenFit": {
         "input": {
           "points": [
             {
               "pixels": 838755,
-              "tokens": 1416
+              "tokens": 1419
             },
             {
               "pixels": 916256,
-              "tokens": 1447.5
+              "tokens": 1450.5
             },
             {
               "pixels": 917352,
-              "tokens": 1451
+              "tokens": 1454
             },
             {
               "pixels": 921600,
-              "tokens": 1462
+              "tokens": 1465
             },
             {
               "pixels": 925024,
-              "tokens": 1462
+              "tokens": 1465
             },
             {
               "pixels": 1000500,
-              "tokens": 1542
+              "tokens": 1545
             },
             {
               "pixels": 1201216,
-              "tokens": 1722.857142857143
+              "tokens": 1725.857142857143
             },
             {
               "pixels": 1296000,
-              "tokens": 1833.3333333333333
+              "tokens": 1836.3333333333333
             },
             {
               "pixels": 1440000,
-              "tokens": 1972.5
+              "tokens": 1975.5
             },
             {
               "pixels": 1572792,
-              "tokens": 2113.3333333333335
+              "tokens": 2116.3333333333335
             },
             {
               "pixels": 1573538,
-              "tokens": 2113.3333333333335
+              "tokens": 2116.3333333333335
             },
             {
               "pixels": 1782000,
-              "tokens": 2308
+              "tokens": 2311
             },
             {
               "pixels": 2073600,
-              "tokens": 2611.6666666666665
+              "tokens": 2614.6666666666665
             },
             {
               "pixels": 2105520,
-              "tokens": 2644
+              "tokens": 2647
             },
             {
               "pixels": 2527200,
-              "tokens": 3052.5510204081634
+              "tokens": 3055.5510204081634
             },
             {
               "pixels": 2592000,
-              "tokens": 3116.3809523809523
+              "tokens": 3119.3809523809523
             },
             {
               "pixels": 2962440,
-              "tokens": 3495.25
+              "tokens": 3498.25
             },
             {
               "pixels": 3013524,
-              "tokens": 3533
+              "tokens": 3536
             },
             {
               "pixels": 3550720,
-              "tokens": 4042.5555555555557
+              "tokens": 4045.5555555555557
             },
             {
               "pixels": 3583440,
-              "tokens": 4042.5555555555557
+              "tokens": 4045.5555555555557
             },
             {
               "pixels": 3655680,
-              "tokens": 4137.5
+              "tokens": 4140.5
             },
             {
               "pixels": 3686400,
-              "tokens": 4169.5
+              "tokens": 4172.5
             },
             {
               "pixels": 4090880,
-              "tokens": 4573
+              "tokens": 4576
             },
             {
               "pixels": 5715360,
-              "tokens": 6120.5
+              "tokens": 6123.5
             },
             {
               "pixels": 6545664,
-              "tokens": 6935
+              "tokens": 6938
             },
             {
               "pixels": 6580224,
-              "tokens": 7054
+              "tokens": 7057
             },
             {
               "pixels": 6594048,
-              "tokens": 7063
+              "tokens": 7066
             },
             {
               "pixels": 6621696,
-              "tokens": 7064.25
+              "tokens": 7067.25
             },
             {
               "pixels": 6642432,
-              "tokens": 7064.25
+              "tokens": 7067.25
             },
             {
               "pixels": 6649344,
-              "tokens": 7099
+              "tokens": 7102
             },
             {
               "pixels": 8294400,
-              "tokens": 8733.358974358975
+              "tokens": 8736.358974358975
             },
             {
               "pixels": 15360000,
-              "tokens": 15597
+              "tokens": 15600
             },
             {
               "pixels": 18490000,
-              "tokens": 16837.5
+              "tokens": 16840.5
             },
             {
               "pixels": 26365500,
-              "tokens": 16837.5
+              "tokens": 16840.5
             }
           ]
         },
@@ -4422,86 +4543,218 @@
           "points": [
             {
               "pixels": 838755,
-              "tokens": 163.25
+              "tokens": 19
             },
             {
               "pixels": 916256,
-              "tokens": 163.25
+              "tokens": 22
             },
             {
               "pixels": 917352,
-              "tokens": 191.72222222222223
-            },
-            {
-              "pixels": 1296000,
-              "tokens": 191.72222222222223
-            },
-            {
-              "pixels": 1440000,
-              "tokens": 208
-            },
-            {
-              "pixels": 1572792,
-              "tokens": 208
-            },
-            {
-              "pixels": 1573140,
-              "tokens": 219.55555555555554
-            },
-            {
-              "pixels": 2073600,
-              "tokens": 219.55555555555554
-            },
-            {
-              "pixels": 2105520,
-              "tokens": 264.0352941176471
-            },
-            {
-              "pixels": 3550720,
-              "tokens": 264.0352941176471
-            },
-            {
-              "pixels": 3583440,
-              "tokens": 322.3478260869565
-            },
-            {
-              "pixels": 4090880,
-              "tokens": 322.3478260869565
-            },
-            {
-              "pixels": 5715360,
-              "tokens": 333.9230769230769
-            },
-            {
-              "pixels": 6635520,
-              "tokens": 333.9230769230769
-            },
-            {
-              "pixels": 6642432,
-              "tokens": 342.6666666666667
+              "tokens": 22.487046632124354
             },
             {
               "pixels": 8294400,
-              "tokens": 342.6666666666667
+              "tokens": 22.487046632124354
             },
             {
               "pixels": 15360000,
-              "tokens": 1244
-            },
-            {
-              "pixels": 18490000,
-              "tokens": 1492
+              "tokens": 38.333333333333336
             },
             {
               "pixels": 26365500,
-              "tokens": 1746
+              "tokens": 38.333333333333336
             }
           ]
         }
       },
       "pricing": {
-        "inputPerToken": 0.000001425,
-        "outputPerToken": 0.000004275
+        "inputPerToken": 5.7e-8,
+        "outputPerToken": 4.52e-7
+      }
+    },
+    "qwen4-max": {
+      "tokenFit": {
+        "input": {
+          "points": [
+            {
+              "pixels": 838755,
+              "tokens": 1419
+            },
+            {
+              "pixels": 916256,
+              "tokens": 1450.5
+            },
+            {
+              "pixels": 917352,
+              "tokens": 1454
+            },
+            {
+              "pixels": 921600,
+              "tokens": 1465
+            },
+            {
+              "pixels": 925024,
+              "tokens": 1465
+            },
+            {
+              "pixels": 1000500,
+              "tokens": 1545
+            },
+            {
+              "pixels": 1201216,
+              "tokens": 1725.857142857143
+            },
+            {
+              "pixels": 1296000,
+              "tokens": 1836.3333333333333
+            },
+            {
+              "pixels": 1440000,
+              "tokens": 1975.5
+            },
+            {
+              "pixels": 1572792,
+              "tokens": 2116.3333333333335
+            },
+            {
+              "pixels": 1573538,
+              "tokens": 2116.3333333333335
+            },
+            {
+              "pixels": 1782000,
+              "tokens": 2311
+            },
+            {
+              "pixels": 2073600,
+              "tokens": 2614.6666666666665
+            },
+            {
+              "pixels": 2105520,
+              "tokens": 2647
+            },
+            {
+              "pixels": 2527200,
+              "tokens": 3055.5510204081634
+            },
+            {
+              "pixels": 2592000,
+              "tokens": 3119.3809523809523
+            },
+            {
+              "pixels": 2962440,
+              "tokens": 3498.25
+            },
+            {
+              "pixels": 3013524,
+              "tokens": 3536
+            },
+            {
+              "pixels": 3550720,
+              "tokens": 4045.5555555555557
+            },
+            {
+              "pixels": 3583440,
+              "tokens": 4045.5555555555557
+            },
+            {
+              "pixels": 3655680,
+              "tokens": 4140.5
+            },
+            {
+              "pixels": 3686400,
+              "tokens": 4172.5
+            },
+            {
+              "pixels": 4090880,
+              "tokens": 4576
+            },
+            {
+              "pixels": 5715360,
+              "tokens": 6123.5
+            },
+            {
+              "pixels": 6545664,
+              "tokens": 6938
+            },
+            {
+              "pixels": 6580224,
+              "tokens": 7057
+            },
+            {
+              "pixels": 6594048,
+              "tokens": 7066
+            },
+            {
+              "pixels": 6621696,
+              "tokens": 7067.25
+            },
+            {
+              "pixels": 6642432,
+              "tokens": 7067.25
+            },
+            {
+              "pixels": 6649344,
+              "tokens": 7102
+            },
+            {
+              "pixels": 8294400,
+              "tokens": 8736.358974358975
+            },
+            {
+              "pixels": 15360000,
+              "tokens": 15600
+            },
+            {
+              "pixels": 18490000,
+              "tokens": 16840.5
+            },
+            {
+              "pixels": 26365500,
+              "tokens": 16840.5
+            }
+          ]
+        },
+        "output": {
+          "points": [
+            {
+              "pixels": 838755,
+              "tokens": 16.5
+            },
+            {
+              "pixels": 916256,
+              "tokens": 17.555555555555557
+            },
+            {
+              "pixels": 925024,
+              "tokens": 17.555555555555557
+            },
+            {
+              "pixels": 1000500,
+              "tokens": 19
+            },
+            {
+              "pixels": 1201216,
+              "tokens": 19.967741935483872
+            },
+            {
+              "pixels": 15360000,
+              "tokens": 19.967741935483872
+            },
+            {
+              "pixels": 18490000,
+              "tokens": 25
+            },
+            {
+              "pixels": 26365500,
+              "tokens": 25
+            }
+          ]
+        }
+      },
+      "pricing": {
+        "inputPerToken": 0.000001413,
+        "outputPerToken": 0.00000424
       }
     },
     "seed-2.0-lite": {
@@ -5050,23 +5303,19 @@
             },
             {
               "pixels": 917352,
-              "tokens": 24
-            },
-            {
-              "pixels": 921600,
-              "tokens": 24.081632653061224
+              "tokens": 23.88118811881188
             },
             {
               "pixels": 2592000,
-              "tokens": 24.081632653061224
+              "tokens": 23.88118811881188
             },
             {
               "pixels": 2962440,
-              "tokens": 24.526315789473685
+              "tokens": 24.2
             },
             {
               "pixels": 26365500,
-              "tokens": 24.526315789473685
+              "tokens": 24.2
             }
           ]
         }

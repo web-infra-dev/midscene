@@ -57,8 +57,9 @@ const reference = {
   url: 'https://example.com/metadata',
   observedAt: '2026-11-18',
   pricing: { inputPerToken: 0, outputPerToken: 0 },
-  performance: { responseLatencyMs: 0 },
+  performance: { timeToFirstTokenMs: 100, outputTokensPerSecond: 50 },
 };
+const modelMeta = { displayFamily: 'GPT', reference };
 const temporary: string[] = [];
 const environment = { ...process.env };
 const defaultDataset = path.join(
@@ -133,7 +134,7 @@ beforeEach(async () => {
   launch.mockResolvedValue(undefined);
   process.env.MIDSCENE_GROUNDING_EVALUATION_CONFIG = JSON.stringify({
     models: [model],
-    meta: { models: { [model.name]: { reference } } },
+    meta: { models: { [model.name]: modelMeta } },
   });
 });
 afterEach(async () => {
@@ -788,7 +789,7 @@ describe('CLI inputs', () => {
     const directory = await runDirectory();
     const fileModel = { ...model, name: 'from-env-file' };
     const meta = {
-      models: { 'from-env-file': { displayFamily: 'Fixture', reference } },
+      models: { 'from-env-file': modelMeta },
     };
     await writeFile(
       path.join(directory, '.env'),
@@ -802,7 +803,12 @@ describe('CLI inputs', () => {
     Reflect.deleteProperty(process.env, 'MIDSCENE_GROUNDING_EVALUATION_CONFIG');
     await main(['run', '--output', directory, '--no-report']);
     expect(sdk.runBenchmark).toHaveBeenLastCalledWith(
-      expect.objectContaining({ models: [fileModel], meta }),
+      expect.objectContaining({
+        models: [fileModel],
+        meta: expect.objectContaining({
+          models: expect.objectContaining(meta.models),
+        }),
+      }),
     );
   });
 
@@ -893,7 +899,7 @@ describe('CLI inputs', () => {
     expect(sdk.runBenchmark).not.toHaveBeenCalled();
   });
 
-  test('reports every model missing pricing or performance before preparing a dataset', async () => {
+  test('reports every model with incomplete metadata before preparing a dataset', async () => {
     const { pricing, ...referenceWithoutPricing } = reference;
     process.env.MIDSCENE_GROUNDING_EVALUATION_CONFIG = JSON.stringify({
       models: [
@@ -903,8 +909,12 @@ describe('CLI inputs', () => {
       ],
       meta: {
         models: {
-          'Custom model': { reference: referenceWithoutPricing },
+          'Custom model': {
+            displayFamily: 'Custom family',
+            reference: referenceWithoutPricing,
+          },
           'qwen3.8-flash': {
+            displayFamily: 'Qwen',
             reference: {
               ...referenceWithoutPricing,
               pricing,
@@ -919,9 +929,12 @@ describe('CLI inputs', () => {
       ['run'],
       'Missing benchmark model metadata',
     );
-    expect(error).toMatch(/unknown-model[^\n]*missing pricing and performance/);
-    expect(error).toMatch(/Custom model[^\n]*missing pricing\b/);
-    expect(error).toMatch(/qwen3\.8-flash[^\n]*missing performance\b/);
+    expect(error).toMatch(
+      /unknown-model[^\n]*missing pricing, usable performance[^\n]*displayFamily/,
+    );
+    expect(error).toMatch(/Custom model[^\n]*missing pricing, family logo/);
+    expect(error).toContain('meta.families["Custom family"].logo');
+    expect(error).toMatch(/qwen3\.8-flash[^\n]*missing usable performance/);
     expect(error).toContain('MIDSCENE_GROUNDING_EVALUATION_CONFIG');
     expect(error).toContain('meta.models');
     expect(error).not.toContain(model.apiKey);
@@ -930,13 +943,104 @@ describe('CLI inputs', () => {
     expect(sdk.runBenchmark).not.toHaveBeenCalled();
   });
 
+  test.each([
+    ['latency only', { responseLatencyMs: 100 }],
+    [
+      'always-zero estimate',
+      { timeToFirstTokenMs: 0, outputTokensPerSecond: 'INFINITY' },
+    ],
+  ])('rejects unusable reference performance (%s)', async (_, performance) => {
+    process.env.MIDSCENE_GROUNDING_EVALUATION_CONFIG = JSON.stringify({
+      models: [model],
+      meta: {
+        models: {
+          [model.name]: {
+            ...modelMeta,
+            reference: { ...reference, performance },
+          },
+        },
+      },
+    });
+
+    await expectFailure(
+      ['run'],
+      'timeToFirstTokenMs and outputTokensPerSecond',
+    );
+    expect(sdk.resolveDatasetDirectory).not.toHaveBeenCalled();
+    expect(sdk.loadTestcases).not.toHaveBeenCalled();
+    expect(sdk.runBenchmark).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [undefined, 'missing family logo'],
+    ['https://', 'invalid logo URL'],
+    ['missing.svg', 'cannot read logo image'],
+  ])(
+    'rejects a missing or unusable selected logo (%s) with --no-report',
+    async (logo, message) => {
+      process.env.MIDSCENE_GROUNDING_EVALUATION_CONFIG = JSON.stringify({
+        models: [model],
+        meta: {
+          models: { [model.name]: { ...modelMeta, displayFamily: 'Custom' } },
+          families: { Custom: { color: '#123456', logo } },
+        },
+      });
+
+      await expectFailure(['run', '--no-report'], message);
+      expect(sdk.resolveDatasetDirectory).not.toHaveBeenCalled();
+      expect(sdk.loadTestcases).not.toHaveBeenCalled();
+      expect(sdk.runBenchmark).not.toHaveBeenCalled();
+    },
+  );
+
+  test('captures the selected family logo before preparing testcases', async () => {
+    const directory = await runDirectory();
+    const logo = path.join(process.cwd(), 'logo.svg');
+    await writeFile(logo, '<svg/>');
+    process.env.MIDSCENE_GROUNDING_EVALUATION_CONFIG = JSON.stringify({
+      models: [model, { ...model, name: 'unused' }],
+      meta: {
+        models: {
+          [model.name]: { ...modelMeta, displayFamily: 'Custom' },
+          unused: { ...modelMeta, displayFamily: 'Unused' },
+        },
+        families: {
+          Custom: { color: '#123456', logo: 'logo.svg' },
+          Unused: { color: '#abcdef', logo: 'missing.svg' },
+        },
+      },
+    });
+    sdk.resolveDatasetDirectory.mockImplementationOnce(async () => {
+      await rm(logo);
+      return defaultDataset;
+    });
+
+    expect(
+      await main([
+        'run',
+        '--output',
+        directory,
+        '--models',
+        model.name,
+        '--no-report',
+      ]),
+    ).toBe(0);
+    expect(sdk.runBenchmark.mock.lastCall?.[0]?.meta?.families).toMatchObject({
+      Custom: { color: '#123456', logo: 'data:image/svg+xml;base64,PHN2Zy8+' },
+    });
+    expect(
+      sdk.runBenchmark.mock.lastCall?.[0]?.meta?.families,
+    ).not.toHaveProperty('Unused');
+  });
+
   test('runs all configured models by default and accepts preset or custom metadata', async () => {
     const directory = await runDirectory();
     const models = [
       { ...model, name: 'different-api-id', displayName: 'qwen3.8-flash' },
+      { ...model, name: 'jev-api-id', family: 'jev', displayName: 'jev-1.14' },
       model,
     ];
-    const meta = { models: { [model.name]: { reference } } };
+    const meta = { models: { [model.name]: modelMeta } };
     process.env.MIDSCENE_GROUNDING_EVALUATION_CONFIG = JSON.stringify({
       models,
       meta,
@@ -957,7 +1061,7 @@ describe('CLI inputs', () => {
     };
     process.env.MIDSCENE_GROUNDING_EVALUATION_CONFIG = JSON.stringify({
       models: [presetModel, { ...model, name: 'missing-metadata' }, model],
-      meta: { models: { [model.name]: { reference } } },
+      meta: { models: { [model.name]: modelMeta } },
     });
 
     expect(

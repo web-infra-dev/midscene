@@ -15,7 +15,7 @@ import {
 
 ## 准确率与性能
 
-> 本轮测试于 2026 年 11 月 23 日执行，使用 200 道测试题，覆盖 35 个模型。<GroundingBenchmarkReportLink><strong>查看完整报告。</strong></GroundingBenchmarkReportLink>
+> 本轮测试于 2026 年 11 月 23 日至 12 月 4 日执行，使用 200 道测试题，覆盖 37 个模型。<GroundingBenchmarkReportLink><strong>查看完整报告。</strong></GroundingBenchmarkReportLink>
 
 下图展示了各模型在 Accuracy（准确率）与 Performance（性能）两个维度上的二维对比；如果你想进一步参照价格维度，可以查看下方的成本估算或点开<GroundingBenchmarkReportLink><strong>完整报告</strong></GroundingBenchmarkReportLink>。
 
@@ -78,10 +78,11 @@ pnpm dlx @midscene/cli model benchmark-grounding viewer
 在执行模型自测前，你需要准备好模型的元数据，通过环境变量的方式传递给 Midscene CLI，以将新模型也纳入到 Midscene grounding benchmark 的统一评价指标中。建议使用你的 AI agent 来帮助快速收集相关数据。
 
 - **接入信息**用于调用模型。沿用 Midscene 模型配置中的 Base URL、API Key、模型名称和 Model family。为自测模型取一个官方报告中尚未使用的显示名称，合并后就能并列比较。各服务商的配置示例见[使用模型 API Key](./model-api-setup)。
-- **价格数据**用于结合累计 token 用量计算 Economy。提供未缓存的输入和输出单价，单位为美元/token。
-- **性能数据**用于计算 Performance 指标。提供首 token 延迟（毫秒）和输出吞吐量（token/秒），优先采用 P50。能关闭思考时使用关闭思考的数据，否则使用最低思考档位的数据。
+- **价格数据**用于结合累计 token 用量计算 Economy。提供未缓存的输入和输出单价，单位为美元/token。免费模型的两项单价均可填写 `0`。
+- **性能数据**用于计算 Performance 指标。需同时提供首 token 延迟 `timeToFirstTokenMs`（毫秒）和输出吞吐量 `outputTokensPerSecond`（token/秒），优先采用 P50。能关闭思考时使用关闭思考的数据，否则使用最低思考档位的数据。输出吞吐量填写 `"INFINITY"` 时，首 token 延迟须大于 `0`。
+- **家族 logo** 用于报告展示。`displayFamily` 可指向已有 logo 的内置家族，也可以在对应的 `meta.families` 条目中提供 `color` 和 `logo`。
 
-价格和性能应来自同一模型、同一接入渠道，并注明来源、链接和采集时间。可复用同名的内置预设。缺少必需的接入信息或可用的参考数据时，CLI 会在调用模型前报错。
+价格和性能应来自同一模型、同一接入渠道，并注明来源、链接和采集时间。可复用同名的内置预设。CLI 会在准备题集和调用模型前校验待跑模型，元数据缺失或无效时直接报错。
 
 <details className="grounding-config-example">
 <summary><code>.env</code> 配置示例</summary>
@@ -100,6 +101,7 @@ MIDSCENE_GROUNDING_EVALUATION_CONFIG='{
   "meta": {
     "models": {
       "<YOUR_MODEL>": {
+        "displayFamily": "<YOUR_FAMILY>",
         "reference": {
           "source": "<YOUR_REFERENCE_SOURCE>",
           "url": "<YOUR_REFERENCE_URL>",
@@ -107,6 +109,12 @@ MIDSCENE_GROUNDING_EVALUATION_CONFIG='{
           "pricing": { "inputPerToken": 0.000001, "outputPerToken": 0.000004 },
           "performance": { "timeToFirstTokenMs": 300, "outputTokensPerSecond": 100 }
         }
+      }
+    },
+    "families": {
+      "<YOUR_FAMILY>": {
+        "color": "#4f6bed",
+        "logo": "<YOUR_FAMILY_LOGO_URL>"
       }
     }
   }
@@ -134,7 +142,7 @@ pnpm dlx @midscene/cli model benchmark-grounding run --models '<YOUR_MODEL>'
 全量测试完成后，运行以下命令，将官方报告和自测报告中的现有结果合并为一份新的对比报告。
 
 ```sh wrapCode
-pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-c9f13c207d54ccfb475e2627858720189af44efa974fa696e93f771bf89edfb6.html' '<本地报告路径>' --output ./comparison-report
+pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-ed0510ba450a1ca057afe261d4ff257ce1d92f8b9258784a286576e9d37ddd2c.html' '<本地报告路径>' --output ./comparison-report
 ```
 
 ## 更多

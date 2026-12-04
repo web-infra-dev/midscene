@@ -55,12 +55,13 @@ const screenshotTokenMetrics: Record<
   string,
   ScreenshotTokenMetrics | undefined
 > = metrics.screenshotTokenSamples;
-// Economy leaders by family, ordered from highest to lowest report Economy.
+// Featured family representatives, ordered from highest to lowest report Economy.
 const featured = [
   'deepseek-v4.1-flash',
   'hy4-flash',
   'seed-2.0-mini',
   'mimo-v2.6-flash',
+  'ling-3.2-flash',
   'gpt-6-luna',
   'qwen3.8-flash',
   'step-3.7-flash',
@@ -90,6 +91,7 @@ const modelFamilies: Record<string, { setupAnchor: string; prefix?: string }> =
     Hunyuan: { setupAnchor: 'tencent-hy' },
     Jev: { setupAnchor: 'jev', prefix: 'jev-' },
     Kimi: { setupAnchor: 'kimi', prefix: 'kimi-' },
+    Ling: { setupAnchor: 'ant-ling', prefix: 'ling-' },
     MiMo: { setupAnchor: 'xiaomi-mimo', prefix: 'mimo-' },
     Qwen: { setupAnchor: 'qwen', prefix: 'qwen' },
     StepFun: { setupAnchor: 'stepfun', prefix: 'step-' },
