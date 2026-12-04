@@ -953,7 +953,14 @@ export class TaskExecutor {
         } catch (error: any) {
           // A completed action must not be replayed because readiness failed.
           if (isActionReadinessError(error)) throw error;
-          // errorFlag = true;
+          if (!planResult?.shouldContinuePlanning) {
+            await this.emitAiActProgress('failed', {
+              planIndex,
+              planLimit: replanningCycleLimit,
+              error: errorMessageForAiAct(error),
+            });
+            throw error;
+          }
           errorCountInOnePlanningLoop++;
           const timeString = await this.getTimeString();
           this.setPendingFeedbackMessage(
