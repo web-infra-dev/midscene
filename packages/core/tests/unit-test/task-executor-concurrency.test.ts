@@ -107,6 +107,27 @@ describe('TaskExecutor concurrency isolation', () => {
     rs.useRealTimers();
   });
 
+  it('propagates a failed final action batch', async () => {
+    rs.mocked(standardPlan).mockResolvedValueOnce({
+      actions: [],
+      shouldContinuePlanning: false,
+    } as any);
+    rs.mocked(taskExecutor.convertPlanToExecutable).mockResolvedValueOnce({
+      tasks: [
+        {
+          type: 'Action Space',
+          executor: async () => {
+            throw new Error('final action failed');
+          },
+        },
+      ],
+      yamlFlow: [],
+    } as any);
+    await expect(
+      taskExecutor.action('plan', planningModel(), defaultModel()),
+    ).rejects.toThrow('final action failed');
+  });
+
   it.each([
     '订单',
     {
