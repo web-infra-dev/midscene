@@ -166,6 +166,24 @@ describe(
       });
     });
 
+    it('returns the completed batch output when a completion observer appends more work', async () => {
+      const runner = new TaskRunner('reentrant append', fakeUIContextBuilder, {
+        tasks: [
+          { type: 'Planning', executor: async () => ({ output: 'first' }) },
+        ],
+        onSnapshotChange: async (current) => {
+          if (current.status === 'completed' && current.tasks.length === 1) {
+            await current.append({
+              type: 'Planning',
+              executor: async () => ({ output: 'second' }),
+            });
+          }
+        },
+      });
+      expect((await runner.flush())?.output).toBe('first');
+      expect((await runner.flush())?.output).toBe('second');
+    });
+
     it('insight - basic run', async () => {
       const insightTask1 = insightFindTask();
       const flushResultData = 'abcdef';

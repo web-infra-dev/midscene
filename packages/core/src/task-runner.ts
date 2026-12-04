@@ -533,10 +533,9 @@ export class TaskRunner {
       throw finalizeError;
     }
 
-    if (this.tasks.length) {
-      // return the last output
-      const outputIndex = Math.min(taskIndex, this.tasks.length - 1);
-      const { thought, output } = this.tasks[outputIndex];
+    if (taskIndex > 0) {
+      // The completion observer may already have appended the next batch.
+      const { thought, output } = this.tasks[taskIndex - 1];
       return {
         thought,
         output,
