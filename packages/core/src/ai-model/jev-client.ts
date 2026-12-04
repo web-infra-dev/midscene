@@ -36,7 +36,12 @@ export interface JevClient {
   ): Promise<JevDecisionResult>;
 }
 
-/** Independent System One client. Never resolves an Agent/default/insight model. */
+/**
+ * Independent System One client. Never resolves an Agent/default/insight model.
+ *
+ * @experimental Standalone Jev client and `MIDSCENE_JEV_MODEL_*` variables may
+ * change or be deprecated in future releases.
+ */
 export function createJevClient(options: JevClientOptions = {}): JevClient {
   const env = typeof process === 'undefined' ? {} : process.env;
   const modelName = options.modelName ?? env.MIDSCENE_JEV_MODEL_NAME;
