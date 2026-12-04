@@ -2,6 +2,20 @@ import { describe, expect, it, rs } from '@rstest/core';
 import { runSingleFlight } from '../src/controller/single-flight';
 
 describe('runSingleFlight', () => {
+  it('shares the promise even when the first action re-enters synchronously', async () => {
+    const pending = { current: null as Promise<string> | null };
+    const other = rs.fn(async () => 'duplicate');
+    let nested: Promise<string> | undefined;
+    const first = runSingleFlight(pending, async () => {
+      nested = runSingleFlight(pending, other);
+      return 'first';
+    });
+    expect(nested).toBe(first);
+    expect(other).not.toHaveBeenCalled();
+    await expect(first).resolves.toBe('first');
+    expect(pending.current).toBeNull();
+  });
+
   it('reuses the in-flight promise for concurrent calls', async () => {
     const pendingRef: { current: Promise<string> | null } = {
       current: null,
