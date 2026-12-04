@@ -28,8 +28,8 @@ export class ReportSession {
   private readonly writers = new Set<ReportSourceRecorder>();
   private ended = false;
   private completion?: Promise<WorkflowReportSource[]>;
-  private emptyDirectoryRemoval?: Promise<void>;
   private ownership?: Promise<void>;
+  private emptyDirectoryRemoval?: Promise<void>;
 
   constructor(readonly directory: string) {
     if (!isAbsolute(directory))
