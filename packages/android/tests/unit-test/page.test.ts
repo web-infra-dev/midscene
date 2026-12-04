@@ -809,6 +809,58 @@ Stdout:
     });
   });
 
+  it('requires a successful screen probe before publishing an ADB client', async () => {
+    const fresh = new AndroidDevice('fresh');
+    let entered!: () => void;
+    const probing = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    let fail!: (reason: Error) => void;
+    mockAdb.shell.mockImplementationOnce(() => {
+      entered();
+      return new Promise((_, reject) => {
+        fail = reject;
+      });
+    });
+    const first = fresh.getAdb();
+    await probing;
+    const second = fresh.getAdb();
+    fail(new Error('probe failed'));
+    const attempts = await Promise.allSettled([first, second]);
+    expect(attempts.map((result) => result.status)).toEqual([
+      'rejected',
+      'rejected',
+    ]);
+    mockAdb.shell
+      .mockResolvedValueOnce('Physical size: 20x10')
+      .mockResolvedValueOnce('SurfaceOrientation: 0');
+    await fresh.getAdb();
+    expect(fresh.describe()).toContain('20x10');
+    await fresh.destroy();
+  });
+
+  it('rejects a screen probe that completes after destroy', async () => {
+    const fresh = new AndroidDevice('closing');
+    let entered!: () => void;
+    const probing = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    let finish!: (value: string) => void;
+    mockAdb.shell
+      .mockResolvedValueOnce('Physical size: 20x10')
+      .mockImplementationOnce(() => {
+        entered();
+        return new Promise<string>((resolve) => {
+          finish = resolve;
+        });
+      });
+    const opening = fresh.getAdb();
+    await probing;
+    await fresh.destroy();
+    finish('SurfaceOrientation: 0');
+    await expect(opening).rejects.toThrow('destroyed');
+  });
+
   describe('size', () => {
     it('should calculate screen size', async () => {
       rs.spyOn(device as any, 'getScreenSize').mockResolvedValue({
@@ -3225,8 +3277,8 @@ Stdout:
     let deviceWithDisplay: AndroidDevice;
 
     const setupMockAdb = (adbInstance: any) => {
-      adbInstance.shell.mockImplementation((cmd: string) => {
-        if (cmd.includes('wm size')) {
+      adbInstance.shell.mockImplementation((cmd: string | string[]) => {
+        if (Array.isArray(cmd) && cmd.join(' ') === 'wm size') {
           return Promise.resolve('Physical size: 1080x1920');
         }
         if (cmd.includes('dumpsys') && cmd.includes('input')) {
@@ -3276,8 +3328,8 @@ Stdout:
       let deviceWithDisplay: AndroidDevice;
 
       const setupMockAdb = (adbInstance: any) => {
-        adbInstance.shell.mockImplementation((cmd: string) => {
-          if (cmd.includes('wm size')) {
+        adbInstance.shell.mockImplementation((cmd: string | string[]) => {
+          if (Array.isArray(cmd) && cmd.join(' ') === 'wm size') {
             return Promise.resolve('Physical size: 1080x1920');
           }
           if (cmd.includes('dumpsys') && cmd.includes('input')) {
@@ -3515,6 +3567,8 @@ Stdout:
       });
       setupMockAdb(mockAdbInstance);
       mockAdbInstance.shell.mockImplementation(async (command) => {
+        if (Array.isArray(command) && command.join(' ') === 'wm size')
+          return 'Physical size: 1080x1920';
         const value = String(command);
         if (value === 'dumpsys display') {
           return `mDisplayId=0
