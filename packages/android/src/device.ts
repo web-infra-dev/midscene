@@ -639,13 +639,16 @@ export class AndroidDevice implements AbstractInterface {
       let error: Error | null = null;
       debugDevice(`Initializing ADB with device ID: ${this.deviceId}`);
       try {
-        this.adb = await createAndroidAdb({
+        const adb = await createAndroidAdb({
           adbExecTimeout: 60000,
           deviceId: this.deviceId,
           deviceOptions: this.options,
         });
 
-        const size = await this.getScreenSize();
+        if (this.destroyed) throw new Error('Device has been destroyed');
+        const size = await this.readScreenSize(this.createAdbProxy(adb));
+        if (this.destroyed) throw new Error('Device has been destroyed');
+        this.adb = adb;
         this.description = `
 DeviceId: ${this.deviceId}
 ScreenSize:
@@ -944,6 +947,10 @@ ${Object.keys(size)
     orientation: number; // 0=portrait, 1=landscape, 2=reverse portrait, 3=reverse landscape
     isCurrentOrientation?: boolean; // true if dimensions are in current orientation, false if in native orientation
   }> {
+    return this.readScreenSize();
+  }
+
+  private async readScreenSize(initializingAdb?: ADB) {
     // Return cached value if not always fetching and cache exists
     const shouldCache = !(this.options?.alwaysRefreshScreenInfo ?? false);
     debugDevice(
@@ -953,7 +960,7 @@ ${Object.keys(size)
       return this.cachedScreenSize;
     }
 
-    const adb = await this.getAdb();
+    const adb = initializingAdb ?? (await this.getAdb());
 
     // If we have an displayId, try to get size from display info
     if (typeof this.options?.displayId === 'number') {
@@ -961,7 +968,10 @@ ${Object.keys(size)
         const stdout = await adb.shell('dumpsys display');
 
         if (this.options?.usePhysicalDisplayIdForDisplayLookup) {
-          const physicalDisplayId = await this.resolvePhysicalDisplayId(stdout);
+          const physicalDisplayId = await this.resolvePhysicalDisplayId(
+            stdout,
+            adb,
+          );
           if (physicalDisplayId) {
             const targetLine = displayInfoLineForPhysicalDisplay(
               stdout,
@@ -991,7 +1001,7 @@ ${Object.keys(size)
                 };
 
                 // Cache the result if caching is enabled
-                if (shouldCache) {
+                if (shouldCache && !this.destroyed) {
                   this.cachedScreenSize = result;
                 }
 
@@ -1027,7 +1037,7 @@ ${Object.keys(size)
               };
 
               // Cache the result if caching is enabled
-              if (shouldCache) {
+              if (shouldCache && !this.destroyed) {
                 this.cachedScreenSize = result;
               }
 
@@ -1071,13 +1081,13 @@ ${Object.keys(size)
       size.physical = physicalSize[1].trim();
     }
 
-    const orientation = await this.getDisplayOrientation();
+    const orientation = await this.readDisplayOrientation(adb);
 
     if (size.override || size.physical) {
       const result = { ...size, orientation, isCurrentOrientation: false }; // wm size is in native orientation
 
       // Cache the result if caching is enabled
-      if (shouldCache) {
+      if (shouldCache && !this.destroyed) {
         this.cachedScreenSize = result;
       }
 
@@ -1152,6 +1162,10 @@ ${Object.keys(size)
   }
 
   async getDisplayOrientation(): Promise<number> {
+    return this.readDisplayOrientation();
+  }
+
+  private async readDisplayOrientation(initializingAdb?: ADB): Promise<number> {
     // Return cached value if not always fetching and cache exists
     const shouldCache = !(this.options?.alwaysRefreshScreenInfo ?? false);
     debugDevice(
@@ -1161,7 +1175,7 @@ ${Object.keys(size)
       return this.cachedOrientation;
     }
 
-    const adb = await this.getAdb();
+    const adb = initializingAdb ?? (await this.getAdb());
     let orientation = 0;
 
     try {
@@ -1199,7 +1213,7 @@ ${Object.keys(size)
     }
 
     // Cache the result if caching is enabled
-    if (shouldCache) {
+    if (shouldCache && !this.destroyed) {
       this.cachedOrientation = orientation;
     }
 
@@ -2638,6 +2652,7 @@ ${Object.keys(size)
 
   private async resolvePhysicalDisplayId(
     displayDump?: string,
+    initializingAdb?: ADB,
   ): Promise<string | null> {
     // Return cached value if available
     if (this.cachedPhysicalDisplayId !== undefined) {
@@ -2649,7 +2664,7 @@ ${Object.keys(size)
       return null;
     }
 
-    const adb = await this.getAdb();
+    const adb = initializingAdb ?? (await this.getAdb());
     try {
       const resolvedDisplayDump =
         displayDump ?? (await adb.shell('dumpsys display'));
