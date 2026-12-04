@@ -11,7 +11,7 @@ declare const __VERSION__: string;
 
 // ws client, this is where the request is processed
 export class BridgeClient {
-  private socket: ClientSocket | null = null;
+  private closeConnection?: (error: Error) => void;
   public serverVersion: string | null = null;
   constructor(
     public endpoint: string,
@@ -19,12 +19,14 @@ export class BridgeClient {
     public onDisconnect?: () => void,
   ) {}
 
-  async connect() {
-    return new Promise((resolve, reject) => {
+  async connect(): Promise<unknown> {
+    if (this.closeConnection)
+      throw new Error('Bridge client is already connecting or connected');
+    return new Promise<ClientSocket>((resolve, reject) => {
       // Force WebSocket if XMLHttpRequest is not available (e.g., Service Worker)
       const forceWebSocket = typeof XMLHttpRequest === 'undefined';
 
-      this.socket = ClientIO(this.endpoint, {
+      const socket = ClientIO(this.endpoint, {
         reconnection: false,
         // Force WebSocket in environments without XHR (Service Worker)
         ...(forceWebSocket ? { transports: ['websocket'] } : {}),
@@ -33,47 +35,37 @@ export class BridgeClient {
         },
       });
 
+      let connected = false;
+      const close = (error: Error) => {
+        if (this.closeConnection !== close) return;
+        clearTimeout(timeout);
+        this.closeConnection = undefined;
+        this.serverVersion = null;
+        socket.disconnect();
+        if (connected) this.onDisconnect?.();
+        else reject(error);
+      };
       const timeout = setTimeout(() => {
-        try {
-          this.socket?.offAny();
-          this.socket?.close();
-        } catch (e) {
-          console.warn('got error when offing socket', e);
-        }
-        this.socket = null;
-        reject(new Error('failed to connect to bridge server after timeout'));
+        close(new Error('failed to connect to bridge server after timeout'));
       }, 5 * 1000);
-
-      // on disconnect
-      this.socket.on('disconnect', (reason: string) => {
-        // console.log('bridge-disconnected, reason:', reason);
-        this.socket = null;
-        this.onDisconnect?.();
-      });
-
-      this.socket.on('connect_error', (e: any) => {
-        console.error('bridge-connect-error', e);
-        reject(new Error(e || 'bridge connect error'));
-      });
-
-      this.socket.on(
+      this.closeConnection = close;
+      socket.on('disconnect', (reason) => close(new Error(reason)));
+      socket.on('connect_error', close);
+      socket.on(BridgeEvent.Refused, (reason) =>
+        close(new Error(reason || 'bridge refused')),
+      );
+      socket.on(
         BridgeEvent.Connected,
         (payload: BridgeConnectedEventPayload) => {
+          if (this.closeConnection !== close) return;
           clearTimeout(timeout);
+          connected = true;
           this.serverVersion = payload?.version || 'unknown';
-          resolve(this.socket);
+          resolve(socket);
         },
       );
-      this.socket.on(BridgeEvent.Refused, (e: any) => {
-        console.error('bridge-refused', e);
-        try {
-          this.socket?.disconnect();
-        } catch (e) {
-          // console.warn('got error when disconnecting socket', e);
-        }
-        reject(new Error(e || 'bridge refused'));
-      });
-      this.socket.on(BridgeEvent.Call, (call: BridgeCallRequest) => {
+      socket.on(BridgeEvent.Call, (call: BridgeCallRequest) => {
+        if (this.closeConnection !== close) return;
         const id = call.id;
         assert(typeof id !== 'undefined', 'call id is required');
         (async () => {
@@ -83,12 +75,14 @@ export class BridgeClient {
           } catch (e: any) {
             const errorContent = `Error from bridge client when calling, method: ${call.method}, args: ${call.args}, error: ${e?.message || e}\n${e?.stack || ''}`;
             console.error(errorContent);
-            return this.socket?.emit(BridgeEvent.CallResponse, {
+            if (this.closeConnection !== close) return;
+            return socket.emit(BridgeEvent.CallResponse, {
               id,
               error: errorContent,
             } as BridgeCallResponse);
           }
-          this.socket?.emit(BridgeEvent.CallResponse, {
+          if (this.closeConnection !== close) return;
+          socket.emit(BridgeEvent.CallResponse, {
             id,
             response,
           } as BridgeCallResponse);
@@ -98,7 +92,6 @@ export class BridgeClient {
   }
 
   disconnect() {
-    this.socket?.disconnect();
-    this.socket = null;
+    this.closeConnection?.(new Error('Bridge client disconnected'));
   }
 }
