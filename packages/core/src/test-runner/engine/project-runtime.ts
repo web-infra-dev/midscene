@@ -41,7 +41,7 @@ export const createProjectRuntime = <TProjectContext = unknown>(
   }> = [];
   let context: TProjectContext | undefined;
   let setupError: ProjectSetupError | undefined;
-  let started = false;
+  let phase: 'idle' | 'starting' | 'started' = 'idle';
   let acceptingTeardowns = options.setup !== undefined;
   let finishedResult: ProjectRuntimeResult<TProjectContext> | undefined;
   let finishPromise: Promise<ProjectRuntimeResult<TProjectContext>> | undefined;
@@ -105,10 +105,15 @@ export const createProjectRuntime = <TProjectContext = unknown>(
       return controller.signal;
     },
     get canRun() {
-      return started && !setupError && !controller.signal.aborted;
+      return (
+        phase === 'started' &&
+        !finishPromise &&
+        !setupError &&
+        !controller.signal.aborted
+      );
     },
     async start() {
-      if (started) {
+      if (phase !== 'idle') {
         throw new WorkflowLifecycleError(
           'Project runtime has already started.',
           {
@@ -116,9 +121,10 @@ export const createProjectRuntime = <TProjectContext = unknown>(
           },
         );
       }
-      started = true;
+      phase = 'starting';
       if (controller.signal.aborted) {
         acceptingTeardowns = false;
+        phase = 'started';
         return createResult('failed');
       }
       if (options.setup) {
@@ -146,17 +152,20 @@ export const createProjectRuntime = <TProjectContext = unknown>(
           });
         }
       }
+      phase = 'started';
       return createResult(setupError ? 'failed' : 'success');
     },
     async finish(requestedStatus = 'success') {
       if (finishPromise) return finishPromise;
-      if (!started) {
+      if (phase !== 'started') {
         throw new WorkflowLifecycleError(
-          'Project runtime must start before it can finish.',
+          phase === 'starting'
+            ? 'Project runtime setup is still in progress.'
+            : 'Project runtime must start before it can finish.',
           { projectName: options.project.name },
         );
       }
-      finishPromise = (async () => {
+      finishPromise = Promise.resolve().then(async () => {
         const statusBeforeTeardown = createResult(requestedStatus).status;
         const teardownErrors: ProjectTeardownError[] = [];
         let deferredCleanup = false;
@@ -214,7 +223,7 @@ export const createProjectRuntime = <TProjectContext = unknown>(
         parentSignal?.removeEventListener('abort', abortFromParent);
         finishedResult = createResult(requestedStatus, teardownErrors);
         return finishedResult;
-      })();
+      });
       return finishPromise;
     },
     abort(reason) {

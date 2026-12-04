@@ -31,6 +31,26 @@ afterEach(() => {
 });
 
 describe('file concurrency lifecycle deadlines', () => {
+  test('admits work only between project setup and finish', async () => {
+    const gate = deferred();
+    const setup = { name: 'setup', setup: () => gate.promise };
+    const runtime = createProjectRuntime({ project, setup });
+    expect(runtime.canRun).toBe(false);
+    const starting = runtime.start();
+    try {
+      expect(runtime.canRun).toBe(false);
+      await expect(runtime.finish()).rejects.toThrow('in progress');
+    } finally {
+      gate.resolve();
+      await starting;
+    }
+    expect(runtime.canRun).toBe(true);
+    const closing = runtime.finish();
+    expect(runtime.canRun).toBe(false);
+    await closing;
+    expect(runtime.canRun).toBe(false);
+  });
+
   test('keeps a late Project acquisition owned and accepts its late cleanup registration', async () => {
     rs.useFakeTimers();
     const acquisition = deferred();
