@@ -351,6 +351,12 @@ The example validates Jev configuration in `fileSetup` before opening the browse
 
 ### Configure and call Jev independently
 
+:::warning Experimental
+`createJevClient` and the `MIDSCENE_JEV_MODEL_*` variables are experimental and only intended for standalone Jev decisions outside regular Agent flows. Their API and environment variable names may change or be deprecated in future releases.
+
+To use Jev as a regular Agent model (`aiAct`, `aiAssert`, etc.), follow [Model configuration](../model-api-setup) instead of these variables.
+:::
+
 `createJevClient` is exported from `@midscene/core/ai-model` and configured separately from regular Agent models. Set these environment variables, or pass `{ modelName, baseURL, apiKey, timeoutMs }` explicitly:
 
 ```sh

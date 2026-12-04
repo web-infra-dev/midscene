@@ -356,6 +356,12 @@ cases:
 
 ### 独立配置与调用 Jev
 
+:::warning 实验性功能
+`createJevClient` 与 `MIDSCENE_JEV_MODEL_*` 目前为实验性能力，仅用于脱离常规 Agent 单独调用 Jev 决策，后续接口与环境变量可能调整或废弃。
+
+如果要在常规 Agent（`aiAct`、`aiAssert` 等）中使用 Jev 模型，请参考[使用模型 API Key](../model-api-setup)，不要使用这组环境变量。
+:::
+
 `createJevClient` 从 `@midscene/core/ai-model` 导出，配置独立于常规 Agent 模型。通过环境变量配置，或在调用 `createJevClient({ modelName, baseURL, apiKey, timeoutMs })` 时显式传入：
 
 ```sh
