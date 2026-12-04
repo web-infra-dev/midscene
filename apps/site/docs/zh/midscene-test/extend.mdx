@@ -332,3 +332,73 @@ cases:
 - **运行中断保护**：即使整次测试运行被外部中断（如收到 `SIGINT`），框架仍会尽力执行 `afterEach`、`afterAll` 以及已注册的 `onTeardown()` 清理函数。
 
 关于超时与取消的完整规则，请参阅[超时与取消机制](./execution#超时与取消机制)；项目级 Browser 与 Agent 的清理方式请参阅[使用 setup 创建和清理共享资源](./configuration#使用-setup-创建和清理共享资源)。
+
+## 使用 ActionSpace 与独立 Jev 决策
+
+当流程中某些重复环节使用纯 AI 操作较慢或不够稳定时，可以在自定义 Node 中组合程序化执行与独立的 Jev 视觉判断：**ActionSpace 操作 → Jev 判断 → 报告记录**。程序化动作负责固定路径上的执行速度与稳定性，Jev 负责视觉校验，同时保留一定灵活性来适配局部页面变动。
+
+[完整示例](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) 将操作和校验拆成了两个自定义 Node，并通过 `createAgentTestRunnerNodes` 接入测试报告与生命周期：
+
+- **`todo.complete`**（[complete-todo.ts](https://github.com/web-infra-dev/midscene/blob/main/packages/test/examples/custom-web-node/complete-todo.ts)）：通过 `agent.callActionInActionSpace` 在 TodoMVC 页面新增并勾选完成待办；
+- **`todo.verifyCompleted`**（[verify-todo.ts](https://github.com/web-infra-dev/midscene/blob/main/packages/test/examples/custom-web-node/verify-todo.ts)）：截取当前画面，调用 `createJevClient().decide(...)` 校验待办状态，并通过 `agent.recordToReport` 把判断结果和截图写入报告。
+
+```yaml
+cases:
+  - name: Add and complete a TodoMVC item
+    steps:
+      - todo.complete:
+          task: Review the Jev pull request
+      - todo.verifyCompleted:
+          task: Review the Jev pull request
+```
+
+示例会在 `fileSetup` 中检查 Jev 配置，通过后才打开浏览器并执行操作；操作 Node 本身仍不依赖 Jev。
+
+### 独立配置与调用 Jev
+
+:::warning 实验性功能
+`createJevClient` 与 `MIDSCENE_JEV_MODEL_*` 目前为实验性能力，仅用于脱离常规 Agent 单独调用 Jev 决策，后续接口与环境变量可能调整或废弃。
+
+如果要在常规 Agent（`aiAct`、`aiAssert` 等）中使用 Jev 模型，请参考[使用模型 API Key](../model-api-setup)，不要使用这组环境变量。
+:::
+
+`createJevClient` 从 `@midscene/core/ai-model` 导出，配置独立于常规 Agent 模型。通过环境变量配置，或在调用 `createJevClient({ modelName, baseURL, apiKey, timeoutMs })` 时显式传入：
+
+```sh
+MIDSCENE_JEV_MODEL_NAME=<provider-model-id>
+MIDSCENE_JEV_MODEL_BASE_URL=<System-One-base-URL>
+MIDSCENE_JEV_MODEL_API_KEY=<Jev-API-Key>
+MIDSCENE_JEV_MODEL_TIMEOUT=60000 # 可选，默认 60000 ms
+```
+
+```ts
+import { createJevClient } from '@midscene/core/ai-model';
+
+const jev = createJevClient();
+const { answers, model, usage, preparedImages } = await jev.decide(
+  {
+    state: { task: 'Review the Jev pull request' },
+    images: { current: screenshotBase64 },
+    questions: {
+      completion: {
+        type: 'choice',
+        instructions: '当前画面中该待办是否已勾选完成？',
+        criteria: {
+          confirmed: '目标待办已勾选且带删除线',
+          missing: '目标待办未完成或不可见',
+        },
+      },
+    },
+  },
+  { signal },
+);
+```
+
+`decide` 支持 `noul`（0–1 置信度）、`choice`（枚举选择）和 `box`（相对原图的归一化坐标）三类问题。
+
+配置好 Jev 环境变量后，在 `packages/test/examples/custom-web-node` 目录下运行示例：
+
+```sh
+pnpm exec playwright install chromium
+node ../../bin/midscene-test case.yaml
+```

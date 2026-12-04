@@ -327,3 +327,73 @@ If a Node times out but has not stopped, registered resource cleanup is deferred
 When a test run is interrupted, the framework still attempts to run `afterEach`, `afterAll`, and cleanup functions registered with `onTeardown()`. See [Timeouts and cancellation](./execution#timeouts-and-cancellation) for details.
 
 Project-level browser and Agent cleanup is covered in [Create and clean up shared resources with setup](./configuration#create-and-clean-up-shared-resources-with-setup).
+
+## Use ActionSpace and independent Jev decisions
+
+When a pure AI step is slow or unstable on a repetitive part of a flow, you can combine programmatic execution with independent Jev visual decisions in custom Nodes: **ActionSpace operations → Jev decisions → report records**. Programmatic actions keep execution fast and stable on fixed paths, while Jev handles visual checks with flexibility for minor UI changes.
+
+The [runnable example](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) splits operations and verification into two custom Nodes registered via `createAgentTestRunnerNodes`, so both integrate with test reporting and lifecycle management:
+
+- **`todo.complete`** ([complete-todo.ts](https://github.com/web-infra-dev/midscene/blob/main/packages/test/examples/custom-web-node/complete-todo.ts)): adds and completes a TodoMVC item via `agent.callActionInActionSpace`;
+- **`todo.verifyCompleted`** ([verify-todo.ts](https://github.com/web-infra-dev/midscene/blob/main/packages/test/examples/custom-web-node/verify-todo.ts)): captures the current screen, calls `createJevClient().decide(...)` to verify completion, and writes the decision and screenshot to the report via `agent.recordToReport`.
+
+```yaml
+cases:
+  - name: Add and complete a TodoMVC item
+    steps:
+      - todo.complete:
+          task: Review the Jev pull request
+      - todo.verifyCompleted:
+          task: Review the Jev pull request
+```
+
+The example validates Jev configuration in `fileSetup` before opening the browser or executing actions. The operation Node itself remains independent of Jev.
+
+### Configure and call Jev independently
+
+:::warning Experimental
+`createJevClient` and the `MIDSCENE_JEV_MODEL_*` variables are experimental and only intended for standalone Jev decisions outside regular Agent flows. Their API and environment variable names may change or be deprecated in future releases.
+
+To use Jev as a regular Agent model (`aiAct`, `aiAssert`, etc.), follow [Model configuration](../model-api-setup) instead of these variables.
+:::
+
+`createJevClient` is exported from `@midscene/core/ai-model` and configured separately from regular Agent models. Set these environment variables, or pass `{ modelName, baseURL, apiKey, timeoutMs }` explicitly:
+
+```sh
+MIDSCENE_JEV_MODEL_NAME=<provider-model-id>
+MIDSCENE_JEV_MODEL_BASE_URL=<System-One-base-URL>
+MIDSCENE_JEV_MODEL_API_KEY=<Jev-API-Key>
+MIDSCENE_JEV_MODEL_TIMEOUT=60000 # optional, defaults to 60000 ms
+```
+
+```ts
+import { createJevClient } from '@midscene/core/ai-model';
+
+const jev = createJevClient();
+const { answers, model, usage, preparedImages } = await jev.decide(
+  {
+    state: { task: 'Review the Jev pull request' },
+    images: { current: screenshotBase64 },
+    questions: {
+      completion: {
+        type: 'choice',
+        instructions: 'Is the task visible and marked completed in current?',
+        criteria: {
+          confirmed: 'The named todo is checked and struck through.',
+          missing: 'The named todo is missing or still active.',
+        },
+      },
+    },
+  },
+  { signal },
+);
+```
+
+`decide` supports three question types: `noul` (0–1 confidence score), `choice` (enum selection), and `box` (normalized coordinates relative to the input image).
+
+After configuring the Jev environment variables, run the example from `packages/test/examples/custom-web-node`:
+
+```sh
+pnpm exec playwright install chromium
+node ../../bin/midscene-test case.yaml
+```
