@@ -40,6 +40,39 @@ const agent = (generateReport = true) =>
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 
 describe('Test-owned report records', () => {
+  it('admits writers only after directory acquisition', async () => {
+    const session = new ReportSession(join(root, 'opening'));
+    const opening = session.run(async () => {});
+    try {
+      expect(() => session.createRecorder(() => false)).toThrow(
+        'Start the report session',
+      );
+    } finally {
+      await opening;
+      await session.finish();
+    }
+  });
+
+  it('closes callback admission while the directory is opening', async () => {
+    const session = new ReportSession(join(root, 'opening'));
+    let ran = false;
+    const opening = session.run(async () => {
+      ran = true;
+    });
+    const closing = session.finish();
+    await expect(opening).rejects.toThrow('ended');
+    await closing;
+    expect(ran).toBe(false);
+  });
+
+  it('retains the acquisition failure when finishing', async () => {
+    const session = new ReportSession(root);
+    await expect(session.run(async () => {})).rejects.toMatchObject({
+      code: 'EEXIST',
+    });
+    await expect(session.finish()).rejects.toMatchObject({ code: 'EEXIST' });
+  });
+
   it.each([true, false])(
     'freezes busy=%s with the execution data before queued I/O',
     async (busyAtCutoff) => {

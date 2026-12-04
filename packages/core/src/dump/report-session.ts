@@ -28,6 +28,7 @@ export class ReportSession {
   private readonly writers = new Set<ReportSourceRecorder>();
   private ended = false;
   private completion?: Promise<WorkflowReportSource[]>;
+  private ownsDirectory = false;
   private ownership?: Promise<void>;
 
   constructor(readonly directory: string) {
@@ -40,13 +41,15 @@ export class ReportSession {
     this.ownership ??= (async () => {
       await mkdir(dirname(this.directory), { recursive: true });
       await mkdir(this.directory);
+      this.ownsDirectory = true;
     })();
     await this.ownership;
+    if (this.ended) throw new Error('The report session has ended.');
     return context.run(this, callback);
   }
 
   createRecorder(isBusy: () => boolean): ReportSourceRecorder {
-    if (!this.ownership)
+    if (!this.ownsDirectory)
       throw new Error('Start the report session before creating a writer.');
     if (this.ended)
       throw new Error('Cannot add a writer to an ended report session.');
@@ -59,6 +62,7 @@ export class ReportSession {
   async finish(): Promise<WorkflowReportSource[]> {
     this.ended = true;
     this.completion ??= (async () => {
+      if (!this.ownsDirectory && this.ownership) await this.ownership;
       const sources: WorkflowReportSource[] = [];
       for (const writer of this.writers) {
         const source = await writer.captureUncollected();
