@@ -212,6 +212,17 @@ export class TaskRunner {
     }
   }
 
+  private async publishTaskChanges(
+    kind: TaskRunnerEventKind,
+    tasks: ExecutionTask[],
+  ): Promise<void> {
+    try {
+      await this.emitSnapshotChange();
+    } finally {
+      for (const task of tasks) await this.emitTaskEvent(kind, task);
+    }
+  }
+
   private lastUiContext?: {
     uiContext: UIContext;
     capturedAt: number;
@@ -328,10 +339,7 @@ export class TaskRunner {
     if (this.status !== 'running') {
       this.status = 'pending';
     }
-    await this.emitSnapshotChange();
-    for (const appendedTask of appended) {
-      await this.emitTaskEvent('append', appendedTask);
-    }
+    await this.publishTaskChanges('append', appended);
   }
 
   async appendAndFlush(
@@ -364,144 +372,150 @@ export class TaskRunner {
     }
 
     this.status = 'running';
-    await this.emitSnapshotChange();
     let taskIndex = nextPendingIndex;
     let successfullyCompleted = true;
+    try {
+      await this.emitSnapshotChange();
 
-    let previousFindOutput: ExecutionTaskPlanningLocateOutput | undefined;
+      let previousFindOutput: ExecutionTaskPlanningLocateOutput | undefined;
 
-    while (taskIndex < this.tasks.length) {
-      const task = this.tasks[taskIndex];
-      assert(
-        task.status === 'pending',
-        `task status should be pending, but got: ${task.status}`,
-      );
-      let taskStarted = false;
-      try {
-        this.abortSignal?.throwIfAborted();
-        taskStarted = true;
-        task.timing = { start: Date.now() };
-        task.status = 'running';
-        await this.emitSnapshotChange();
-        await this.emitTaskEvent('start', task);
-        this.abortSignal?.throwIfAborted();
-        try {
-          if (this.onTaskStart) {
-            await this.onTaskStart(task, this.abortSignal);
-          }
-        } catch (e) {
-          console.error('error in onTaskStart', e);
-        }
-        this.abortSignal?.throwIfAborted();
+      while (taskIndex < this.tasks.length) {
+        const task = this.tasks[taskIndex];
         assert(
-          ['Insight', 'Action Space', 'Planning'].indexOf(task.type) >= 0,
-          `unsupported task type: ${task.type}`,
+          task.status === 'pending',
+          `task status should be pending, but got: ${task.status}`,
         );
-
-        const { executor } = task;
-        assert(executor, `executor is required for task type: ${task.type}`);
-
-        let returnValue;
-        // For Insight tasks (Query/Assert/WaitFor), always get fresh context
-        // to ensure we have the latest UI state after any preceding actions
-        const forceRefresh = task.type === 'Insight';
-        setTimingFieldOnce(task.timing, 'getUiContextStart');
-        const uiContext = await this.getUiContext({ forceRefresh });
-        setTimingFieldOnce(task.timing, 'getUiContextEnd');
-        this.abortSignal?.throwIfAborted();
-
-        task.uiContext = uiContext;
-        const executorContext: ExecutorContext = {
-          task,
-          element: previousFindOutput?.element,
-          uiContext,
-          signal: this.abortSignal,
-        };
-
-        if (task.type === 'Insight') {
-          assert(
-            task.subType === 'Query' ||
-              task.subType === 'Assert' ||
-              task.subType === 'WaitFor' ||
-              task.subType === 'Boolean' ||
-              task.subType === 'Number' ||
-              task.subType === 'String',
-            `unsupported service subType: ${task.subType}`,
-          );
-          returnValue = await task.executor(executorContext);
-        } else if (task.type === 'Planning') {
-          returnValue = await task.executor(executorContext);
-          if (task.subType === 'Locate') {
-            previousFindOutput = (
-              returnValue as ExecutionTaskReturn<ExecutionTaskPlanningLocateOutput>
-            )?.output;
-          }
-        } else if (task.type === 'Action Space') {
-          try {
-            returnValue = await task.executor(executorContext);
-          } finally {
-            // The short TTL still lets planning and the action itself share one
-            // context. Once an action settles, time alone can no longer prove
-            // that the cached context represents the current UI.
-            this.lastUiContext = undefined;
-          }
-        } else {
-          console.warn(
-            `unsupported task type: ${task.type}, will try to execute it directly`,
-          );
-          returnValue = await task.executor(executorContext);
-        }
-
-        this.abortSignal?.throwIfAborted();
-        const isLastTask = taskIndex === this.tasks.length - 1;
-
-        if (isLastTask) {
-          setTimingFieldOnce(task.timing, 'captureAfterCallingSnapshotStart');
-          const screenshot = await this.captureScreenshot();
+        let taskStarted = false;
+        try {
           this.abortSignal?.throwIfAborted();
-          this.attachRecorderItem(task, screenshot, 'after-calling');
-          setTimingFieldOnce(task.timing, 'captureAfterCallingSnapshotEnd');
-        }
-        // Cancellation may arrive during the report screenshot, after planning
-        // has returned but before the next batch of actions is built.
-        this.abortSignal?.throwIfAborted();
+          taskStarted = true;
+          task.timing = { start: Date.now() };
+          task.status = 'running';
+          await this.publishTaskChanges('start', [task]);
+          this.abortSignal?.throwIfAborted();
+          try {
+            if (this.onTaskStart) {
+              await this.onTaskStart(task, this.abortSignal);
+            }
+          } catch (e) {
+            console.error('error in onTaskStart', e);
+          }
+          this.abortSignal?.throwIfAborted();
+          assert(
+            ['Insight', 'Action Space', 'Planning'].indexOf(task.type) >= 0,
+            `unsupported task type: ${task.type}`,
+          );
 
-        Object.assign(task, returnValue);
-        task.status = 'finished';
-        task.timing.end = Date.now();
-        task.timing.cost = task.timing.end - task.timing.start;
-        await this.emitSnapshotChange();
-        await this.emitTaskEvent('finish', task);
-        taskIndex++;
-      } catch (error) {
-        successfullyCompleted = false;
-        const serializedError = serializeTaskError(error, this.abortSignal);
-        task.error = serializedError;
-        task.errorMessage = serializedError.message;
-        task.errorStack = serializedError.stack;
+          const { executor } = task;
+          assert(executor, `executor is required for task type: ${task.type}`);
 
-        task.status = taskStarted ? 'failed' : 'cancelled';
-        if (taskStarted && task.timing) {
+          let returnValue;
+          // For Insight tasks (Query/Assert/WaitFor), always get fresh context
+          // to ensure we have the latest UI state after any preceding actions
+          const forceRefresh = task.type === 'Insight';
+          setTimingFieldOnce(task.timing, 'getUiContextStart');
+          const uiContext = await this.getUiContext({ forceRefresh });
+          setTimingFieldOnce(task.timing, 'getUiContextEnd');
+          this.abortSignal?.throwIfAborted();
+
+          task.uiContext = uiContext;
+          const executorContext: ExecutorContext = {
+            task,
+            element: previousFindOutput?.element,
+            uiContext,
+            signal: this.abortSignal,
+          };
+
+          if (task.type === 'Insight') {
+            assert(
+              task.subType === 'Query' ||
+                task.subType === 'Assert' ||
+                task.subType === 'WaitFor' ||
+                task.subType === 'Boolean' ||
+                task.subType === 'Number' ||
+                task.subType === 'String',
+              `unsupported service subType: ${task.subType}`,
+            );
+            returnValue = await task.executor(executorContext);
+          } else if (task.type === 'Planning') {
+            returnValue = await task.executor(executorContext);
+            if (task.subType === 'Locate') {
+              previousFindOutput = (
+                returnValue as ExecutionTaskReturn<ExecutionTaskPlanningLocateOutput>
+              )?.output;
+            }
+          } else if (task.type === 'Action Space') {
+            try {
+              returnValue = await task.executor(executorContext);
+            } finally {
+              // The short TTL still lets planning and the action itself share one
+              // context. Once an action settles, time alone can no longer prove
+              // that the cached context represents the current UI.
+              this.lastUiContext = undefined;
+            }
+          } else {
+            console.warn(
+              `unsupported task type: ${task.type}, will try to execute it directly`,
+            );
+            returnValue = await task.executor(executorContext);
+          }
+
+          this.abortSignal?.throwIfAborted();
+          const isLastTask = taskIndex === this.tasks.length - 1;
+
+          if (isLastTask) {
+            setTimingFieldOnce(task.timing, 'captureAfterCallingSnapshotStart');
+            const screenshot = await this.captureScreenshot();
+            this.abortSignal?.throwIfAborted();
+            this.attachRecorderItem(task, screenshot, 'after-calling');
+            setTimingFieldOnce(task.timing, 'captureAfterCallingSnapshotEnd');
+          }
+          // Cancellation may arrive during the report screenshot, after planning
+          // has returned but before the next batch of actions is built.
+          this.abortSignal?.throwIfAborted();
+
+          Object.assign(task, returnValue);
+          task.status = 'finished';
           task.timing.end = Date.now();
           task.timing.cost = task.timing.end - task.timing.start;
-        }
-        await this.emitSnapshotChange();
-        await this.emitTaskEvent(taskStarted ? 'error' : 'cancel', task);
-        break;
-      }
-    }
+        } catch (error) {
+          successfullyCompleted = false;
+          const serializedError = serializeTaskError(error, this.abortSignal);
+          task.error = serializedError;
+          task.errorMessage = serializedError.message;
+          task.errorStack = serializedError.stack;
 
-    // set all remaining tasks as cancelled
-    const cancelledTasks: ExecutionTask[] = [];
-    for (let i = taskIndex + 1; i < this.tasks.length; i++) {
-      this.tasks[i].status = 'cancelled';
-      cancelledTasks.push(this.tasks[i]);
-    }
-    if (cancelledTasks.length > 0) {
-      await this.emitSnapshotChange();
-      for (const cancelledTask of cancelledTasks) {
-        await this.emitTaskEvent('cancel', cancelledTask);
+          task.status = taskStarted ? 'failed' : 'cancelled';
+          if (taskStarted && task.timing) {
+            task.timing.end = Date.now();
+            task.timing.cost = task.timing.end - task.timing.start;
+          }
+          await this.publishTaskChanges(taskStarted ? 'error' : 'cancel', [
+            task,
+          ]);
+          break;
+        }
+        await this.publishTaskChanges('finish', [task]);
+        taskIndex++;
       }
+
+      // set all remaining tasks as cancelled
+      const cancelledTasks: ExecutionTask[] = [];
+      for (let i = taskIndex + 1; i < this.tasks.length; i++) {
+        this.tasks[i].status = 'cancelled';
+        cancelledTasks.push(this.tasks[i]);
+      }
+      if (cancelledTasks.length > 0) {
+        await this.publishTaskChanges('cancel', cancelledTasks);
+      }
+    } catch (error) {
+      // A snapshot observer can reject before dispatch or while publishing a
+      // terminal event. No flush remains active once this call rejects.
+      const pending = this.tasks.filter((task) => task.status === 'pending');
+      for (const task of pending) task.status = 'cancelled';
+      this.status = 'error';
+      for (const task of pending) await this.emitTaskEvent('cancel', task);
+      throw error;
     }
 
     let finalizeError: TaskExecutionError | undefined;

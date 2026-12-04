@@ -288,6 +288,29 @@ describe(
       expect(dump.serialize()).not.toContain('referenceImageUrls');
     });
 
+    it('releases the runner when its first running snapshot rejects', async () => {
+      const executor = rs.fn(async () => ({ output: 'ok' }));
+      let rejectSnapshot = true;
+      const runner = new TaskRunner('snapshot failure', fakeUIContextBuilder, {
+        tasks: [{ type: 'Planning', executor }],
+        onSnapshotChange() {
+          if (rejectSnapshot) {
+            rejectSnapshot = false;
+            throw new Error('snapshot failed');
+          }
+        },
+      });
+      await expect(runner.flush()).rejects.toThrow('snapshot failed');
+      expect(runner.isInErrorState()).toBe(true);
+      expect(runner.tasks[0].status).toBe('cancelled');
+      expect(executor).not.toHaveBeenCalled();
+      await runner.appendAndFlush(
+        { type: 'Planning', executor },
+        { allowWhenError: true },
+      );
+      expect(executor).toHaveBeenCalledTimes(1);
+    });
+
     it('insight - run with error', async () => {
       const runner = new TaskRunner('test', fakeUIContextBuilder, {
         tasks: [insightFindTask(true), insightFindTask()],
