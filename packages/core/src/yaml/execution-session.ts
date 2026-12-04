@@ -78,7 +78,8 @@ export function enterYamlAction(
   stack.push(entry);
   return () => {
     const index = stack.indexOf(entry);
-    if (index >= 0) stack.splice(index, 1);
+    if (index < 0) return;
+    stack.splice(index, 1);
     if (!stack.length) scopeSignals.delete(agent);
   };
 }

@@ -16,6 +16,7 @@ import {
   trackResourceOperation,
 } from '@/test-runner';
 import {
+  currentYamlSignal,
   enterYamlAction,
   runInYamlExecutionContext,
 } from '@/yaml/execution-session';
@@ -38,6 +39,20 @@ afterEach(() => {
 });
 
 describe('continuation after a resource operation times out', () => {
+  test('releasing a finished YAML action again preserves the next signal', async () => {
+    const agent = {};
+    await runInYamlExecutionContext(async () => {
+      const leaveFirst = enterYamlAction(agent, new AbortController().signal);
+      leaveFirst();
+      const second = new AbortController().signal;
+      const leaveSecond = enterYamlAction(agent, second);
+      leaveFirst();
+      expect(currentYamlSignal(agent)).toBe(second);
+      leaveSecond();
+      expect(currentYamlSignal(agent)).toBeUndefined();
+    });
+  });
+
   test.each(['steps', 'beforeAll'] as const)(
     'waits for the actual cancelled operation before continuing %s',
     async (phase) => {
