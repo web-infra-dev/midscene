@@ -36,7 +36,7 @@ Midscene 不绑定厂商，支持豆包 Seed、千问 Qwen、DeepSeek、Gemini�
 | `qwen3.8-flash` | ≈ 4,141 | ≈ 414 次 |
 | `gemini-3.8-flash` | ≈ 729 | ≈ 72 次 |
 
-根据截图像素数与公开参考单价估算。查看 35 个主流模型的[完整对比评测报告](https://www.midscenejs.com/zh/model-comparison)，了解真实 E2E 场景下的准确率、速度与成本。
+根据截图像素数与公开参考单价估算。查看 37 个主流模型的[完整对比评测报告](https://www.midscenejs.com/zh/model-comparison)，了解真实 E2E 场景下的准确率、速度与成本。
 
 ## 多种集成方式，适配你的工程
 

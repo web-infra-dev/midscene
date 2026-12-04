@@ -6,7 +6,7 @@ import dotenv from 'dotenv';
 import c from 'tinyrainbow';
 import { z } from 'zod';
 import { loadDatasetLicense, runBenchmark } from '../core';
-import { mergeModelMeta } from '../core/metadata';
+import { prepareRunMeta } from '../core/metadata';
 import { modelCallConfigSchema, reportMetaInputSchema } from '../core/schemas';
 import { formatDuration, printHeader, printResult, write } from './output';
 import { prepareTestcases } from './prepare';
@@ -80,27 +80,7 @@ export function runCommand() {
         throw new Error(
           `Unknown benchmark models: ${[...requested].map((name) => JSON.stringify(name)).join(', ')}. Use displayName, or name when displayName is omitted.`,
         );
-      const modelMeta = mergeModelMeta(meta?.models);
-      const missing = models.flatMap(({ name, displayName = name }) => {
-        const reference = modelMeta[displayName]?.reference;
-        const fields = [
-          !reference?.pricing && 'pricing',
-          !reference?.performance && 'performance',
-        ].filter(Boolean);
-        return fields.length
-          ? [
-              `  - ${JSON.stringify(displayName)}: missing ${fields.join(' and ')}`,
-            ]
-          : [];
-      });
-      if (missing.length)
-        throw new Error(
-          [
-            'Missing benchmark model metadata.',
-            ...missing,
-            'Add the missing fields to MIDSCENE_GROUNDING_EVALUATION_CONFIG under meta.models[displayName].reference (use name when displayName is omitted).',
-          ].join('\n'),
-        );
+      const runMeta = await prepareRunMeta(models, meta);
       const { directory: testcaseDirectory, testcases } =
         await prepareTestcases({
           directory: options.testcases,
@@ -142,7 +122,7 @@ export function runCommand() {
         testcases,
         datasetLicense,
         models,
-        meta,
+        meta: runMeta,
         outputDirectory: options.output,
         concurrency,
         retries,

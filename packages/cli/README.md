@@ -43,6 +43,7 @@ Set `MIDSCENE_GROUNDING_EVALUATION_CONFIG` to JSON through the process environme
   "meta": {
     "models": {
       "my-grounding-model": {
+        "displayFamily": "Example Family",
         "reference": {
           "source": "Example Provider",
           "url": "https://model-provider.example/pricing",
@@ -57,6 +58,12 @@ Set `MIDSCENE_GROUNDING_EVALUATION_CONFIG` to JSON through the process environme
           }
         }
       }
+    },
+    "families": {
+      "Example Family": {
+        "color": "#4f6bed",
+        "logo": "https://model-provider.example/logo.svg"
+      }
     }
   }
 }
@@ -68,16 +75,16 @@ These values are placeholders; use a deployment that supports screenshots and th
 - The runner records model snapshots from provider responses. It prefers explicit snapshot or model-version fields and headers, and recognizes release IDs in the returned model name. Each attempt and testcase stores the distinct revisions it observed in `profiling.snapshotIds`. When the provider returns only a rolling alias or deployment ID, the version is unknown. The report lists the revisions observed across its results and flags models with multiple revisions. Merging reports updates that list from the retained results.
 - Optional `protocol` accepts `openai-chat` or `openai-responses`; `reasoningEnabled` accepts `true`, `false`, or `"default"`. Omit them to keep adapter defaults. For `jev`, use a System One-compatible Base URL and omit `protocol`.
 - Optional `extraBody` adds fields to the model request body. For an OpenRouter relay, use `"reasoningEnabled": "default"` with `"extraBody": { "reasoning": { "enabled": false } }` to send OpenRouter's reasoning switch.
-- Each model needs `reference.pricing` and `reference.performance` in either its built-in preset or its custom `meta.models` entry. Use the exact `displayName` as the key, or `name` when `displayName` is omitted. A custom entry replaces the matching preset in full, so include both fields when overriding a preset. Set `inputPerToken` and `outputPerToken` in USD per token. Free models can use `0` for both prices. Reference performance can be specified as `responseLatencyMs` or as `timeToFirstTokenMs` with `outputTokensPerSecond`.
-- `outputTokensPerSecond` accepts a finite positive number or the string `"INFINITY"`. With `"INFINITY"`, only the first-token latency contributes to the reference duration estimate.
+- Each model needs `displayFamily`, `reference.pricing`, and `reference.performance` in either its built-in preset or its custom `meta.models` entry. Use the exact `displayName` as the key, or `name` when `displayName` is omitted. A custom entry replaces the matching preset in full, so include all required fields when overriding a preset. Set `inputPerToken` and `outputPerToken` in USD per token. Free models can use `0` for both prices.
+- Provide `timeToFirstTokenMs` and `outputTokensPerSecond` for reference performance. Throughput accepts a finite positive number or the string `"INFINITY"`. With `"INFINITY"`, use a positive first-token latency, which is the only contribution to the reference duration estimate.
 - A model’s reference prices and performance should come from the same platform. Presets prefer OpenRouter, then Volcengine Ark, then the model provider’s own data. OpenRouter references use uncached input and output prices and the best P50 TTFT and throughput with reasoning disabled. For models that require reasoning, presets use the lowest available reasoning effort and record it in the reference note. Supply a complete custom reference when a preset is missing required data.
-- `meta.families` can set colors and logos. A model's `displayFamily` selects its family style.
+- A model's `displayFamily` must match a family with a logo. Use a built-in family or provide both `color` and `logo` in the corresponding `meta.families` entry.
 
 API Keys and Base URLs are not saved in metadata or reports. Local custom logos are captured as data URIs; remote logos remain URLs. Reference data is not a guarantee of the connected provider's price or performance.
 
 ### Run tests and generate reports
 
-`run` checks model configuration and reference data first, then prepares the selected test cases and runs each case against each selected model.
+`run` validates the selected models' connection settings, pricing, performance, and family logos. It reports missing or invalid metadata before preparing test cases or calling models.
 
 ```sh
 pnpm dlx @midscene/cli model benchmark-grounding run \
