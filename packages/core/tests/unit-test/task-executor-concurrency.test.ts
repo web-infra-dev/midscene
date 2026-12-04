@@ -194,16 +194,29 @@ describe('TaskExecutor concurrency isolation', () => {
   it.each([Number.NaN, Number.POSITIVE_INFINITY, -1, 0.5])(
     'rejects invalid replanning budget %s before planning',
     async (limit) => {
-      await expect(
-        taskExecutor.action(
-          'plan',
-          planningModel(),
-          defaultModel(),
-          undefined,
-          false,
-          limit,
-        ),
-      ).rejects.toThrow('non-negative safe integer');
+      const planner = rs.mocked(standardPlan);
+      planner.mockReset().mockResolvedValue({
+        actions: [],
+        shouldContinuePlanning: false,
+        finalizeSuccess: true,
+        log: '',
+        rawResponse: '',
+      });
+      try {
+        await expect(
+          taskExecutor.action(
+            'plan',
+            planningModel(),
+            defaultModel(),
+            undefined,
+            false,
+            limit,
+          ),
+        ).rejects.toThrow('non-negative safe integer');
+        expect(planner).not.toHaveBeenCalled();
+      } finally {
+        planner.mockReset();
+      }
     },
   );
 
