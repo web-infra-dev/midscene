@@ -75,7 +75,7 @@ export function createDocumentRuntime<TContext = undefined>(
     host?: boolean;
   }> = [];
   let acceptingNodeTeardowns = true;
-  let started = false;
+  let phase: 'idle' | 'starting' | 'started' = 'idle';
   let finishedResult: WorkflowDocumentRunResult | undefined;
   let finishPromise: Promise<WorkflowDocumentRunResult> | undefined;
   const reportPaths = new Set<string>();
@@ -233,7 +233,8 @@ export function createDocumentRuntime<TContext = undefined>(
     },
     get canRunCases() {
       return (
-        started &&
+        phase === 'started' &&
+        !finishPromise &&
         executionErrors.length === 0 &&
         hostErrors.length === 0 &&
         !signal.aborted &&
@@ -241,13 +242,13 @@ export function createDocumentRuntime<TContext = undefined>(
       );
     },
     async start() {
-      if (started) {
+      if (phase !== 'idle') {
         throw new WorkflowLifecycleError(
           'Workflow document runtime has already started.',
           { documentId: document.documentId, documentRunId },
         );
       }
-      started = true;
+      phase = 'starting';
       if (!signal.aborted && options.documentSetup) {
         acceptingSetupTeardowns = true;
         try {
@@ -301,18 +302,22 @@ export function createDocumentRuntime<TContext = undefined>(
         throw new WorkflowExecutionFailure(createResult(), [
           ...executionErrors,
         ]);
+      } finally {
+        phase = 'started';
       }
       return createResult();
     },
     async finish() {
       if (finishPromise) return finishPromise;
-      if (!started) {
+      if (phase !== 'started') {
         throw new WorkflowLifecycleError(
-          'Workflow document runtime must start before it can finish.',
+          phase === 'starting'
+            ? 'Workflow document runtime setup is still in progress.'
+            : 'Workflow document runtime must start before it can finish.',
           { documentId: document.documentId, documentRunId },
         );
       }
-      finishPromise = (async () => {
+      finishPromise = Promise.resolve().then(async () => {
         const teardownErrors: WorkflowError[] = [];
         const cleanupExecutionErrors: unknown[] = [];
         let deferredCleanup = false;
@@ -415,7 +420,7 @@ export function createDocumentRuntime<TContext = undefined>(
             ...executionErrors,
           ]);
         return finishedResult;
-      })();
+      });
       return finishPromise;
     },
   };

@@ -69,6 +69,35 @@ describe('file concurrency lifecycle deadlines', () => {
     expect(runtime.context).toEqual({ browser: 'ready' });
   });
 
+  test('admits work only between document setup and finish', async () => {
+    const gate = deferred();
+    const setup = { name: 'setup', setup: () => gate.promise };
+    const runtime = createDocumentRuntime(
+      collectLegacyYamlDocument({ tasks: [] }),
+      {
+        project,
+        resolveNode: () => {
+          throw new Error('unexpected node');
+        },
+        documentSetup: setup,
+      },
+    );
+    expect(runtime.canRunCases).toBe(false);
+    const starting = runtime.start();
+    try {
+      expect(runtime.canRunCases).toBe(false);
+      await expect(runtime.finish()).rejects.toThrow('in progress');
+    } finally {
+      gate.resolve();
+      await starting;
+    }
+    expect(runtime.canRunCases).toBe(true);
+    const closing = runtime.finish();
+    expect(runtime.canRunCases).toBe(false);
+    await closing;
+    expect(runtime.canRunCases).toBe(false);
+  });
+
   test('keeps a timed-out file acquisition until it settles, then disposes late resources in reverse order', async () => {
     rs.useFakeTimers();
     const acquisition = deferred();
