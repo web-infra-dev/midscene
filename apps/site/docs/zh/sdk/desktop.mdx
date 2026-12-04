@@ -2,9 +2,11 @@
 
 `@midscene/computer` 提供面向本机桌面（`ComputerDevice`）与远程 RDP 桌面（`RDPDevice`）的 Device 实现，以及继承基础 `Agent` [AI 方法](../reference/#interaction-methods)的 `ComputerAgent`。
 
-:::info 远程或虚拟桌面（跨平台）
+:::info 远程桌面接入方式
 
-`@midscene/computer` 的远程连接仅支持 Windows RDP。如果需要跨机器控制远程 macOS、Linux 或 Windows 桌面，或希望将测试机 / CI 与被测桌面分离，请参考基于 [Midscene Connect](../midscene-connect) 与 Vercel Labs 的 [screen-relay](https://github.com/vercel-labs/screen-relay) 实现的 [`@midscene/screen-relay`](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/screen-relay)。
+本文介绍的是 Midscene Computer 模式（`@midscene/computer`）提供的本机桌面及基于 RDP 协议的远程桌面接口。
+
+除此之外，Midscene 还提供了串联 Vercel Labs [screen-relay](https://github.com/vercel-labs/screen-relay) 的方案 `@midscene/screen-relay`，可将 Windows、macOS、Linux 上的本机、远程或虚拟桌面通过中继服务接入 Midscene，实现测试机 / CI 与被测桌面分离的跨机器截图与键鼠控制。感兴趣可查看 [`@midscene/screen-relay` 文档](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/screen-relay) 和 [Midscene Connect 文档](../midscene-connect)。
 
 :::
 
