@@ -293,7 +293,7 @@ export class TaskRunner {
     };
   }
 
-  private normalizeStatusFromError(
+  private assertRecoveryAllowed(
     options?: TaskRunnerOperationOptions,
     errorMessage?: string,
   ): void {
@@ -305,8 +305,6 @@ export class TaskRunner {
       errorMessage ||
         `task runner is in error state, cannot proceed\nerror=${this.latestErrorTask()?.errorMessage}\n${this.latestErrorTask()?.errorStack}`,
     );
-    // reset runner state so new tasks can run
-    this.status = this.tasks.length > 0 ? 'pending' : 'init';
   }
 
   async append(
@@ -314,7 +312,7 @@ export class TaskRunner {
     options?: TaskRunnerOperationOptions,
   ): Promise<void> {
     this.abortSignal?.throwIfAborted();
-    this.normalizeStatusFromError(
+    this.assertRecoveryAllowed(
       options,
       `task runner is in error state, cannot append task\nerror=${this.latestErrorTask()?.errorMessage}\n${this.latestErrorTask()?.errorStack}`,
     );
@@ -324,6 +322,7 @@ export class TaskRunner {
     } else {
       appended.push(this.markTaskAsPending(task));
     }
+    if (!appended.length) return;
     this.tasks.push(...appended);
     if (this.status !== 'running') {
       this.status = 'pending';
@@ -339,6 +338,8 @@ export class TaskRunner {
     options?: TaskRunnerOperationOptions,
   ): Promise<{ output: any; thought?: string } | undefined> {
     await this.append(task, options);
+    if (Array.isArray(task) && !task.length && this.status === 'completed')
+      return;
     return this.flush(options);
   }
 
@@ -351,7 +352,7 @@ export class TaskRunner {
       );
     }
 
-    this.normalizeStatusFromError(options, 'task runner is in error state');
+    this.assertRecoveryAllowed(options, 'task runner is in error state');
     assert(this.status !== 'running', 'task runner is already running');
     assert(this.status !== 'completed', 'task runner is already completed');
 

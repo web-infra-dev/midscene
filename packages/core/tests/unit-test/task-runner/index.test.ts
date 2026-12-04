@@ -218,6 +218,21 @@ describe(
       expect(flushResult?.output).toBe(flushResultData);
     });
 
+    it('keeps the batch state when there is nothing to append', async () => {
+      const runner = new TaskRunner('empty batch', fakeUIContextBuilder);
+      await runner.appendAndFlush([]);
+      expect(runner.status).toBe('init');
+      await runner.appendAndFlush({
+        type: 'Planning',
+        executor: async () => ({}),
+      });
+      await runner.appendAndFlush([]);
+      expect(runner.status).toBe('completed');
+      await expect(runner.appendErrorPlan('failed')).rejects.toThrow('failed');
+      await runner.appendAndFlush([], { allowWhenError: true });
+      expect(runner.status).toBe('error');
+    });
+
     it('insight - init and append', async () => {
       const initRunner = new TaskRunner('test', fakeUIContextBuilder);
       expect(initRunner.status).toBe('init');
