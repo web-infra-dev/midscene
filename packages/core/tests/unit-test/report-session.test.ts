@@ -1,11 +1,24 @@
-import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import * as realFs from 'node:fs/promises' with { rstest: 'importActual' };
+import { rm, rmdir } from 'node:fs/promises';
+rs.mock('node:fs/promises', () => ({
+  ...realFs,
+  rm: rs.fn(realFs.rm),
+  rmdir: rs.fn(realFs.rmdir),
+}));
 import { join } from 'node:path';
 import { Agent } from '@/agent/agent';
 import { ReportSession } from '@/dump/report-session';
 import type { WorkflowReportSource } from '@/test-runner/engine/types';
 import { ExecutionDump } from '@/types';
 import { setMidsceneRunDir } from '@midscene/shared/common';
-import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import {
   fakeBase64,
   getReportGeneratorTmpDir,
@@ -155,6 +168,39 @@ describe('Test-owned report records', () => {
       expect(existsSync(join(root, 'standalone', 'report'))).toBe(false);
     },
   );
+
+  it('preserves an acquisition error when pruning', async () => {
+    writeFileSync(join(root, 'file'), 'fixture');
+    const session = new ReportSession(join(root, 'file', 'records'));
+    const [opening] = await Promise.allSettled([session.run(async () => {})]);
+    if (opening.status !== 'rejected')
+      throw new Error('Expected directory acquisition to fail');
+    await Promise.allSettled([session.finish()]);
+    await expect(session.prune()).rejects.toBe(opening.reason);
+  });
+
+  it('retires an acquired empty directory only once', async () => {
+    const session = new ReportSession(join(root, 'owned'));
+    await session.run(async () => {});
+    await session.finish();
+    const remove = rs.mocked(rmdir).mockClear();
+    await Promise.all([session.prune(), session.prune()]);
+    await session.prune();
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(existsSync(session.directory)).toBe(false);
+  });
+
+  it('skips filesystem removal for an unused session', async () => {
+    const session = new ReportSession(join(root, 'unused'));
+    await session.finish();
+    const remove = rs.mocked(rm).mockClear().mockResolvedValue(undefined);
+    try {
+      await session.prune();
+      expect(remove).not.toHaveBeenCalled();
+    } finally {
+      remove.mockImplementation(realFs.rm);
+    }
+  });
 
   it('preserves setup records when execution fails before any Node collects a source', async () => {
     const session = new ReportSession(join(root, 'setup-records'));

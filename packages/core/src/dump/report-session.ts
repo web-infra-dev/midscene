@@ -1,4 +1,4 @@
-import { mkdir, readdir, rm } from 'node:fs/promises';
+import { mkdir, readdir, rm, rmdir } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import { uuid } from '@midscene/shared/utils';
 import { createExecutionContext } from '#yaml-execution-context';
@@ -28,6 +28,7 @@ export class ReportSession {
   private readonly writers = new Set<ReportSourceRecorder>();
   private ended = false;
   private completion?: Promise<WorkflowReportSource[]>;
+  private emptyDirectoryRemoval?: Promise<void>;
   private ownership?: Promise<void>;
 
   constructor(readonly directory: string) {
@@ -76,8 +77,15 @@ export class ReportSession {
     if (!this.completion)
       throw new Error('Finish the report session before pruning it.');
     await this.completion;
+    if (!this.ownership) return;
+    await this.ownership;
     if (!this.writers.size) {
-      await rm(this.directory, { recursive: true, force: true });
+      this.emptyDirectoryRemoval ??= rmdir(this.directory).catch((error) => {
+        if (error.code === 'ENOENT') return;
+        this.emptyDirectoryRemoval = undefined;
+        throw error;
+      });
+      await this.emptyDirectoryRemoval;
       return;
     }
     if ([...this.writers].some((writer) => writer.isBusy())) return;
