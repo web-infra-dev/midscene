@@ -6,6 +6,14 @@ Midscene automates desktop applications across Windows, macOS, and Linux using n
 
 This guide prepares the desktop environment: grant screen capture and input permissions, and install the dependencies Linux needs. Playground, Midscene Test, and the JavaScript SDK all rely on them.
 
+:::info Remote desktop options
+
+This guide covers desktop environments supported by Midscene Computer mode: local desktops (Windows, macOS, and Linux) and remote desktops connected over RDP.
+
+Midscene also provides `@midscene/screen-relay`, an integration with Vercel Labs' [screen-relay](https://github.com/vercel-labs/screen-relay) that exposes local, remote, or virtual desktops on Windows, macOS, and Linux through a relay service, enabling a separate test runner or CI machine to capture screenshots and send mouse and keyboard input across machines. For details, see the [`@midscene/screen-relay` documentation](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/screen-relay) and [Midscene Connect](../midscene-connect).
+
+:::
+
 ## Prepare the desktop environment {#connect-device}
 
 Midscene requires screen capture and mouse/keyboard control permissions on the target desktop. Configure local desktop control or a remote Windows desktop (RDP) below.

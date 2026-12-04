@@ -6,6 +6,14 @@ Midscene 通过系统原生键鼠事件或远程桌面协议（RDP），支持�
 
 本文介绍如何准备桌面端环境：授予屏幕截图与键鼠控制权限，并在 Linux 上安装所需依赖。Playground、Midscene Test 和 JavaScript SDK 都依赖这些配置。
 
+:::info 远程桌面接入方式
+
+本文介绍的是 Midscene Computer 模式所支持的桌面环境：本机桌面（Windows、macOS、Linux）以及基于 RDP 协议的远程桌面。
+
+除此之外，Midscene 还提供了串联 Vercel Labs [screen-relay](https://github.com/vercel-labs/screen-relay) 的方案 `@midscene/screen-relay`，可将 Windows、macOS、Linux 上的本机、远程或虚拟桌面通过中继服务接入 Midscene，实现测试机 / CI 与被测桌面分离的跨机器截图与键鼠控制。感兴趣可查看 [`@midscene/screen-relay` 文档](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/screen-relay) 和 [Midscene Connect 文档](../midscene-connect)。
+
+:::
+
 ## 配置桌面环境与系统权限 {#connect-device}
 
 运行 Midscene 需要具备目标桌面的屏幕截图与键鼠控制能力。请根据使用场景配置本机桌面或远程 Windows 桌面（RDP）。

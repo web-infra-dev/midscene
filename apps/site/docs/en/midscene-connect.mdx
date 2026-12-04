@@ -10,8 +10,10 @@ Describe the device in one `.mjs` file, serve it over HTTP, and drive it with th
 
 See the [midscene-test-everything](https://github.com/web-infra-dev/midscene-test-everything) repository for real-world hardware and platform integrations built on `@midscene/connect`:
 
-- **Robot arm × physical touchscreen** (`mg400-service`, `arm-kit`, `robotics-vision`): camera capture, ArUco screen calibration, coordinate mapping, and a DOBOT MG400 reference setup for car screens and industrial panels.
-- **Bluetooth HID × physical iPhone** (`ios-airlink`): driving physical iPhones from macOS over Bluetooth HID with USB, AirPlay, or camera screen capture, without jailbreaking or enabling Developer Mode.
+- **Robot arm × physical touchscreen** ([`mg400-service`](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/robot-arm/mg400-service), [`arm-kit`](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/robot-arm/arm-kit), [`robotics-vision`](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/shared/vision)): camera capture, ArUco screen calibration, coordinate mapping, and a DOBOT MG400 reference setup for car screens and industrial panels.
+- **Bluetooth HID × physical iPhone** ([`ios-airlink`](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/ios-airlink)): driving physical iPhones from macOS over Bluetooth HID with USB, AirPlay, or camera screen capture, without jailbreaking or enabling Developer Mode.
+- **ESP32 × physical iPhone** ([`ios-esp32`](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/ios-esp32)): driving physical iPhones via an [esp32-iphone-agent](https://github.com/onehumanbeing/esp32-iphone-agent) board over Bluetooth HID with screen capture, without jailbreaking or enabling Developer Mode.
+- **Screen Relay × remote desktop** ([`@midscene/screen-relay`](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/screen-relay)): connecting local, remote, or virtual desktops on Windows, macOS, and Linux via Vercel Labs' [screen-relay](https://github.com/vercel-labs/screen-relay), allowing a test machine or CI to capture screenshots and send mouse and keyboard input remotely.
 
 ## Set up API keys for model
 

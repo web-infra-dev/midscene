@@ -10,8 +10,10 @@ import SetupEnv from './common/setup-env.mdx';
 
 [midscene-test-everything](https://github.com/web-infra-dev/midscene-test-everything) 仓库收录了多个基于 `@midscene/connect` 实现的真实硬件与平台接入案例：
 
-- **机械臂 × 物理触屏**（`mg400-service`、`arm-kit`、`robotics-vision`）：面向车机屏幕与工业面板的相机采集、ArUco 屏幕标定、坐标映射，以及基于 DOBOT MG400 的端到端参考实现。
-- **蓝牙 HID × iPhone 真机**（`ios-airlink`）：在 macOS 上通过蓝牙 HID 驱动物理 iPhone，配合 USB、AirPlay 或摄像头采集画面，无需越狱或开启开发者模式。
+- **机械臂 × 物理触屏**（[`mg400-service`](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/robot-arm/mg400-service)、[`arm-kit`](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/robot-arm/arm-kit)、[`robotics-vision`](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/shared/vision)）：面向车机屏幕与工业面板的相机采集、ArUco 屏幕标定、坐标映射，以及基于 DOBOT MG400 的端到端参考实现。
+- **蓝牙 HID × iPhone 真机**（[`ios-airlink`](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/ios-airlink)）：在 macOS 上通过蓝牙 HID 驱动物理 iPhone，配合 USB、AirPlay 或摄像头采集画面，无需越狱或开启开发者模式。
+- **ESP32 × iPhone 真机**（[`ios-esp32`](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/ios-esp32)）：基于 [esp32-iphone-agent](https://github.com/onehumanbeing/esp32-iphone-agent) 开发板接入物理 iPhone，通过蓝牙 HID 与画面采集执行测试，无需越狱或开启开发者模式。
+- **Screen Relay × 远程桌面**（[`@midscene/screen-relay`](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/screen-relay)）：基于 Vercel Labs 的 [screen-relay](https://github.com/vercel-labs/screen-relay)，将 Windows、macOS 或 Linux 上的本机、远程及虚拟桌面接入 Midscene，支持从测试机或 CI 远程截图与键鼠控制。
 
 ## 配置 AI 模型服务
 
