@@ -264,3 +264,50 @@ it('runs the operation Node without Jev configuration or a decision request', as
     });
   }
 });
+
+it.each([false, true])(
+  'records HTTP 503 evidence and preserves the request error (report fails: %s)',
+  async (reportFails) => {
+    const image = 'data:image/png;base64,AQ==';
+    const host = {
+      interface: { screenshotBase64: rs.fn(async () => image) },
+      recordErrorToReport: rs.fn(
+        async (
+          _title: string,
+          _options: {
+            error: unknown;
+            content?: string;
+            screenshotBase64?: string;
+          },
+        ) => {
+          if (reportFails) throw new Error('report write failed');
+        },
+      ),
+      recordToReport: rs.fn(),
+    };
+    rs.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('unavailable', { status: 503 }),
+    );
+    let failure: unknown;
+    try {
+      await verifyTodo.execute(
+        host,
+        { task: 'Review PR' },
+        { signal: new AbortController().signal },
+      );
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toMatchObject({ status: 503 });
+    expect(host.recordErrorToReport).toHaveBeenCalledWith(
+      'Jev TodoMVC verification failed',
+      {
+        error: failure,
+        content: JSON.stringify({ task: 'Review PR' }),
+        screenshotBase64: image,
+      },
+    );
+    expect(host.recordToReport).not.toHaveBeenCalled();
+    expect(host.interface.screenshotBase64).toHaveBeenCalledTimes(1);
+  },
+);
