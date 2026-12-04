@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import type { Browser } from 'playwright';
 import { connectToTab, loadChromium, startUrl } from './browser';
 import { openDedicatedBrowser } from './dedicated-browser';
 import { WebRecorder } from './recorder';
@@ -13,12 +14,13 @@ export async function main(args = process.argv.slice(2)) {
       cdp: { type: 'string' },
       tab: { type: 'string' },
       port: { type: 'string' },
+      browser: { type: 'string' },
       help: { type: 'boolean' },
     },
   });
   if (values.help) {
     console.log(
-      'midscene-record web --url <url> --out <new-directory> [--cdp <local-endpoint>] [--tab <target-id>]\nmidscene-record browser chrome|msedge [--port 9222] [--url <url>]',
+      'midscene-record web --url <url> --out <new-directory> [--cdp <local-endpoint>] [--tab <target-id>] [--browser chrome|msedge|chromium]\nmidscene-record browser chrome|msedge [--port 9222] [--url <url>]',
     );
     return;
   }
@@ -34,23 +36,26 @@ export async function main(args = process.argv.slice(2)) {
   console.log(
     'Recording saves unmasked screenshots, input values and URLs. Press Enter or Ctrl+C to finish.',
   );
-  const connection = values.cdp
-    ? await connectToTab(values.cdp, url, values.tab)
-    : undefined;
-  const browser =
-    connection?.browser ??
-    (await (
-      await loadChromium()
-    ).launch({ channel: 'chrome', headless: false }));
-  const page = connection?.page ?? (await browser.newPage());
-  const recorder = new WebRecorder(page);
+  const engine = values.browser ?? 'chromium';
+  if (!['chrome', 'msedge', 'chromium'].includes(engine))
+    throw new Error('--browser expects chrome, msedge or chromium');
+  if (values.cdp && values.browser)
+    throw new Error(
+      '--browser selects a new browser; omit it when using --cdp',
+    );
+  let browser: Browser | undefined;
+  let recorder: WebRecorder | undefined;
+  let stopRequested = false;
   let finish: () => void = () => {};
   let fail: (error: Error) => void = () => {};
   const stopped = new Promise<void>((resolve, reject) => {
-    finish = resolve;
+    finish = () => {
+      stopRequested = true;
+      resolve();
+    };
     fail = reject;
   });
-  // Register before start so interrupts during setup are finalized too.
+  // Listen before launching; a stop requested during setup must not publish a complete recording.
   const onData = (chunk: Buffer) => {
     if (chunk.toString().includes('\n')) finish();
   };
@@ -59,19 +64,41 @@ export async function main(args = process.argv.slice(2)) {
   void stopped.catch(() => undefined);
   process.on('SIGINT', finish);
   process.stdin.on('data', onData);
-  browser.on('disconnected', onDisconnected);
   try {
-    if (!connection) await page.goto(url);
+    const connection = values.cdp
+      ? await connectToTab(values.cdp, url, values.tab)
+      : undefined;
+    browser =
+      connection?.browser ??
+      (await (
+        await loadChromium()
+      ).launch({
+        ...(engine === 'chromium' ? {} : { channel: engine }),
+        headless: false,
+      }));
+    browser.on('disconnected', onDisconnected);
+    if (stopRequested) return;
+    const page = connection?.page ?? (await browser.newPage());
+    recorder = new WebRecorder(page, { captureAncestors: true });
+    if (!connection) await Promise.race([page.goto(url), stopped]);
+    if (stopRequested) return;
     await recorder.start(values.out);
+    if (stopRequested) {
+      await recorder.abort(new Error('Recording cancelled during startup'));
+      return;
+    }
     console.log('Recording started.');
     await stopped;
     console.log(`Saved: ${await recorder.stop()}`);
+  } catch (error) {
+    await recorder?.abort(error);
+    throw error;
   } finally {
     process.off('SIGINT', finish);
     process.stdin.off('data', onData);
     process.stdin.pause();
-    browser.off('disconnected', onDisconnected);
-    await recorder.dispose();
-    await browser.close();
+    browser?.off('disconnected', onDisconnected);
+    await recorder?.dispose().catch(() => undefined);
+    await browser?.close().catch(() => undefined);
   }
 }

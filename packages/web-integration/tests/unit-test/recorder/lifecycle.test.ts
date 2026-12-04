@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -28,6 +28,44 @@ afterEach(async () => {
 });
 
 describe('recording lifecycle', () => {
+  it.each(['exposeBinding', 'addInitScript'] as const)(
+    'rejects non-removable %s before touching the caller page',
+    async (method) => {
+      const browser = await launch();
+      const page = await browser.newPage();
+      const context = page.context();
+      const newPage = browser.newPage.bind(browser);
+      let scratch: typeof page | undefined;
+      browser.newPage = async () => {
+        scratch = await newPage();
+        Object.assign(scratch, { [method]: async () => undefined });
+        return scratch;
+      };
+      const dir = directory();
+      await expect(new WebRecorder(page).start(dir)).rejects.toThrow(
+        'Playwright >= 1.65',
+      );
+      expect(existsSync(dir)).toBe(false);
+      expect(scratch?.isClosed()).toBe(true);
+      expect(context.pages()).toEqual([page]);
+      expect(browser.isConnected()).toBe(true);
+    },
+  );
+
+  it('writes disconnect evidence without completing the trace', async () => {
+    const browser = await launch();
+    const page = await browser.newPage();
+    const dir = directory();
+    const recorder = new WebRecorder(page);
+    await recorder.start(dir);
+    await browser.close();
+    await recorder.abort(new Error('Browser disconnected during recording'));
+    expect(readFileSync(join(dir, 'failure.json'), 'utf8')).toContain(
+      'Browser disconnected',
+    );
+    expect(() => readTrace(dir)).toThrow('incomplete');
+  });
+
   it('protects existing output and rejects incomplete recordings', async () => {
     const browser = await launch();
     const page = await browser.newPage();

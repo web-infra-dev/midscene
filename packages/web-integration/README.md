@@ -10,10 +10,11 @@ Automate UI actions, extract data, and perform assertions using AI for web brows
 
 Capture browser evidence for later YAML or roadbook authoring. This tool does not
 replay actions or call a model. Install Playwright 1.65 or newer (the recorder uses
-removable page instrumentation) and Google Chrome:
+removable page instrumentation) and its bundled Chromium:
 
 ```sh
 pnpm add @midscene/web playwright@^1.65.0
+pnpm exec playwright install chromium
 pnpm exec midscene-record web --url https://todomvc.com/examples/react/dist/ --out ./midscene_run/recordings/todo
 ```
 
@@ -70,3 +71,20 @@ images are left absent, not replaced with unrelated frames. Recordable evidence
 does not imply that every operation can be represented in standard YAML.
 
 [中文说明](./README.zh.md)
+
+## Turn a recording into YAML
+
+The npm package includes the [midscene-record-yaml Skill](./skills/midscene-record-yaml/SKILL.md).
+Ask your coding agent to read
+`node_modules/@midscene/web/skills/midscene-record-yaml/SKILL.md` and convert a
+completed recording directory into a native Midscene Test case. npm installation
+does not automatically register the Skill with your agent; reference that path
+explicitly or install the directory using your agent's skill mechanism.
+
+The Skill reviews the business outline, generates native YAML and configuration,
+and requires three clean live-model runs with state reset and retained reports.
+It also accepts actual browser exploration evidence when no recording exists.
+Install `@midscene/test` separately to run generated tests. Recording alone does
+not need model credentials; visual validation does.
+
+The CLI defaults to bundled Chromium; use `--browser chrome` or `--browser msedge` for an installed browser. It captures ancestor context by default. Recording checks removable instrumentation support on a temporary blank page before instrumenting your tab. Older Playwright versions remain supported by other integrations. Cancelling before recording starts creates no completed trace; failures after initialization write `failure.json`. Frame metadata preserves raw CDP screencast values, but does not claim a validated CSS-to-image coordinate mapping.

@@ -43,9 +43,10 @@ it.each(['newline', 'SIGINT'])(
     const child = spawn(
       process.execPath,
       [
-        require.resolve('tsx/cli'),
+        '--require',
+        'tsx/cjs',
         '-e',
-        `import { main } from './src/recorder/cli.ts'; main(${JSON.stringify(args)}).catch(e => { console.error(e); process.exitCode = 1; });`,
+        `const { main } = require('./src/recorder/cli.ts'); main(${JSON.stringify(args)}).catch(e => { console.error(e); process.exitCode = 1; });`,
       ],
       { stdio: ['pipe', 'pipe', 'pipe'] },
     );

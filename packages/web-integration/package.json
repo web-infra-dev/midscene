@@ -112,6 +112,7 @@
     "iife-script",
     "README.md",
     "README.zh.md",
+    "skills",
     "bin"
   ],
   "dependencies": {

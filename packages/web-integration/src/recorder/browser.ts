@@ -14,7 +14,7 @@ export async function loadChromium() {
     return (await import('playwright')).chromium;
   } catch (cause) {
     throw new Error(
-      'Web recording requires Playwright: pnpm add playwright && pnpm exec playwright install chromium',
+      'Web recording requires Playwright: pnpm add playwright@^1.65.0 && pnpm exec playwright install chromium',
       { cause },
     );
   }
@@ -60,7 +60,7 @@ export async function connectToTab(
       );
     return { browser, page: selected[0].page };
   } catch (error) {
-    await browser.close(); // For connectOverCDP this disconnects, without closing the remote browser.
+    await browser.close().catch(() => undefined); // For connectOverCDP this disconnects, without closing the remote browser.
     throw error;
   }
 }

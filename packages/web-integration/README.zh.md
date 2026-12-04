@@ -9,10 +9,11 @@
 ## Web 录制（实验性）
 
 采集浏览器操作证据，供后续生成 YAML 或路书。录制器不执行回放，也不调用模型。
-需要 Playwright 1.65 或更新版本（使用可移除的页面探针）以及 Google Chrome：
+需要 Playwright 1.65 或更新版本（使用可移除的页面探针）及其自带的 Chromium：
 
 ```sh
 pnpm add @midscene/web playwright@^1.65.0
+pnpm exec playwright install chromium
 pnpm exec midscene-record web --url https://todomvc.com/examples/react/dist/ --out ./midscene_run/recordings/todo
 ```
 
@@ -62,3 +63,16 @@ try {
 不以其他画面替代。可以录制的操作不代表都可以用标准 YAML 表达。
 
 [English](./README.md)
+
+## 从录制生成 YAML
+
+npm 包附带 [midscene-record-yaml Skill](./skills/midscene-record-yaml/SKILL.md)。
+让编码 Agent 读取 `node_modules/@midscene/web/skills/midscene-record-yaml/SKILL.md`，
+将完整录制目录转换成原生 Midscene Test 用例。npm 安装不会自动为 Agent 注册 Skill；
+请显式引用该路径，或通过所用 Agent 的技能安装机制安装整个目录。
+
+Skill 会确认业务步骤、生成原生 YAML 和配置，并要求在每轮复位后，用真实模型连续跑通
+三轮、保留报告。没有录制时，也可使用实际浏览器探索证据。运行生成的测试需另外安装
+`@midscene/test`。录制本身不需要模型配置，视觉验证需要。
+
+CLI 默认使用自带的 Chromium；可用 `--browser chrome` 或 `--browser msedge` 选择已安装的浏览器，并默认采集祖先上下文。录制器会先在临时空白页检查探针能否移除，再操作用户标签页；其他集成仍支持较旧的 Playwright。启动前取消不会生成完整录制，初始化后失败会写入 `failure.json`。帧元数据保留原始 CDP 截屏数据，但不声明已验证的 CSS 到图片坐标映射。

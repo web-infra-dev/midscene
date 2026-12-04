@@ -1,0 +1,85 @@
+# Native Midscene Test project
+
+Use this as a minimal shape, adapting URL, readiness and reset to the actual evidence.
+Install `@midscene/test`, `@midscene/web`, and Playwright in the consuming project.
+Install its browser with `pnpm exec playwright install chromium`.
+Configure the regular model through environment variables (base URL, API key,
+model name and family). Keep credentials outside tracked files.
+
+## midscene.config.ts
+
+```ts
+import { defineFileSetup, defineTestProject } from '@midscene/test/config';
+import { createMidsceneNodes } from '@midscene/test/midscene';
+import { PlaywrightAgent } from '@midscene/web/playwright/agent';
+import { chromium } from 'playwright';
+
+type Context = { agent: PlaywrightAgent };
+const fileSetup = defineFileSetup<Context, undefined>({
+  name: 'web',
+  async setup({ onTeardown }) {
+    const browser = await chromium.launch();
+    onTeardown(() => browser.close());
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto('https://todomvc.com/examples/react/dist/');
+    await page.locator('.new-todo').waitFor({ state: 'visible' });
+    const agent = new PlaywrightAgent(page, { generateReport: false });
+    onTeardown(() => agent.destroy());
+    return { agent };
+  },
+});
+
+export default defineTestProject({
+  projects: [{
+    name: 'recorded-web',
+    fileSetup,
+    files: { include: ['case.yaml'] },
+    retry: 0,
+  }],
+  nodes: createMidsceneNodes<Context>({
+    agentClass: PlaywrightAgent,
+    getAgent: ({ context }) => context.agent,
+  }),
+  test: { maxConcurrentFiles: 1, testTimeout: 180_000 },
+});
+```
+
+A fresh context resets this TodoMVC example's local storage. It does not reset
+server-side data on other sites. With several cases in one file, use a standard
+`beforeEach` reset instead of assuming `fileSetup` runs before each case.
+
+## case.yaml
+
+```yaml
+cases:
+  - name: Add and complete a todo
+    steps:
+      - aiAct:
+          prompt: Add a todo named "Review recording" by typing in the new todo field and pressing Enter.
+      - aiAssert:
+          prompt: The list contains exactly one todo, named "Review recording", and it is not completed.
+      - aiAct:
+          prompt: Mark the todo named "Review recording" as completed.
+      - aiAssert:
+          prompt: The only todo is "Review recording"; its checkbox is checked, its text is struck through, and the footer shows 0 items left.
+```
+
+This is an illustrative workflow, not evidence that a user's recording contains
+these steps. Author the actual case from its approved outline and screenshots.
+
+## Inspect and run
+
+From the directory containing the generated config:
+
+```sh
+pnpm exec midscene-test nodes --config midscene.config.ts
+pnpm exec midscene-test case.yaml --config midscene.config.ts --result-dir ./results/run-1
+# Repeat sequentially with run-2 and run-3 only after each preceding run passes.
+```
+
+Read the CLI's actual result and report paths. `--result-dir` selects result
+storage, not the native HTML report root. Use `MIDSCENE_RUN_DIR` for the artifact
+root; config discovery is based on cwd, so use an explicit `--config` when needed.
+Check the installed CLI's `--help` if options differ. Keep the final configuration
+and model settings identical across all three validation runs.

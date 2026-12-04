@@ -20,6 +20,16 @@ export interface TraceMeta {
       width: number;
       height: number;
       coordinateMapping: 'unknown';
+      /** Raw capture-time CDP metadata; not a validated CSS-to-image transform. */
+      screencast?: {
+        offsetTop: number;
+        pageScaleFactor: number;
+        deviceWidth: number;
+        deviceHeight: number;
+        scrollOffsetX: number;
+        scrollOffsetY: number;
+        timestamp?: number;
+      };
     }
   >;
 

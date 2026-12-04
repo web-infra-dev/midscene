@@ -236,6 +236,48 @@ describe('web recording probe', () => {
     }
   });
 
+  it('removes evicted unreferenced JPEGs before finalization', async () => {
+    const p = await page('<body style="background:red"></body>');
+    const root = mkdtempSync(join(tmpdir(), 'recording-eviction-'));
+    const dir = join(root, 'trace');
+    const recorder = new WebRecorder(p, { maxFrames: 3 });
+    try {
+      await recorder.start(dir);
+      const seen = new Set(readdirSync(join(dir, 'frames')));
+      for (let i = 0; i < 12; i++) {
+        await p.evaluate((i) => {
+          document.body.style.background = `rgb(${i * 20},0,0)`;
+        }, i);
+        await p.waitForTimeout(80);
+        for (const name of readdirSync(join(dir, 'frames'))) seen.add(name);
+      }
+      const active = readdirSync(join(dir, 'frames'));
+      expect(seen.size).toBeGreaterThan(3);
+      expect(active.length).toBeLessThan(seen.size);
+      expect(active.length).toBeLessThanOrEqual(3);
+      await p.mouse.click(100, 100);
+      const trace = readTrace(await recorder.stop());
+      const captured = Object.values(trace.meta.frameMeta!).filter(
+        (frame) => frame.screencast,
+      );
+      expect(captured.length).toBeGreaterThan(0);
+      expect(captured[0].screencast).toEqual(
+        expect.objectContaining({
+          deviceWidth: 800,
+          deviceHeight: 600,
+          pageScaleFactor: 1,
+          scrollOffsetX: 0,
+          scrollOffsetY: 0,
+        }),
+      );
+      expect(captured[0].coordinateMapping).toBe('unknown');
+    } finally {
+      await recorder.dispose();
+      await p.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('preserves the actual pre-click pixels through eviction and bounds after frames by the next input', async () => {
     const p = await page(
       "<style>body{background:rgb(20,20,20)}</style><button onclick=\"document.body.style.background='rgb('+(++window.n*30+20)+',20,20)'\">Change</button><script>window.n=0</script>",

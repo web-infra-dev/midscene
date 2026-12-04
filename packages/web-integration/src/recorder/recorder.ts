@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { imageInfoOfBase64 } from '@midscene/shared/img';
-import type { CDPSession, Dialog, Disposable, Frame, Page } from 'playwright';
+import type { CDPSession, Dialog, Frame, Page } from 'playwright';
 import { buildRecordingBrief } from './brief';
 import { domProbeSource } from './probe';
 import {
@@ -38,7 +38,7 @@ interface FrameRef {
   id: string;
   at: number;
   hasCaptureTimestamp?: boolean;
-  data: string | Buffer;
+  screencast?: NonNullable<TraceMeta['frameMeta']>[string]['screencast'];
 }
 
 /** Browser events with recorder-only frame metadata. */
@@ -90,7 +90,7 @@ export class WebRecorder {
   private frameSequence = 0;
   private readonly cdps: CDPSession[] = [];
   private readonly pages = new Set<Page>();
-  private readonly instrumentation: Disposable[] = [];
+  private readonly instrumentation: Array<{ dispose(): Promise<void> }> = [];
   private readonly pendingPages: Promise<void>[] = [];
   private stopped = false;
   private readonly key = `__midsceneRecorder_${randomUUID().replace(/-/g, '')}`;
@@ -111,6 +111,7 @@ export class WebRecorder {
   async start(directory: string) {
     if (this.directory || this.stopped)
       throw new Error('Recorder can only be started once');
+    await this.checkInstrumentationSupport();
     const root = resolve(directory);
     mkdirSync(dirname(root), { recursive: true });
     mkdirSync(root); // Exclusive creation: never overwrite source evidence.
@@ -136,9 +137,51 @@ export class WebRecorder {
     try {
       await this.startCapture();
     } catch (error) {
-      await this.dispose();
+      await this.abort(error);
       throw error;
     }
+  }
+
+  private removable(handle: unknown): { dispose(): Promise<void> } {
+    if (
+      !handle ||
+      typeof (handle as { dispose?: unknown }).dispose !== 'function'
+    ) {
+      throw new Error(
+        'Web recording requires Playwright >= 1.65 with removable exposeBinding/addInitScript handles. Upgrade with: pnpm add playwright@^1.65.0',
+      );
+    }
+    return handle as { dispose(): Promise<void> };
+  }
+
+  /** Probe a disposable blank page first: older versions must not alter the user's tab. */
+  private async checkInstrumentationSupport() {
+    const context = this.page.context();
+    const browser = context.browser();
+    const scratch = await (browser ? browser.newPage() : context.newPage());
+    try {
+      await this.removable(
+        await scratch.exposeBinding(this.binding, () => undefined),
+      ).dispose();
+      await this.removable(await scratch.addInitScript('void 0')).dispose();
+    } finally {
+      await scratch.close().catch(() => undefined);
+    }
+  }
+
+  /** Preserve failure evidence and remove instrumentation without masking the cause. */
+  async abort(error: unknown) {
+    this.failure ??= error;
+    if (this.directory) {
+      try {
+        writeJsonFile(join(this.directory, 'failure.json'), {
+          error: String(this.failure),
+        });
+      } catch {
+        /* The original failure remains authoritative if the output filesystem fails. */
+      }
+    }
+    await this.dispose().catch(() => undefined);
   }
 
   private async startCapture() {
@@ -163,14 +206,18 @@ export class WebRecorder {
     const instrument = async (page: Page) => {
       // A real browser context may contain unrelated, signed-in tabs.
       this.instrumentation.push(
-        await page.exposeBinding(
-          this.binding,
-          (source, batch: ProbeEvent[]) => {
-            if (source.frame === page.mainFrame()) this.receive(batch, page);
-          },
+        this.removable(
+          await page.exposeBinding(
+            this.binding,
+            (source, batch: ProbeEvent[]) => {
+              if (source.frame === page.mainFrame()) this.receive(batch, page);
+            },
+          ),
         ),
       );
-      this.instrumentation.push(await page.addInitScript(probe));
+      this.instrumentation.push(
+        this.removable(await page.addInitScript(probe)),
+      );
       await page.evaluate(probe);
       await this.startFrames(page);
     };
@@ -287,17 +334,16 @@ export class WebRecorder {
           id: `f${++this.frameSequence}`,
           at: timestamp === undefined ? Date.now() : timestamp * 1000,
           hasCaptureTimestamp: timestamp !== undefined,
-          data: frame.data,
+          screencast: { ...frame.metadata },
         };
         this.latest = ref;
         this.frames.push(ref);
         try {
           writeFileSync(
             join(this.directory!, `frames/${ref.id}.jpg`),
-            ref.data,
+            frame.data,
             'base64',
           );
-          ref.data = ''; // Pixels live on disk; retain only small frame references.
         } catch (error) {
           this.failure ??= error;
         }
@@ -333,7 +379,7 @@ export class WebRecorder {
         !this.keep.has(frame.id) &&
         frame !== this.latest
       )
-        this.frames.splice(index, 1);
+        this.evictFrame(index);
       else index++;
     }
     while (this.frames.length > max) {
@@ -341,7 +387,17 @@ export class WebRecorder {
         (frame) => frame !== this.latest && !this.keep.has(frame.id),
       );
       if (index < 0) break;
-      this.frames.splice(index, 1);
+      this.evictFrame(index);
+    }
+  }
+
+  private evictFrame(index: number) {
+    const [frame] = this.frames.splice(index, 1);
+    try {
+      unlinkSync(join(this.directory!, `frames/${frame.id}.jpg`));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
+        this.failure ??= error;
     }
   }
 
@@ -473,7 +529,7 @@ export class WebRecorder {
         if (this.page !== page) continue;
         const frame = `f${++this.frameSequence}`;
         writeFileSync(join(this.directory!, `frames/${frame}.jpg`), data);
-        this.frames.push({ page, id: frame, at, data: '' });
+        this.frames.push({ page, id: frame, at });
         this.keep.add(frame);
         return { screen, frame, at };
       } catch (error) {
@@ -489,14 +545,7 @@ export class WebRecorder {
     try {
       return await this.finish();
     } catch (error) {
-      await this.dispose();
-      try {
-        writeJsonFile(join(this.directory, 'failure.json'), {
-          error: String(error),
-        });
-      } catch {
-        /* Preserve the original error when the output filesystem also fails. */
-      }
+      await this.abort(error);
       throw error;
     }
   }
@@ -584,6 +633,7 @@ export class WebRecorder {
         width: info.width,
         height: info.height,
         coordinateMapping: 'unknown',
+        ...(frame.screencast && { screencast: frame.screencast }),
       };
     }
     const trace: Trace = {
