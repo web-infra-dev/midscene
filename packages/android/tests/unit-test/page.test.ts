@@ -839,6 +839,28 @@ Stdout:
     await fresh.destroy();
   });
 
+  it('rejects a screen probe that completes after destroy', async () => {
+    const fresh = new AndroidDevice('closing');
+    let entered!: () => void;
+    const probing = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    let finish!: (value: string) => void;
+    mockAdb.shell
+      .mockResolvedValueOnce('Physical size: 20x10')
+      .mockImplementationOnce(() => {
+        entered();
+        return new Promise<string>((resolve) => {
+          finish = resolve;
+        });
+      });
+    const opening = fresh.getAdb();
+    await probing;
+    await fresh.destroy();
+    finish('SurfaceOrientation: 0');
+    await expect(opening).rejects.toThrow('destroyed');
+  });
+
   describe('size', () => {
     it('should calculate screen size', async () => {
       rs.spyOn(device as any, 'getScreenSize').mockResolvedValue({
