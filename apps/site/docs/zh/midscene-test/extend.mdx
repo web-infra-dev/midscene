@@ -335,9 +335,12 @@ cases:
 
 ## 使用 ActionSpace 与独立 Jev 决策
 
-当流程中某些重复环节使用纯 AI 操作较慢或不够稳定时，可以在自定义 Node 中组合程序化执行与独立的 Jev 视觉判断：**ActionSpace 操作 → Jev 判断 → 报告记录**。程序化动作负责固定路径上的执行速度与稳定性，Jev 负责视觉校验，同时保留一定灵活性来适配局部页面变动（无需为样式、文案或层级微调编写脆弱的 DOM 断言）。通过 `@midscene/test/midscene` 的 `createAgentTestRunnerNodes` 注册这类 Node，可沿用 Agent 轨迹、截图、取消与资源生命周期。
+当流程中某些重复环节使用纯 AI 操作较慢或不够稳定时，可以在自定义 Node 中组合程序化执行与独立的 Jev 视觉判断：**ActionSpace 操作 → Jev 判断 → 报告记录**。程序化动作负责固定路径上的执行速度与稳定性，Jev 负责视觉校验，同时保留一定灵活性来适配局部页面变动。
 
-[可运行示例](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) 将 Web 浏览器初始化与业务 Node 分开，拆成两个独立 Node：`todo.complete`（`complete-todo.ts`）通过 ActionSpace 在官方 React TodoMVC 页面新增并勾选完成待办，不依赖 Jev 配置；`todo.verifyCompleted`（`verify-todo.ts`）截取当前画面、调用 Jev 判断待办是否已勾选并显示删除线，记录答案及实际送入模型的图片，未确认完成时抛出错误。报告会分别呈现操作和校验的状态与证据，不需要再叠一层 `aiAssert` 重复判断同一结果。
+[完整示例](https://github.com/web-infra-dev/midscene/tree/main/packages/test/examples/custom-web-node) 将操作和校验拆成了两个自定义 Node，并通过 `createAgentTestRunnerNodes` 接入测试报告与生命周期：
+
+- **`todo.complete`**（[complete-todo.ts](https://github.com/web-infra-dev/midscene/blob/main/packages/test/examples/custom-web-node/complete-todo.ts)）：通过 `agent.callActionInActionSpace` 在 TodoMVC 页面新增并勾选完成待办；
+- **`todo.verifyCompleted`**（[verify-todo.ts](https://github.com/web-infra-dev/midscene/blob/main/packages/test/examples/custom-web-node/verify-todo.ts)）：截取当前画面，调用 `createJevClient().decide(...)` 校验待办状态，并通过 `agent.recordToReport` 把判断结果和截图写入报告。
 
 ```yaml
 cases:
@@ -349,28 +352,43 @@ cases:
           task: Review the Jev pull request
 ```
 
-参见[操作 Node](https://github.com/web-infra-dev/midscene/blob/main/packages/test/examples/custom-web-node/complete-todo.ts) 和[校验 Node](https://github.com/web-infra-dev/midscene/blob/main/packages/test/examples/custom-web-node/verify-todo.ts)。两者只在入口和返回前检查取消，中间向 ActionSpace、Jev 传递 `signal`，由各 API 处理取消；已完成判断的证据仍保留在报告中。
+### 独立配置与调用 Jev
 
-平台必须提供请求的动作，坐标必须符合当前平台的坐标系；不能把固定 Web 坐标或 XPath 直接用于手机。已知坐标动作不需要默认模型，自然语言定位仍可能需要 Locate 模型；Jev 使用独立配置。可复用的是执行、判断与记录流程，浏览器/设备初始化和动作支持仍有平台差异。本示例在 Web 验证，不代表已实测所有设备。
-
-ActionSpace 动作保留 Agent 的报告、截图与取消机制。异步业务应使用正常的动作就绪机制或显式、有界的业务等待，再判断结果；点击结束不意味着提交完成。本示例在全新浏览器上下文中打开官方 React TodoMVC，通过 XPath 在执行时定位输入框及文字完全匹配的待办复选框，不依赖固定坐标。XPath 是 Web 专用定位提示；未命中时，现有 Agent 定位逻辑可能回退到模型定位，此时需要配置定位模型。Web 特有操作仍可使用 `PlaywrightBrowserAgent.activePage`，但直接驱动调用不会自动形成 Midscene 动作轨迹。
-
-### 独立配置 Jev
-
-`createJevClient` 从 `@midscene/core/ai-model` 导出，也可以脱离 Agent 或 Test Runner 使用。配置以下变量，或向工厂传入 `modelName`、`baseURL`、`apiKey`、`timeoutMs`：
+`createJevClient` 从 `@midscene/core/ai-model` 导出，配置独立于常规 Agent 模型。通过环境变量配置，或在调用 `createJevClient({ modelName, baseURL, apiKey, timeoutMs })` 时显式传入：
 
 ```sh
 MIDSCENE_JEV_MODEL_NAME=<provider-model-id>
 MIDSCENE_JEV_MODEL_BASE_URL=<System-One-base-URL>
 MIDSCENE_JEV_MODEL_API_KEY=<Jev-API-Key>
-MIDSCENE_JEV_MODEL_TIMEOUT=60000
+MIDSCENE_JEV_MODEL_TIMEOUT=60000 # 可选，默认 60000 ms
 ```
 
-显式参数优先，前三项必填。客户端不借用默认、Planning、Locate 或 Insight 模型配置，模型类型固定为 Jev。超时覆盖每次 HTTP 请求及响应体读取，不包含图片准备；`0` 表示关闭超时。通过 `signal` 取消图片准备期间的等待与模型请求。鉴权、服务端、解析和取消失败仍抛出错误，有 HTTP status 时予以保留，不增加自动重试。
+```ts
+import { createJevClient } from '@midscene/core/ai-model';
 
-`decide` 接收 System One 的 `state`、命名 `images` 和 `questions`（`noul`、`choice`、`box`），返回校验后的 `answers`、`model`、`usage`、`preparedImages`。它不选择业务阈值，也不实现重试或模型接管循环。图片会规范化并校验解码后不超过 16 MiB，不自动缩放或补边。box 为相对输入图片的归一化坐标，转换像素时乘以图片宽高。失败时也会暴露已准备的 `preparedImages` 供诊断；图片可能含敏感界面信息，并会发送到配置的 Jev 服务。
+const jev = createJevClient();
+const { answers, model, usage, preparedImages } = await jev.decide(
+  {
+    state: { task: 'Review the Jev pull request' },
+    images: { current: screenshotBase64 },
+    questions: {
+      completion: {
+        type: 'choice',
+        instructions: '当前画面中该待办是否已勾选完成？',
+        criteria: {
+          confirmed: '目标待办已勾选且带删除线',
+          missing: '目标待办未完成或不可见',
+        },
+      },
+    },
+  },
+  { signal },
+);
+```
 
-配置好 Jev 后，在 `packages/test/examples/custom-web-node` 运行。XPath 命中时，本示例不需要常规模型配置：
+`decide` 支持 `noul`（0–1 置信度）、`choice`（枚举选择）和 `box`（相对原图的归一化坐标）三类问题。
+
+配置好 Jev 环境变量后，在 `packages/test/examples/custom-web-node` 目录下运行示例：
 
 ```sh
 pnpm exec playwright install chromium
