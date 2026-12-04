@@ -3,6 +3,15 @@ import type { AgentProgressEvent } from '@/types';
 import { describe, expect, it, rs } from '@rstest/core';
 
 describe('AgentProgressBus', () => {
+  it('delivers to the current audience when a listener unsubscribes itself', async () => {
+    const bus = new AgentProgressBus();
+    const leave = bus.subscribe(() => leave());
+    const next = rs.fn();
+    bus.subscribe(next);
+    await bus.publish('aiAct', 'start', {});
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
   it('wraps payloads in an envelope and stamps a monotonic sequence', async () => {
     const bus = new AgentProgressBus();
     const events: AgentProgressEvent[] = [];

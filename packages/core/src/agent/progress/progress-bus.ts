@@ -65,7 +65,7 @@ export class AgentProgressBus {
       sequence: ++this.sequence,
       data,
     };
-    for (const listener of this.listeners) {
+    for (const listener of [...this.listeners]) {
       try {
         await listener(event);
       } catch (error) {
