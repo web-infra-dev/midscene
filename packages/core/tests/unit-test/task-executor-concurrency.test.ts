@@ -191,6 +191,22 @@ describe('TaskExecutor concurrency isolation', () => {
     },
   );
 
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -1, 0.5])(
+    'rejects invalid replanning budget %s before planning',
+    async (limit) => {
+      await expect(
+        taskExecutor.action(
+          'plan',
+          planningModel(),
+          defaultModel(),
+          undefined,
+          false,
+          limit,
+        ),
+      ).rejects.toThrow('non-negative safe integer');
+    },
+  );
+
   it.each([
     { fails: false, limit: 1 },
     { fails: true, limit: 1 },

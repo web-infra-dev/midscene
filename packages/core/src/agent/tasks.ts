@@ -557,6 +557,22 @@ export class TaskExecutor {
     >
   > {
     abortSignal ??= this.getAbortSignal?.();
+    const replanningCycleLimit =
+      replanningCycleLimitOverride ?? this.replanningCycleLimit;
+    if (replanningCycleLimit === undefined) {
+      throw new Error(
+        'replanningCycleLimit is required for TaskExecutor.action',
+      );
+    }
+
+    if (
+      !Number.isSafeInteger(replanningCycleLimit) ||
+      replanningCycleLimit < 0
+    ) {
+      throw new Error(
+        'replanningCycleLimit must be a non-negative safe integer',
+      );
+    }
     const conversationHistory = new ConversationHistory();
     const promptTitle = reportOptions?.prompt || userPromptToString(userPrompt);
 
@@ -608,14 +624,6 @@ export class TaskExecutor {
 
     let replanCount = 0;
     const yamlFlow: MidsceneYamlFlowItem[] = [];
-    const replanningCycleLimit =
-      replanningCycleLimitOverride ?? this.replanningCycleLimit;
-    if (replanningCycleLimit === undefined) {
-      throw new Error(
-        'replanningCycleLimit is required for TaskExecutor.action',
-      );
-    }
-
     await this.emitAiActProgress('start', {
       prompt: promptTitle,
       planLimit: replanningCycleLimit,
