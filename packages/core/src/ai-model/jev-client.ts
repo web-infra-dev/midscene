@@ -4,8 +4,8 @@ import { getModelRuntime } from './models';
 import { prepareJevImage } from './models/jev/image';
 import { callSystemOneAI } from './service-caller/call-ai';
 import { runWithAbortSignal } from './service-caller/request-timeout';
-import type {
-  SystemOneRequest,
+import {
+  type SystemOneRequest,
   systemOneResponseSchema,
 } from './service-caller/system-one/schema';
 import type { AICallResult } from './service-caller/types';
@@ -103,9 +103,9 @@ export function createJevClient(options: JevClientOptions = {}): JevClient {
           { abortSignal: signal },
         );
         // The System One transport has already validated answer types and choices.
-        const result = JSON.parse(response.content) as z.infer<
-          typeof systemOneResponseSchema
-        >;
+        const result = systemOneResponseSchema.parse(
+          JSON.parse(response.content),
+        );
         return {
           model: result.model ?? config.modelName,
           answers: result.answers,
@@ -121,10 +121,10 @@ export function createJevClient(options: JevClientOptions = {}): JevClient {
           throw error;
         }
         if (error instanceof Error) {
-          if (Object.isExtensible(error)) {
-            throw Object.assign(error, { preparedImages });
-          }
+          // Errors (especially signal.reason) can be shared by concurrent calls.
+          // Keep each request's evidence on its own wrapper, never on the cause.
           const wrapped = new Error(error.message, { cause: error });
+          wrapped.name = error.name;
           if ('status' in error) {
             Object.assign(wrapped, {
               status: (error as { status?: unknown }).status,

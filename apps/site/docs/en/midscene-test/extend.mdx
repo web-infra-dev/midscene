@@ -347,6 +347,8 @@ cases:
           task: Review the Jev pull request
 ```
 
+The example validates Jev configuration in `fileSetup` before opening the browser or executing actions. The operation Node itself remains independent of Jev.
+
 ### Configure and call Jev independently
 
 `createJevClient` is exported from `@midscene/core/ai-model` and configured separately from regular Agent models. Set these environment variables, or pass `{ modelName, baseURL, apiKey, timeoutMs }` explicitly:

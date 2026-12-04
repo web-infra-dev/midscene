@@ -29,7 +29,9 @@ beforeAll(async () => {
     args: ['--no-sandbox'],
   });
 });
-afterEach(() => rs.restoreAllMocks());
+afterEach(() => {
+  rs.restoreAllMocks();
+});
 afterAll(async () => {
   await browser?.close();
   names.forEach((name, index) => {
@@ -242,7 +244,9 @@ it('does not return success when cancelled during report recording', async () =>
 it('runs the operation Node without Jev configuration or a decision request', async () => {
   const config = names.map((name) => process.env[name]);
   const signal = new AbortController().signal;
-  const host = { callActionInActionSpace: rs.fn(async () => undefined) };
+  const host = {
+    callActionInActionSpace: rs.fn(async (_action: string) => undefined),
+  };
   const fetch = rs.spyOn(globalThis, 'fetch');
   try {
     names.forEach((name) => {

@@ -301,3 +301,60 @@ it('preserves frozen errors without mutating them or throwing a TypeError', asyn
   ).rejects.toBe(frozenReason);
   expect('preparedImages' in frozenReason).toBe(false);
 });
+
+it('keeps evidence separate when concurrent requests share an abort reason', async () => {
+  const controller = new AbortController();
+  const reason = new Error('stop both requests');
+  let started = 0;
+  let ready!: () => void;
+  const bothStarted = new Promise<void>((resolve) => {
+    ready = resolve;
+  });
+  rs.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    if (++started === 2) ready();
+    return new Promise<Response>((_resolve, reject) => {
+      init!.signal!.addEventListener(
+        'abort',
+        () => reject(init!.signal!.reason),
+        { once: true },
+      );
+    });
+  });
+  const client = createJevClient(settings);
+  const images = ['data:image/png;base64,AQ==', 'data:image/png;base64,Ag=='];
+  const pending = images.map((image) =>
+    client
+      .decide(
+        {
+          ...request,
+          images: { current: image },
+        },
+        { signal: controller.signal },
+      )
+      .catch((error) => error),
+  );
+  await bothStarted;
+  controller.abort(reason);
+  const errors = await Promise.all(pending);
+  expect(errors[0]).not.toBe(errors[1]);
+  errors.forEach((error, index) => {
+    expect(error).toMatchObject({
+      message: reason.message,
+      cause: reason,
+      preparedImages: { current: { imageBase64: images[index] } },
+    });
+  });
+  expect('preparedImages' in reason).toBe(false);
+});
+
+it('returns schema-parsed answers without unknown response fields', async () => {
+  rs.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        answers: { receipt: { type: 'noul', noul: 0.9, extra: 'not public' } },
+      }),
+    ),
+  );
+  const result = await createJevClient(settings).decide(request);
+  expect(result.answers).toEqual({ receipt: { type: 'noul', noul: 0.9 } });
+});

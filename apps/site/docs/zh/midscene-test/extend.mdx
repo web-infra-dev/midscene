@@ -352,6 +352,8 @@ cases:
           task: Review the Jev pull request
 ```
 
+示例会在 `fileSetup` 中检查 Jev 配置，通过后才打开浏览器并执行操作；操作 Node 本身仍不依赖 Jev。
+
 ### 独立配置与调用 Jev
 
 `createJevClient` 从 `@midscene/core/ai-model` 导出，配置独立于常规 Agent 模型。通过环境变量配置，或在调用 `createJevClient({ modelName, baseURL, apiKey, timeoutMs })` 时显式传入：

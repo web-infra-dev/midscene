@@ -1,3 +1,4 @@
+import { createJevClient } from '@midscene/core/ai-model';
 import { defineFileSetup, defineTestProject } from '@midscene/test/config';
 import { createAgentTestRunnerNodes } from '@midscene/test/midscene';
 import { PlaywrightBrowserAgent } from '@midscene/web/playwright';
@@ -10,6 +11,8 @@ type Context = { agent: PlaywrightBrowserAgent };
 const fileSetup = defineFileSetup<Context, undefined>({
   name: 'web',
   async setup({ onTeardown }) {
+    // This workflow includes Jev verification: fail before any browser actions.
+    createJevClient();
     const browser = await chromium.launch();
     onTeardown(() => browser.close());
     const browserContext = await browser.newContext();
