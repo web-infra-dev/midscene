@@ -24,7 +24,7 @@ export type AgentProgressPublisher = (
  * `aiAct` is the first producer; adding more requires nothing here.
  */
 export class AgentProgressBus {
-  private listeners: AgentProgressListener[] = [];
+  private listeners: { callback: AgentProgressListener }[] = [];
 
   private sequence = 0;
 
@@ -32,14 +32,18 @@ export class AgentProgressBus {
    * Register a listener. Returns a disposer that removes it.
    */
   subscribe(listener: AgentProgressListener): () => void {
-    this.listeners.push(listener);
+    const registration = { callback: listener };
+    this.listeners.push(registration);
     return () => {
-      this.unsubscribe(listener);
+      const index = this.listeners.indexOf(registration);
+      if (index >= 0) this.listeners.splice(index, 1);
     };
   }
 
   unsubscribe(listener: AgentProgressListener): void {
-    const index = this.listeners.indexOf(listener);
+    const index = this.listeners.findIndex(
+      (entry) => entry.callback === listener,
+    );
     if (index > -1) {
       this.listeners.splice(index, 1);
     }
@@ -67,7 +71,7 @@ export class AgentProgressBus {
     };
     for (const listener of this.listeners) {
       try {
-        await listener(event);
+        await listener.callback(event);
       } catch (error) {
         debugError('error in progress listener', error);
       }

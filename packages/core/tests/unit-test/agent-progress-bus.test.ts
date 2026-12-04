@@ -92,6 +92,17 @@ describe('AgentProgressBus', () => {
     expect(drop).not.toHaveBeenCalled();
   });
 
+  it('keeps later registrations when a stale disposer runs', async () => {
+    const bus = new AgentProgressBus();
+    const listener = rs.fn();
+    const leave = bus.subscribe(listener);
+    bus.clear();
+    bus.subscribe(listener);
+    leave();
+    await bus.publish('aiAct', 'start', {});
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
   it('clears all listeners', async () => {
     const bus = new AgentProgressBus();
     const listener = rs.fn();
