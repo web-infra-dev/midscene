@@ -68,6 +68,31 @@ export function assert(condition: any, message?: string): asserts condition {
   }
 }
 
+/** Publish the promise before invoking an action that may synchronously re-enter. */
+export function runSingleFlight<T>(
+  pending: { current: Promise<T> | null },
+  action: () => Promise<T>,
+): Promise<T> {
+  if (pending.current) return pending.current;
+
+  let start!: () => void;
+  const operation = new Promise<T>((resolve, reject) => {
+    start = () => {
+      try {
+        resolve(action());
+      } catch (error) {
+        reject(error);
+      }
+    };
+  });
+  const result = operation.finally(() => {
+    if (pending.current === result) pending.current = null;
+  });
+  pending.current = result;
+  start();
+  return result;
+}
+
 export function logMsg(...message: Parameters<typeof console.log>) {
   console.log(...message);
 }
