@@ -6,6 +6,25 @@ import { describe, expect, it, rs } from '@rstest/core';
 const DEFAULT_HOST = '127.0.0.1';
 let testPort = 1234;
 describe('bridge-io', () => {
+  it('settles a cancelled handshake and can connect again', async () => {
+    const port = testPort++;
+    const server = new BridgeServer(DEFAULT_HOST, port);
+    await server.listen();
+    const client = new BridgeClient(`ws://127.0.0.1:${port}`, async () => 'ok');
+    try {
+      const opening = client.connect();
+      const cancelled = expect(opening).rejects.toThrow('disconnected');
+      client.disconnect();
+      await cancelled;
+      await client.connect();
+      await expect(client.connect()).rejects.toThrow('already');
+      expect(await server.call('test', [])).toBe('ok');
+    } finally {
+      client.disconnect();
+      await server.close();
+    }
+  });
+
   it('server launch and close', () => {
     const server = new BridgeServer(DEFAULT_HOST, testPort++);
     server.listen();
