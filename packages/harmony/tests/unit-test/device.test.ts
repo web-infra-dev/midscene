@@ -171,6 +171,36 @@ describe('HarmonyDevice', () => {
       );
     });
 
+    it('shares a failed probe and retries on the next connect', async () => {
+      mockHdc.getScreenInfo.mockRejectedValueOnce(new Error('not ready'));
+      const attempts = await Promise.allSettled([
+        device.connect(),
+        device.connect(),
+      ]);
+      expect(attempts.map((result) => result.status)).toEqual([
+        'rejected',
+        'rejected',
+      ]);
+      await device.connect();
+      expect(mockHdc.getScreenInfo).toHaveBeenCalledTimes(2);
+    });
+
+    it('drops a late probe result after destroy', async () => {
+      let finish!: (size: { width: number; height: number }) => void;
+      mockHdc.getScreenInfo.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+      const connecting = device.connect();
+      await Promise.resolve();
+      await device.destroy();
+      finish({ width: 20, height: 10 });
+      await expect(connecting).rejects.toThrow('destroyed');
+      expect(device.describe()).toBe('DeviceId: test-device-id');
+    });
+
     it('should deduplicate concurrent connect calls', async () => {
       const [hdc1, hdc2] = await Promise.all([
         device.connect(),
