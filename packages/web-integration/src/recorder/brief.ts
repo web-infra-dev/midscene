@@ -15,7 +15,7 @@ export function buildRecordingBrief(trace: Trace): string {
       : []),
     `Last observed image (not final): ${trace.meta.lastObserved ? trace.frames[trace.meta.lastObserved.frame] : 'unavailable'}`,
     `Start URL: ${JSON.stringify(trace.meta.start.screen)}`,
-    `End URL: ${JSON.stringify(trace.meta.end?.screen)}`,
+    `End URL: ${trace.meta.end ? JSON.stringify(trace.meta.end.screen) : 'unavailable'}`,
     `Final image: ${trace.meta.end ? trace.frames[trace.meta.end.frame] : 'unavailable'}`,
     '',
     '## Limitations',

@@ -6,6 +6,28 @@ Install its browser with `pnpm exec playwright install chromium`.
 Configure the regular model through environment variables (base URL, API key,
 model name and family). Keep credentials outside tracked files.
 
+## Keep source evidence and generated tests separate
+
+Use the configured artifact root (`MIDSCENE_RUN_DIR`, default `midscene_run/`):
+
+```text
+midscene_run/
+  recordings/<capture>/           # Read-only source evidence
+  replays/<workflow>/             # Generated project, outside recordings/
+    case.yaml
+    midscene.config.ts
+    runs/run-1/
+      report/
+      test-results/
+      log/
+```
+
+A consuming project's test directory is also suitable for the generated project.
+Record the original evidence path and relevant frame IDs alongside the business
+outline. Inspect the initial state and key transitions before assuming empty
+lists or defining exact totals: pre-existing cart items, for example, must be
+accounted for in the reset and expected result.
+
 ## midscene.config.ts
 
 ```ts
@@ -74,7 +96,7 @@ From the directory containing the generated config:
 
 ```sh
 pnpm exec midscene-test nodes --config midscene.config.ts
-pnpm exec midscene-test case.yaml --config midscene.config.ts --result-dir ./results/run-1
+MIDSCENE_RUN_DIR="$PWD/runs/run-1" pnpm exec midscene-test case.yaml --config midscene.config.ts --result-dir ./runs/run-1/test-results
 # Repeat sequentially with run-2 and run-3 only after each preceding run passes.
 ```
 
@@ -86,6 +108,11 @@ and model settings identical across all three validation runs.
 
 
 ## Optional XPath acceleration
+
+Pure AI is the default unless acceleration is requested. Discuss the additional
+validation cost when speed or repeated execution matters. An explicit request
+for XPath acceleration must not be silently downgraded to pure AI; if validation
+cannot finish, identify the unvalidated mode and remaining runs.
 
 For a fixed control, a native step can use an independently meaningful visual
 prompt plus a public DOM hint:

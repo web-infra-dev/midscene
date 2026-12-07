@@ -84,6 +84,9 @@ describe('recording lifecycle', () => {
     expect(readFileSync(join(dir, 'trace.json'), 'utf8')).toBe(original);
     await recorder.stop();
     expect(readTrace(dir).meta.status).toBe('complete');
+    const brief = readFileSync(join(dir, 'brief.md'), 'utf8');
+    expect(brief).toContain('End URL: "about:blank"');
+    expect(brief).not.toContain('Final image: unavailable');
     expect(browser.isConnected()).toBe(true);
   });
 
@@ -190,6 +193,10 @@ it('finalizes delivered evidence after disconnect without inventing a final scre
   expect(trace.meta.lastObserved?.pageId).toBe('p1');
   expect(trace.frames[trace.meta.lastObserved!.frame]).toBeTruthy();
   expect(trace.events.some((event) => event.type === 'pointer')).toBe(true);
+  const brief = readFileSync(join(dir, 'brief.md'), 'utf8');
+  expect(brief).toContain('End URL: unavailable');
+  expect(brief).toContain('Final image: unavailable');
+  expect(brief).not.toContain('undefined');
   expect(existsSync(join(dir, 'failure.json'))).toBe(false);
 });
 
