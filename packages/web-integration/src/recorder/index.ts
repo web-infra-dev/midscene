@@ -9,3 +9,5 @@ export type {
   StateSample,
   Effect,
 } from './platform';
+
+export { recoverTrace } from './recover';

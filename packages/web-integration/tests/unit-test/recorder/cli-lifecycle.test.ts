@@ -52,6 +52,7 @@ it.each(['chromium', 'chrome', 'msedge'])(
     });
     expect(WebRecorder).toHaveBeenLastCalledWith(expect.anything(), {
       captureAncestors: true,
+      onPagesClosed: expect.any(Function),
     });
     expect(recorder.abort).toHaveBeenCalled();
     expect(recorder.stop).not.toHaveBeenCalled();
@@ -82,8 +83,18 @@ it('records disconnect failure and preserves it when cleanup fails', async () =>
   );
   expect(recorder.abort).toHaveBeenCalledWith(
     expect.objectContaining({
-      message: 'Browser disconnected during recording',
+      message: 'Browser disconnected during recording startup',
     }),
   );
   expect(recorder.stop).not.toHaveBeenCalled();
+});
+
+it('finalizes a disconnect after startup instead of aborting evidence', async () => {
+  const { recorder, browser } = setup();
+  recorder.start.mockImplementation(async () => {
+    setTimeout(() => browser.emit('disconnected'), 0);
+  });
+  await main(args);
+  expect(recorder.stop).toHaveBeenCalledTimes(1);
+  expect(recorder.abort).not.toHaveBeenCalled();
 });

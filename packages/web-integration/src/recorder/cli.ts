@@ -3,6 +3,7 @@ import type { Browser } from 'playwright';
 import { connectToTab, loadChromium, startUrl } from './browser';
 import { openDedicatedBrowser } from './dedicated-browser';
 import { WebRecorder } from './recorder';
+import { recoverTrace } from './recover';
 
 export async function main(args = process.argv.slice(2)) {
   const { values, positionals } = parseArgs({
@@ -10,6 +11,7 @@ export async function main(args = process.argv.slice(2)) {
     allowPositionals: true,
     options: {
       url: { type: 'string' },
+      source: { type: 'string' },
       out: { type: 'string' },
       cdp: { type: 'string' },
       tab: { type: 'string' },
@@ -20,8 +22,16 @@ export async function main(args = process.argv.slice(2)) {
   });
   if (values.help) {
     console.log(
-      'midscene-record web --url <url> --out <new-directory> [--cdp <local-endpoint>] [--tab <target-id>] [--browser chrome|msedge|chromium]\nmidscene-record browser chrome|msedge [--port 9222] [--url <url>]',
+      'midscene-record web --url <url> --out <new-directory> [--cdp <local-endpoint>] [--tab <target-id>] [--browser chrome|msedge|chromium]\nmidscene-record recover --source <recording> --out <new-directory>\nmidscene-record browser chrome|msedge [--port 9222] [--url <url>]',
     );
+    return;
+  }
+  if (positionals[0] === 'recover') {
+    if (!values.source || !values.out)
+      throw new Error(
+        'Expected recover --source <recording> --out <new-directory>',
+      );
+    console.log(`Recovered: ${recoverTrace(values.source, values.out)}`);
     return;
   }
   if (positionals[0] === 'browser') {
@@ -34,7 +44,7 @@ export async function main(args = process.argv.slice(2)) {
     );
   const url = startUrl(values.url);
   console.log(
-    'Recording saves unmasked screenshots, input values and URLs. Press Enter or Ctrl+C to finish.',
+    'Recording saves unmasked screenshots, input values and URLs. Press Enter / Ctrl+C or close the recorded windows to finish.',
   );
   const engine = values.browser ?? 'chromium';
   if (!['chrome', 'msedge', 'chromium'].includes(engine))
@@ -46,6 +56,8 @@ export async function main(args = process.argv.slice(2)) {
   let browser: Browser | undefined;
   let recorder: WebRecorder | undefined;
   let stopRequested = false;
+  let recording = false;
+  let startupFailure: Error | undefined;
   let finish: () => void = () => {};
   let fail: (error: Error) => void = () => {};
   const stopped = new Promise<void>((resolve, reject) => {
@@ -59,8 +71,15 @@ export async function main(args = process.argv.slice(2)) {
   const onData = (chunk: Buffer) => {
     if (chunk.toString().includes('\n')) finish();
   };
-  const onDisconnected = () =>
-    fail(new Error('Browser disconnected during recording'));
+  const onDisconnected = () => {
+    if (recording) finish();
+    else {
+      startupFailure = new Error(
+        'Browser disconnected during recording startup',
+      );
+      fail(startupFailure);
+    }
+  };
   void stopped.catch(() => undefined);
   process.on('SIGINT', finish);
   process.stdin.on('data', onData);
@@ -79,7 +98,10 @@ export async function main(args = process.argv.slice(2)) {
     browser.on('disconnected', onDisconnected);
     if (stopRequested) return;
     const page = connection?.page ?? (await browser.newPage());
-    recorder = new WebRecorder(page, { captureAncestors: true });
+    recorder = new WebRecorder(page, {
+      captureAncestors: true,
+      onPagesClosed: finish,
+    });
     if (!connection) await Promise.race([page.goto(url), stopped]);
     if (stopRequested) return;
     await recorder.start(values.out);
@@ -87,7 +109,9 @@ export async function main(args = process.argv.slice(2)) {
       await recorder.abort(new Error('Recording cancelled during startup'));
       return;
     }
-    console.log('Recording started.');
+    if (startupFailure) throw startupFailure;
+    recording = true;
+    console.log('Recording started. Please operate the browser yourself.');
     await stopped;
     console.log(`Saved: ${await recorder.stop()}`);
   } catch (error) {

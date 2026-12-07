@@ -18,7 +18,7 @@ pnpm exec playwright install chromium
 pnpm exec midscene-record web --url https://todomvc.com/examples/react/dist/ --out ./midscene_run/recordings/todo
 ```
 
-Interact with the browser, then press Enter or Ctrl+C. Non-interactive callers
+Interact with the browser, then press Enter / Ctrl+C or close the recorded windows. Non-interactive callers
 can keep stdin open and send a newline, or send SIGINT. The selected output directory must not exist; its parent is created if needed.
 
 To retain a dedicated login profile on macOS:
@@ -82,9 +82,29 @@ does not automatically register the Skill with your agent; reference that path
 explicitly or install the directory using your agent's skill mechanism.
 
 The Skill reviews the business outline, generates native YAML and configuration,
-and requires three clean live-model runs with state reset and retained reports.
+and requires three clean live-model runs per mode with state reset and retained reports
+(three pure AI runs, plus three XPath runs when delivering acceleration hints).
 It also accepts actual browser exploration evidence when no recording exists.
 Install `@midscene/test` separately to run generated tests. Recording alone does
 not need model credentials; visual validation does.
 
 The CLI defaults to bundled Chromium; use `--browser chrome` or `--browser msedge` for an installed browser. It captures ancestor context by default. Recording checks removable instrumentation support on a temporary blank page before instrumenting your tab. Older Playwright versions remain supported by other integrations. Cancelling before recording starts creates no completed trace; failures after initialization write `failure.json`. Frame metadata preserves raw CDP screencast values, but does not claim a validated CSS-to-image coordinate mapping.
+
+
+After `Recording started`, operate the browser yourself. Enter, Ctrl+C, or closing
+all recorded windows finishes the CLI. After capture starts, connection loss can
+also finalize delivered evidence with a limitation; it does not prove intentional
+closure or complete business coverage. Startup, page crash, capture and write
+failures remain incomplete. `lastObserved` is not a final screenshot.
+
+For older disconnect recordings, preserve the source and recover delivered
+references to a new directory:
+
+```sh
+pnpm exec midscene-record recover --source ./interrupted --out ./recovered
+```
+
+Recovery never replays actions or infers missing timestamps. Review the original
+and recovery limitations before authoring. The Skill requires human-recording
+boundaries and black-box evidence; XPath-assisted delivery validates three runs
+per mode (pure AI without locate cache, and XPath).

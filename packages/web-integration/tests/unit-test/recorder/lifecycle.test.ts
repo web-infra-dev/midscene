@@ -1,5 +1,11 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -155,8 +161,108 @@ describe('recording lifecycle', () => {
       'about:blank',
       targetInfo.targetId,
     );
+    const recorder = new WebRecorder(connection.page);
+    const dir = directory();
+    await recorder.start(dir);
     await connection.browser.close();
+    await recorder.stop();
+    expect(readTrace(dir).meta.termination).toBe('disconnected');
+    expect(readTrace(dir).meta.end).toBeUndefined();
     expect(browser.isConnected()).toBe(true);
     expect(context.pages()).toHaveLength(2);
   });
+});
+
+it('finalizes delivered evidence after disconnect without inventing a final screenshot', async () => {
+  const browser = await launch();
+  const page = await browser.newPage();
+  await page.setContent('<button>Save</button>');
+  const dir = directory();
+  const recorder = new WebRecorder(page);
+  await recorder.start(dir);
+  await page.getByRole('button').click();
+  await page.waitForTimeout(100);
+  await browser.close();
+  await Promise.all([recorder.stop(), recorder.stop()]);
+  const trace = readTrace(dir);
+  expect(trace.meta.termination).toBe('disconnected');
+  expect(trace.meta.end).toBeUndefined();
+  expect(trace.meta.lastObserved?.pageId).toBe('p1');
+  expect(trace.frames[trace.meta.lastObserved!.frame]).toBeTruthy();
+  expect(trace.events.some((event) => event.type === 'pointer')).toBe(true);
+  expect(existsSync(join(dir, 'failure.json'))).toBe(false);
+});
+
+it('does not replace a failed write with graceful completion', async () => {
+  const browser = await launch();
+  const page = await browser.newPage();
+  const dir = directory();
+  const recorder = new WebRecorder(page);
+  await recorder.start(dir);
+  rmSync(join(dir, 'events.jsonl'));
+  mkdirSync(join(dir, 'events.jsonl'));
+  await browser.close(); // The close event cannot be written.
+  await expect(recorder.stop()).rejects.toThrow();
+  expect(() => readTrace(dir)).toThrow('incomplete');
+  expect(existsSync(join(dir, 'failure.json'))).toBe(true);
+});
+
+it('retains crash failure even after browser disconnect', async () => {
+  const browser = await launch();
+  const page = await browser.newPage();
+  const dir = directory();
+  const recorder = new WebRecorder(page);
+  await recorder.start(dir);
+  (page as unknown as import('node:events').EventEmitter).emit('crash', page);
+  await browser.close();
+  await expect(recorder.stop()).rejects.toThrow('crashed');
+  expect(() => readTrace(dir)).toThrow('incomplete');
+});
+
+it('waits for all recorded pages, ignores unrelated tabs, and retains page identity', async () => {
+  const browser = await launch();
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const unrelated = await context.newPage();
+  await page.setContent(
+    '<button onclick="window.open(\'about:blank\')">Open</button>',
+  );
+  let closed = 0;
+  const dir = directory();
+  const recorder = new WebRecorder(page, {
+    onPagesClosed: () => {
+      closed++;
+    },
+  });
+  await recorder.start(dir);
+  const popupReady = page.waitForEvent('popup');
+  await page.getByRole('button').click();
+  const popup = await popupReady;
+  await popup.waitForTimeout(600);
+  await page.close();
+  expect(closed).toBe(0);
+  await popup.close();
+  expect(closed).toBe(1);
+  await recorder.stop();
+  const trace = readTrace(dir);
+  expect(trace.meta.termination).toBe('pages-closed');
+  expect(trace.meta.lastObserved?.pageId).toBe('p2');
+  expect(unrelated.isClosed()).toBe(false);
+});
+
+it('handles a page closing during the final capture without fabricating an end frame', async () => {
+  const browser = await launch();
+  const page = await browser.newPage();
+  const dir = directory();
+  const recorder = new WebRecorder(page);
+  await recorder.start(dir);
+  page.screenshot = async () => {
+    await page.close();
+    throw new Error('Target closed');
+  };
+  await recorder.stop();
+  const trace = readTrace(dir);
+  expect(trace.meta.end).toBeUndefined();
+  expect(trace.meta.termination).toBe('pages-closed');
+  expect(trace.meta.lastObserved?.pageId).toBe('p1');
 });

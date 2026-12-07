@@ -6,6 +6,14 @@ export function buildRecordingBrief(trace: Trace): string {
     '# Web recording',
     '',
     `Status: ${trace.meta.status}`,
+    `Termination: ${trace.meta.termination ?? 'unknown'}`,
+    ...(trace.meta.recovery
+      ? [
+          `Recovered from: ${trace.meta.recovery.sourceId}`,
+          `Original failure: ${JSON.stringify(trace.meta.recovery.failure)}`,
+        ]
+      : []),
+    `Last observed image (not final): ${trace.meta.lastObserved ? trace.frames[trace.meta.lastObserved.frame] : 'unavailable'}`,
     `Start URL: ${JSON.stringify(trace.meta.start.screen)}`,
     `End URL: ${JSON.stringify(trace.meta.end?.screen)}`,
     `Final image: ${trace.meta.end ? trace.frames[trace.meta.end.frame] : 'unavailable'}`,

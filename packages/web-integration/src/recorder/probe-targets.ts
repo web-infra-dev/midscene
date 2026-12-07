@@ -88,9 +88,18 @@ export function createProbeTargets(
     if ((element as HTMLElement).isContentEditable) return 'textbox';
     return element.children.length ? 'container' : 'text';
   };
+  const labelledBy = (element: Element) => {
+    const ids =
+      element.getAttribute('aria-labelledby')?.trim().split(/\s+/) ?? [];
+    return ids
+      .map((id) => document.getElementById(id))
+      .filter((label): label is HTMLElement => !!label);
+  };
   const nameOf = (element: Element): string | undefined => {
     const labelled = element.getAttribute('aria-label');
     if (labelled) return labelled.slice(0, 60);
+    const labels = labelledBy(element).map(text).join(' ');
+    if (labels) return labels.slice(0, 60);
     if (
       element instanceof HTMLInputElement ||
       element instanceof HTMLTextAreaElement
@@ -204,6 +213,46 @@ export function createProbeTargets(
       const placeholder = element.getAttribute('placeholder');
       if (placeholder && placeholder.length <= 120)
         add(`//${tag}[@placeholder=${literal(placeholder)}]`, 'semantic', true);
+    }
+    if (performance.now() < deadline && out.length < 3) {
+      const role = element.getAttribute('role');
+      const base = role ? `//${tag}[@role=${literal(role)}]` : `//${tag}`;
+      // Deliberate semantic allowlist: never collect arbitrary data attributes.
+      for (const name of ['data-label', 'data-action', 'data-value']) {
+        const value = element.getAttribute(name);
+        if (value && value.length <= 60 && !/[a-f0-9]{8,}|\d{5,}/i.test(value))
+          add(`${base}[@${name}=${literal(value)}]`, 'semantic');
+      }
+      const labels = labelledBy(element);
+      const ids = element.getAttribute('aria-labelledby');
+      if (
+        ids &&
+        ids.length <= 120 &&
+        labels.length &&
+        labels.every((label) => !randomId(label.id))
+      )
+        add(`${base}[@aria-labelledby=${literal(ids)}]`, 'semantic', true);
+      if (
+        role &&
+        ['option', 'button', 'tab', 'menuitem', 'checkbox', 'radio'].includes(
+          role,
+        )
+      ) {
+        const value = text(element);
+        if (value && value.length <= 80)
+          add(`${base}[normalize-space(.)=${literal(value)}]`, 'text', true);
+        // Prefer a visible short title when an option also contains a long description.
+        const title = element.querySelector(
+          'strong,b,[role=heading],h1,h2,h3,h4',
+        );
+        const short = title && text(title);
+        if (title && short && short.length <= 60)
+          add(
+            `${base}[.//${tagOf(title)}[normalize-space(.)=${literal(short)}]]`,
+            'text',
+            true,
+          );
+      }
     }
     if (performance.now() < deadline && out.length < 3)
       add(anchorOf(element), 'anchored', true);

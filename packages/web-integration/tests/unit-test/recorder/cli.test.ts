@@ -7,7 +7,7 @@ import { expect, it } from '@rstest/core';
 import { chromium } from 'playwright';
 import { readTrace } from '../../../src/recorder/trace-io';
 
-it.each(['newline', 'SIGINT'])(
+it.each(['newline', 'SIGINT', 'page-close', 'browser-close'])(
   'finalizes a CLI capture on %s and leaves the CDP browser open',
   async (method) => {
     const server = createServer();
@@ -62,6 +62,8 @@ it.each(['newline', 'SIGINT'])(
         if (!sent && output.includes('Recording started.')) {
           sent = true;
           if (method === 'newline') child.stdin.write('\n');
+          else if (method === 'page-close') void page.close();
+          else if (method === 'browser-close') void browser.close();
           else child.kill('SIGINT');
         }
       });
@@ -74,8 +76,16 @@ it.each(['newline', 'SIGINT'])(
         saved: true,
       });
       expect(readTrace(directory).meta.status).toBe('complete');
-      expect(browser.isConnected()).toBe(true);
-      expect(page.isClosed()).toBe(false);
+      expect(browser.isConnected()).toBe(method !== 'browser-close');
+      expect(page.isClosed()).toBe(
+        ['page-close', 'browser-close'].includes(method),
+      );
+      if (method.endsWith('close')) {
+        expect(readTrace(directory).meta.end).toBeUndefined();
+        expect(readTrace(directory).meta.limitations.join(' ')).toContain(
+          'Buffered input',
+        );
+      }
     } finally {
       clearTimeout(timeout);
       if (child.exitCode === null) child.kill('SIGKILL');

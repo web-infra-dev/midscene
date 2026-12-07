@@ -83,3 +83,24 @@ storage, not the native HTML report root. Use `MIDSCENE_RUN_DIR` for the artifac
 root; config discovery is based on cwd, so use an explicit `--config` when needed.
 Check the installed CLI's `--help` if options differ. Keep the final configuration
 and model settings identical across all three validation runs.
+
+
+## Optional XPath acceleration
+
+For a fixed control, a native step can use an independently meaningful visual
+prompt plus a public DOM hint:
+
+```yaml
+- aiTap:
+    prompt: Click the green Submit new issue button below the comment editor.
+    options:
+      xpath: "//button[normalize-space(.)='Submit new issue']"
+```
+
+If delivering hints, freeze two variants of the same business test: pure AI
+(remove all XPath hints, disable locate cache) and XPath-enabled. Run each three
+times with `retry: 0` and the same reset. Report both sets separately; XPath
+success alone says nothing about the visual prompt. Do not reuse a previous
+run's locate cache for pure AI. Do not use target source, hidden application
+state or private JS hooks for readiness; use `aiWaitFor` or publicly visible
+DOM conditions, including a positive destination condition.

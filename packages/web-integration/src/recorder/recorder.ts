@@ -22,6 +22,8 @@ import { writeJsonFile } from './trace-io';
 
 export interface WebRecorderOptions {
   captureAncestors?: boolean;
+  /** Called when all recorded pages close, excluding unrelated context tabs. */
+  onPagesClosed?: () => void;
   /** Time budget for locator generation per sampling point. */
   budgetMs?: number;
   /** Soft limit for recent frame references; sampled evidence is retained. */
@@ -93,6 +95,8 @@ export class WebRecorder {
   private readonly instrumentation: Array<{ dispose(): Promise<void> }> = [];
   private readonly pendingPages: Promise<void>[] = [];
   private stopped = false;
+  private finishing?: Promise<string>;
+  private started = false;
   private readonly key = `__midsceneRecorder_${randomUUID().replace(/-/g, '')}`;
   private readonly binding =
     `__midsceneRecorderSend_${randomUUID().replace(/-/g, '')}`;
@@ -136,6 +140,7 @@ export class WebRecorder {
     });
     try {
       await this.startCapture();
+      this.started = true;
     } catch (error) {
       await this.abort(error);
       throw error;
@@ -273,16 +278,23 @@ export class WebRecorder {
           if (next) this.activate(next, Date.now());
         }
         this.recordScreen(page.url(), 'closed', page);
+        if ([...this.pages].every((candidate) => candidate.isClosed()))
+          this.options.onPagesClosed?.();
       };
       page.on('framenavigated', onNavigated);
       page.on('dialog', onDialog);
       page.on('popup', onPopup);
+      const onCrash = () => {
+        this.failure ??= new Error('Recorded page crashed');
+      };
+      page.on('crash', onCrash);
       page.on('close', onClose);
       this.listeners.push(
         () => page.off('framenavigated', onNavigated),
         () => page.off('dialog', onDialog),
         () => page.off('popup', onPopup),
         () => page.off('close', onClose),
+        () => page.off('crash', onCrash),
       );
     };
     attach(this.page);
@@ -528,7 +540,12 @@ export class WebRecorder {
           );
         if (this.page !== page) continue;
         const frame = `f${++this.frameSequence}`;
-        writeFileSync(join(this.directory!, `frames/${frame}.jpg`), data);
+        try {
+          writeFileSync(join(this.directory!, `frames/${frame}.jpg`), data);
+        } catch (error) {
+          this.failure ??= error;
+          throw error;
+        }
         this.frames.push({ page, id: frame, at });
         this.keep.add(frame);
         return { screen, frame, at };
@@ -540,40 +557,63 @@ export class WebRecorder {
   }
 
   /** Stop recording and write the trace directory. Returns its path. */
-  async stop(): Promise<string> {
-    if (!this.directory) throw new Error('Recorder has not started');
-    try {
-      return await this.finish();
-    } catch (error) {
+  stop(): Promise<string> {
+    if (!this.started)
+      return Promise.reject(new Error('Recorder has not started'));
+    this.finishing ??= this.finish().catch(async (error) => {
       await this.abort(error);
       throw error;
-    }
+    });
+    return this.finishing;
+  }
+
+  private connected() {
+    return this.page.context().browser()?.isConnected() ?? false;
   }
 
   private async finish(): Promise<string> {
     if (this.stopped) throw new Error('Recorder already stopped');
-    if (!this.page.context().browser()?.isConnected())
-      throw new Error('Browser disconnected during recording');
     await Promise.all(this.pendingPages);
-    await Promise.all(
-      [...this.pages]
-        .filter((page) => !page.isClosed())
-        .map(async (page) => {
-          const drained = (await page.evaluate(
-            /* istanbul ignore next -- browser realm has no host coverage counters */
-            (key) =>
-              (window as never as Record<string, { drain(): unknown[] }>)[
-                key
-              ]?.drain() ?? [],
-            this.key,
-          )) as ProbeEvent[];
-          for (const raw of drained) this.accept(raw, page);
-        }),
-    );
+    if (this.connected()) {
+      await Promise.all(
+        [...this.pages]
+          .filter((page) => !page.isClosed())
+          .map(async (page) => {
+            try {
+              const drained = (await page.evaluate(
+                /* istanbul ignore next -- browser realm has no host coverage counters */
+                (key) =>
+                  (window as never as Record<string, { drain(): unknown[] }>)[
+                    key
+                  ]?.drain() ?? [],
+                this.key,
+              )) as ProbeEvent[];
+              for (const raw of drained) this.accept(raw, page);
+            } catch (error) {
+              if (this.connected() && !page.isClosed()) throw error;
+            }
+          }),
+      );
+    }
     await new Promise((done) => setTimeout(done, 200));
-    const end = await this.captureEnd();
+    let end: TraceMeta['end'];
+    try {
+      if (this.connected()) end = await this.captureEnd();
+    } catch (error) {
+      if (this.connected()) throw error;
+    }
     await this.dispose();
     if (this.failure) throw this.failure;
+    const termination = !this.connected()
+      ? 'disconnected'
+      : !end
+        ? 'pages-closed'
+        : 'requested';
+    const last =
+      !end && this.frames.findLast((frame) => frame.page === this.page);
+    const lastObserved = last
+      ? { frame: last.id, pageId: this.pageId(last.page), at: last.at }
+      : undefined;
     const root = this.directory!;
     const frames: Record<string, string> = {};
     const frameTimes: Record<string, number> = {};
@@ -618,6 +658,7 @@ export class WebRecorder {
       ]),
     );
     if (end) referenced.add(end.frame);
+    if (lastObserved) referenced.add(lastObserved.frame);
     for (const frame of this.frames) {
       if (!referenced.has(frame.id)) continue;
       const path = `frames/${frame.id}.jpg`;
@@ -641,6 +682,8 @@ export class WebRecorder {
         version: TRACE_VERSION,
         id: this.recordingId,
         status: 'complete',
+        termination,
+        ...(lastObserved && { lastObserved }),
         platform: 'web',
         capture: 'native',
         start: { screen: this.startScreen, size: this.startSize },
@@ -650,6 +693,13 @@ export class WebRecorder {
         limitations: [
           'Only top-level documents are instrumented',
           'Frame coordinate mapping is unavailable',
+          ...(!end
+            ? [
+                termination === 'disconnected'
+                  ? 'Browser connection lost before final capture; cause unknown. Buffered input may be missing.'
+                  : 'Recorded pages closed before final capture. Buffered input may be missing.',
+              ]
+            : []),
         ],
         ...(end && { end }),
         frameTimes,

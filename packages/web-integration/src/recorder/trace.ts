@@ -12,6 +12,11 @@ export interface TraceMeta {
   collector: string;
   status: 'complete' | 'incomplete';
   limitations: string[];
+  /** Complete means finalized artifacts, not proof of complete business coverage. */
+  termination?: 'requested' | 'pages-closed' | 'disconnected' | 'recovered';
+  recovery?: { sourceId: string; failure: string };
+  /** Last observed image, never a substitute for a stop snapshot. */
+  lastObserved?: { frame: string; pageId: string; at: number };
   frameMeta?: Record<
     string,
     {
