@@ -9,7 +9,10 @@ import type { Rect, Size } from '../types';
 import { ifInBrowser, ifInNode, ifInWorker } from '../utils';
 import getPhoton from './get-photon';
 import getSharp from './get-sharp';
-import { encodedImageInfoOfBuffer } from './info';
+import {
+  encodedImageInfoOfBuffer,
+  tryEncodedImageInfoOfBase64Body,
+} from './info';
 
 const imgDebug = getDebug('img');
 
@@ -181,7 +184,28 @@ export async function resizeAndConvertImgBuffer(
   });
 }
 
-export const normalizeBase64Body = (body: string) => body.replace(/\s/g, '');
+const JPEG_DATA_URL_PREFIX = 'data:image/jpeg;base64,';
+
+export const normalizeBase64Body = (body: string) => {
+  if (
+    body.indexOf('\n') === -1 &&
+    body.indexOf('\r') === -1 &&
+    body.indexOf(' ') === -1 &&
+    body.indexOf('\t') === -1
+  ) {
+    return body;
+  }
+  return body.replace(/\s/g, '');
+};
+
+function detectImageMimeTypeFromBase64Body(body: string): string | undefined {
+  if (!body) return undefined;
+  // 16 base64 chars decode to 12 bytes, enough for PNG/JPEG/GIF/WEBP/BMP magic headers.
+  const prefixLen = Math.min(body.length, 16);
+  const alignedLen = prefixLen - (prefixLen % 4);
+  const slice = alignedLen > 0 ? body.slice(0, alignedLen) : body;
+  return detectImageMimeTypeFromBuffer(Buffer.from(slice, 'base64'));
+}
 
 /** Convert an image buffer to JPEG without changing its dimensions. */
 export async function convertImgBufferToJpeg(
@@ -380,11 +404,17 @@ export async function convertBase64ImageToJpeg(
   jpegQuality = 90,
 ): Promise<JpegBase64DataUrl> {
   assertValidJpegQuality(jpegQuality);
-  const { body } = parseBase64(inputBase64);
-  const imageBuffer = Buffer.from(body, 'base64');
-  const detectedMimeType = detectImageMimeTypeFromBuffer(imageBuffer);
+  const { body, mimeType } = parseBase64(inputBase64);
+  const detectedMimeType = detectImageMimeTypeFromBase64Body(body);
   if (detectedMimeType === 'image/jpeg') {
-    return createImgBase64ByFormat('jpeg', body) as JpegBase64DataUrl;
+    if (
+      mimeType === 'image/jpeg' &&
+      inputBase64.startsWith(JPEG_DATA_URL_PREFIX) &&
+      inputBase64.length === JPEG_DATA_URL_PREFIX.length + body.length
+    ) {
+      return inputBase64 as JpegBase64DataUrl;
+    }
+    return `${JPEG_DATA_URL_PREFIX}${body}` as JpegBase64DataUrl;
   }
   if (detectedMimeType !== 'image/png') {
     throw new Error(
@@ -392,11 +422,9 @@ export async function convertBase64ImageToJpeg(
     );
   }
 
+  const imageBuffer = Buffer.from(body, 'base64');
   const jpegBuffer = await convertImgBufferToJpeg(imageBuffer, jpegQuality);
-  return createImgBase64ByFormat(
-    'jpeg',
-    jpegBuffer.toString('base64'),
-  ) as JpegBase64DataUrl;
+  return `${JPEG_DATA_URL_PREFIX}${jpegBuffer.toString('base64')}` as JpegBase64DataUrl;
 }
 
 /**
@@ -419,6 +447,40 @@ export async function resizeBase64ImageToJpeg(
   assertValidImageSize(options.targetSize, 'targetSize');
 
   const { body, mimeType } = parseBase64(inputBase64);
+  const detectedMimeType = detectImageMimeTypeFromBase64Body(body);
+
+  // Fast path: when input bytes are already JPEG and dimensions are unchanged,
+  // inspect only the JPEG header slice instead of decoding the entire frame.
+  if (detectedMimeType === 'image/jpeg') {
+    const headerSourceSize = tryEncodedImageInfoOfBase64Body(body);
+    if (headerSourceSize) {
+      if (options.sourceSize) {
+        assertValidImageSize(options.sourceSize, 'sourceSize');
+        if (
+          options.sourceSize.width !== headerSourceSize.width ||
+          options.sourceSize.height !== headerSourceSize.height
+        ) {
+          throw new Error(
+            `sourceSize ${options.sourceSize.width}x${options.sourceSize.height} does not match encoded image dimensions ${headerSourceSize.width}x${headerSourceSize.height}`,
+          );
+        }
+      }
+      if (
+        headerSourceSize.width === options.targetSize.width &&
+        headerSourceSize.height === options.targetSize.height
+      ) {
+        if (
+          mimeType === 'image/jpeg' &&
+          inputBase64.startsWith(JPEG_DATA_URL_PREFIX) &&
+          inputBase64.length === JPEG_DATA_URL_PREFIX.length + body.length
+        ) {
+          return inputBase64 as JpegBase64DataUrl;
+        }
+        return `${JPEG_DATA_URL_PREFIX}${body}` as JpegBase64DataUrl;
+      }
+    }
+  }
+
   const imageBuffer = Buffer.from(body, 'base64');
   const encodedSourceSize = encodedImageInfoOfBuffer(imageBuffer);
   if (options.sourceSize) {
@@ -436,9 +498,8 @@ export async function resizeBase64ImageToJpeg(
   const dimensionsUnchanged =
     sourceSize.width === options.targetSize.width &&
     sourceSize.height === options.targetSize.height;
-  const detectedMimeType = detectImageMimeTypeFromBuffer(imageBuffer);
   if (dimensionsUnchanged && detectedMimeType?.toLowerCase() === 'image/jpeg') {
-    return createImgBase64ByFormat('jpeg', body) as JpegBase64DataUrl;
+    return `${JPEG_DATA_URL_PREFIX}${body}` as JpegBase64DataUrl;
   }
 
   const { buffer } = await resizeImageBuffer(
@@ -451,10 +512,7 @@ export async function resizeBase64ImageToJpeg(
       jpegQuality,
     },
   );
-  return createImgBase64ByFormat(
-    'jpeg',
-    buffer.toString('base64'),
-  ) as JpegBase64DataUrl;
+  return `${JPEG_DATA_URL_PREFIX}${buffer.toString('base64')}` as JpegBase64DataUrl;
 }
 
 /**
@@ -483,8 +541,16 @@ export async function constrainBase64ImageToMaxSize(
   assertValidJpegQuality(jpegQuality);
 
   const { body, mimeType } = parseBase64(inputBase64);
+  const headerSourceSize = tryEncodedImageInfoOfBase64Body(body);
+  if (
+    headerSourceSize &&
+    Math.max(headerSourceSize.width, headerSourceSize.height) <= options.maxSize
+  ) {
+    return inputBase64;
+  }
+
   const imageBuffer = Buffer.from(body, 'base64');
-  const sourceSize = encodedImageInfoOfBuffer(imageBuffer);
+  const sourceSize = headerSourceSize ?? encodedImageInfoOfBuffer(imageBuffer);
   const largestDimension = Math.max(sourceSize.width, sourceSize.height);
   if (largestDimension <= options.maxSize) return inputBase64;
 
@@ -505,10 +571,7 @@ export async function constrainBase64ImageToMaxSize(
     },
   );
 
-  return createImgBase64ByFormat(
-    'jpeg',
-    buffer.toString('base64'),
-  ) as JpegBase64DataUrl;
+  return `${JPEG_DATA_URL_PREFIX}${buffer.toString('base64')}` as JpegBase64DataUrl;
 }
 
 /**
@@ -821,9 +884,7 @@ export const parseBase64 = (
     const index = fullBase64String.indexOf(separator);
     if (index === -1) {
       const body = normalizeBase64Body(fullBase64String);
-      const mimeType = detectImageMimeTypeFromBuffer(
-        Buffer.from(body, 'base64'),
-      );
+      const mimeType = detectImageMimeTypeFromBase64Body(body);
       if (!mimeType) {
         throw new Error('Invalid base64 string');
       }

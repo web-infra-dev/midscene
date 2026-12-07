@@ -4,8 +4,8 @@ const debug = getDebug('ios:mjpeg');
 
 // JPEG markers.
 const SOI_0 = 0xff;
-const SOI_1 = 0xd8;
-const EOI_1 = 0xd9;
+const SOI_MARKER = Buffer.from([0xff, 0xd8]);
+const EOI_MARKER = Buffer.from([0xff, 0xd9]);
 
 export interface ExtractedFrames {
   /** Complete JPEG frames found in the buffer, in order. */
@@ -26,14 +26,8 @@ export function extractJpegFrames(buffer: Buffer): ExtractedFrames {
   let searchStart = 0;
 
   while (true) {
-    // Find the next SOI marker.
-    let soi = -1;
-    for (let i = searchStart; i + 1 < buffer.length; i++) {
-      if (buffer[i] === SOI_0 && buffer[i + 1] === SOI_1) {
-        soi = i;
-        break;
-      }
-    }
+    // Find the next SOI marker via native Buffer.indexOf.
+    const soi = buffer.indexOf(SOI_MARKER, searchStart);
     if (soi === -1) {
       // No start marker in the unconsumed region. Discard boundary/garbage, but
       // keep a trailing 0xFF that might be the first half of a split SOI marker.
@@ -46,13 +40,7 @@ export function extractJpegFrames(buffer: Buffer): ExtractedFrames {
     }
 
     // Find the matching EOI marker after the SOI.
-    let eoi = -1;
-    for (let i = soi + 2; i + 1 < buffer.length; i++) {
-      if (buffer[i] === SOI_0 && buffer[i + 1] === EOI_1) {
-        eoi = i;
-        break;
-      }
-    }
+    const eoi = buffer.indexOf(EOI_MARKER, soi + 2);
     if (eoi === -1) {
       // Incomplete frame; carry everything from the SOI forward.
       return { frames, rest: buffer.subarray(soi) };

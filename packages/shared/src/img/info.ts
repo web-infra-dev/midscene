@@ -7,6 +7,151 @@ import getSharp from './get-sharp';
 
 export interface ImageInfo extends Size {}
 
+const BASE64_WHITESPACE_RE = /\s/;
+const VALID_BASE64_BODY_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+const VALID_BASE64_SLICE_RE = /^[A-Za-z0-9+/]+$/;
+const DATA_URL_IMAGE_PREFIX_RE = /^data:image\/[a-zA-Z0-9.+-]+;base64,/i;
+const PNG_IEND_CHUNK = Buffer.from([
+  0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+]);
+// Progressive JPEG header slice sizes:
+// - 4,096 base64 chars (~3KB) reaches SOF in standard screenshots immediately.
+// - 65,536 base64 chars (~48KB) covers screenshots with EXIF/ICC metadata.
+const JPEG_HEADER_SMALL_BASE64_SLICE_LEN = 4096;
+const JPEG_HEADER_LARGE_BASE64_SLICE_LEN = 65536;
+const PNG_HEADER_BASE64_SLICE_LEN = 32;
+const PNG_TAIL_BASE64_SLICE_LEN = 24;
+
+function hasAsciiWhitespace(value: string): boolean {
+  return (
+    value.indexOf('\n') !== -1 ||
+    value.indexOf('\r') !== -1 ||
+    value.indexOf(' ') !== -1 ||
+    value.indexOf('\t') !== -1
+  );
+}
+
+function stripImageDataUrlPrefix(imageBase64: string): string {
+  if (imageBase64.startsWith('data:')) {
+    const commaIdx = imageBase64.indexOf(',');
+    if (commaIdx !== -1 && commaIdx < 64) {
+      const prefix = imageBase64.slice(0, commaIdx + 1);
+      if (DATA_URL_IMAGE_PREFIX_RE.test(prefix)) {
+        return imageBase64.slice(commaIdx + 1);
+      }
+    }
+  }
+  return imageBase64;
+}
+
+/**
+ * Fast-path dimension reader for clean, un-wrapped PNG/JPEG base64 bodies.
+ * Decodes only the encoded header (and IEND tail for PNG) without allocating a
+ * full-image Buffer or invoking Sharp/Photon. Returns `undefined` when the
+ * caller should fall back to full decoding (e.g., wrapped base64 or oversized
+ * EXIF/APP segments exceeding the header slice).
+ */
+export function tryEncodedImageInfoOfBase64Body(
+  base64Body: string,
+): ImageInfo | undefined {
+  const len = base64Body.length;
+  if (len < 24 || len % 4 === 1) {
+    return undefined;
+  }
+
+  // Quick prefix check (first 32 base64 chars = 24 raw bytes: covers PNG sig + IHDR & JPEG sig).
+  const prefixSlice = base64Body.slice(0, PNG_HEADER_BASE64_SLICE_LEN);
+  if (
+    BASE64_WHITESPACE_RE.test(prefixSlice) ||
+    !VALID_BASE64_SLICE_RE.test(prefixSlice)
+  ) {
+    return undefined;
+  }
+  const prefixBuf = Buffer.from(prefixSlice, 'base64');
+
+  // PNG: 8-byte signature + 16-byte IHDR prefix holds width/height at bytes 16..23.
+  // Verify the 12-byte IEND chunk at the tail so truncated PNGs are rejected.
+  if (
+    prefixBuf.length >= 24 &&
+    prefixBuf[0] === 0x89 &&
+    prefixBuf[1] === 0x50 &&
+    prefixBuf[2] === 0x4e &&
+    prefixBuf[3] === 0x47 &&
+    prefixBuf[4] === 0x0d &&
+    prefixBuf[5] === 0x0a &&
+    prefixBuf[6] === 0x1a &&
+    prefixBuf[7] === 0x0a
+  ) {
+    const rawTailStart = Math.max(0, len - PNG_TAIL_BASE64_SLICE_LEN);
+    const alignedTailStart = rawTailStart - (rawTailStart % 4);
+    const tailSlice = base64Body.slice(alignedTailStart);
+    if (
+      BASE64_WHITESPACE_RE.test(tailSlice) ||
+      !VALID_BASE64_BODY_RE.test(tailSlice)
+    ) {
+      return undefined;
+    }
+    const tailBuf = Buffer.from(tailSlice, 'base64');
+    if (
+      tailBuf.length < PNG_IEND_CHUNK.length ||
+      !tailBuf
+        .subarray(tailBuf.length - PNG_IEND_CHUNK.length)
+        .equals(PNG_IEND_CHUNK)
+    ) {
+      return undefined;
+    }
+    const width = prefixBuf.readUInt32BE(16);
+    const height = prefixBuf.readUInt32BE(20);
+    if (width > 0 && height > 0) {
+      return { width, height };
+    }
+    return undefined;
+  }
+
+  // JPEG: decode a small 3KB header slice first (covers standard screenshots),
+  // expanding to 48KB only if metadata segments precede the SOF marker.
+  if (
+    prefixBuf.length >= 3 &&
+    prefixBuf[0] === 0xff &&
+    prefixBuf[1] === 0xd8 &&
+    prefixBuf[2] === 0xff
+  ) {
+    for (const maxSliceLen of [
+      JPEG_HEADER_SMALL_BASE64_SLICE_LEN,
+      JPEG_HEADER_LARGE_BASE64_SLICE_LEN,
+    ]) {
+      const rawSliceLen = Math.min(len, maxSliceLen);
+      const alignedSliceLen =
+        rawSliceLen === len ? len : rawSliceLen - (rawSliceLen % 4);
+      const headerSlice =
+        alignedSliceLen === len
+          ? base64Body
+          : base64Body.slice(0, alignedSliceLen);
+      if (hasAsciiWhitespace(headerSlice)) {
+        return undefined;
+      }
+      const isValidSlice =
+        alignedSliceLen === len
+          ? VALID_BASE64_BODY_RE.test(headerSlice)
+          : VALID_BASE64_SLICE_RE.test(headerSlice);
+      if (!isValidSlice) {
+        return undefined;
+      }
+      const headerBuf = Buffer.from(headerSlice, 'base64');
+      try {
+        return jpegInfoFromBuffer(headerBuf);
+      } catch {
+        if (alignedSliceLen === len) {
+          return undefined;
+        }
+      }
+    }
+    return undefined;
+  }
+
+  return undefined;
+}
+
 const isJpegStartOfFrameMarker = (marker: number): boolean =>
   marker >= 0xc0 &&
   marker <= 0xcf &&
@@ -82,16 +227,33 @@ export function encodedImageInfoOfBuffer(imageBuffer: Buffer): ImageInfo {
 export async function imageInfoOfBase64(
   imageBase64: string,
 ): Promise<ImageInfo> {
-  const base64Data = imageBase64
-    .replace(/^data:image\/\w+;base64,/, '')
-    .replace(/\s/g, '');
+  const rawBody = stripImageDataUrlPrefix(imageBase64);
+
+  // Fast path for clean PNG/JPEG base64: decode only the header (and IEND tail
+  // for PNG) instead of regex-scanning & decoding the entire image + Sharp.
+  const fastInfo = tryEncodedImageInfoOfBase64Body(rawBody);
+  if (fastInfo) {
+    return fastInfo;
+  }
+
+  const base64Data = BASE64_WHITESPACE_RE.test(rawBody)
+    ? rawBody.replace(/\s/g, '')
+    : rawBody;
   assert(base64Data, 'Invalid image: empty base64 data');
   assert(
-    /^[A-Za-z0-9+/]+={0,2}$/.test(base64Data) && base64Data.length % 4 !== 1,
+    VALID_BASE64_BODY_RE.test(base64Data) && base64Data.length % 4 !== 1,
     'Invalid image: malformed base64 data',
   );
   const imageBuffer = Buffer.from(base64Data, 'base64');
   assert(isValidImageBuffer(imageBuffer), 'Invalid image: unsupported format');
+
+  try {
+    return encodedImageInfoOfBuffer(imageBuffer);
+  } catch {
+    // Fall back to full decoder for exotic valid images whose headers failed
+    // lightweight parsing.
+  }
+
   if (ifInNode) {
     let metadata;
     try {
@@ -156,14 +318,12 @@ export function isValidPNGImageBuffer(buffer: Buffer): boolean {
     return false;
   }
 
-  // IEND has a zero-length payload and a fixed CRC (AE 42 60 82). It must be
-  // the final chunk in a conforming PNG.
-  const pngIendChunk = Buffer.from([
-    0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
-  ]);
-  return buffer
-    .subarray(buffer.length - pngIendChunk.length)
-    .equals(pngIendChunk);
+  return (
+    buffer.length >= PNG_IEND_CHUNK.length &&
+    buffer
+      .subarray(buffer.length - PNG_IEND_CHUNK.length)
+      .equals(PNG_IEND_CHUNK)
+  );
 }
 
 /**

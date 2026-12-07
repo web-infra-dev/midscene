@@ -1,0 +1,143 @@
+import { performance } from 'node:perf_hooks';
+import { beforeAll, describe, expect, it } from '@rstest/core';
+import sharp from 'sharp';
+import {
+  constrainBase64ImageToMaxSize,
+  convertBase64ImageToJpeg,
+  imageInfoOfBase64,
+  resizeBase64ImageToJpeg,
+} from '../../../src/img';
+
+describe('screenshot image pipeline performance & edge cases', () => {
+  const width = 1920;
+  const height = 1080;
+  let jpegBuf: Buffer;
+  let pngBuf: Buffer;
+  let jpegDataUrl: string;
+  let pngDataUrl: string;
+
+  beforeAll(async () => {
+    const raw = Buffer.alloc(width * height * 3);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const idx = (y * width + x) * 3;
+        const block = ((x >> 6) + (y >> 6)) & 1;
+        raw[idx] = ((x * 255) / width) ^ (block ? 40 : 0);
+        raw[idx + 1] = ((y * 255) / height) ^ (block ? 20 : 0);
+        raw[idx + 2] = (x + y) & 255;
+      }
+    }
+    jpegBuf = await sharp(raw, { raw: { width, height, channels: 3 } })
+      .jpeg({ quality: 90 })
+      .toBuffer();
+    pngBuf = await sharp(raw, { raw: { width, height, channels: 3 } })
+      .png({ compressionLevel: 6 })
+      .toBuffer();
+    jpegDataUrl = `data:image/jpeg;base64,${jpegBuf.toString('base64')}`;
+    pngDataUrl = `data:image/png;base64,${pngBuf.toString('base64')}`;
+  });
+
+  it('handles wrapped base64 and truncated PNG edge cases accurately', async () => {
+    const wrappedJpeg = `data:image/jpeg;base64,${jpegBuf
+      .toString('base64')
+      .replace(/(.{76})/g, '$1\r\n')}`;
+    await expect(imageInfoOfBase64(wrappedJpeg)).resolves.toEqual({
+      width,
+      height,
+    });
+
+    const truncatedPng = `data:image/png;base64,${pngBuf
+      .subarray(0, pngBuf.length - 12)
+      .toString('base64')}`;
+    await expect(imageInfoOfBase64(truncatedPng)).rejects.toThrow(
+      'Invalid image: unsupported format',
+    );
+  });
+
+  it('falls back cleanly when a JPEG has an APP segment larger than 48KB before SOF', async () => {
+    // Inject a 60KB COM (0xFF 0xFE) segment right after SOI (0xFF 0xD8) so SOF
+    // sits beyond the 48KB header fast-path slice.
+    const payloadLen = 60_000;
+    const comSegment = Buffer.alloc(4 + payloadLen);
+    comSegment[0] = 0xff;
+    comSegment[1] = 0xfe;
+    comSegment.writeUInt16BE(payloadLen + 2, 2);
+    const largeHeaderJpeg = Buffer.concat([
+      jpegBuf.subarray(0, 2),
+      comSegment,
+      jpegBuf.subarray(2),
+    ]);
+    const dataUrl = `data:image/jpeg;base64,${largeHeaderJpeg.toString('base64')}`;
+
+    await expect(imageInfoOfBase64(dataUrl)).resolves.toEqual({
+      width,
+      height,
+    });
+    const unchanged = await resizeBase64ImageToJpeg(dataUrl, {
+      sourceSize: { width, height },
+      targetSize: { width, height },
+    });
+    expect(unchanged).toBe(dataUrl);
+  });
+
+  it('reads 1080p JPEG and PNG dimensions via header fast-path without full decode', async () => {
+    const iterations = 100;
+
+    // Warm up
+    await imageInfoOfBase64(jpegDataUrl);
+    await imageInfoOfBase64(pngDataUrl);
+
+    const tJpeg = performance.now();
+    for (let i = 0; i < iterations; i++) {
+      const info = await imageInfoOfBase64(jpegDataUrl);
+      expect(info).toEqual({ width, height });
+    }
+    const jpegAvgMs = (performance.now() - tJpeg) / iterations;
+
+    const tPng = performance.now();
+    for (let i = 0; i < iterations; i++) {
+      const info = await imageInfoOfBase64(pngDataUrl);
+      expect(info).toEqual({ width, height });
+    }
+    const pngAvgMs = (performance.now() - tPng) / iterations;
+
+    // Header fast-path runs in <0.05ms locally; keep generous CI budget (<5ms).
+    expect(jpegAvgMs).toBeLessThan(5);
+    expect(pngAvgMs).toBeLessThan(5);
+  });
+
+  it('preserves unscaled 1080p JPEG in resize/convert/constrain without full re-encode', async () => {
+    const iterations = 100;
+
+    const tConvert = performance.now();
+    for (let i = 0; i < iterations; i++) {
+      const out = await convertBase64ImageToJpeg(jpegDataUrl, 90);
+      expect(out).toBe(jpegDataUrl);
+    }
+    const convertAvgMs = (performance.now() - tConvert) / iterations;
+
+    const tResize = performance.now();
+    for (let i = 0; i < iterations; i++) {
+      const out = await resizeBase64ImageToJpeg(jpegDataUrl, {
+        sourceSize: { width, height },
+        targetSize: { width, height },
+        jpegQuality: 90,
+      });
+      expect(out).toBe(jpegDataUrl);
+    }
+    const resizeAvgMs = (performance.now() - tResize) / iterations;
+
+    const tConstrain = performance.now();
+    for (let i = 0; i < iterations; i++) {
+      const out = await constrainBase64ImageToMaxSize(pngDataUrl, {
+        maxSize: 1920,
+      });
+      expect(out).toBe(pngDataUrl);
+    }
+    const constrainAvgMs = (performance.now() - tConstrain) / iterations;
+
+    expect(convertAvgMs).toBeLessThan(5);
+    expect(resizeAvgMs).toBeLessThan(5);
+    expect(constrainAvgMs).toBeLessThan(5);
+  });
+});

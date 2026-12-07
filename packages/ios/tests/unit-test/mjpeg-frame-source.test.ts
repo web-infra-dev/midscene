@@ -65,6 +65,35 @@ describe('extractJpegFrames', () => {
     expect(frames).toHaveLength(1);
     expect([...rest]).toEqual([0xff]);
   });
+
+  it('extracts multi-megabyte MJPEG chunks efficiently via Buffer.indexOf', () => {
+    const framePayload = Buffer.alloc(160 * 1024, 0x42);
+    const frame = Buffer.concat([
+      Buffer.from([0xff, 0xd8]),
+      framePayload,
+      Buffer.from([0xff, 0xd9]),
+    ]);
+    const boundary = Buffer.from(
+      '\r\n--BoundaryString\r\nContent-Type: image/jpeg\r\n\r\n',
+    );
+    const frameCount = 20;
+    const chunk = Buffer.concat(
+      Array.from({ length: frameCount }, () =>
+        Buffer.concat([boundary, frame]),
+      ),
+    );
+
+    const iterations = 20;
+    const start = performance.now();
+    for (let i = 0; i < iterations; i++) {
+      const result = extractJpegFrames(chunk);
+      expect(result.frames).toHaveLength(frameCount);
+      expect(result.rest).toHaveLength(0);
+    }
+    const avgMs = (performance.now() - start) / iterations;
+    // Native Buffer.indexOf scans ~3.2MB in <0.2ms locally; generous <15ms CI budget.
+    expect(avgMs).toBeLessThan(15);
+  });
 });
 
 describe('IOSDevice MJPEG frame source opt-in', () => {
