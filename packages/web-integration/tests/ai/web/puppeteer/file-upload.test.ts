@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { PuppeteerAgent } from '@/puppeteer';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
+import { DEFAULT_CLEANUP_TIMEOUT } from './test-utils';
 import { launchPage } from './utils';
 
 rs.setConfig({
@@ -22,7 +23,7 @@ describe('file upload functionality', () => {
     if (resetFn) {
       await resetFn();
     }
-  });
+  }, DEFAULT_CLEANUP_TIMEOUT);
 
   it('should upload single file', async () => {
     const testFile = join(__dirname, '../../fixtures/test-file.txt');

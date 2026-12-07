@@ -312,6 +312,9 @@ export class BrowserPageManager<Page, NewPageEvent> {
     opts?: { timeout?: number },
   ) {
     const waiter = this.createNewPageWaiter(opts?.timeout);
+    // The action may outlive the timeout. Observe rejection immediately while
+    // preserving the original promise for the caller below.
+    void waiter.promise.catch(() => undefined);
 
     try {
       await action?.();
