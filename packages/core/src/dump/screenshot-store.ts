@@ -203,6 +203,7 @@ export class ReportImageStore {
   >();
   private readonly shouldReuseExistingInlineReport: boolean;
   private existingInlineImageIdsPromise?: Promise<void>;
+  private screenshotsDirEnsured = false;
 
   constructor(options: {
     mode: 'inline' | 'directory';
@@ -384,8 +385,11 @@ export class ReportImageStore {
         'ReportImageStore: screenshotsDir is required when file persistence is enabled',
       );
     }
-    if (!existsSync(screenshotsDir)) {
-      mkdirSync(screenshotsDir, { recursive: true });
+    if (!this.screenshotsDirEnsured) {
+      if (!existsSync(screenshotsDir)) {
+        mkdirSync(screenshotsDir, { recursive: true });
+      }
+      this.screenshotsDirEnsured = true;
     }
 
     const known = this.fileLocations.get(image.id);
@@ -456,6 +460,7 @@ export class ReportImageStore {
     this.fileLocations.clear();
     this.pendingFiles.clear();
     this.existingInlineImageIdsPromise = undefined;
+    this.screenshotsDirEnsured = false;
   }
 }
 

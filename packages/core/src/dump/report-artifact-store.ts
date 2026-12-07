@@ -18,16 +18,41 @@ export async function writeReportArtifactFile(
   path: string,
   content: string | Uint8Array,
 ): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
   const temporary = `${path}.${uuid()}.tmp`;
+  const writeTemp = () =>
+    typeof content === 'string'
+      ? writeFile(temporary, content, 'utf8')
+      : writeFile(temporary, content);
   try {
-    await writeFile(temporary, content, 'utf8');
+    try {
+      await writeTemp();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      await mkdir(dirname(path), { recursive: true });
+      await writeTemp();
+    }
     await rename(temporary, path);
-  } finally {
-    await unlink(temporary).catch((error) => {
-      if (error.code !== 'ENOENT') throw error;
+  } catch (error) {
+    await unlink(temporary).catch((unlinkError) => {
+      if ((unlinkError as NodeJS.ErrnoException).code !== 'ENOENT') {
+        throw unlinkError;
+      }
     });
+    throw error;
   }
+}
+
+function shallowEqualRecord(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+): boolean {
+  const aKeys = Object.keys(a);
+  const bKeys = Object.keys(b);
+  if (aKeys.length !== bKeys.length) return false;
+  for (const key of aKeys) {
+    if (a[key] !== b[key]) return false;
+  }
+  return true;
 }
 
 /** Serialize the entire read/merge/write transaction across Node processes. */
@@ -72,6 +97,7 @@ export async function withReportArtifactLock<T>(
 /** Stores report data without rendering HTML or owning execution resources. */
 export class ReportArtifactStore {
   private readonly executionPaths = new Map<string, string>();
+  private readonly dumpPathSet = new Set<string>();
   private nextExecution = 0;
   private readonly manifest: ReportArtifactManifest;
   private queue: Promise<void> = Promise.resolve();
@@ -111,9 +137,23 @@ export class ReportArtifactStore {
       }
       await writeReportArtifactFile(join(this.root, path), serialized);
       const group = this.manifest.groups[0];
-      group.attributes = attributes;
-      if (!group.dumps.includes(path)) group.dumps.push(path);
-      await this.publish();
+      const isNewPath = !this.dumpPathSet.has(path);
+      const attributesChanged = !shallowEqualRecord(
+        group.attributes,
+        attributes,
+      );
+      if (attributesChanged) {
+        group.attributes = { ...attributes };
+      }
+      if (isNewPath) {
+        this.dumpPathSet.add(path);
+        group.dumps.push(path);
+      }
+      // Skip lock + manifest read/rewrite when report.json is unchanged (same
+      // execution file updated in place with identical attributes).
+      if (!this.hasPublished || isNewPath || attributesChanged) {
+        await this.publish();
+      }
     });
     await this.queue;
   }
