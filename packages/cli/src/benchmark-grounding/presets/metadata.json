@@ -3,20 +3,39 @@
     "qwen4-max": {
       "displayFamily": "Qwen",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/qwen/qwen4-max",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Alibaba Cloud Model Studio (Beijing)",
+        "url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+        "observedAt": "2026-12-04T03:29:16Z",
         "pricing": {
-          "inputPerToken": 1.425e-6,
-          "outputPerToken": 4.275e-6
+          "inputPerToken": 1.413e-6,
+          "outputPerToken": 4.24e-6
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:54+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=qwen%2Fqwen4-max-20261115&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 1462.5,
-          "outputTokensPerSecond": 51
+          "observedAt": "2026-12-04T03:29:16Z",
+          "url": "https://help.aliyun.com/zh/model-studio/model-telemetry",
+          "timeToFirstTokenMs": 1867.64,
+          "outputTokensPerSecond": 95.02
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Official Beijing standard uncached on-demand prices in USD. Performance is a local P50 from five synthetic-image streaming requests to the official Beijing API with thinking explicitly disabled. TTFT includes client network latency."
+      }
+    },
+    "qwen4-35b": {
+      "displayFamily": "Qwen",
+      "reference": {
+        "source": "Alibaba Cloud Model Studio (Beijing)",
+        "url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+        "observedAt": "2026-12-04T03:12:14Z",
+        "pricing": {
+          "inputPerToken": 5.7e-8,
+          "outputPerToken": 4.52e-7
+        },
+        "performance": {
+          "observedAt": "2026-12-04T03:12:14Z",
+          "url": "https://help.aliyun.com/zh/model-studio/qwen4-35b-a3b",
+          "timeToFirstTokenMs": 551.46,
+          "outputTokensPerSecond": 255.65
+        },
+        "note": "Official Beijing uncached on-demand prices in USD. Performance is the median of five local streaming calls to the official Beijing API with synthetic images and thinking disabled, including client network latency in TTFT."
       }
     },
     "qwen3.8-max": {
@@ -133,23 +152,23 @@
         "note": "Uncached input and output prices and StepFun-hosted OpenRouter P50 TTFT and throughput at the lowest reasoning setting (Low)."
       }
     },
-    "mimo-v2.6-pro": {
-      "displayFamily": "MiMo",
+    "ling-3.2-flash": {
+      "displayFamily": "Ling",
       "reference": {
         "source": "OpenRouter",
-        "url": "https://openrouter.ai/xiaomi/mimo-v2.6-pro",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "url": "https://openrouter.ai/inclusionai/ling-3.2-flash",
+        "observedAt": "2026-12-01",
         "pricing": {
-          "inputPerToken": 3.87e-7,
-          "outputPerToken": 7.83e-7
+          "inputPerToken": 3e-7,
+          "outputPerToken": 9e-7
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:54+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=xiaomi%2Fmimo-v2.6-pro-20260921&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 554,
-          "outputTokensPerSecond": 95
+          "observedAt": "2026-12-01",
+          "url": "https://openrouter.ai/compare/inclusionai/ling-3.2-air/inclusionai/ling-3.2-flash",
+          "timeToFirstTokenMs": 1820,
+          "outputTokensPerSecond": 68
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Historical OpenRouter paid-route uncached prices and P50 performance from 2026-12-01 before that route was withdrawn. Reasoning mode was unspecified in the snapshot. Evaluation uses the official Ant Ling API with thinking disabled."
       }
     },
     "mimo-v2.6-flash": {
@@ -736,6 +755,10 @@
     "MiMo": {
       "color": "#e86a17",
       "logo": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/xiaomimimo.svg"
+    },
+    "Ling": {
+      "color": "#1677ff",
+      "logo": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/antgroup-color.svg"
     },
     "Hunyuan": {
       "color": "#4f79c9",
