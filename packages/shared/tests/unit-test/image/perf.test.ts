@@ -1,10 +1,12 @@
+import { Buffer } from 'node:buffer';
 import { performance } from 'node:perf_hooks';
-import { beforeAll, describe, expect, it } from '@rstest/core';
+import { beforeAll, describe, expect, it, rs } from '@rstest/core';
 import sharp from 'sharp';
 import {
   constrainBase64ImageToMaxSize,
   convertBase64ImageToJpeg,
   imageInfoOfBase64,
+  parseBase64,
   resizeBase64ImageToJpeg,
 } from '../../../src/img';
 
@@ -52,6 +54,71 @@ describe('screenshot image pipeline performance & edge cases', () => {
     await expect(imageInfoOfBase64(truncatedPng)).rejects.toThrow(
       'Invalid image: unsupported format',
     );
+  });
+
+  it('rejects malformed base64 characters in the middle of valid PNG/JPEG payloads', async () => {
+    const jpegBody = jpegBuf.toString('base64');
+    const midJpeg = Math.floor(jpegBody.length / 2);
+    const corruptedJpeg = `data:image/jpeg;base64,${jpegBody.slice(0, midJpeg)}!${jpegBody.slice(midJpeg + 1)}`;
+    await expect(imageInfoOfBase64(corruptedJpeg)).rejects.toThrow(
+      'Invalid image: malformed base64 data',
+    );
+
+    const pngBody = pngBuf.toString('base64');
+    const midPng = Math.floor(pngBody.length / 2);
+    const corruptedPng = `data:image/png;base64,${pngBody.slice(0, midPng)}_${pngBody.slice(midPng + 1)}`;
+    await expect(imageInfoOfBase64(corruptedPng)).rejects.toThrow(
+      'Invalid image: malformed base64 data',
+    );
+  });
+
+  it('strips non-ASCII and form-feed whitespace when parsing base64', () => {
+    expect(
+      parseBase64('data:image/jpeg;base64,\ufeffQUJD\u00a0REVG\f\v'),
+    ).toEqual({
+      mimeType: 'image/jpeg',
+      body: 'QUJDREVG',
+    });
+    expect(parseBase64('data:image/jpeg;base64,QUJDREVG')).toEqual({
+      mimeType: 'image/jpeg',
+      body: 'QUJDREVG',
+    });
+  });
+
+  it('never decodes full image buffers on unscaled fast paths', async () => {
+    const bufferFromSpy = rs.spyOn(Buffer, 'from');
+    try {
+      await expect(imageInfoOfBase64(jpegDataUrl)).resolves.toEqual({
+        width,
+        height,
+      });
+      await expect(imageInfoOfBase64(pngDataUrl)).resolves.toEqual({
+        width,
+        height,
+      });
+      await expect(convertBase64ImageToJpeg(jpegDataUrl, 90)).resolves.toBe(
+        jpegDataUrl,
+      );
+      await expect(
+        resizeBase64ImageToJpeg(jpegDataUrl, {
+          sourceSize: { width, height },
+          targetSize: { width, height },
+          jpegQuality: 90,
+        }),
+      ).resolves.toBe(jpegDataUrl);
+      await expect(
+        constrainBase64ImageToMaxSize(pngDataUrl, { maxSize: 1920 }),
+      ).resolves.toBe(pngDataUrl);
+
+      for (const call of bufferFromSpy.mock.calls) {
+        const firstArg = call[0];
+        if (typeof firstArg === 'string') {
+          expect(firstArg.length).toBeLessThan(8192);
+        }
+      }
+    } finally {
+      bufferFromSpy.mockRestore();
+    }
   });
 
   it('falls back cleanly when a JPEG has an APP segment larger than 48KB before SOF', async () => {
