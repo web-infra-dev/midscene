@@ -96,6 +96,7 @@ describe('directory report mode performance & manifest coalescing', () => {
         status: 'finished',
         timing: { start: 1000 + i, end: 1010 + i, cost: 10 },
         recorder: [{ type: 'screenshot', ts: 1000 + i, screenshot: shot }],
+        executor: async () => undefined,
       });
       generator.onExecutionUpdate(execution, defaultReportMeta);
     }
