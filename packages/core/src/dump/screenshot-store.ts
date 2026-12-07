@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import type { ScreenshotItem } from '../screenshot-item';
 import { collectImageScriptIds, extractImageByIdSync } from './html-utils';
@@ -203,7 +203,6 @@ export class ReportImageStore {
   >();
   private readonly shouldReuseExistingInlineReport: boolean;
   private existingInlineImageIdsPromise?: Promise<void>;
-  private screenshotsDirEnsured = false;
 
   constructor(options: {
     mode: 'inline' | 'directory';
@@ -385,12 +384,6 @@ export class ReportImageStore {
         'ReportImageStore: screenshotsDir is required when file persistence is enabled',
       );
     }
-    if (!this.screenshotsDirEnsured) {
-      if (!existsSync(screenshotsDir)) {
-        mkdirSync(screenshotsDir, { recursive: true });
-      }
-      this.screenshotsDirEnsured = true;
-    }
 
     const known = this.fileLocations.get(image.id);
     if (known) return known;
@@ -460,7 +453,6 @@ export class ReportImageStore {
     this.fileLocations.clear();
     this.pendingFiles.clear();
     this.existingInlineImageIdsPromise = undefined;
-    this.screenshotsDirEnsured = false;
   }
 }
 

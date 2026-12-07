@@ -1,4 +1,10 @@
-import { readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import {
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import {
@@ -118,5 +124,96 @@ describe('directory report mode performance & manifest coalescing', () => {
     // Directory mode burst of 30 ticks with 30 unique screenshots finishes in
     // ~15-40ms locally; generous <2000ms CI budget guards regressions.
     expect(totalMs).toBeLessThan(2000);
+  });
+
+  it('re-publishes report.json on retry after a transient publish failure with identical key and attributes', async () => {
+    const root = getReportGeneratorTmpDir('dir-manifest-retry');
+    roots.push(root);
+    const store = new ReportArtifactStore(root, 'stream');
+
+    await store.writeExecution('exec-1', '{"step":1}', { env: 'ci' });
+    const manifestPath = join(root, 'report.json');
+    const validManifestSnapshot = readFileSync(manifestPath, 'utf8');
+
+    // Inject a transient publish failure by making report.json temporarily unreadable JSON.
+    writeFileSync(manifestPath, '{invalid-json');
+    await expect(
+      store.writeExecution('exec-2', '{"step":1}', {
+        env: 'ci',
+        stage: 'retry',
+      }),
+    ).rejects.toThrow();
+
+    // Restore the previous on-disk manifest and retry with the exact same key & attributes.
+    writeFileSync(manifestPath, validManifestSnapshot);
+    await store.writeExecution('exec-2', '{"step":2}', {
+      env: 'ci',
+      stage: 'retry',
+    });
+
+    const published = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    expect(published.groups[0].dumps).toEqual([
+      'data/stream/1.json',
+      'data/stream/2.json',
+    ]);
+    expect(published.groups[0].attributes).toEqual({
+      env: 'ci',
+      stage: 'retry',
+    });
+
+    await store.finalize();
+    expect(JSON.parse(readFileSync(manifestPath, 'utf8')).status).toBe(
+      'complete',
+    );
+  });
+
+  it('deduplicates shared ScreenshotItem instances across uiContext and recorder with sourceStore enabled', async () => {
+    const root = getReportGeneratorTmpDir('dir-shared-screenshot');
+    roots.push(root);
+    const reportPath = join(root, 'report', 'index.html');
+    const generator = new ReportGenerator({
+      reportPath,
+      screenshotMode: 'directory',
+      autoPrint: false,
+    });
+    generator.enableSourceSnapshots(`shared-shot-${Date.now()}`);
+
+    const sharedShot = ScreenshotItem.create(fakeBase64(24_000, 'jpeg'), 2000);
+    const execution = new ExecutionDump({
+      id: 'exec-shared-shot',
+      logTime: Date.now(),
+      name: 'Shared screenshot reference run',
+      tasks: [
+        {
+          taskId: 'task-shared',
+          type: 'Action Space',
+          subType: 'Tap',
+          status: 'finished',
+          timing: { start: 2000, end: 2010, cost: 10 },
+          uiContext: {
+            screenshot: sharedShot,
+            shotSize: { width: 1280, height: 720 },
+            shrunkShotToLogicalRatio: 1,
+          },
+          recorder: [{ type: 'screenshot', ts: 2000, screenshot: sharedShot }],
+          executor: async () => undefined,
+        },
+      ],
+    });
+
+    generator.onExecutionUpdate(execution, defaultReportMeta);
+    await generator.finalize();
+
+    const screenshots = readdirSync(join(dirname(reportPath), 'screenshots'));
+    expect(screenshots).toHaveLength(1);
+
+    const scripts = readReportDumpScripts(reportPath);
+    expect(scripts).toHaveLength(1);
+    const parsedTask = JSON.parse(scripts[0].content).executions[0].tasks[0];
+    expect(parsedTask.uiContext.screenshot.storage).toBe('file');
+    expect(parsedTask.recorder[0].screenshot.storage).toBe('file');
+    expect(parsedTask.uiContext.screenshot.path).toBe(
+      parsedTask.recorder[0].screenshot.path,
+    );
   });
 });

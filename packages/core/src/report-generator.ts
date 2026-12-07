@@ -10,6 +10,7 @@
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import {
   appendFile as appendFileAsync,
+  mkdir as mkdirAsync,
   readFile as readFileAsync,
   rename as renameAsync,
   unlink as unlinkAsync,
@@ -23,6 +24,7 @@ import {
 } from '@midscene/shared/env';
 import { getDebug, logReport } from '@midscene/shared/logger';
 import { ifInBrowser, uuid } from '@midscene/shared/utils';
+import pLimit from 'p-limit';
 import {
   type ExecutionRecordSnapshot,
   ExecutionRecorder,
@@ -55,6 +57,45 @@ import { getReportTpl } from './utils';
 
 const warnReport = getDebug('report-generator', { console: true });
 const maxReportFilenameBytes = 255;
+const directoryScreenshotConcurrency = 8;
+
+/**
+ * Collapses superseded updates sharing the same key while draining them
+ * serially through a single consumer.
+ */
+class KeyedCoalescingQueue<K, V> {
+  private readonly pending = new Map<K, V>();
+  private drainScheduled = false;
+
+  enqueue(
+    key: K,
+    value: V,
+    scheduleDrain: (drain: () => Promise<void>) => void,
+    consume: (value: V) => Promise<void>,
+  ): void {
+    this.pending.set(key, value);
+    if (this.drainScheduled) {
+      return;
+    }
+    this.drainScheduled = true;
+    scheduleDrain(async () => {
+      try {
+        while (this.pending.size > 0) {
+          const nextEntry = this.pending.entries().next();
+          if (nextEntry.done) break;
+          const [entryKey, entryValue] = nextEntry.value;
+          this.pending.delete(entryKey);
+          await consume(entryValue);
+        }
+      } catch (error) {
+        this.pending.clear();
+        throw error;
+      } finally {
+        this.drainScheduled = false;
+      }
+    });
+  }
+}
 
 export interface IReportGenerator {
   /**
@@ -136,7 +177,6 @@ export class ReportGenerator implements IReportGenerator {
   private sourceStore?: ReportImageStore;
   private sourceDirectory?: string;
   private initialized = false;
-  private reportDirEnsured = false;
 
   // Tracks the last execution + groupMeta for re-writing on finalize
   private lastExecution?: ExecutionDump;
@@ -153,11 +193,10 @@ export class ReportGenerator implements IReportGenerator {
   // Directory-mode coalescing: superseded progress ticks for the same
   // execution key are collapsed so only the latest snapshot is serialized and
   // written to disk. Inline mode stays untouched.
-  private readonly pendingDirectoryUpdates = new Map<
+  private readonly directoryUpdateQueue = new KeyedCoalescingQueue<
     string,
     { execution: ExecutionDump; reportMeta: ReportMeta }
   >();
-  private directoryDrainScheduled = false;
   private finalization?: Promise<string | undefined>;
   private sourcePublications = new Set<Promise<unknown>>();
 
@@ -247,34 +286,21 @@ export class ReportGenerator implements IReportGenerator {
     this.mergeReportAttributes(attributes);
 
     if (this.artifactStore) {
-      const key = this.getExecutionCommentKey(execution);
-      this.pendingDirectoryUpdates.set(key, { execution, reportMeta });
-      if (!this.directoryDrainScheduled) {
-        this.directoryDrainScheduled = true;
-        this.writeQueue = this.writeQueue.then(async () => {
-          await this.drainDirectoryUpdates();
-        });
-      }
+      this.directoryUpdateQueue.enqueue(
+        this.getExecutionCommentKey(execution),
+        { execution, reportMeta },
+        (drain) => {
+          this.writeQueue = this.writeQueue.then(drain);
+        },
+        ({ execution: nextExecution, reportMeta: nextReportMeta }) =>
+          this.doWriteExecution(nextExecution, nextReportMeta),
+      );
       return;
     }
 
     this.writeQueue = this.writeQueue.then(async () => {
       await this.doWriteExecution(execution, reportMeta);
     });
-  }
-
-  private async drainDirectoryUpdates(): Promise<void> {
-    try {
-      while (this.pendingDirectoryUpdates.size > 0) {
-        const nextEntry = this.pendingDirectoryUpdates.entries().next();
-        if (nextEntry.done) break;
-        const [key, payload] = nextEntry.value;
-        this.pendingDirectoryUpdates.delete(key);
-        await this.doWriteExecution(payload.execution, payload.reportMeta);
-      }
-    } finally {
-      this.directoryDrainScheduled = false;
-    }
   }
 
   async flush(): Promise<void> {
@@ -652,16 +678,9 @@ ${generateAgentReportComment(agentDump)}`;
     execution: ExecutionDump,
     singleDump: ReportActionDump,
   ): Promise<Map<string, ImageUrlRef>> {
-    if (!this.reportDirEnsured) {
-      const dir = dirname(this.reportPath);
-      if (!existsSync(dir)) {
-        mkdirSync(dir, { recursive: true });
-      }
-      this.reportDirEnsured = true;
-    }
-
-    // Initialize: write HTML template once
+    // Initialize: ensure report directory exists and write HTML template once
     if (!this.initialized) {
+      await mkdirAsync(dirname(this.reportPath), { recursive: true });
       const baseUrlFix =
         this.screenshotMode === 'directory' ? getBaseUrlFixScript() : '';
       const marker = this.artifactStore
@@ -674,17 +693,22 @@ ${generateAgentReportComment(agentDump)}`;
       this.initialized = true;
     }
 
-    // Persist screenshots (parallelized in directory mode; sequential in inline mode)
-    const screenshots = execution.collectScreenshots();
+    // Deduplicate ScreenshotItem references before persisting so a shared
+    // instance (e.g., present in both uiContext and recorder) is never mutated
+    // concurrently by parallel directory writes.
+    const uniqueScreenshots = [...new Set(execution.collectScreenshots())];
     if (this.screenshotMode === 'directory') {
+      const limit = pLimit(directoryScreenshotConcurrency);
       await Promise.all(
-        screenshots.map(async (screenshot) => {
-          await this.sourceStore?.persistFileCopy(screenshot);
-          await this.screenshotStore.persist(screenshot);
-        }),
+        uniqueScreenshots.map((screenshot) =>
+          limit(async () => {
+            await this.sourceStore?.persistFileCopy(screenshot);
+            await this.screenshotStore.persist(screenshot);
+          }),
+        ),
       );
     } else {
-      for (const screenshot of screenshots) {
+      for (const screenshot of uniqueScreenshots) {
         await this.sourceStore?.persistFileCopy(screenshot);
         await this.screenshotStore.persist(screenshot);
       }

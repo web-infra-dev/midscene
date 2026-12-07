@@ -102,6 +102,7 @@ export class ReportArtifactStore {
   private readonly manifest: ReportArtifactManifest;
   private queue: Promise<void> = Promise.resolve();
   private hasPublished = false;
+  private manifestDirty = false;
   private finalization?: Promise<void>;
 
   constructor(
@@ -129,7 +130,7 @@ export class ReportArtifactStore {
     attributes: Record<string, string>,
   ): Promise<void> {
     this.assertOpen();
-    this.queue = this.queue.then(async () => {
+    await this.enqueue(async () => {
       let path = this.executionPaths.get(key);
       if (!path) {
         path = `data/${this.manifest.reportId}/${++this.nextExecution}.json`;
@@ -149,34 +150,44 @@ export class ReportArtifactStore {
         this.dumpPathSet.add(path);
         group.dumps.push(path);
       }
-      // Skip lock + manifest read/rewrite when report.json is unchanged (same
-      // execution file updated in place with identical attributes).
-      if (!this.hasPublished || isNewPath || attributesChanged) {
+      if (isNewPath || attributesChanged) {
+        this.manifestDirty = true;
+      }
+      // Skip lock + manifest read/rewrite when report.json is already up to
+      // date (same execution file updated in place with identical attributes
+      // and no previously failed manifest publish pending).
+      if (!this.hasPublished || this.manifestDirty) {
         await this.publish();
       }
     });
-    await this.queue;
   }
 
   async writeRunner(serialized: string): Promise<void> {
     this.assertOpen();
-    this.queue = this.queue.then(async () => {
+    await this.enqueue(async () => {
       const path = `data/${this.manifest.reportId}/runner.json`;
       await writeReportArtifactFile(join(this.root, path), serialized);
       this.manifest.runner = path;
+      this.manifestDirty = true;
       await this.publish();
     });
-    await this.queue;
   }
 
   async finalize(): Promise<void> {
     if (!this.finalization) {
-      this.finalization = this.queue = this.queue.then(async () => {
+      this.finalization = this.enqueue(async () => {
         this.manifest.groups[0].status = 'complete';
+        this.manifestDirty = true;
         await this.publish();
       });
     }
     await this.finalization;
+  }
+
+  private enqueue(operation: () => Promise<void>): Promise<void> {
+    const run = this.queue.then(operation);
+    this.queue = run.catch(() => {});
+    return run;
   }
 
   private assertOpen(): void {
@@ -225,6 +236,7 @@ export class ReportArtifactStore {
       parseReportArtifactManifest(manifest);
       await writeReportArtifactFile(path, JSON.stringify(manifest));
       this.hasPublished = true;
+      this.manifestDirty = false;
     });
   }
 }
