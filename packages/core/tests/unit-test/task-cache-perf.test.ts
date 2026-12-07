@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { type LocateCache, type PlanningCache, TaskCache } from '@/agent';
-import { afterEach, describe, expect, it } from '@rstest/core';
+import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import yaml from 'js-yaml';
 
 const tempDirs: string[] = [];
@@ -111,6 +111,144 @@ describe('TaskCache performance & incremental YAML correctness', () => {
     });
     expect(matched?.cacheUsable).toBe(true);
     expect(matched?.cacheContent.cache?.xpaths).toEqual(['//img[@alt="ref"]']);
+  });
+
+  it('does not drop unconsumed entries when distinct prompts share a promptKey', () => {
+    const cacheFile = createTempCacheFile('prompt-key-collision');
+    const cache = new TaskCache('prompt-key-collision', true, cacheFile);
+
+    const promptWithUndefined = {
+      prompt: 'click submit',
+      convertHttpImage2Base64: undefined,
+    };
+    const promptWithoutUndefined = {
+      prompt: 'click submit',
+    };
+
+    cache.cache.caches = [
+      {
+        type: 'locate',
+        prompt: promptWithUndefined,
+        cache: { xpaths: ['//button[@data-variant="with-undefined"]'] },
+      },
+      {
+        type: 'locate',
+        prompt: promptWithoutUndefined,
+        cache: { xpaths: ['//button[@data-variant="plain"]'] },
+      },
+    ];
+    cache.cacheOriginalLength = 2;
+
+    const plainMatch = cache.matchLocateCache(promptWithoutUndefined);
+    expect(plainMatch?.cacheContent.cache?.xpaths).toEqual([
+      '//button[@data-variant="plain"]',
+    ]);
+
+    const undefinedKeyMatch = cache.matchLocateCache(promptWithUndefined);
+    expect(undefinedKeyMatch?.cacheContent.cache?.xpaths).toEqual([
+      '//button[@data-variant="with-undefined"]',
+    ]);
+  });
+
+  it('keeps matched, original-length, and stale tracking sound after cleanUnused compaction', () => {
+    const cacheFile = createTempCacheFile('clean-unused-compaction');
+    const writer = new TaskCache('clean-unused-compaction', true, cacheFile);
+    writer.appendCache({
+      type: 'locate',
+      prompt: 'unused-button',
+      cache: { xpaths: ['//button[@id="unused"]'] },
+    });
+    writer.appendCache({
+      type: 'locate',
+      prompt: 'used-button',
+      cache: { xpaths: ['//button[@id="used"]'] },
+    });
+
+    const reader = new TaskCache('clean-unused-compaction', true, cacheFile);
+    expect(
+      reader.matchLocateCache('used-button')?.cacheContent.cache?.xpaths,
+    ).toEqual(['//button[@id="used"]']);
+    reader.appendCache({
+      type: 'locate',
+      prompt: 'new-button',
+      cache: { xpaths: ['//button[@id="new"]'] },
+    });
+
+    reader.flushCacheToFile({ cleanUnused: true });
+
+    expect(reader.cache.caches).toHaveLength(2);
+    expect(reader.cacheOriginalLength).toBe(1);
+    // Already-consumed entry at shifted index 0 must not match again.
+    expect(reader.matchLocateCache('used-button')).toBeUndefined();
+    // Newly appended entry must not become matchable in the same run.
+    expect(reader.matchLocateCache('new-button')).toBeUndefined();
+
+    // Marking the compacted record stale still replaces it in place.
+    reader.markLocateCacheStale('used-button');
+    reader.updateOrAppendCacheRecord({
+      type: 'locate',
+      prompt: 'used-button',
+      cache: { xpaths: ['//button[@id="used-updated"]'] },
+    });
+
+    const reloaded = new TaskCache('clean-unused-compaction', true, cacheFile);
+    expect(reloaded.cache.caches).toHaveLength(2);
+    expect(
+      reloaded.matchLocateCache('used-button')?.cacheContent.cache?.xpaths,
+    ).toEqual(['//button[@id="used-updated"]']);
+    expect(
+      reloaded.matchLocateCache('new-button')?.cacheContent.cache?.xpaths,
+    ).toEqual(['//button[@id="new"]']);
+  });
+
+  it('appends tail entries incrementally without full file rewrites', () => {
+    const cacheFile = createTempCacheFile('structural-incremental-append');
+    const cache = new TaskCache(
+      'structural-incremental-append',
+      true,
+      cacheFile,
+    );
+    const flushSpy = rs.spyOn(cache, 'flushCacheToFile');
+
+    try {
+      // First write establishes canonical YAML on disk.
+      cache.appendCache({
+        type: 'locate',
+        prompt: 'item-0',
+        cache: { xpaths: ['//item[0]'] },
+      });
+      expect(flushSpy).toHaveBeenCalledTimes(1);
+
+      // Subsequent tail locates must append incrementally with zero full flushes.
+      for (let i = 1; i <= 20; i++) {
+        cache.appendCache({
+          type: 'locate',
+          prompt: `item-${i}`,
+          cache: { xpaths: [`//item[${i}]`] },
+        });
+      }
+      expect(flushSpy).toHaveBeenCalledTimes(1);
+
+      // A plan appended after locates must trigger a canonical full rewrite.
+      cache.appendCache({
+        type: 'plan',
+        prompt: 'plan-1',
+        yamlWorkflow: 'tasks:\n  - name: p\n    flow:\n      - aiTap: x\n',
+      });
+      expect(flushSpy).toHaveBeenCalledTimes(2);
+
+      // Following locates resume incremental appending.
+      for (let i = 21; i <= 25; i++) {
+        cache.appendCache({
+          type: 'locate',
+          prompt: `item-${i}`,
+          cache: { xpaths: [`//item[${i}]`] },
+        });
+      }
+      expect(flushSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      flushSpy.mockRestore();
+    }
   });
 
   it('scales linearly for 500 appends and 500 indexed lookups', () => {

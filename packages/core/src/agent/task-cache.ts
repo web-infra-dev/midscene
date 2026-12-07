@@ -83,6 +83,99 @@ function serializeCacheHeaderYaml(
   return `${yaml.dump({ midsceneVersion, cacheId }, { lineWidth: -1 })}caches:\n`;
 }
 
+/**
+ * Encapsulates YAML serialization and incremental tail-append state for a
+ * single `.cache.yaml` file. Keeps entries canonically partitioned (`plan`
+ * before `locate`) while appending tail entries in O(1) once the on-disk file
+ * is known to be in canonical format.
+ */
+class TaskCacheFileStore {
+  private fileSyncedWithCleanYaml = false;
+  private fileHasLocateEntry = false;
+
+  tryAppend(filePath: string, entry: PlanningCache | LocateCache): boolean {
+    if (
+      !this.fileSyncedWithCleanYaml ||
+      (entry.type !== 'locate' && this.fileHasLocateEntry) ||
+      !existsSync(filePath)
+    ) {
+      return false;
+    }
+
+    try {
+      appendFileSync(filePath, serializeCacheEntryYaml(entry));
+      if (entry.type === 'locate') {
+        this.fileHasLocateEntry = true;
+      }
+      debug('cache appended incrementally to file: %s', filePath);
+      return true;
+    } catch (err) {
+      this.fileSyncedWithCleanYaml = false;
+      debug(
+        'incremental cache append failed, falling back to full flush: %s',
+        err,
+      );
+      return false;
+    }
+  }
+
+  flush(filePath: string, cache: CacheFileContent): void {
+    try {
+      // Partition entries in O(N) so plan entries come before locate entries
+      // while preserving relative order within each type.
+      const planEntries: Array<PlanningCache | LocateCache> = [];
+      const locateEntries: Array<PlanningCache | LocateCache> = [];
+      for (const entry of cache.caches) {
+        if (entry.type === 'plan') {
+          planEntries.push(entry);
+        } else {
+          locateEntries.push(entry);
+        }
+      }
+
+      const totalCount = planEntries.length + locateEntries.length;
+      const yamlData =
+        totalCount === 0
+          ? yaml.dump(
+              {
+                midsceneVersion: cache.midsceneVersion,
+                cacheId: cache.cacheId,
+                caches: [],
+              },
+              { lineWidth: -1 },
+            )
+          : [
+              serializeCacheHeaderYaml(cache.midsceneVersion, cache.cacheId),
+              ...planEntries.map(serializeCacheEntryYaml),
+              ...locateEntries.map(serializeCacheEntryYaml),
+            ].join('');
+
+      this.writeFileCreatingDir(filePath, yamlData);
+      this.fileSyncedWithCleanYaml = totalCount > 0;
+      this.fileHasLocateEntry = locateEntries.length > 0;
+      debug('cache flushed to file: %s', filePath);
+    } catch (err) {
+      this.fileSyncedWithCleanYaml = false;
+      warn(`write cache to file failed, path: ${filePath}, error: ${err}`);
+    }
+  }
+
+  private writeFileCreatingDir(filePath: string, content: string): void {
+    try {
+      writeFileSync(filePath, content);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        const dir = dirname(filePath);
+        mkdirSync(dir, { recursive: true });
+        debug('created cache directory: %s', dir);
+        writeFileSync(filePath, content);
+        return;
+      }
+      throw err;
+    }
+  }
+}
+
 export class TaskCache {
   cacheId: string;
 
@@ -97,7 +190,7 @@ export class TaskCache {
 
   writeOnlyMode: boolean; // a flag to indicate if the cache is in write-only mode
 
-  private matchedCacheIndices: Set<number> = new Set(); // Track matched record indices
+  private matchedRecords: WeakSet<PlanningCache | LocateCache> = new WeakSet();
 
   // O(1) lookup index over `this.cache.caches[0 .. cacheOriginalLength - 1]`.
   // Built lazily and re-validated against `cacheOriginalLength` + array identity
@@ -107,27 +200,24 @@ export class TaskCache {
   private indexedOriginalLength = -1;
   private indexedCachesRef?: Array<PlanningCache | LocateCache>;
 
-  // Incremental YAML persistence state: tracks whether the on-disk file was
-  // written cleanly in canonical sorted order (`plan` entries before `locate`
-  // entries) so new tail entries can be appended in O(1) without re-dumping
-  // the whole cache file.
-  private dirEnsured = false;
-  private fileSyncedWithCleanYaml = false;
-  private fileHasLocateEntry = false;
-  private entryYamlCache: WeakMap<PlanningCache | LocateCache, string> =
-    new WeakMap();
+  private fileStore = new TaskCacheFileStore();
 
-  // Per `${type}:${promptStr}`, the in-memory indices of cache entries consumed
-  // by matchCache this run (most recent last). markLocateCacheStale() drains
-  // from here into staleCacheIndices when the consumed entry's element is
-  // rejected by a failed action.
-  private consumedCacheIndices: Map<string, number[]> = new Map();
+  // Per `${type}:${promptStr}`, the cache records consumed by matchCache this
+  // run (most recent last). markLocateCacheStale() drains from here into
+  // staleCacheRecords when the consumed entry's element is rejected by a failed
+  // action. Storing object references rather than numeric indices keeps
+  // tracking sound even if `cleanUnused` compacts `this.cache.caches`.
+  private consumedCacheRecords: Map<
+    string,
+    Array<PlanningCache | LocateCache>
+  > = new Map();
 
-  // Per `${type}:${promptStr}`, indices of consumed entries whose backing
-  // element was rejected (the action using it failed and the run replanned).
-  // Only these are replaced in place on the re-locate; every other write
-  // appends, so legitimately repeated prompts keep one entry per occurrence.
-  private staleCacheIndices: Map<string, number[]> = new Map();
+  // Per `${type}:${promptStr}`, consumed records whose backing element was
+  // rejected (the action using it failed and the run replanned). Only these are
+  // replaced in place on the re-locate; every other write appends, so
+  // legitimately repeated prompts keep one entry per occurrence.
+  private staleCacheRecords: Map<string, Array<PlanningCache | LocateCache>> =
+    new Map();
 
   constructor(
     cacheId: string,
@@ -237,15 +327,25 @@ export class TaskCache {
       return undefined;
     }
 
+    // Advance cursor past already-consumed entries only; never skip over an
+    // unconsumed entry whose `promptKey` collided with a non-equal prompt.
     while (bucket.cursor < bucket.indices.length) {
-      const i = bucket.indices[bucket.cursor];
+      const headItem = this.cache.caches[bucket.indices[bucket.cursor]];
+      if (!headItem || this.matchedRecords.has(headItem)) {
+        bucket.cursor += 1;
+      } else {
+        break;
+      }
+    }
+
+    for (let pos = bucket.cursor; pos < bucket.indices.length; pos++) {
+      const i = bucket.indices[pos];
       const item = this.cache.caches[i];
-      bucket.cursor += 1;
 
       if (
         item &&
         item.type === type &&
-        !this.matchedCacheIndices.has(i) &&
+        !this.matchedRecords.has(item) &&
         (typeof prompt === 'string'
           ? item.prompt === prompt
           : isDeepStrictEqual(item.prompt, prompt))
@@ -254,17 +354,18 @@ export class TaskCache {
           const locateItem = item as LocateCache;
           if (!locateItem.cache && Array.isArray(locateItem.xpaths)) {
             locateItem.cache = { xpaths: locateItem.xpaths };
-            this.entryYamlCache.delete(item);
           }
           if ('xpaths' in locateItem) {
             locateItem.xpaths = undefined;
-            this.entryYamlCache.delete(item);
           }
         }
-        this.matchedCacheIndices.add(i);
-        const consumed = this.consumedCacheIndices.get(consumeKey) ?? [];
-        consumed.push(i);
-        this.consumedCacheIndices.set(consumeKey, consumed);
+        this.matchedRecords.add(item);
+        if (pos === bucket.cursor) {
+          bucket.cursor += 1;
+        }
+        const consumed = this.consumedCacheRecords.get(consumeKey) ?? [];
+        consumed.push(item);
+        this.consumedCacheRecords.set(consumeKey, consumed);
         debug(
           'cache found and marked as used, type: %s, prompt: %s, index: %d',
           type,
@@ -282,7 +383,6 @@ export class TaskCache {
               i,
             );
             cb(item);
-            this.entryYamlCache.delete(item);
 
             if (this.readOnlyMode) {
               debug(
@@ -356,16 +456,6 @@ export class TaskCache {
       | undefined;
   }
 
-  private getOrSerializeEntryYaml(entry: PlanningCache | LocateCache): string {
-    const cached = this.entryYamlCache.get(entry);
-    if (cached !== undefined) {
-      return cached;
-    }
-    const serialized = serializeCacheEntryYaml(entry);
-    this.entryYamlCache.set(entry, serialized);
-    return serialized;
-  }
-
   appendCache(cache: PlanningCache | LocateCache) {
     debug('will append cache', cache);
     this.cache.caches.push(cache);
@@ -375,30 +465,11 @@ export class TaskCache {
       return;
     }
 
-    // Fast path: when the file on disk is already in canonical sorted order
-    // (plans before locates) and the new entry belongs at the tail, append only
-    // the new entry in O(1) instead of re-serializing and rewriting all N entries.
     if (
-      this.fileSyncedWithCleanYaml &&
       this.cacheFilePath &&
-      (cache.type === 'locate' || !this.fileHasLocateEntry) &&
-      existsSync(this.cacheFilePath)
+      this.fileStore.tryAppend(this.cacheFilePath, cache)
     ) {
-      try {
-        const entryYaml = this.getOrSerializeEntryYaml(cache);
-        appendFileSync(this.cacheFilePath, entryYaml);
-        if (cache.type === 'locate') {
-          this.fileHasLocateEntry = true;
-        }
-        debug('cache appended incrementally to file: %s', this.cacheFilePath);
-        return;
-      } catch (err) {
-        this.fileSyncedWithCleanYaml = false;
-        debug(
-          'incremental cache append failed, falling back to full flush: %s',
-          err,
-        );
-      }
+      return;
     }
 
     this.flushCacheToFile();
@@ -477,13 +548,18 @@ export class TaskCache {
       // Skip cleaning in write-only mode or when cache is not used
       if (this.isCacheResultUsed) {
         const originalLength = this.cache.caches.length;
+        let keptOriginalCount = 0;
 
         // Filter: keep used caches and newly added caches
-        this.cache.caches = this.cache.caches.filter((_, index) => {
-          const isUsed = this.matchedCacheIndices.has(index);
+        this.cache.caches = this.cache.caches.filter((item, index) => {
+          const isUsed = this.matchedRecords.has(item);
           const isNew = index >= this.cacheOriginalLength;
+          if (isUsed && !isNew) {
+            keptOriginalCount += 1;
+          }
           return isUsed || isNew;
         });
+        this.cacheOriginalLength = keptOriginalCount;
         this.indexedOriginalLength = -1;
 
         const removedCount = originalLength - this.cache.caches.length;
@@ -497,66 +573,7 @@ export class TaskCache {
       }
     }
 
-    try {
-      const dir = dirname(this.cacheFilePath);
-      if (!this.dirEnsured || !existsSync(dir)) {
-        if (!existsSync(dir)) {
-          mkdirSync(dir, { recursive: true });
-          debug('created cache directory: %s', dir);
-        }
-        this.dirEnsured = true;
-      }
-
-      // Partition entries in O(N) so plan entries come before locate entries
-      // while preserving relative order within each type.
-      const planEntries: Array<PlanningCache | LocateCache> = [];
-      const locateEntries: Array<PlanningCache | LocateCache> = [];
-      for (const entry of this.cache.caches) {
-        if (entry.type === 'plan') {
-          planEntries.push(entry);
-        } else {
-          locateEntries.push(entry);
-        }
-      }
-
-      let yamlData: string;
-      const totalCount = planEntries.length + locateEntries.length;
-      if (totalCount === 0) {
-        yamlData = yaml.dump(
-          {
-            midsceneVersion: this.cache.midsceneVersion,
-            cacheId: this.cache.cacheId,
-            caches: [],
-          },
-          { lineWidth: -1 },
-        );
-      } else {
-        const parts: string[] = [
-          serializeCacheHeaderYaml(
-            this.cache.midsceneVersion,
-            this.cache.cacheId,
-          ),
-        ];
-        for (const entry of planEntries) {
-          parts.push(this.getOrSerializeEntryYaml(entry));
-        }
-        for (const entry of locateEntries) {
-          parts.push(this.getOrSerializeEntryYaml(entry));
-        }
-        yamlData = parts.join('');
-      }
-
-      writeFileSync(this.cacheFilePath, yamlData);
-      this.fileSyncedWithCleanYaml = totalCount > 0;
-      this.fileHasLocateEntry = locateEntries.length > 0;
-      debug('cache flushed to file: %s', this.cacheFilePath);
-    } catch (err) {
-      this.dirEnsured = false;
-      this.fileSyncedWithCleanYaml = false;
-      warn(
-        `write cache to file failed, path: ${this.cacheFilePath}, error: ${err}`,
-      );
-    }
+    this.fileStore.flush(this.cacheFilePath, this.cache);
   }
 
   // Single source of truth for turning a prompt into a stable string key.
@@ -603,15 +620,14 @@ export class TaskCache {
       // legitimately repeated prompt — located more times than it has cached
       // entries — would overwrite a still-valid entry instead of appending.
       const consumeKey = `${newRecord.type}:${this.promptKey(newRecord.prompt)}`;
-      const staleIndex = this.staleCacheIndices.get(consumeKey)?.pop();
-      if (staleIndex !== undefined && this.cache.caches[staleIndex]) {
+      const staleRecord = this.staleCacheRecords.get(consumeKey)?.pop();
+      if (staleRecord && this.cache.caches.includes(staleRecord)) {
         debug(
-          'replacing stale cache entry in place, type: %s, prompt: %s, index: %d',
+          'replacing stale cache entry in place, type: %s, prompt: %s',
           newRecord.type,
           newRecord.prompt,
-          staleIndex,
         );
-        this.replaceCacheRecord(staleIndex, newRecord);
+        this.replaceCacheRecord(staleRecord, newRecord);
       } else {
         this.appendCache(newRecord);
       }
@@ -630,34 +646,29 @@ export class TaskCache {
    */
   markLocateCacheStale(prompt: TUserPrompt) {
     const consumeKey = `locate:${this.promptKey(prompt)}`;
-    const index = this.consumedCacheIndices.get(consumeKey)?.pop();
-    if (index === undefined) {
+    const record = this.consumedCacheRecords.get(consumeKey)?.pop();
+    if (!record) {
       return;
     }
-    const stale = this.staleCacheIndices.get(consumeKey) ?? [];
-    stale.push(index);
-    this.staleCacheIndices.set(consumeKey, stale);
-    debug(
-      'marked locate cache entry as stale, prompt: %s, index: %d',
-      prompt,
-      index,
-    );
+    const stale = this.staleCacheRecords.get(consumeKey) ?? [];
+    stale.push(record);
+    this.staleCacheRecords.set(consumeKey, stale);
+    debug('marked locate cache entry as stale, prompt: %s', prompt);
   }
 
   private replaceCacheRecord(
-    index: number,
+    target: PlanningCache | LocateCache,
     newRecord: PlanningCache | LocateCache,
   ) {
-    const target = this.cache.caches[index];
-    // Consumed indices are recorded per `${type}:${prompt}` in matchCache, which
-    // only stores entries whose `item.type === type`, so the target must share
-    // newRecord's type. Assert it to make the invariant explicit and fail fast.
+    // Consumed records are recorded per `${type}:${prompt}` in matchCache,
+    // which only stores entries whose `item.type === type`, so the target must
+    // share newRecord's type. Assert it to make the invariant explicit and fail
+    // fast.
     assert(
       target.type === newRecord.type,
       `cache record type mismatch on replace: expected ${newRecord.type}, got ${target.type}`,
     );
     this.applyRecordInto(target, newRecord);
-    this.entryYamlCache.delete(target);
 
     if (this.readOnlyMode) {
       debug('read-only mode, cache replaced in memory but not flushed to file');
