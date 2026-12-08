@@ -224,27 +224,30 @@ export class HarmonyDevice implements AbstractInterface {
       return this.connecting;
     }
 
-    this.connecting = (async () => {
+    this.connecting = Promise.resolve().then(async () => {
       debugDevice(`Initializing HDC with device ID: ${this.deviceId}`);
       try {
-        this.hdc = new HdcClient({
+        if (this.destroyed) throw new Error('Device has been destroyed');
+        const hdc = new HdcClient({
           hdcPath: this.options?.hdcPath,
           deviceId: this.deviceId,
         });
 
-        const screenInfo = await this.hdc.getScreenInfo();
+        const screenInfo = await hdc.getScreenInfo();
+        if (this.destroyed) throw new Error('Device has been destroyed');
+        this.hdc = hdc;
         this.cachedScreenSize = screenInfo;
 
         this.descriptionText = `DeviceId: ${this.deviceId}\nScreenSize: ${screenInfo.width}x${screenInfo.height}`;
         debugDevice('HDC initialized successfully', this.descriptionText);
-        return this.hdc;
+        return hdc;
       } catch (e) {
         debugDevice(`Failed to initialize HDC: ${e}`);
         throw new Error(`Unable to connect to device ${this.deviceId}: ${e}`);
       } finally {
         this.connecting = null;
       }
-    })();
+    });
 
     return this.connecting;
   }
