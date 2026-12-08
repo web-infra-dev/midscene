@@ -81,9 +81,13 @@ completed recording directory into a native Midscene Test case. npm installation
 does not automatically register the Skill with your agent; reference that path
 explicitly or install the directory using your agent's skill mechanism.
 
-The Skill reviews the business outline, generates native YAML and configuration,
-and requires three clean live-model runs per mode with state reset and retained reports
-(three pure AI runs, plus three XPath runs when delivering acceleration hints).
+The Skill pauses for user input while recording, then presents the business
+outline and proceeds automatically through native YAML generation, config setup,
+and three clean live-model runs per mode with state reset and retained reports
+(three pure AI runs, plus three XPath runs when delivering acceleration hints),
+stopping only for real blockers or user decisions. Generated YAML and summaries
+match the user's conversation language by default while preserving exact on-page
+labels and inputs.
 It also accepts actual browser exploration evidence when no recording exists.
 Install `@midscene/test` separately to run generated tests. Recording alone does
 not need model credentials; visual validation does.

@@ -88,7 +88,9 @@ cases:
 ```
 
 This is an illustrative workflow, not evidence that a user's recording contains
-these steps. Author the actual case from its approved outline and screenshots.
+these steps. Author the actual case from the stated business outline and
+screenshots, writing case names and prompts in the user's conversation language
+by default while keeping exact on-page UI text and entered values verbatim.
 
 ## Inspect and run
 
