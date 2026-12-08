@@ -52,11 +52,7 @@ jobs:
       with:
         ref: ${{ github.event.inputs.branch }}
         fetch-depth: 0
-    - name: Pushing to the protected branch 'protected'
-      uses: zhoushaw/push-protected@f36ef70ae5f2e6bbd4f7b04da4f1fa3c11bc5a01 # v2
-      with:
-        token: ${{ secrets.PUSH_TO_PROTECTED_BRANCH }}
-        branch: ${{ github.event.inputs.branch }}
+        persist-credentials: false
     - name: Setup pnpm
       uses: pnpm/action-setup@eae0cfeb286e66ffb5155f1a79b90583a127a68b # v2.4.1
       with:
@@ -116,6 +112,17 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y cmake pkg-config freerdp3-dev
 
+    # The App must be installed on this repository and allowed by its branch
+    # and tag rules to push release commits/tags. Mint its one-hour token after
+    # dependency setup, immediately before the release script needs it.
+    - name: Generate release GitHub App token
+      id: release-token
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+      with:
+        client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+        private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+        permission-contents: write
+
     - name: release
       # Auth to npm uses npm Trusted Publishers via the OIDC token from
       # `id-token: write`. No NPM_TOKEN is needed; the npm CLI bundled with
@@ -127,7 +134,16 @@ jobs:
       env:
         RELEASE_VERSION_INPUT: ${{ github.event.inputs.version }}
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        RELEASE_PUSH_TOKEN: ${{ steps.release-token.outputs.token }}
       run: |
+        : "${RELEASE_PUSH_TOKEN:?Release GitHub App token is required}"
+        # Git does not read GITHUB_TOKEN. Supply the App credential only to
+        # this process and its children, without persisting it in .git/config.
+        RELEASE_GIT_AUTH=$(printf 'x-access-token:%s' "$RELEASE_PUSH_TOKEN" | base64 | tr -d '\n')
+        echo "::add-mask::$RELEASE_GIT_AUTH"
+        export GIT_CONFIG_COUNT=1
+        export GIT_CONFIG_KEY_0="http.${GITHUB_SERVER_URL}/.extraheader"
+        export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $RELEASE_GIT_AUTH"
         if [[ "$RELEASE_VERSION_INPUT" == pre* ]]; then
           export NPM_CONFIG_PROVENANCE=false
           echo "Disabled npm provenance for prerelease workflow dispatch."
