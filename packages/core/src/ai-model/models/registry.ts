@@ -15,6 +15,7 @@ import { glmAdapters } from './glm';
 import { gptAdapters } from './gpt';
 import { jevAdapters } from './jev/adapter';
 import { kimiAdapters } from './kimi';
+import { maninaAdapters } from './manina';
 import { mimoAdapters } from './mimo';
 import { qwenAdapters } from './qwen';
 import { stepFunAdapters } from './stepfun';
@@ -35,6 +36,7 @@ export const MODEL_ADAPTER_CONFIGS = {
   ...gptAdapters,
   ...tencentHyAdapters,
   ...kimiAdapters,
+  ...maninaAdapters,
   ...mimoAdapters,
 } satisfies Record<TModelFamily, ModelAdapterDefinition>;
 
