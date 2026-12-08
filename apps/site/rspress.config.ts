@@ -288,6 +288,10 @@ export default defineConfig(async () => {
                 link: '/midscene-test/writing',
               },
               {
+                text: 'Record Web operations to YAML',
+                link: '/midscene-test/record-web',
+              },
+              {
                 text: 'Built-in Nodes across platforms',
                 link: '/midscene-test/builtin-nodes',
               },
@@ -561,6 +565,10 @@ export default defineConfig(async () => {
               {
                 text: '编写 YAML 用例',
                 link: '/zh/midscene-test/writing',
+              },
+              {
+                text: '录制 Web 操作生成 YAML',
+                link: '/zh/midscene-test/record-web',
               },
               {
                 text: '各平台预置 Node',

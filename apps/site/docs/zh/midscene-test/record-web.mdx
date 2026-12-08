@@ -1,0 +1,148 @@
+# 录制 Web 操作生成 YAML
+
+除了手动编写 YAML，你也可以先在浏览器中按真实流程操作一遍，由 `@midscene/web` 的录制器采集事件、截图和页面定位信息，再交给编码 Agent 通过内置的 `midscene-record-yaml` Skill 整理成标准的 Midscene Test YAML，并连续运行三轮验证后交付原生报告。
+
+:::warning 实验性功能
+Web 录制 CLI（`midscene-record`）、Trace 输出格式、SDK 接口以及 `midscene-record-yaml` Skill 目前均处于实验阶段，后续版本可能会调整参数与结构。
+:::
+
+录制过程本身**不调用模型、不执行回放**，只负责落盘中性的浏览证据；视觉模型仅在后续验证生成的 YAML 时调用。
+
+## 安装与准备
+
+在消费项目中安装 `@midscene/web`、`@midscene/test` 以及 Playwright 1.65 或更高版本（录制器依赖 1.65+ 的可移除页面探针），并安装 Chromium：
+
+```bash
+pnpm add @midscene/web @midscene/test playwright@^1.65.0
+pnpm exec playwright install chromium
+```
+
+后续执行和验证生成的 YAML 需要常规的视觉模型配置，请参阅[使用模型 API Key](../model-api-setup)。单纯录制操作不需要配置模型。
+
+## 配合编码 Agent 录制并生成 YAML
+
+`@midscene/web` 随包附带了 `midscene-record-yaml` Skill，文件路径为：
+
+```text
+node_modules/@midscene/web/skills/midscene-record-yaml/SKILL.md
+```
+
+npm 安装不会自动将 Skill 注册到编码 Agent 中。使用时可以直接在对话中引用上述路径，或按所用编码 Agent（如 Claude Code、Codex 等）的技能安装方式导入该目录。
+
+### 对话示例
+
+```text
+请读取 node_modules/@midscene/web/skills/midscene-record-yaml/SKILL.md，
+打开 https://todomvc.com/examples/react/dist/ 帮我录制一段浏览器操作并整理成 Midscene Test YAML。
+```
+
+### 交互流程
+
+1. **启动录制**：Agent 调用 `midscene-record web` 打开浏览器，并在看到 `Recording started` 后提示你开始操作。录制期间 Agent 不会替你点击或操作页面。
+2. **人工操作与结束**：你在浏览器中按业务流程操作。完成后直接关闭录制窗口，或在对话中回复“录完了”。
+3. **自动整理、验证与交付**：录制结束后，Agent 会先展示整理出的业务意图大纲（如发现偏差可随时打断），随后默认直接继续推进以下工作：
+   - 按照你当前的对话语种生成原生 Midscene Test `case.yaml` 和 `midscene.config.ts`（页面控件文案和实际输入值保留原文）；
+   - 将生成的项目放在独立目录（默认 `midscene_run/replays/<workflow>/`），保持源录制目录只读不变；
+   - 关闭用例重试（`retry: 0`），每轮重置起始状态后连续用真实模型跑通 3 轮，并交付 YAML 路径、运行命令与 3 份原生 HTML 报告。
+
+除非遇到需要人工介入的阻塞或决策（例如缺少模型 API Key、需要手动登录、无法安全复位，或涉及未授权的共享环境写操作），否则流程会自动推进到交付。
+
+:::info 可选：使用 `options.xpath` 加速固定控件
+默认情况下，Skill 会生成纯视觉 AI 驱动的 YAML 用例。如果你有明确的提速或高频复跑需求，可以在对话中说明需要为固定 Web 控件补充 `options.xpath` 加速提示。
+
+启用该选项时，Skill 会保留独立的视觉 `prompt` 作为兜底，并分别验证两种模式（关闭定位缓存的纯 AI 模式 3 轮 + XPath 模式 3 轮，共 6 轮）。
+:::
+
+## 单独使用 CLI 录制
+
+如果你希望先把操作录下来，稍后再交给 Agent 转换或提供给其他工具消费，可以直接运行 `midscene-record`。
+
+### 基础录制
+
+```bash
+pnpm exec midscene-record web \
+  --url https://todomvc.com/examples/react/dist/ \
+  --out ./midscene_run/recordings/todo
+```
+
+- 默认启动 Playwright 自带的 Chromium，可通过 `--browser chrome` 或 `--browser msedge` 指定已安装的浏览器。
+- 输出目录本身必须尚不存在，避免覆盖已有证据（父目录会按需创建）。
+- 在浏览器中操作完成后，按 `Enter`、`Ctrl+C` 或直接关闭所有录制窗口即可结束并保存。
+
+### 保留登录态录制（CDP）
+
+如果目标页面需要已有登录态，可以先启动带独立 Profile 的浏览器完成登录，再通过本地 `--cdp` 地址附着到目标标签页。
+
+在 macOS 上可以使用内置启动器（支持 `chrome` 和 `msedge`）：
+
+```bash
+# 1. 启动保留登录态的浏览器并手动登录
+pnpm exec midscene-record browser chrome --port 9222 --url https://example.com
+
+# 2. 附着到精确匹配 URL 的标签页开始录制
+pnpm exec midscene-record web \
+  --url https://example.com/ \
+  --out ./midscene_run/recordings/example \
+  --cdp http://127.0.0.1:9222
+```
+
+- 其他操作系统可以手动以 `--remote-debugging-port=9222` 启动 Chromium，再传入 `--cdp http://127.0.0.1:9222`。
+- `--cdp` 模式要求 `--url` 与目标标签页精确匹配。如果有多个标签页匹配，报错会列出各自的 target ID，通过 `--tab <target-id>` 指定即可。
+- 结束录制后只会移除探针并断开连接，不会关闭原浏览器。
+
+### 恢复断连录制
+
+开始采集后如果浏览器意外断连或被提前关闭，录制器会尽量将已收到的事件和帧保存为可用录制，并在 `limitations` 中注明缺失最终截图。如果存在旧版因断连留下的 `incomplete` 目录，可以无损提取已落盘的证据到新目录（不会修改原目录）：
+
+```bash
+pnpm exec midscene-record recover \
+  --source ./midscene_run/recordings/interrupted \
+  --out ./midscene_run/recordings/recovered
+```
+
+## 产物目录、隐私与限制
+
+一次完整录制会在输出目录下生成以下文件：
+
+| 文件 / 目录 | 说明 |
+| --- | --- |
+| `trace.json` | 录制状态、终止方式（`requested` / `pages-closed` / `disconnected` / `recovered`）、限制说明及帧元信息 |
+| `events.jsonl` | 按时间记录的交互事件、目标元素样本与操作后效果 |
+| `frames/*.jpg` | 操作前后引用的关键帧截图 |
+| `brief.md` | 中性证据索引，供人工或 Agent 快速浏览录制内容 |
+
+:::warning 数据与隐私
+录制保存的截图、输入文本（包括密码）、文件名和 URL 均**不打码**。后续执行 YAML 视觉验证时，页面截图会发送给配置的视觉模型。请只录制允许保留的数据，避免在录制过程中输入敏感密码或正式环境的私有 API Key。
+:::
+
+当前能力覆盖与边界：
+
+- **已覆盖**：顶层页面的点击、按键、文本编辑、下拉选择、滚动、悬停引发的界面变化、原生弹窗（`alert` / `confirm` / `prompt`）回答、已选文件名、页面导航与弹出页。
+- **未覆盖**：不采集 `iframe` 内部操作，不保存上传文件的实际内容。
+- **YAML 表达边界**：能够被录制不代表所有操作都有对应的原生 YAML 节点（例如复杂的原生文件选择或特殊弹窗）。遇到能力缺口时，Skill 会先检查当前项目注册的 Node，并明确说明限制。
+
+## 通过 SDK 接入录制
+
+如果需要在自定义脚本或测试工具中直接控制录制生命周期，可以从 `@midscene/web/recorder` 导入 `WebRecorder` 和 `readTrace`：
+
+```typescript
+import { WebRecorder, readTrace } from '@midscene/web/recorder';
+
+const recorder = new WebRecorder(page, { captureAncestors: true });
+try {
+  await recorder.start('./midscene_run/recordings/demo');
+  // 等待用户在浏览器中完成操作
+  await waitForUserToFinish();
+  const dir = await recorder.stop();
+  const trace = readTrace(dir);
+  console.log(trace.meta.status, trace.events.length);
+} finally {
+  // 移除注入的页面探针，不关闭浏览器
+  await recorder.dispose();
+}
+```
+
+## 下一步
+
+- [编写与设计 YAML 用例](./writing)：了解 Midscene Test YAML 的编写规范与常用 Node。
+- [运行测试](./running)：查看 CLI 运行参数、报告目录与诊断输出。
