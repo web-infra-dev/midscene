@@ -8,10 +8,6 @@ export function createProbeTargets(
 ) {
   let serial = 0;
   const nodeKeys = new WeakMap<Element, string>();
-  const sampleCache = new WeakMap<
-    Element,
-    { at: number; sample: Record<string, unknown> }
-  >();
   // ---------- locators (L1) ----------
   const literal = (value: string) => {
     if (!value.includes("'")) return `'${value}'`;
@@ -309,10 +305,6 @@ export function createProbeTargets(
         rect: rectOf(element),
         visualOnly: element.localName,
       };
-    const cached = sampleCache.get(element);
-    // Same element sampled again within a second: reuse locators, refresh the rect only.
-    if (cached && performance.now() - cached.at < 1000)
-      return { ...cached.sample, rect: rectOf(element) };
     const deadline = performance.now() + options.budgetMs;
     const { locators, partial } = locatorsFor(element, deadline);
     const tag = element.localName;
@@ -339,7 +331,6 @@ export function createProbeTargets(
       ...(checkableOf(element) ? { checkable: true } : {}),
       ...(partial ? { partial: true } : {}),
     };
-    sampleCache.set(element, { at: performance.now(), sample });
     return sample;
   };
   const rectOf = (element: Element) => {

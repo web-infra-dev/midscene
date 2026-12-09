@@ -59,3 +59,64 @@ it('finds unique semantic options without accepting random, long or ambiguous da
     await browser.close();
   }
 });
+
+it.each(['text', 'attributes', 'uniqueness'])(
+  'refreshes %s on a rapidly resampled element while retaining its identity',
+  async (change) => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      await page.setContent('<button>Start</button>');
+      const result = await page.evaluate<{
+        firstKey: string;
+        nextKey: string;
+        name: string;
+        locators: string[];
+        allUnique: boolean;
+      }>(`(() => {
+        const probe = (${createProbeTargets.toString()})({budgetMs: 100}, 'test');
+        const button = document.querySelector('button');
+        const first = probe.sampleTarget(button);
+        const change = ${JSON.stringify(change)};
+        if (change === 'text') button.textContent = 'Stop';
+        if (change === 'attributes') {
+          button.setAttribute('aria-label', 'Pause');
+          button.setAttribute('data-label', 'pause');
+        }
+        if (change === 'uniqueness') document.body.append(button.cloneNode(true));
+        const next = probe.sampleTarget(button);
+        return {
+          firstKey: first.key,
+          nextKey: next.key,
+          name: next.fingerprint.name,
+          locators: next.locators.map(l => l.value),
+          allUnique: next.locators.every(l => {
+            const matches = document.evaluate(l.value, document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+            return matches.snapshotLength === 1 && matches.snapshotItem(0) === button;
+          }),
+        };
+      })()`);
+      expect(result.nextKey).toBe(result.firstKey);
+      expect(result.name).toBe(
+        change === 'text'
+          ? 'Stop'
+          : change === 'attributes'
+            ? 'Pause'
+            : 'Start',
+      );
+      expect(result.allUnique).toBe(true);
+      if (change === 'text')
+        expect(result.locators.some((value) => value.includes("='Stop'"))).toBe(
+          true,
+        );
+      if (change === 'attributes')
+        expect(
+          result.locators.some((value) =>
+            value.includes("@aria-label='Pause'"),
+          ),
+        ).toBe(true);
+    } finally {
+      await browser.close();
+    }
+  },
+);
