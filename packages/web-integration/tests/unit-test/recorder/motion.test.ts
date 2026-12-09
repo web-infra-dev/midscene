@@ -121,3 +121,37 @@ it('leaves the origin absent when the scrolling container had no observed baseli
   expect(events[0].from).toBeUndefined();
   expect(events[0].to).toEqual([0, 800]);
 });
+
+it('records horizontal keyboard scrolling', async () => {
+  const page = await pageWithScroll(true);
+  const events = await install(page);
+  await page.locator('#scroller').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect
+    .poll(() => events.filter((e) => e.type === 'scroll').length)
+    .toBe(1);
+  const scroll = events.find((e) => e.type === 'scroll')!;
+  expect(scroll.from).toEqual([0, 0]);
+  expect(scroll.to[0]).toBeGreaterThan(0);
+});
+
+it('retains scrolling after a held key repeats beyond the intent window', async () => {
+  const page = await pageWithScroll(true);
+  const events = await install(page);
+  await page.locator('#scroller').focus();
+  await page.keyboard.down('ArrowDown');
+  await expect
+    .poll(() => events.filter((e) => e.type === 'scroll').length)
+    .toBe(1);
+  // The first key is now outside the 250ms intent window; Playwright marks the
+  // second down without an up as autoRepeat, like holding a physical key.
+  await page.waitForTimeout(300);
+  await page.keyboard.down('ArrowDown');
+  await page.keyboard.up('ArrowDown');
+  await expect
+    .poll(() => events.filter((e) => e.type === 'scroll').length)
+    .toBe(2);
+  const scrolls = events.filter((e) => e.type === 'scroll');
+  expect(scrolls[1].from).toEqual(scrolls[0].to);
+  expect(scrolls[1].to[1]).toBeGreaterThan(scrolls[0].to[1]);
+});

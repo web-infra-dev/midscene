@@ -350,7 +350,7 @@ function installDomProbe(
   });
   listen('keydown', (event) => {
     const e = event as KeyboardEvent;
-    if (!e.isTrusted || e.repeat) return;
+    if (!e.isTrusted) return;
     if (
       [
         ' ',
@@ -358,11 +358,15 @@ function installDomProbe(
         'PageUp',
         'ArrowDown',
         'ArrowUp',
+        'ArrowLeft',
+        'ArrowRight',
         'Home',
         'End',
       ].includes(e.key)
     )
       motion.noteScrollIntent(e.target);
+    // Held keys still drive scrolling, but need not duplicate the key action.
+    if (e.repeat) return;
     const modifiers = ['Control', 'Alt', 'Meta', 'Shift'].filter((name) =>
       e.getModifierState(name),
     );
