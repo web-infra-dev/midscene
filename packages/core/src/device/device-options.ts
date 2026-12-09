@@ -170,6 +170,16 @@ export type IOSDeviceInputOpt = {
   /** Automatically dismiss the keyboard after input is completed */
   autoDismissKeyboard?: boolean;
   /**
+   * Skip the WDA keyboard visibility check and re-tap confirmation before
+   * sending text when WDA cannot identify the focused input element.
+   *
+   * Useful for WebView, React Native, custom keyboard, or hardware keyboard
+   * pages where input is active even though WDA's accessibility tree does not
+   * expose a visible keyboard node. Foreground app verification still runs.
+   * @default false
+   */
+  skipKeyboardVisibilityCheck?: boolean;
+  /**
    * Finite non-negative delay in milliseconds between keystrokes.
    *
    * In legacy mode, a positive value types text one Unicode code point at a

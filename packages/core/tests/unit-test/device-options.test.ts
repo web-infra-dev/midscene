@@ -103,6 +103,7 @@ describe('Device Options Type Definitions', () => {
     test('IOSDeviceInputOpt should include keyboard options', () => {
       const inputOptions: IOSDeviceInputOpt = {
         autoDismissKeyboard: true,
+        skipKeyboardVisibilityCheck: true,
         keyboardTypeDelay: 20,
         inputStrategy: 'bulk',
       };
