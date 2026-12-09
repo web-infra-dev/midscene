@@ -77,6 +77,7 @@ const runWdaRequestNode = defineIOSAgentNode({
     'Execute a WebDriverAgent HTTP request through the current iOS Agent and return its JSON-serializable response.',
   stringInputKey: false,
   inputSchema: runWdaRequestInputSchema,
+  outputDescription: 'JSON response payload returned by WebDriverAgent.',
   toArgs(input, context) {
     context.signal.throwIfAborted();
     return [input.request];

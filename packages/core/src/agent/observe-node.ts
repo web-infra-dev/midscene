@@ -112,7 +112,12 @@ export async function executeObserve(
         abortSignal: signal,
       }),
     );
-    data = { ...data!, ...result };
+    data = {
+      ...data!,
+      pass: result.pass,
+      ...(result.thought === undefined ? {} : { thought: result.thought }),
+      ...(result.message === undefined ? {} : { message: result.message }),
+    };
     signal.throwIfAborted();
     if (!result.pass)
       throw new Error(

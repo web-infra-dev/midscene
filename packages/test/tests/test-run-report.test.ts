@@ -2,8 +2,16 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TestRunReportSourceIndex } from '@midscene/core';
-import { NodeExecutionError } from '@midscene/core/internal/test-runner';
+import {
+  NodeExecutionError,
+  executeStep,
+} from '@midscene/core/internal/test-runner';
 import { describe, expect, it } from '@rstest/core';
+import { createCaseRunner, defineNode, normalizeStep, z } from '../src';
+import {
+  caseAttemptResultPath,
+  writeCaseAttemptResult,
+} from '../src/cli/result-store';
 import type { TestProjectRunResult } from '../src/cli/types';
 import type { StepRunResult } from '../src/engine/types';
 import { WorkflowError } from '../src/errors';
@@ -146,6 +154,303 @@ const index: TestRunReportSourceIndex = {
 };
 
 describe('Midscene Test report manifest', () => {
+  it('publishes redacted inputs, outputs and diagnostics while executing with the original values', async () => {
+    const secret = 'private-credential-789';
+    const summary = 'private-summary-432';
+    const observed: unknown[] = [];
+    const source = defineNode({
+      name: 'source',
+      execute: () => ({ data: { token: secret }, summary }),
+    });
+    const consume = defineNode({
+      name: 'consume',
+      inputSchema: z.strictObject({
+        value: z.object({ token: z.string() }),
+        options: z.object({ context: z.string() }),
+        labels: z.array(z.string()),
+      }),
+      execute({ input }) {
+        observed.push(input);
+        return { summary: 'checked' };
+      },
+    });
+    const invalid = defineNode({
+      name: 'invalid',
+      inputSchema: z.strictObject({
+        value: z.string().superRefine((value, ctx) => {
+          ctx.addIssue({
+            code: 'custom',
+            path: [value],
+            message: `Rejected ${value}`,
+          });
+        }),
+      }),
+      execute() {
+        throw new Error('validation should precede execution');
+      },
+    });
+    const fail = defineNode({
+      name: 'fail',
+      execute() {
+        throw new NodeExecutionError('fail', new Error(secret), {
+          summary,
+          data: secret,
+        });
+      },
+    });
+    const run = await createCaseRunner({
+      nodes: [
+        source,
+        consume,
+        invalid,
+        fail,
+        defineNode({ name: 'token', execute: () => ({ data: secret }) }),
+        defineNode<{ v: string; prompt: { prompt: string } }>({
+          name: 'mutate',
+          execute({ input }) {
+            input.prompt.prompt = input.v;
+          },
+        }),
+      ],
+    }).run({
+      steps: [
+        { source: { $: { id: 'account', sensitive: true } } },
+        { source: { $: { sensitive: true } } },
+        {
+          consume: {
+            value: '${steps.account.data}',
+            options: {
+              context:
+                'read ${steps.account.data.token} then ${steps.account.summary}.',
+            },
+            labels: ['${steps.account.summary}'],
+          },
+        },
+        {
+          invalid: {
+            value: '${steps.account.data.token}',
+            $: { 'continue-on-error': true },
+          },
+        },
+        {
+          fail: {
+            $: { id: 'failed', sensitive: true, 'continue-on-error': true },
+          },
+        },
+        {
+          invalid: {
+            value: '${steps.failed.summary}',
+            $: { 'continue-on-error': true },
+          },
+        },
+        { token: { $: { id: 'r', sensitive: true } } },
+        { mutate: { v: '${steps.r.data}', prompt: { prompt: 'initial' } } },
+      ],
+    });
+    expect(observed).toEqual([
+      {
+        value: { token: secret },
+        options: { context: `read ${secret} then ${summary}.` },
+        labels: [summary],
+      },
+    ]);
+    const safeOutput = { summary: '[Redacted]', data: '[Redacted]' };
+    for (const i of [0, 1, 4])
+      expect(run.steps[i]).toMatchObject({
+        output: safeOutput,
+        outputRedactedPaths: ['$'],
+      });
+    const input = {
+      value: '[Redacted]',
+      options: { context: 'read [Redacted] then [Redacted].' },
+      labels: ['[Redacted]'],
+    };
+    const paths = ['$.value', '$.options.context', '$.labels[0]'];
+    expect(run.steps[2]).toMatchObject({
+      input,
+      inputRedactedPaths: paths,
+      output: { summary: 'checked' },
+    });
+    expect(run.steps[3].error?.code).toBe('NODE_INPUT_VALIDATION_ERROR');
+    expect(run.steps[5].error?.code).toBe('STEP_OUTPUT_REFERENCE');
+    const dump = buildTestRunReportDump(result(run.steps), {
+      ...index,
+      sources: [],
+    });
+    const reported = dump.projects[0].documents[0].cases[0].attempts[0].steps;
+    expect(reported[0].output).toEqual({
+      summary: '[Redacted]',
+      data: { value: '[Redacted]', redactedPaths: ['$'] },
+    });
+    expect(reported[2].input).toEqual({ value: input, redactedPaths: paths });
+    const mutationInput = { v: '[Redacted]', prompt: { prompt: 'initial' } };
+    expect(run.steps[7]).toMatchObject({
+      status: 'success',
+      input: mutationInput,
+    });
+    expect(reported[7]).toMatchObject({
+      title: 'initial',
+      input: { value: mutationInput, redactedPaths: ['$.v'] },
+    });
+    const dir = await mkdtemp(join(tmpdir(), 'midscene-redactions-'));
+    try {
+      await writeCaseAttemptResult(dir, 'project', 'doc', run);
+      const saved = await readFile(
+        join(dir, caseAttemptResultPath('project', 'doc', run)),
+        'utf8',
+      );
+      for (const output of [
+        saved,
+        JSON.stringify(run),
+        JSON.stringify(dump),
+        renderTestResultMarkdown(dump),
+      ]) {
+        expect(output).not.toContain(secret);
+        expect(output).not.toContain(summary);
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    'before execution',
+    'during execution',
+    'with referenced input',
+    'before resolving referenced input',
+  ])(
+    'redacts parent cancellation %s in results and Markdown',
+    async (timing) => {
+      const secret = 'secret-abort';
+      const reason = new NodeExecutionError('n', secret, {
+        summary: 'secret-sum',
+        data: 'secret-data',
+      });
+      const controller = new AbortController();
+      if (timing.startsWith('before')) controller.abort(reason);
+      const action = await executeStep(
+        normalizeStep({
+          n: timing.includes('referenced input')
+            ? { v: '${steps.r.data}' }
+            : { $: { sensitive: true } },
+        }),
+        defineNode({
+          name: 'n',
+          execute({ signal }) {
+            controller.abort(reason);
+            signal.throwIfAborted();
+          },
+        }),
+        {
+          scope: 'case',
+          case: {
+            caseId: 'c',
+            runId: 'attempt-1',
+            projectName: 'web',
+            attemptIndex: 0,
+            name: 'abort',
+            sourcePath: 'case.yaml',
+            caseIndex: 0,
+            phase: 'steps',
+            stepIndex: 0,
+          },
+        },
+        undefined,
+        {
+          signal: controller.signal,
+          stepOutputs: new Map([
+            [
+              'r',
+              {
+                id: 'r',
+                node: 'source',
+                status: 'success',
+                sensitive: true,
+                data: 'secret-input',
+              },
+            ],
+          ]),
+        },
+      );
+      const output = { summary: '[Redacted]', data: '[Redacted]' };
+      expect(action).toMatchObject({
+        status: 'failed',
+        output,
+        error: {
+          message: 'Node "n" failed: [Redacted]',
+          output,
+          cause: '[Redacted]',
+        },
+      });
+      const dump = buildTestRunReportDump(result([action]), {
+        ...index,
+        sources: [],
+      });
+      for (const text of [
+        JSON.stringify(action),
+        JSON.stringify(dump),
+        renderTestResultMarkdown(dump),
+      ])
+        expect(text).not.toContain('secret-');
+    },
+  );
+
+  it('redacts an exception from an output getter in the Step and serialized report', async () => {
+    const run = await createCaseRunner({
+      nodes: [
+        defineNode({
+          name: 'getter',
+          execute: () => ({
+            get summary(): string {
+              throw new Error('secret-getter');
+            },
+          }),
+        }),
+      ],
+    }).run({
+      steps: [
+        { getter: { $: { sensitive: true, 'continue-on-error': true } } },
+      ],
+    });
+    expect(run.steps[0]).toMatchObject({
+      status: 'failed',
+      error: { message: 'Node "getter" failed: [Redacted]' },
+    });
+    const dump = buildTestRunReportDump(result(run.steps), {
+      ...index,
+      sources: [],
+    });
+    expect(JSON.stringify(dump)).not.toContain('secret-getter');
+  });
+
+  it('collapses redacted descendants of truncated arrays within the full display budget', () => {
+    const values = Array<string>(4096).fill('[Redacted]');
+    const display = sanitizeReportValue(
+      { values },
+      values.map((_, i) => `$.values[${i}]`),
+    );
+    expect(display.truncatedPaths).toContain('$.values');
+    expect(display.redactedPaths).toEqual(['$.values']);
+    expect(
+      Buffer.byteLength(JSON.stringify(display), 'utf8'),
+    ).toBeLessThanOrEqual(64 * 1024);
+  });
+
+  it('retains the display value when redaction paths alone exceed the remaining budget', () => {
+    const keys = Array.from(
+      { length: 48 },
+      (_, i) => `field${'x'.repeat(800)}${i}`,
+    );
+    const value = Object.fromEntries(keys.map((key) => [key, '[Redacted]']));
+    const display = sanitizeReportValue(
+      value,
+      keys.map((key) => `$.${key}`),
+    );
+    expect(display).toEqual({ value, redactedPaths: ['$'] });
+    expect(
+      Buffer.byteLength(JSON.stringify(display), 'utf8'),
+    ).toBeLessThanOrEqual(64 * 1024);
+  });
   it('preserves fields and bounds arbitrary display data', () => {
     const cyclic: Record<string, unknown> = {
       password: 'password',

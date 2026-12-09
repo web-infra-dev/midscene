@@ -140,7 +140,7 @@ $.continueOnError; // true
 The argument object passed to `execute()` contains these commonly used fields:
 
 - `input`: business parameters passed from YAML and validated by Zod.
-- `$`: general Step properties controlled by Midscene Test, such as `timeoutMs` and `continueOnError`.
+- `$`: general Step properties controlled by Midscene Test, such as `id`, `sensitive`, `timeoutMs`, and `continueOnError` (frozen during execution).
 - `signal`: an `AbortSignal` triggered by a timeout or cancellation. Use it in asynchronous requests or long-running tasks to exit early and cleanly.
 - `context`: the file environment returned by `fileSetup`, or the project `setup` return value when no `fileSetup` is configured.
 - `onTeardown()`: registers cleanup functions for resources created by the current Node. Cleanup can use attempt or Document scope and runs in LIFO order.
@@ -151,7 +151,12 @@ The `context` field provides access to runtime resources and test state. The nex
 
 ## Share context across Nodes
 
-Each Node execution is a separate invocation; the framework does not automatically pass the result of one invocation to the next. When a workflow spans several Nodes, they may need to use the same test data. An order refund test, for example, creates an order, opens its refund page, and deletes the order after the case finishes. The following example follows that data through the workflow.
+Each Node execution is a separate invocation; the framework does not automatically pass the result of one invocation to the next. Choose between two explicit ways to pass data across steps:
+
+- **YAML step references (`$.id` + `${steps.<id>.data}`)**: pass lightweight, JSON-serializable values directly between steps in YAML (see [Reference previous step outputs](./writing#reference-previous-step-outputs)).
+- **Shared `context`**: share runtime handles (such as a Browser page, API client, or service) or internal state managed across custom Nodes.
+
+An order refund test, for example, creates an order, opens its refund page, and deletes the order after the case finishes. The following example follows that data through a shared `context`.
 
 ### Create the shared context
 
@@ -300,6 +305,31 @@ This section covers execution results, errors, cancellation, and cleanup within 
 ### Record execution results
 
 The order preparation Node also returns `summary` and `data`. `summary` describes the operation for the report, while `data` holds structured output. Both are optional; a Node can finish without returning a result. These values are saved in the run result, independently of the shared `context`.
+
+When a YAML step assigns `$.id`, later steps can reference `${steps.<id>.data}` or `${steps.<id>.summary}`. For named steps, `data` must be JSON-serializable and within 1 MiB (UTF-8 encoded).
+
+To document a Node's `output.data` shape in `midscene-test nodes` for test authors and AI Agents, add optional `outputDescription` and `outputSchema` fields to `defineNode()`:
+
+```ts
+const prepareOrder = defineNode({
+  name: 'order.prepare',
+  description: 'Create a test order.',
+  inputSchema: prepareOrderInputSchema,
+  outputDescription: 'Identifier of the created test order.',
+  outputSchema: z.strictObject({
+    orderId: z.string().describe('Created order ID.'),
+  }),
+  async execute({ input, context }) {
+    const order = await context.orderService.create(input);
+    return {
+      summary: `Created test order ${order.id}`,
+      data: { orderId: order.id },
+    };
+  },
+});
+```
+
+`outputSchema` accepts any Zod type (including scalar schemas such as `z.string()` or `z.boolean()`). Midscene Test validates the `outputDescription` and `outputSchema` definitions at registration time and renders them under `#### Output` in the generated Node Spec; `outputSchema` is documentation metadata and does not enforce runtime output validation.
 
 ### Asynchronous operations, errors, and cancellation
 

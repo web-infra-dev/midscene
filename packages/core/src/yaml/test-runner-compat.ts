@@ -429,9 +429,11 @@ export const collectLegacyYamlTask = (
       name: task.name,
       onFailure: task.continueOnError ? 'continue' : 'stop-document',
       steps: Array.isArray(task.flow)
-        ? task.flow.map((flowItem) =>
-            compileLegacyFlowItem(flowItem, actionSpace),
-          )
+        ? task.flow.map((flowItem) => ({
+            ...compileLegacyFlowItem(flowItem, actionSpace),
+            // Legacy scripts can contain literal JavaScript template expressions.
+            stepReferences: [],
+          }))
         : [
             {
               node: 'legacyValidationError',

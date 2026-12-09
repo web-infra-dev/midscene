@@ -53,6 +53,26 @@ describe('legacy YAML runtime', () => {
     },
   );
 
+  test('passes the original nested aiTap.locate.uiContext to the Agent', async () => {
+    const uiContext = createUIContext();
+    const aiTap = rs.fn();
+    const runtime = createLegacyYamlRuntime({
+      agent: { aiTap, dump: { executions: [] } } as any,
+      actionSpace: [],
+      setResult: () => {},
+    });
+    const result = await runtime.runScript({
+      tasks: [
+        {
+          name: 'tap',
+          flow: [{ aiTap: { locate: { prompt: 'target', uiContext } } } as any],
+        },
+      ],
+    });
+    expect(result.cases[0].status).toBe('success');
+    expect(aiTap.mock.calls[0][1].uiContext).toBe(uiContext);
+  });
+
   test('passes a valid aiLocate uiContext through the public ScriptPlayer facade', async () => {
     const uiContext = createUIContext();
     const element = { center: [10, 10] };

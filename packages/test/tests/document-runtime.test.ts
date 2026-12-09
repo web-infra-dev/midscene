@@ -6,8 +6,10 @@ import { describe, expect, it, rs } from '@rstest/core';
 import {
   type CollectedWorkflowDocument,
   NodeRegistry,
+  WorkflowParseError,
   createDocumentRuntime,
   defineNode,
+  normalizeSteps,
 } from '../src';
 import { runCollectedCase } from '../src/engine/run-collected-case';
 
@@ -42,6 +44,132 @@ const collectedDocument = (
 });
 
 describe('workflow document runtime', () => {
+  it('keeps sensitive beforeAll outputs private to the document runtime', async () => {
+    const document = collectedDocument({
+      beforeAll: normalizeSteps([
+        { read: { $: { id: 'r', sensitive: true } } },
+      ]),
+    });
+    const runtime = createDocumentRuntime(document, {
+      resolveNode: () =>
+        defineNode({
+          name: 'read',
+          execute: () => ({ data: 'private-document-value' }),
+        }),
+    });
+    const started = await runtime.start();
+    expect('documentStepOutputs' in runtime).toBe(false);
+    expect(started.beforeAll[0].output).toEqual({ data: '[Redacted]' });
+    await runtime.finish();
+  });
+
+  it.each(['duplicate', 'forward', 'invalid id'])(
+    'rejects invalid references across Case phases before execution (%s)',
+    async (kind) => {
+      const named = { read: { $: { id: 'r' } } };
+      const reference = { read: { v: '${steps.r.data}' } };
+      const document = collectedDocument({
+        beforeAll: normalizeSteps([{ read: {} }]),
+        beforeEach: normalizeSteps([kind === 'forward' ? reference : named]),
+        afterEach: normalizeSteps([named]),
+      });
+      if (kind === 'invalid id')
+        document.lifecycle.beforeEach[0].meta.id = 'invalid.path';
+      document.cases[0].definition.steps = normalizeSteps([{ read: {} }]);
+      const execute = rs.fn();
+      const setup = rs.fn();
+      const resolveNode = () => defineNode({ name: 'read', execute });
+      await expect(
+        runCollectedCase(document.cases[0], {
+          ...document.lifecycle,
+          resolveNode,
+        }),
+      ).rejects.toBeInstanceOf(WorkflowParseError);
+      expect(execute).not.toHaveBeenCalled();
+      await expect(async () =>
+        createDocumentRuntime(document, { resolveNode }).start(),
+      ).rejects.toBeInstanceOf(WorkflowParseError);
+      await expect(
+        runWorkflowDocument(document, {
+          resolveNode,
+          documentSetup: { name: 'setup', setup },
+        }),
+      ).rejects.toBeInstanceOf(WorkflowParseError);
+      expect(setup).not.toHaveBeenCalled();
+      expect(execute).not.toHaveBeenCalled();
+    },
+  );
+  it.each([
+    ['steps', false],
+    ['beforeAll', false],
+    ['beforeEach', true],
+    ['beforeAll', true],
+  ] as const)(
+    'stops an aborted %s phase after a private continuing step (cooperative=%s)',
+    async (phase, cooperative) => {
+      const controller = new AbortController();
+      const secret = 'private-parent-abort';
+      const later = rs.fn();
+      const registry = new NodeRegistry([
+        defineNode({
+          name: 'abort',
+          execute({ signal }) {
+            controller.abort(new Error(secret));
+            if (!cooperative) signal.throwIfAborted();
+          },
+        }),
+        defineNode({ name: 'later', execute: later }),
+      ]);
+      const steps = normalizeSteps([
+        { abort: { $: { sensitive: true, 'continue-on-error': true } } },
+        { later: {} },
+      ]);
+      const document = collectedDocument(
+        phase === 'steps' ? {} : { [phase]: steps },
+      );
+      document.cases[0].definition.steps =
+        phase === 'steps' ? steps : [step('later')];
+      const run = await runWorkflowDocument(document, {
+        resolveNode: registry.require.bind(registry),
+        signal: controller.signal,
+      });
+      const results =
+        phase === 'beforeAll'
+          ? run.document.beforeAll
+          : run.cases[0].run![phase];
+      expect(results.map((step) => step.status)).toEqual([
+        cooperative ? 'success' : 'failed',
+      ]);
+      expect(
+        phase === 'beforeAll' ? run.document.status : run.cases[0].status,
+      ).toBe('failed');
+      expect(later).not.toHaveBeenCalled();
+      expect(JSON.stringify(run)).not.toContain(secret);
+    },
+  );
+
+  it('gives nodes a frozen copy of the source location', async () => {
+    const sourceLocation = { line: 3, column: 7 };
+    const document = collectedDocument({
+      beforeAll: [
+        { ...step('read'), meta: { continueOnError: false, sourceLocation } },
+      ],
+    });
+    const run = await runWorkflowDocument(document, {
+      resolveNode: () =>
+        defineNode({
+          name: 'read',
+          execute({ $ }) {
+            expect(Reflect.set($.sourceLocation!, 'line', 0)).toBe(false);
+          },
+        }),
+    });
+    expect(run.document.status).toBe('success');
+    expect(run.document.beforeAll[0].meta.sourceLocation).toEqual(
+      sourceLocation,
+    );
+    expect(Object.isFrozen(sourceLocation)).toBe(false);
+  });
   it('rejects an invalid retry before running document lifecycle', async () => {
     await expect(
       runWorkflowDocument(collectedDocument(), {

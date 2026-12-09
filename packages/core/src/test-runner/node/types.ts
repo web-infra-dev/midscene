@@ -102,6 +102,9 @@ export interface DefineNodeOptions<
   /** Object field populated by string shorthand. Omit or set false to disable it. */
   stringInputKey?: string | false;
   inputSchema?: NodeInputSchema;
+  /** Documentation for output.data. The Runner does not validate output against this schema. */
+  outputSchema?: z.ZodType;
+  outputDescription?: string;
   execute(
     ctx: NodeExecutionContext<TInput, TContext>,
   ): NodeExecutionReturn<TData>;

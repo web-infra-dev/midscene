@@ -178,7 +178,7 @@ describe('structured execution diagnostics', () => {
     },
   );
 
-  test('validates malformed foreign Node error output', async () => {
+  test('discards malformed foreign Node output and keeps the original error', async () => {
     const foreign = Object.assign(new Error('action failed'), {
       code: 'NODE_EXECUTION_ERROR',
       node: 'javascript',
@@ -196,7 +196,7 @@ describe('structured execution diagnostics', () => {
     });
     const step = result.cases[0].run?.steps[0];
     expect(step?.output).toBeUndefined();
-    expect(step?.error?.message).toContain('summary must be a string');
+    expect(step?.error).toBe(foreign);
   });
 
   test('records retry and budget exhaustion at each actual attempt', async () => {

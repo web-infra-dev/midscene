@@ -28,6 +28,8 @@ export interface AgentTestRunnerNodeDefinition<
   /** Node input field populated by YAML string shorthand; omit to disable. */
   stringInputKey?: string | false;
   inputSchema: z.ZodObject;
+  outputSchema?: z.ZodType;
+  outputDescription?: string;
   execute(
     agent: unknown,
     input: TInput,
@@ -58,7 +60,10 @@ export interface DefineAgentTestRunnerNodeOptions<
   TMethod extends AgentMethodName<TAgent>,
   TSchema extends z.ZodObject,
   TData = unknown,
-> {
+> extends Pick<
+    AgentTestRunnerNodeDefinition,
+    'outputSchema' | 'outputDescription'
+  > {
   method: TMethod;
   name?: string;
   title?: string;
@@ -99,6 +104,8 @@ export const createAgentTestRunnerNodeDefinition =
       ? {}
       : { stringInputKey: definition.stringInputKey }),
     inputSchema: definition.inputSchema,
+    outputSchema: definition.outputSchema,
+    outputDescription: definition.outputDescription,
     async execute(agent, input, context) {
       if (
         typeof agent !== 'object' ||
@@ -530,6 +537,7 @@ const valueResult = (
 
 const aiActNode = defineCommonAgentNode({
   method: 'aiAct',
+  outputDescription: 'Text summary in output.summary (no output.data).',
   description: 'Perform a natural-language task with a Midscene UI Agent.',
   stringInputKey: 'prompt',
   inputSchema: aiActInputSchema,
@@ -562,6 +570,11 @@ const aiTapNode = defineCommonAgentNode({
 
 const aiAssertNode = defineCommonAgentNode({
   method: 'aiAssert',
+  outputSchema: z.strictObject({
+    pass: z.boolean(),
+    thought: z.string().optional(),
+    message: z.string().optional(),
+  }),
   description: 'Assert a natural-language condition with a Midscene UI Agent.',
   stringInputKey: 'prompt',
   inputSchema: aiAssertInputSchema,
@@ -709,6 +722,7 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
   }),
   defineAgentActionNode({
     method: 'aiLocate',
+    outputDescription: 'Located element coordinates and bounding rectangle.',
     description:
       'Locate an element from a natural-language description and store the result.',
     stringInputKey: 'prompt',
@@ -717,10 +731,17 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
       input.prompt,
       { ...input.options, abortSignal: context.signal },
     ],
-    toResult: valueResult,
+    toResult: (result) =>
+      valueResult(
+        result &&
+          Object.fromEntries(
+            Object.entries(result).filter(([, value]) => value !== undefined),
+          ),
+      ),
   }),
   defineAgentActionNode({
     method: 'aiQuery',
+    outputDescription: 'Structured JSON data matching the extraction prompt.',
     description:
       'Extract structured data from the current interface and store the result.',
     stringInputKey: 'prompt',
@@ -744,6 +765,7 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
   defineAgentActionNode({
     method: 'evaluateJavaScript',
     name: 'javascript',
+    outputDescription: 'Return value of the evaluated JavaScript expression.',
     description:
       'Evaluate JavaScript in the current interface and store the result.',
     stringInputKey: 'script',
@@ -773,12 +795,16 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
   }),
 ];
 
-const insightNode = (method: 'aiBoolean' | 'aiNumber' | 'aiString' | 'aiAsk') =>
+const insightNode = (
+  method: 'aiBoolean' | 'aiNumber' | 'aiString' | 'aiAsk',
+  outputSchema: z.ZodType,
+) =>
   defineCommonAgentNode({
     method,
     description: `Run ${method} with a Midscene UI Agent and store its value.`,
     stringInputKey: 'prompt',
     inputSchema: insightInputSchema,
+    outputSchema,
     toArgs: (input, context) => [
       input.prompt,
       { ...input.options, abortSignal: context.signal },
@@ -789,7 +815,7 @@ const insightNode = (method: 'aiBoolean' | 'aiNumber' | 'aiString' | 'aiAsk') =>
           ? JSON.stringify(value)
           : value
       }`,
-      data: { value },
+      data: value,
     }),
   });
 
@@ -831,10 +857,10 @@ export const commonAgentTestRunnerNodeDefinitions: readonly AgentTestRunnerNodeD
     aiActNode,
     aiTapNode,
     aiAssertNode,
-    insightNode('aiBoolean'),
-    insightNode('aiNumber'),
-    insightNode('aiString'),
-    insightNode('aiAsk'),
+    insightNode('aiBoolean', z.boolean()),
+    insightNode('aiNumber', z.number()),
+    insightNode('aiString', z.string()),
+    insightNode('aiAsk', z.string()),
     recordToReportNode,
     ...additionalAgentNodes,
   ];

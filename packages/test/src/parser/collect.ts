@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { sep } from 'node:path';
-import { classifyWorkflowDocumentFormat } from '@midscene/core/internal/test-runner';
+import {
+  type StepReferenceField,
+  classifyWorkflowDocumentFormat,
+  validateWorkflowStepReferences,
+} from '@midscene/core/internal/test-runner';
 import type { JsonValue } from '../cli/test-project';
 import { WorkflowParseError } from '../errors';
 import type { NodeDefinition } from '../node/types';
@@ -111,29 +115,38 @@ export function collectWorkflowDocument(
     phase: 'beforeAll' | 'beforeEach' | 'steps' | 'afterEach' | 'afterAll',
     stepIndex: number,
     caseIndex?: number,
-  ) => ({
-    ...step,
-    meta: {
-      ...step.meta,
-      sourceLocation: snapshot.locate(
-        phase === 'steps'
-          ? ['cases', caseIndex!, 'steps', stepIndex]
-          : [phase, stepIndex],
-      ),
-    },
-    templateInput: step.input,
-    input: resolveWorkflowVariables(step.input, {
-      variables: options.variables,
-      env: options.env ?? process.env,
-      location: {
-        projectName: source.projectName ?? source.projectId,
-        sourcePath,
-        phase,
-        stepIndex,
-        ...(caseIndex === undefined ? {} : { caseIndex }),
+  ) => {
+    const stepReferences: StepReferenceField[] = [];
+    const input = resolveWorkflowVariables(
+      step.input,
+      {
+        variables: options.variables,
+        env: options.env ?? process.env,
+        location: {
+          projectName: source.projectName ?? source.projectId,
+          sourcePath,
+          phase,
+          stepIndex,
+          ...(caseIndex === undefined ? {} : { caseIndex }),
+        },
       },
-    }) as typeof step.input,
-  });
+      stepReferences,
+    ) as typeof step.input;
+    return {
+      ...step,
+      meta: {
+        ...step.meta,
+        sourceLocation: snapshot.locate(
+          phase === 'steps'
+            ? ['cases', caseIndex!, 'steps', stepIndex]
+            : [phase, stepIndex],
+        ),
+      },
+      templateInput: step.input,
+      input,
+      stepReferences,
+    };
+  };
   const normalizeLifecycle = (
     phase: 'beforeAll' | 'beforeEach' | 'afterEach' | 'afterAll',
   ) => {
@@ -234,7 +247,7 @@ export function collectWorkflowDocument(
     };
   });
 
-  return {
+  const document = {
     documentId: createWorkflowDocumentId(source.projectId, sourcePath),
     projectId: source.projectId,
     sourcePath,
@@ -242,4 +255,6 @@ export function collectWorkflowDocument(
     lifecycle,
     cases,
   } satisfies CollectedWorkflowDocument;
+  validateWorkflowStepReferences(document);
+  return document;
 }

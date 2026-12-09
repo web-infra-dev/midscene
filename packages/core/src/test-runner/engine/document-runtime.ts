@@ -7,6 +7,8 @@ import {
 } from '../errors';
 import type { CollectedWorkflowDocument } from '../parser/types';
 import { buildTestRunReportPlan } from '../reporting/test-plan';
+import type { StepOutputStore, StoredStepOutput } from '../step-outputs';
+import { validateWorkflowStepReferences } from '../step-references';
 import { executeStep } from './execute-step';
 import {
   WorkflowExecutionFailure,
@@ -35,10 +37,22 @@ import type {
   WorkflowHostError,
 } from './types';
 
+const outputsByRuntime = new WeakMap<
+  WorkflowDocumentRuntime<unknown>,
+  ReadonlyMap<string, StoredStepOutput>
+>();
+
+export function getDocumentStepOutputs(
+  runtime: WorkflowDocumentRuntime<unknown>,
+) {
+  return outputsByRuntime.get(runtime)!;
+}
+
 export function createDocumentRuntime<TContext = undefined>(
   document: CollectedWorkflowDocument,
   options: CreateDocumentRuntimeOptions<TContext>,
 ): WorkflowDocumentRuntime<TContext> {
+  validateWorkflowStepReferences(document);
   const documentRunId = options.createDocumentRunId?.() ?? randomUUID();
   const plan =
     options.plan ??
@@ -48,6 +62,7 @@ export function createDocumentRuntime<TContext = undefined>(
     });
   const startedAt = new Date();
   const beforeAll: StepRunResult[] = [];
+  const documentStepOutputs: StepOutputStore = new Map();
   const afterAll: StepRunResult[] = [];
   const nodes = {
     beforeAll: document.lifecycle.beforeAll.map((step) =>
@@ -111,8 +126,8 @@ export function createDocumentRuntime<TContext = undefined>(
       status:
         executionErrors.length > 0 ||
         hostErrors.length > 0 ||
-        beforeAll.some((step) => step.status !== 'success') ||
-        afterAll.some((step) => step.status !== 'success') ||
+        (beforeAll.length > 0 && phaseResults.beforeAll.status !== 'success') ||
+        (afterAll.length > 0 && phaseResults.afterAll.status !== 'success') ||
         cleanup.status === 'pending' ||
         cleanup.status === 'failed' ||
         pendingOperations.length > 0 ||
@@ -191,6 +206,7 @@ export function createDocumentRuntime<TContext = undefined>(
         context,
         {
           signal: executionSignal,
+          stepOutputs: documentStepOutputs,
           defaultTimeoutMs: options.defaultTimeoutMs,
           onTeardown(node, teardown) {
             if (!acceptingNodeTeardowns) {
@@ -222,11 +238,15 @@ export function createDocumentRuntime<TContext = undefined>(
           source,
         );
       await options.onStepResult?.(stepInfo, result);
-      if (result.status !== 'success' && !result.continuedAfterError) break;
+      if (
+        executionSignal.aborted ||
+        (result.status !== 'success' && !result.continuedAfterError)
+      )
+        break;
     }
   };
 
-  return {
+  const runtime: WorkflowDocumentRuntime<TContext> = {
     signal,
     get context() {
       return context;
@@ -419,4 +439,6 @@ export function createDocumentRuntime<TContext = undefined>(
       return finishPromise;
     },
   };
+  outputsByRuntime.set(runtime, documentStepOutputs);
+  return runtime;
 }

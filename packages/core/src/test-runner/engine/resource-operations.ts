@@ -47,6 +47,7 @@ interface ResourceHandle {
 }
 
 interface ResourceState {
+  sensitiveSignals?: WeakSet<AbortSignal>;
   resources: WeakMap<object, ResourceHandle>;
   scopes: WeakMap<AbortSignal, ResourceScope>;
   parents: WeakMap<AbortSignal, AbortSignal>;
@@ -69,6 +70,11 @@ host[stateKey] ??= {
 };
 const { resources, scopes, parents, cleanupOwners, identities, listeners } =
   host[stateKey];
+host[stateKey].sensitiveSignals ??= new WeakSet();
+const { sensitiveSignals } = host[stateKey];
+export function redactResourceOperationErrors(signal: AbortSignal): void {
+  sensitiveSignals.add(signal);
+}
 const resourceHandle = (resource: object): ResourceHandle => {
   let handle = resources.get(resource);
   if (!handle) {
@@ -281,8 +287,14 @@ export function recordOperation(
   const abort = () =>
     emit({
       kind: 'cancel-requested',
-      error: sanitizeReportError(signal.reason),
+      error: reportError(signal.reason),
     });
+  const reportError = (error: unknown) =>
+    sanitizeReportError(
+      owners.some((owner) => sensitiveSignals.has(owner))
+        ? '[Redacted]'
+        : error,
+    );
   emit({ kind: 'started' });
   if (signal.aborted) abort();
   else signal.addEventListener('abort', abort, { once: true });
@@ -296,7 +308,7 @@ export function recordOperation(
     emit({
       kind: 'settled',
       status,
-      ...(status !== 'success' ? { error: sanitizeReportError(error) } : {}),
+      ...(status !== 'success' ? { error: reportError(error) } : {}),
     });
   };
   void operation.then(
@@ -322,7 +334,18 @@ export function recordOperation(
 export class ResourceAdmissionError extends WorkflowError {
   readonly blockedBy?: string;
   readonly [admissionErrorKey] = true;
-  constructor(code: string, blockers: readonly ResourceOperation[]) {
+  readonly #copy: () => ResourceAdmissionError;
+  constructor(
+    code: string,
+    blockers: readonly (
+      | ResourceOperation
+      | Pick<ResourceOperation, 'operationId' | 'identity'>
+    )[],
+  ) {
+    const references = blockers.map(({ operationId, identity }) => ({
+      operationId,
+      identity: identity && { ...identity },
+    }));
     super(
       'The Agent is occupied by an unfinished operation or pending cleanup; this action was not started.',
       {
@@ -338,6 +361,11 @@ export class ResourceAdmissionError extends WorkflowError {
     this.blockedBy = blockers.find(
       (blocker) => blocker.identity?.stepId,
     )?.identity?.stepId;
+    this.#copy = () => new ResourceAdmissionError(code, references);
+  }
+
+  redacted(): ResourceAdmissionError {
+    return this.#copy();
   }
 }
 

@@ -1,6 +1,7 @@
 import type { NodeDefinition } from '../node/types';
 import { normalizeSteps } from '../parser/normalize';
 import type { CaseInput, CollectedCase } from '../parser/types';
+import { collectStepReferenceFields } from '../step-references';
 import { NodeRegistry } from './registry';
 import { runCollectedCase } from './run-collected-case';
 import type { CaseRunResult, CaseRunnerOptions } from './types';
@@ -20,6 +21,13 @@ export class CaseRunner<TContext = undefined> {
   }
 
   async run(input: CaseInput): Promise<CaseRunResult> {
+    const steps = normalizeSteps(input.steps, (name) =>
+      this.registry.get(name),
+    ).map((step) => ({
+      ...step,
+      stepReferences:
+        step.stepReferences ?? collectStepReferenceFields(step.input),
+    }));
     const collectedCase: CollectedCase = {
       caseId: 'standalone-case',
       projectId: 'standalone-project',
@@ -28,7 +36,7 @@ export class CaseRunner<TContext = undefined> {
       definition: {
         name: input.name ?? 'case',
         tags: input.tags ?? [],
-        steps: normalizeSteps(input.steps, (name) => this.registry.get(name)),
+        steps,
       },
     };
     const result = await runCollectedCase(collectedCase, {

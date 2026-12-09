@@ -1,4 +1,9 @@
 import { WorkflowParseError } from '../errors';
+import {
+  getResolvedStepReferences,
+  isValidStepId,
+  recordResolvedStepReferences,
+} from '../step-references';
 import type { NormalizedStep, NormalizedStepMeta } from './types';
 
 interface StringInputNodeDefinition {
@@ -9,7 +14,12 @@ export type ResolveNodeForNormalization = (
   name: string,
 ) => StringInputNodeDefinition | undefined;
 
-const supportedMetaKeys = new Set(['timeout', 'continue-on-error']);
+const supportedMetaKeys = new Set([
+  'timeout',
+  'continue-on-error',
+  'id',
+  'sensitive',
+]);
 
 function isMapping(value: unknown): value is Record<string, unknown> {
   return (
@@ -65,10 +75,29 @@ function normalizeMeta(value: unknown, index: number): NormalizedStepMeta {
     );
   }
 
-  return {
+  const meta: NormalizedStepMeta = {
     ...(timeout === undefined ? {} : { timeoutMs: timeout }),
     continueOnError: continueOnError ?? false,
   };
+  if (Object.hasOwn(value, 'id')) {
+    const { id } = value;
+    if (!isValidStepId(id))
+      throw new WorkflowParseError(
+        `${formatStep(index)} "$.id" must match /^[A-Za-z_][A-Za-z0-9_-]*$/ and cannot be "__proto__", "constructor", or "prototype".`,
+        { index },
+      );
+    meta.id = id;
+  }
+  if (Object.hasOwn(value, 'sensitive')) {
+    const { sensitive } = value;
+    if (typeof sensitive !== 'boolean')
+      throw new WorkflowParseError(
+        `${formatStep(index)} "$.sensitive" must be a boolean.`,
+        { index },
+      );
+    meta.sensitive = sensitive;
+  }
+  return meta;
 }
 
 export function normalizeStep(
@@ -109,9 +138,13 @@ export function normalizeStep(
         { index, node },
       );
     }
+    const input = { [stringInputKey]: rawValue };
+    const record = getResolvedStepReferences(value)?.get(node);
+    if (record)
+      recordResolvedStepReferences(input, new Map([[stringInputKey, record]]));
     return {
       node,
-      input: { [stringInputKey]: rawValue },
+      input,
       meta: { continueOnError: false },
     };
   }
@@ -124,6 +157,8 @@ export function normalizeStep(
   }
 
   const { $: rawMeta, ...input } = rawValue;
+  const fields = getResolvedStepReferences(rawValue);
+  if (fields) recordResolvedStepReferences(input, fields);
 
   return {
     node,

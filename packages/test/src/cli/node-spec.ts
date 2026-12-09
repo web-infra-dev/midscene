@@ -90,13 +90,18 @@ cases:
       - node.name:
           prompt: Describe the task.
           $:
+            id: first
             timeout: 30000
             continue-on-error: false
 \`\`\`
 
 A Node may map a string step value to one declared input field. Each Node section states whether it supports this shorthand and names the target field.
 
-Each Node's returned \`data\` is saved on that Step's result. Results are not named or automatically passed to later Steps. A failed Case does not stop later Cases by default; \`test.bail\` controls early stopping across the run.`;
+Give a Step a \`$.id\` to read its output in a later Step using \`\${steps.<id>.data}\` or \`\${steps.<id>.summary}\`. Use property names and array indices to select nested data, for example \`\${steps.first.data.items[0].name}\`. A reference occupying a whole field preserves the value's type. Within text, objects and arrays are inserted as JSON.
+
+Named data must be JSON-serializable and fit within 1 MiB. In Test Runner results and reports, \`$.sensitive: true\` redacts the Step's output, downstream references to it in reported inputs, and Runner errors from these Steps. Mark a later Step sensitive too if its own output contains sensitive data. Agent visual reports (screenshots and execution dumps) and raw model debug logs can still contain the original values.
+
+A failed Case does not stop later Cases by default. \`test.bail\` controls early stopping across the run.`;
 
 const sortJsonValue = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(sortJsonValue);
@@ -109,9 +114,13 @@ const sortJsonValue = (value: unknown): unknown => {
   );
 };
 
-const assertSelfContainedRefs = (value: unknown, node: string): void => {
+const assertSelfContainedRefs = (
+  value: unknown,
+  node: string,
+  io: 'input' | 'output',
+): void => {
   if (Array.isArray(value)) {
-    for (const child of value) assertSelfContainedRefs(child, node);
+    for (const child of value) assertSelfContainedRefs(child, node, io);
     return;
   }
   if (typeof value !== 'object' || value === null) return;
@@ -119,24 +128,27 @@ const assertSelfContainedRefs = (value: unknown, node: string): void => {
   for (const [key, child] of Object.entries(value)) {
     if (key === '$ref' && typeof child === 'string' && !child.startsWith('#')) {
       throw new Error(
-        `Cannot describe node "${node}": inputSchema generated an external $ref.`,
+        `Cannot describe node "${node}": ${io}Schema generated an external $ref.`,
       );
     }
-    assertSelfContainedRefs(child, node);
+    assertSelfContainedRefs(child, node, io);
   }
 };
 
-const toJsonSchema = (node: NodeDefinition<any, any, any>): unknown => {
+const renderSchema = (
+  node: NodeDefinition<any, any, any>,
+  io: 'input' | 'output',
+): string => {
   try {
-    const schema = z.toJSONSchema(node.inputSchema!, {
+    const schema = z.toJSONSchema(node[`${io}Schema`]!, {
       target: 'draft-2020-12',
-      io: 'input',
+      io,
       unrepresentable: 'throw',
       cycles: 'ref',
       reused: 'ref',
     });
-    assertSelfContainedRefs(schema, node.name);
-    return sortJsonValue(schema);
+    assertSelfContainedRefs(schema, node.name, io);
+    return `\`\`\`json\n${JSON.stringify(sortJsonValue(schema), null, 2)}\n\`\`\``;
   } catch (error) {
     if (
       error instanceof Error &&
@@ -145,7 +157,7 @@ const toJsonSchema = (node: NodeDefinition<any, any, any>): unknown => {
       throw error;
     }
     throw new Error(
-      `Cannot describe node "${node.name}": inputSchema contains a Zod type that cannot be represented as JSON Schema.`,
+      `Cannot describe node "${node.name}": ${io}Schema contains a Zod type that cannot be represented as JSON Schema.`,
       { cause: error },
     );
   }
@@ -177,9 +189,7 @@ const renderNode = (
 
   sections.push('#### Input Schema');
   if (node.inputSchema) {
-    sections.push(
-      `\`\`\`json\n${JSON.stringify(toJsonSchema(node), null, 2)}\n\`\`\``,
-    );
+    sections.push(renderSchema(node, 'input'));
   } else {
     warnings.push(`node "${node.name}" has no inputSchema`);
     sections.push(
@@ -187,6 +197,11 @@ const renderNode = (
     );
   }
 
+  if (node.outputDescription || node.outputSchema) {
+    sections.push('#### Output');
+    if (node.outputDescription) sections.push(node.outputDescription.trim());
+    if (node.outputSchema) sections.push(renderSchema(node, 'output'));
+  }
   return sections.join('\n\n');
 };
 

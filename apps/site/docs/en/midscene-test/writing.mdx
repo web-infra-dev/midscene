@@ -30,7 +30,7 @@ This example uses string shorthand: text after `gotoUrl` becomes `url`, while te
 Midscene Test uses sequential execution and explicit state sharing to make each Node's inputs, execution context, and dependencies clear. YAML cases follow these design choices:
 
 - **Execute in declaration order**: YAML describes a linear sequence of test steps, without DAG, branch, or loop syntax. For scenarios that require complex orchestration, we recommend building YAML script generation at a higher layer. That layer resolves the orchestration into an explicit sequence of steps for Midscene Test to execute.
-- **Each statement (step) is stateless and independent**: Each step is a fully self-contained Node invocation, without any implicit state or output propagation between steps (there is no syntax to reference previous step outputs in YAML). Each step relies solely on its declared inputs and the project-level `context`. If you need to share data explicitly across steps, implement custom Nodes that read and write to the project's shared `context`.
+- **No implicit state between steps**: Each step is an independent Node invocation and does not implicitly inherit previous prompts or outputs. To pass lightweight JSON values between steps in YAML, assign `$.id` to a step and reference `${steps.<id>.data}` or `${steps.<id>.summary}` explicitly in later steps (see [Reference previous step outputs](#reference-previous-step-outputs)). To share runtime handles or complex in-memory state across custom Nodes, use the project's shared `context`.
 
 For example, the following assertion incorrectly refers to "the icon from the previous step", relying on the previous instruction to identify its target:
 
@@ -204,6 +204,8 @@ steps:
 ```
 
 The following fields are supported:
+- `id`: names the Step so later Steps in the same visible scope can reference its output via `${steps.<id>.data}` or `${steps.<id>.summary}`. Must match `/^[A-Za-z_][A-Za-z0-9_-]*$/` and cannot be `__proto__`, `constructor`, or `prototype`.
+- `sensitive`: when set to `true`, redacts this Step's output, downstream reported inputs referencing it, and Runner errors in Test Runner results and reports. The default is `false`.
 - `timeout`: Step timeout in milliseconds.
 - `continue-on-error`: when set to `true`, allows subsequent Steps in the current phase to run after this Step fails. The default is `false`. Unfinished operations or resource cleanup problems still stop execution.
 
@@ -230,8 +232,64 @@ steps:
 - `${{ NAME }}` may include spaces around the name, as in GitHub Actions. Any other `${{ ... }}` content, such as `${{ env.NAME }}`, fails during collection with a hint showing the supported forms.
 - An object or array variable can be used as a complete value, but it cannot be embedded in a longer string.
 - An undefined variable fails during collection. Variables are resolved only in Node input, not in `$`.
+- Names equal to `steps` or starting with `steps.` or `steps[` are reserved for step output references and cannot be declared as Project variables. Values substituted from Project or environment variables are treated as literal data and are never re-evaluated as `${steps.*}` references.
 
-See [Test case design conventions](#test-case-design-conventions) for details on stateless and independent step execution.
+### Reference previous step outputs {#reference-previous-step-outputs}
+
+Assign `$.id` to a Step to expose its `NodeResult` (`data` and `summary`) to later Steps in the same visible scope:
+
+```yaml
+cases:
+  - name: Sign up with an assigned email and verify order total
+    steps:
+      - aiString:
+          prompt: Read the assigned email address displayed on this page
+          $:
+            id: signup_email
+      - aiQuery:
+          demand: '{ items: [{ name: string, count: number }] }'
+          $:
+            id: cart
+      - order.create:
+          email: ${steps.signup_email.data}
+          firstItem: ${steps.cart.data.items[0].name}
+          quantity: ${steps.cart.data.items[0].count}
+      - aiAct: Fill the email field with ${steps.signup_email.data} and submit
+```
+
+Step output references follow these rules:
+
+- **Path syntax**: Use `${steps.<id>.data}` or `${steps.<id>.summary}`. Under `data`, dot properties and non-negative integer array indices are supported (for example, `${steps.cart.data.items[0].name}`). Prototype keys (`__proto__`, `constructor`, `prototype`), negative indices, sub-paths under `summary`, and arbitrary expressions are rejected before execution.
+- **Type preservation**: When a reference occupies the entire field value (such as `quantity: ${steps.cart.data.items[0].count}`), Midscene Test preserves the original JSON type for the Node's `inputSchema`. When embedded inside a larger string, objects and arrays are formatted with `JSON.stringify`.
+- **Named output contract**: Built-in scalar extraction Nodes (`aiBoolean`, `aiNumber`, `aiString`, `aiAsk`) return the extracted scalar directly as `output.data`. Only Steps with `$.id` require `output.data` to be JSON-serializable and within 1 MiB (UTF-8 encoded); the stored value is deeply frozen as an immutable snapshot.
+- **Forward-only scope visibility**: References and duplicate IDs are validated statically before execution starts:
+  - `beforeAll` outputs are visible to `beforeEach`, every Case's `steps`, `afterEach`, and `afterAll`.
+  - `beforeEach` outputs are visible to `steps` and `afterEach`.
+  - `steps` outputs are visible to `afterEach` (validated against every Case in the file).
+  - `afterAll` can only reference `beforeAll` and earlier `afterAll` Steps.
+  - Different Cases in the same file can reuse the same `$.id`, but IDs cannot collide within the same visible scope or with `beforeAll`. Each Case retry starts with a fresh Case output store while retaining `beforeAll` outputs.
+- **Fail-fast**: Referencing an unexecuted or failed upstream Step (for example, after `continue-on-error: true`), an undefined `data`/`summary`, a missing own property, or an out-of-bounds array index fails immediately with `StepOutputReferenceError`.
+- **Sensitive outputs (`$.sensitive: true`)**: Mark a Step with `$.sensitive: true` when its output contains secrets such as passwords, tokens, or one-time codes. Midscene Test redacts that Step's `output`, replaces sensitive references in downstream reported inputs with `[Redacted]` (recording their paths in `redactedPaths`), and redacts Runner errors for those Steps. The real value is still passed to the downstream Node's `execute()`. If a downstream Node echoes a sensitive input into its own `output` (for example, repeating its prompt in `summary`), mark that downstream Step with `$.sensitive: true` as well.
+
+```yaml
+steps:
+  - aiString:
+      prompt: Read the one-time verification code
+      $:
+        id: otp
+        sensitive: true
+  - aiInput:
+      locate: Verification code input
+      value: ${steps.otp.data}
+      $:
+        sensitive: true
+```
+
+:::warning Redaction scope
+`$.sensitive: true` redacts Test Runner step inputs, outputs, and errors in Runner results, JSON files, Markdown summaries, and CI annotations. It does **not** redact UI Agent visual reports (screenshots and execution dumps) or raw model debug logs.
+:::
+
+See [Test case design conventions](#test-case-design-conventions) for how explicit references relate to independent step design.
 
 ### Filter Cases with tags
 

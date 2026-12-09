@@ -58,7 +58,11 @@ describe('createMidsceneNodes', () => {
         frameCount: 4,
         startedAt: 100,
         endedAt: 900,
-        aiAssert: rs.fn(async () => ({ pass, thought: 'recorded sequence' })),
+        aiAssert: rs.fn(async () => ({
+          pass,
+          thought: 'recorded sequence',
+          message: undefined,
+        })),
       };
       const observer = {
         bufferedFrameCount: 1,
@@ -82,14 +86,22 @@ describe('createMidsceneNodes', () => {
       const result = await runCollectedCase(
         collected(
           normalizeSteps(
-            [{ observe: { act: 'submit', assert: 'loading then success' } }],
+            [
+              {
+                observe: {
+                  act: 'submit',
+                  assert: 'loading then success',
+                  $: { id: 'observation' },
+                },
+              },
+            ],
             registry.require.bind(registry),
           ),
         ),
         { resolveNode: registry.require.bind(registry) },
       );
       expect(result.status).toBe(pass ? 'success' : 'failed');
-      expect(result.steps[0].output?.data).toEqual({
+      expect(result.steps[0].output?.data).toStrictEqual({
         pass,
         thought: 'recorded sequence',
         frameCount: 4,
@@ -97,6 +109,44 @@ describe('createMidsceneNodes', () => {
       });
       expect(agent.startObserving).toHaveBeenCalledOnce();
       expect(observer.dispose).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([undefined, 2])(
+    'references the center of a named aiLocate with dpr %s',
+    async (dpr) => {
+      const center = [17, 23];
+      const rect = { left: 12, top: 18, width: 10, height: 10 };
+      const agent = {
+        ...commonAgent(),
+        aiLocate: async () => ({ center, rect, dpr }),
+      };
+      const registry = new NodeRegistry([
+        ...createMidsceneNodes({
+          getAgent: () => agent,
+          agentClass: testAgentClass,
+        }),
+        defineNode<{ x: number }>({
+          name: 'use',
+          execute: ({ input }) => ({ data: input.x }),
+        }),
+      ]);
+      const run = await runCollectedCase(
+        collected(
+          normalizeSteps([
+            { aiLocate: { prompt: 'target', $: { id: 'location' } } },
+            { use: { x: '${steps.location.data.center[0]}' } },
+          ]),
+        ),
+        { resolveNode: registry.require.bind(registry) },
+      );
+      expect(run.status).toBe('success');
+      expect(run.steps[0].output?.data).toStrictEqual({
+        center,
+        rect,
+        ...(dpr === undefined ? {} : { dpr }),
+      });
+      expect(run.steps[1].output?.data).toBe(17);
     },
   );
 
@@ -833,10 +883,10 @@ describe('createMidsceneNodes', () => {
       expect.objectContaining({ deepLocate: true }),
     );
     expect(result.steps.slice(1, 5).map((step) => step.output?.data)).toEqual([
-      { value: true },
-      { value: 42 },
-      { value: 'ready' },
-      { value: 'details' },
+      true,
+      42,
+      'ready',
+      'details',
     ]);
     expect(aiAssert).toHaveBeenCalledWith(
       'The result is visible',

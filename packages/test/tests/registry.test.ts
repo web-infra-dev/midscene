@@ -95,4 +95,30 @@ describe('node definitions and registry', () => {
       }),
     ).toThrow('must be a non-empty string or false');
   });
+
+  it('validates output documentation when the Node is defined or registered', () => {
+    for (const metadata of [
+      { outputDescription: 42 },
+      { outputDescription: '' },
+      { outputDescription: '  ' },
+      { outputSchema: {} },
+      { outputSchema: null },
+    ]) {
+      const invalid = { ...node, ...metadata } as typeof node;
+      expect(() => defineNode(invalid)).toThrow(NodeDefinitionError);
+      expect(() => new NodeRegistry([invalid])).toThrow(NodeDefinitionError);
+    }
+    for (const outputSchema of [
+      z.string(),
+      z.boolean(),
+      z.number(),
+      z.unknown(),
+      z.object({}),
+    ]) {
+      expect(
+        defineNode({ ...node, outputSchema, outputDescription: 'Result data' })
+          .outputSchema,
+      ).toBe(outputSchema);
+    }
+  });
 });

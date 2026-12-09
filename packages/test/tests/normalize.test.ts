@@ -59,14 +59,24 @@ describe('step normalization', () => {
       normalizeStep({
         'http.request': {
           prompt: 'create an order',
-          $: { timeout: 20_000, 'continue-on-error': true },
+          $: {
+            timeout: 20_000,
+            'continue-on-error': true,
+            id: '_order-1',
+            sensitive: false,
+          },
           method: 'POST',
         },
       }),
     ).toEqual({
       node: 'http.request',
       input: { prompt: 'create an order', method: 'POST' },
-      meta: { timeoutMs: 20_000, continueOnError: true },
+      meta: {
+        timeoutMs: 20_000,
+        continueOnError: true,
+        id: '_order-1',
+        sensitive: false,
+      },
     });
   });
 
@@ -74,6 +84,37 @@ describe('step normalization', () => {
     'rejects invalid shorthand value %j',
     (value) => {
       expect(() => normalizeStep({ node: value })).toThrow(WorkflowParseError);
+    },
+  );
+
+  it.each([
+    null,
+    10,
+    '',
+    '1step',
+    'a.b',
+    'a b',
+    '${var}',
+    '${steps.x.data}',
+    undefined,
+  ])('rejects invalid step id %j', (id) => {
+    expect(() => normalizeStep({ node: { $: { id } } })).toThrow('$.id');
+  });
+  it.each([null, 'true', 0, '${var}', '${steps.x.data}', undefined])(
+    'rejects invalid step sensitivity %j',
+    (sensitive) => {
+      expect(() => normalizeStep({ node: { $: { sensitive } } })).toThrow(
+        '$.sensitive',
+      );
+    },
+  );
+
+  it.each(['__proto__', 'constructor', 'prototype'])(
+    'rejects reserved step id %s at declaration',
+    (id) => {
+      expect(() => normalizeSteps([{ node: { $: { id } } }])).toThrow(
+        WorkflowParseError,
+      );
     },
   );
 

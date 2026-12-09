@@ -30,7 +30,7 @@ cases:
 Midscene Test 采用顺序执行与显式状态共享的设计，使每个 Node 的输入参数、执行上下文和依赖关系保持清晰：
 
 * **按声明顺序线性执行**：YAML 仅描述线性的测试步骤，不引入 DAG、条件分支或循环语法。如果遇到需要复杂动态编排的场景，建议在外部通过代码生成确定的线性 YAML 步骤序列，再交由 Midscene Test 执行。
-* **每一个语句（步骤）都是无状态且独立的**：每一个步骤都是一次完全独立的 Node 语句调用，步骤之间不存在隐式的状态和数据传递（不支持跨步骤输出引用语法）。每次调用仅依赖当前步骤显式声明的输入参数以及项目级别的 `context`。如果你需要在步骤之间显式共享数据，请通过自定义 Node 读写执行项目共享的 `context`。
+* **步骤之间不做隐式状态传递**：每一个步骤都是一次独立的 Node 调用，不会自动继承前一步的自然语言指令或输出。如果需要在 YAML 中把前一步产出的轻量 JSON 数据传给后续步骤，可以通过 `$.id` 显式命名并在后续步骤使用 `${steps.<id>.data}` 或 `${steps.<id>.summary}` 引用（详见[引用前序步骤输出](#引用前序步骤输出)）；如果需要共享浏览器实例、业务客户端或复杂内存状态，请通过自定义 Node 读写项目共享的 `context`。
 
 基于这一约定，每个 AI 步骤的自然语言指令也应当独立完整。例如，下面的断言使用“上一步的图标”来指代检查目标，依赖前一步的指令文本，属于错误写法：
 
@@ -203,7 +203,9 @@ steps:
         continue-on-error: true
 ```
 
-`$` 支持以下两个字段：
+`$` 支持以下字段：
+- `id`：为当前步骤命名，使同一可见作用域内的后续步骤可通过 `${steps.<id>.data}` 或 `${steps.<id>.summary}` 引用其输出。名称需满足 `/^[A-Za-z_][A-Za-z0-9_-]*$/`，且不能使用 `__proto__`、`constructor` 或 `prototype`。
+- `sensitive`：设为 `true` 时，在 Test Runner 结果与报告中对当前步骤的输出、下游步骤引用它的输入以及相关 Runner 报错进行脱敏（默认值为 `false`）。
 - `timeout`：当前步骤的超时时间，单位为毫秒。
 - `continue-on-error`：设为 `true` 时，若当前步骤执行失败，允许继续执行当前阶段的后续步骤（默认值为 `false`）。但如果底层操作未能正常退出或资源清理出现异常，执行仍会中止。
 
@@ -230,8 +232,64 @@ steps:
 - `${{ENV_NAME}}`：读取环境变量，解析结果始终为字符串。
 - `${{ NAME }}` 允许名字两侧带空格（与 GitHub Actions 写法一致）；其它 `${{ ... }}` 形式（如 `${{ env.NAME }}`）会在收集阶段报错，并提示支持的写法。
 - 引用未定义的变量会在用例收集阶段直接报错。变量替换仅作用于 Node 的输入参数，不作用于 `$` 控制字段。
+- `steps` 以及以 `steps.` 或 `steps[` 开头的名称为步骤输出引用保留，不能作为项目变量名声明。项目变量与环境变量在收集阶段只替换一次，替换出的文本不会再次作为 `${steps.*}` 求值。
 
-关于用例中步骤执行的无状态设计，请参阅[用例设计约定](#用例设计约定)。
+### 引用前序步骤输出 {#引用前序步骤输出}
+
+为步骤配置 `$.id` 后，同一可见作用域内的后续步骤可以通过 `${steps.<id>.data}` 或 `${steps.<id>.summary}` 显式读取该步骤返回的 `NodeResult`：
+
+```yaml
+cases:
+  - name: 使用页面分配的邮箱下单并校验数量
+    steps:
+      - aiString:
+          prompt: 提取当前页面显示的分配邮箱地址
+          $:
+            id: signup_email
+      - aiQuery:
+          demand: '{ items: [{ name: string, count: number }] }'
+          $:
+            id: cart
+      - order.create:
+          email: ${steps.signup_email.data}
+          firstItem: ${steps.cart.data.items[0].name}
+          quantity: ${steps.cart.data.items[0].count}
+      - aiAct: 在邮箱输入框填入 ${steps.signup_email.data} 并提交
+```
+
+步骤输出引用遵循以下规则：
+
+- **路径语法**：支持 `${steps.<id>.data}` 与 `${steps.<id>.summary}`。`data` 下支持点号属性访问与非负整数数组下标（如 `${steps.cart.data.items[0].name}`）。原型链属性（`__proto__`、`constructor`、`prototype`）、负下标、`summary` 下的子路径以及任意脚本表达式会在执行前被拒绝。
+- **类型保留**：当引用占据整个字段值（例如 `quantity: ${steps.cart.data.items[0].count}`）时，保留原始 JSON 类型供目标 Node 的 `inputSchema` 校验；当引用嵌入在更长的字符串中时，对象和数组会自动执行 `JSON.stringify` 拼接。
+- **命名输出约束**：内置标量提取节点（`aiBoolean`、`aiNumber`、`aiString`、`aiAsk`）直接将提取结果作为 `output.data` 返回。仅声明了 `$.id` 的步骤会校验 `output.data` 必须可 JSON 序列化且 UTF-8 序列化体积不超过 1 MiB，并在存入时生成深冻结的不可变快照。
+- **单向作用域可见性**：引用关系与重名检查在执行前静态完成：
+  - `beforeAll` 对 `beforeEach`、每条 Case 的 `steps`、`afterEach` 和 `afterAll` 可见；
+  - `beforeEach` 对 `steps` 和 `afterEach` 可见；
+  - `steps` 对 `afterEach` 可见（且会针对文件内每一条 Case 逐一校验）；
+  - `afterAll` 仅可引用 `beforeAll` 及更早的 `afterAll` 步骤；
+  - 同一文件内不同 Case 允许复用相同的 `$.id`，但同一可见作用域内及与 `beforeAll` 之间不允许重名。Case 重试时会重建 Case 级输出表，同时保留 `beforeAll` 的输出。
+- **快速失败（Fail-Fast）**：引用尚未执行或执行失败的上游步骤（例如配置了 `continue-on-error: true`）、未返回的 `data`/`summary`、不存在的自有属性或越界数组下标，会立即抛出 `StepOutputReferenceError`。
+- **敏感输出脱敏（`$.sensitive: true`）**：当步骤输出包含密码、Token、验证码等敏感信息时，标记 `$.sensitive: true`。Midscene Test 会在结果与报告中脱敏该步骤的 `output`，将下游步骤报告输入中的敏感片段替换为 `[Redacted]`（并在 `redactedPaths` 中记录字段路径），同时脱敏相关步骤的 Runner 报错；下游 Node 的 `execute()` 仍会收到真实值。如果下游步骤会把敏感输入回显到自己的 `output` 中（例如把输入 prompt 写入 `summary`），也请为该下游步骤标记 `$.sensitive: true`。
+
+```yaml
+steps:
+  - aiString:
+      prompt: 提取页面上的短信验证码
+      $:
+        id: otp
+        sensitive: true
+  - aiInput:
+      locate: 验证码输入框
+      value: ${steps.otp.data}
+      $:
+        sensitive: true
+```
+
+:::warning 脱敏边界
+`$.sensitive: true` 覆盖 Test Runner 层的步骤输入、输出与 Runner 报错（包含结果 JSON、Markdown 摘要与 CI 注解），**不会**自动脱敏底层 UI Agent 的可视化报告（截图与执行 dump）以及模型原始调试日志。
+:::
+
+关于步骤独立设计与显式数据传递的关系，请参阅[用例设计约定](#用例设计约定)。
 
 ### 使用 tags 筛选 Case
 
