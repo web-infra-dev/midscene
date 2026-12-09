@@ -86,7 +86,8 @@ export type TraceEvent =
       type: 'scroll';
       x: number;
       y: number;
-      from: [number, number];
+      /** Absent if the position before the scroll was not observed. */
+      from?: [number, number];
       to: [number, number];
     })
   | (Base & { type: 'select'; value: string; label?: string })

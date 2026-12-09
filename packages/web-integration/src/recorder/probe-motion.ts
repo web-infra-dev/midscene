@@ -125,6 +125,7 @@ export function createProbeMotion(
   listen('pointerover', (event) => {
     const e = event as PointerEvent;
     if (!e.isTrusted || e.pointerType === 'touch') return;
+    rememberScrollStart(e.target);
     const element = receiverOf(e.target instanceof Element ? e.target : null);
     const row = element?.closest(rowSelector);
     if (row !== rowHover?.row) {
@@ -145,7 +146,7 @@ export function createProbeMotion(
   let scroll:
     | {
         element: Element | Document;
-        from: [number, number];
+        from?: [number, number];
         x: number;
         y: number;
         timer?: number;
@@ -167,6 +168,20 @@ export function createProbeMotion(
    */
   let scrollIntentAt = Number.NEGATIVE_INFINITY;
   let pointerHeld = false;
+  const lastScroll = new WeakMap<Element | Document, [number, number]>();
+  lastScroll.set(document, scrollPos(document));
+  // Seed positions before scrolling, without scanning the entire document.
+  // Subsequent scroll events update them. Passive wheel/touchmove callbacks can
+  // already observe the new offset, so must not replace an earlier baseline.
+  const rememberScrollStart = (target: EventTarget | null) => {
+    for (
+      let element = target instanceof Element ? target : null;
+      element;
+      element = element.parentElement
+    ) {
+      if (!lastScroll.has(element)) lastScroll.set(element, scrollPos(element));
+    }
+  };
   const userScrolling = () => pointerHeld || now() - scrollIntentAt < 250;
   const onScroll = (event: Event) => {
     if (!event.isTrusted) return;
@@ -175,18 +190,18 @@ export function createProbeMotion(
       endScroll();
       scroll = {
         element,
-        from: lastScroll.get(element) ?? [0, 0],
+        from: lastScroll.get(element),
         x: lastPointer[0],
         y: lastPointer[1],
         startedAt: now(),
         user: false,
       };
     }
+    lastScroll.set(element, scrollPos(element));
     if (userScrolling()) scroll.user = true;
     window.clearTimeout(scroll.timer);
     scroll.timer = window.setTimeout(endScroll, options.scrollSettleMs);
   };
-  const lastScroll = new Map<Element | Document, [number, number]>();
   const endScroll = () => {
     if (!scroll) return;
     const current = scroll;
@@ -195,7 +210,7 @@ export function createProbeMotion(
     lastScroll.set(current.element, to);
     if (
       !current.user ||
-      (to[0] === current.from[0] && to[1] === current.from[1])
+      (current.from && to[0] === current.from[0] && to[1] === current.from[1])
     )
       return;
     const id = nextId();
@@ -223,8 +238,13 @@ export function createProbeMotion(
     lastPointer[0] = Math.round(e.clientX);
     lastPointer[1] = Math.round(e.clientY);
   });
+  listen('touchstart', (event) => {
+    if (event.isTrusted) rememberScrollStart(event.target);
+  });
   listen('touchmove', (event) => {
-    if (event.isTrusted) scrollIntentAt = now();
+    if (event.isTrusted) {
+      scrollIntentAt = now();
+    }
   });
   listen('pointercancel', () => {
     pointerHeld = false;
@@ -269,6 +289,7 @@ export function createProbeMotion(
       lastPointer[1] = Math.round(e.clientY);
       flushMove();
       endScroll();
+      rememberScrollStart(e.target);
       return lastPointer;
     },
     release() {
@@ -295,7 +316,8 @@ export function createProbeMotion(
       }
       return revealedBy;
     },
-    noteScrollIntent() {
+    noteScrollIntent(target: EventTarget | null) {
+      rememberScrollStart(target);
       scrollIntentAt = now();
     },
     drain() {

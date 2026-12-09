@@ -69,6 +69,8 @@ dimensions and page identity, but CSS-to-image mapping is `unknown`, including
 after resize or zoom. Timestamps use Unix epoch milliseconds. Missing before/after
 images are left absent, not replaced with unrelated frames. Recordable evidence
 does not imply that every operation can be represented in standard YAML.
+Scroll events omit `from` when the pre-scroll position was not observed; an
+unknown origin must not be interpreted as zero or used to infer direction.
 
 [中文说明](./README.zh.md)
 

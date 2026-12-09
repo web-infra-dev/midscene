@@ -362,7 +362,7 @@ function installDomProbe(
         'End',
       ].includes(e.key)
     )
-      motion.noteScrollIntent();
+      motion.noteScrollIntent(e.target);
     const modifiers = ['Control', 'Alt', 'Meta', 'Shift'].filter((name) =>
       e.getModifierState(name),
     );
