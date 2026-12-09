@@ -748,34 +748,6 @@ describe('IOSDevice', () => {
       }
     });
 
-    it('skips keyboard visibility check, re-tap, and warning when skipKeyboardVisibilityCheck is enabled on device', async () => {
-      const warnSpy = rs.spyOn(console, 'warn').mockImplementation(() => {});
-      try {
-        const skipDevice = new IOSDevice({
-          skipKeyboardVisibilityCheck: true,
-        });
-        mockWdaClient.waitForInputFocus.mockRejectedValue(
-          new InputFocusUnavailableError('no focus'),
-        );
-        mockWdaClient.isKeyboardVisible.mockResolvedValue(false);
-
-        await skipDevice.inputPrimitives.keyboard.typeText('new text', {
-          target: { center: [10, 20] },
-          replace: false,
-          autoDismissKeyboard: false,
-        });
-
-        expect(mockWdaClient.isKeyboardVisible).not.toHaveBeenCalled();
-        expect(mockWdaClient.tap).toHaveBeenCalledTimes(1);
-        expect(warnSpy).not.toHaveBeenCalled();
-        expect(mockWdaClient.typeText).toHaveBeenCalledExactlyOnceWith(
-          'new text',
-        );
-      } finally {
-        warnSpy.mockRestore();
-      }
-    });
-
     it('propagates a re-tap failure without sending text', async () => {
       let now = 0;
       const nowSpy = rs.spyOn(Date, 'now').mockImplementation(() => now);
@@ -841,53 +813,6 @@ describe('IOSDevice', () => {
         sleepSpy.mockRestore();
         nowSpy.mockRestore();
       }
-    });
-
-    it('skips keyboard visibility check and re-tap for clearInput when skipKeyboardVisibilityCheck is enabled', async () => {
-      const warnSpy = rs.spyOn(console, 'warn').mockImplementation(() => {});
-      try {
-        const skipDevice = new IOSDevice({
-          skipKeyboardVisibilityCheck: true,
-        });
-        mockWdaClient.waitForInputFocus.mockRejectedValue(
-          new InputFocusUnavailableError('no focus'),
-        );
-        mockWdaClient.isKeyboardVisible.mockResolvedValue(false);
-        mockWdaClient.selectAllFromMenu.mockResolvedValue(false);
-
-        await skipDevice.inputPrimitives.keyboard.clearInput({
-          center: [10, 20],
-        });
-
-        expect(mockWdaClient.isKeyboardVisible).not.toHaveBeenCalled();
-        expect(mockWdaClient.tap).toHaveBeenCalledTimes(1);
-        expect(warnSpy).not.toHaveBeenCalled();
-        expect(mockWdaClient.typeRawKeys).toHaveBeenCalledExactlyOnceWith([
-          '\b'.repeat(50),
-        ]);
-      } finally {
-        warnSpy.mockRestore();
-      }
-    });
-
-    it('still enforces foreground app check when skipKeyboardVisibilityCheck is enabled', async () => {
-      mockWdaClient.waitForInputFocus.mockRejectedValue(
-        new InputFocusUnavailableError('no focus'),
-      );
-      mockWdaClient.executeRequest
-        .mockResolvedValueOnce({ value: { bundleId: 'test.app' } })
-        .mockResolvedValueOnce({ value: { bundleId: 'other.app' } });
-
-      await expect(
-        device.inputPrimitives.keyboard.typeText('new text', {
-          target: { center: [10, 20] },
-          replace: false,
-          autoDismissKeyboard: false,
-          skipKeyboardVisibilityCheck: true,
-        }),
-      ).rejects.toThrow('Foreground App changed during input');
-      expect(mockWdaClient.isKeyboardVisible).not.toHaveBeenCalled();
-      expect(mockWdaClient.typeText).not.toHaveBeenCalled();
     });
 
     it.each([

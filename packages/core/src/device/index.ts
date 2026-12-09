@@ -123,7 +123,6 @@ export interface KeyboardInputPrimitives {
     value: string,
     opts?: {
       autoDismissKeyboard?: boolean;
-      skipKeyboardVisibilityCheck?: boolean;
       keyboardDismissStrategy?: 'esc-first' | 'back-first';
       keyboardTypeDelay?: number;
       inputStrategy?: InputStrategy;

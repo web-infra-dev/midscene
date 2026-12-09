@@ -679,12 +679,7 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
   private async ensureKeyboardInputReady(
     typingApp: string,
     point: PointerPoint | undefined,
-    skipKeyboardVisibilityCheck: boolean,
   ): Promise<void> {
-    if (skipKeyboardVisibilityCheck) {
-      await this.checkInputApp(typingApp, 'no text was sent');
-      return;
-    }
     const checkKeyboard = (options?: { timeout?: number }) =>
       this.wdaBackend.isKeyboardVisible(options);
     let keyboardVisible = await waitForKeyboardVisible(
@@ -707,7 +702,7 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
     }
     if (!keyboardVisible) {
       debugDeviceWarning(
-        `iOS keyboard was not detected in the WDA accessibility tree for "${typingApp}" after retrying input focus; proceeding with text input. If text is not entered, verify the target is editable, or set skipKeyboardVisibilityCheck: true to bypass this check.`,
+        `iOS keyboard was not detected in the WDA accessibility tree for "${typingApp}" after retrying input focus; proceeding with text input. If text is not entered, verify the target is editable.`,
       );
     }
   }
@@ -717,8 +712,6 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
     mode: 'clear' | 'replace' | 'typeOnly',
     point?: PointerPoint,
     inputId?: string,
-    skipKeyboardVisibilityCheck = this.options?.skipKeyboardVisibilityCheck ??
-      false,
   ): Promise<void> {
     let nativeFocus = true;
     try {
@@ -736,11 +729,7 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
       }
     }
     assert(typingApp, 'Cannot confirm the foreground app for keyboard input');
-    await this.ensureKeyboardInputReady(
-      typingApp,
-      point,
-      skipKeyboardVisibilityCheck,
-    );
+    await this.ensureKeyboardInputReady(typingApp, point);
     if (mode !== 'typeOnly') {
       assert(
         point,
@@ -787,10 +776,6 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
 
     const shouldAutoDismissKeyboard =
       options?.autoDismissKeyboard ?? this.options?.autoDismissKeyboard ?? true;
-    const skipKeyboardVisibilityCheck =
-      options?.skipKeyboardVisibilityCheck ??
-      this.options?.skipKeyboardVisibilityCheck ??
-      false;
     const typeDelay = resolvedInputOptions.keyboardTypeDelay;
     const inputSequentially = shouldInputSequentially(resolvedInputOptions);
 
@@ -802,7 +787,6 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
         replaceLocated ? 'replace' : 'typeOnly',
         focusRestorePoint,
         inputId,
-        skipKeyboardVisibilityCheck,
       );
 
       if (inputSequentially) {
