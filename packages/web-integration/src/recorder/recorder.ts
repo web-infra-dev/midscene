@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { imageInfoOfBase64 } from '@midscene/shared/img';
+import { getDebug } from '@midscene/shared/logger';
 import type { CDPSession, Dialog, Frame, Page } from 'playwright';
 import { buildRecordingBrief } from './brief';
 import { domProbeSource } from './probe';
@@ -19,6 +20,8 @@ import {
   type TraceMeta,
 } from './trace';
 import { writeJsonFile } from './trace-io';
+
+const warn = getDebug('web:recorder', { console: true });
 
 export interface WebRecorderOptions {
   captureAncestors?: boolean;
@@ -94,6 +97,7 @@ export class WebRecorder {
   private readonly pages = new Set<Page>();
   private readonly instrumentation: Array<{ dispose(): Promise<void> }> = [];
   private readonly pendingPages: Promise<void>[] = [];
+  private readonly pendingDialogs = new Map<Page, string>();
   private stopped = false;
   private finishing?: Promise<string>;
   private started = false;
@@ -270,6 +274,7 @@ export class WebRecorder {
         );
       };
       const onClose = () => {
+        this.pendingDialogs.delete(page);
         if (this.page === page) {
           const next =
             opener && !opener.isClosed()
@@ -314,6 +319,8 @@ export class WebRecorder {
         | Omit<Extract<TraceEvent, { type: 'dialog' }>, 'accept'>
         | undefined;
       cdp.on('Page.javascriptDialogOpening', (event) => {
+        this.pendingDialogs.set(page, event.type);
+        if (this.finishing) this.warnPendingDialogs();
         dialog = {
           type: 'dialog',
           id: this.id(),
@@ -325,6 +332,7 @@ export class WebRecorder {
         };
       });
       cdp.on('Page.javascriptDialogClosed', (event) => {
+        this.pendingDialogs.delete(page);
         if (!dialog || this.stopped) return;
         this.push({
           ...dialog,
@@ -571,8 +579,16 @@ export class WebRecorder {
     return this.page.context().browser()?.isConnected() ?? false;
   }
 
+  private warnPendingDialogs() {
+    if (!this.connected() || !this.pendingDialogs.size) return;
+    warn(
+      `Recording stop is waiting for an open browser dialog (${[...new Set(this.pendingDialogs.values())].join(', ')}). Answer it in the browser to finish saving. The recorder will not answer it for you unless onDialog is configured.`,
+    );
+  }
+
   private async finish(): Promise<string> {
     if (this.stopped) throw new Error('Recorder already stopped');
+    this.warnPendingDialogs();
     await Promise.all(this.pendingPages);
     if (this.connected()) {
       await Promise.all(

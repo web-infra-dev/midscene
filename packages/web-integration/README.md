@@ -103,6 +103,12 @@ also finalize delivered evidence with a limitation; it does not prove intentiona
 closure or complete business coverage. Startup, page crash, capture and write
 failures remain incomplete. `lastObserved` is not a final screenshot.
 
+An open native alert, confirm or prompt can block saving and probe cleanup.
+If stopping encounters one, the recorder prints a message: answer it in the
+browser to finish saving. It never answers on your behalf unless `onDialog`
+is explicitly configured. Stopping does not currently have a bounded timeout
+for an unresolved dialog; pressing Ctrl+C again does not bypass it.
+
 For older disconnect recordings, preserve the source and recover delivered
 references to a new directory:
 
