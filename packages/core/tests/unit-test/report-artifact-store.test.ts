@@ -49,6 +49,19 @@ describe('writeReportArtifactFile', () => {
     expect(readdirSync(root)).toEqual(['report.json']);
   });
 
+  it('retries the same rename when Windows temporarily locks the staging file', async () => {
+    mockedRename.mockRejectedValueOnce(
+      Object.assign(new Error('staging file is busy'), { code: 'EBUSY' }),
+    );
+
+    await writeReportArtifactFile(report, 'updated report');
+
+    expect(mockedRename).toHaveBeenCalledTimes(2);
+    expect(mockedRename.mock.calls[1]).toEqual(mockedRename.mock.calls[0]);
+    expect(readFileSync(report, 'utf8')).toBe('updated report');
+    expect(readdirSync(root)).toEqual(['report.json']);
+  });
+
   it('stops retrying a persistent Windows error and keeps the previous report', async () => {
     const error = Object.assign(new Error('rename blocked'), { code: 'EPERM' });
     mockedRename.mockRejectedValue(error);

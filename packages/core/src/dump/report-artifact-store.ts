@@ -34,11 +34,11 @@ export async function writeReportArtifactFile(
         if (
           process.platform !== 'win32' ||
           delayMs === undefined ||
-          (code !== 'EPERM' && code !== 'EACCES')
+          (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY')
         ) {
           throw error;
         }
-        // Another process can briefly prevent Windows from replacing the file.
+        // An open handle can briefly block the source or destination on Windows.
         await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
     }
