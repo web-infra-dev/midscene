@@ -456,6 +456,42 @@ describe('bbox locate cache fix', () => {
     expect(runtimeTask.log?.dump?.taskInfo?.usage?.intent).toBeUndefined();
   });
 
+  it('falls back to the visual prompt when an explicit XPath no longer resolves', async () => {
+    rs.mocked(mockInterface.rectMatchesCacheFeature!).mockRejectedValue(
+      new Error('No matching element'),
+    );
+    const { tasks } = await taskBuilder.build(
+      [
+        {
+          type: 'Tap',
+          param: {
+            locate: {
+              prompt: 'the green Submit new issue button',
+              xpath: '//button[@id="old-submit"]',
+              cacheable: false,
+            },
+          },
+          thought: 'submit issue',
+        },
+      ],
+      mockModelRuntime,
+      mockModelRuntime,
+    );
+    const locateTask = tasks.find((task) => task.subType === 'Locate')!;
+    const result = await locateTask.executor({
+      task: createRuntimeTask(locateTask),
+      uiContext: await createMockUIContext(validBase64Image),
+    });
+    expect(mockInterface.rectMatchesCacheFeature).toHaveBeenCalledWith({
+      xpaths: ['//button[@id="old-submit"]'],
+    });
+    expect(mockService.locate).toHaveBeenCalledTimes(1);
+    expect(rs.mocked(mockService.locate).mock.calls[0][0]).toMatchObject({
+      prompt: 'the green Submit new issue button',
+    });
+    expect(result!.output.element.center).toEqual([500, 300]);
+  });
+
   describe('cache hit on second execution', () => {
     it.each(['xpath', 'cache'])(
       'retains the DOM rect on a %s hit and scales the center independently',

@@ -1,0 +1,149 @@
+# Record Web operations to YAML
+
+Instead of writing YAML from scratch, you can perform a workflow once in the browser while `@midscene/web` captures neutral evidence (events, screenshots, and target locators), then hand it to a coding Agent with the bundled `midscene-record-yaml` Skill to author a standard Midscene Test YAML and validate it across three clean runs.
+
+:::warning Experimental feature
+The Web recording CLI (`midscene-record`), trace format, SDK exports, and `midscene-record-yaml` Skill are experimental. Flags, schemas, and Skill conventions may change in future releases.
+:::
+
+Recording itself **makes no model calls and performs no replay**—it only captures browser evidence. A visual model is called only when validating the generated YAML.
+
+## Installation and setup
+
+Install `@midscene/web`, `@midscene/test`, and Playwright 1.65 or newer (the recorder relies on removable page instrumentation added in 1.65), along with Chromium:
+
+```bash
+pnpm add @midscene/web @midscene/test playwright@^1.65.0
+pnpm exec playwright install chromium
+```
+
+Running and validating the generated YAML requires a standard visual model configuration. See [Use a model API Key](../model-api-setup). Recording alone does not require model credentials.
+
+## Record and generate YAML with a coding Agent
+
+`@midscene/web` ships with the `midscene-record-yaml` Skill at:
+
+```text
+node_modules/@midscene/web/skills/midscene-record-yaml/SKILL.md
+```
+
+npm installation does not automatically register the Skill with your coding Agent. Reference this path directly in your prompt, or install the Skill directory using your coding Agent's skill mechanism (such as Claude Code or Codex).
+
+### Example prompt
+
+```text
+Read node_modules/@midscene/web/skills/midscene-record-yaml/SKILL.md, open
+https://todomvc.com/examples/react/dist/, record my browser actions, and turn
+them into a Midscene Test YAML.
+```
+
+### Workflow
+
+1. **Start recording**: The Agent launches `midscene-record web` and waits for `Recording started` before inviting you to interact with the page. It does not click or operate the browser for you during human recording.
+2. **Operate and finish**: Perform your workflow in the browser. When finished, close the recorded window or tell the Agent you are done.
+3. **Author, validate, and deliver**: Once recording finishes, the Agent outputs the business outline (so you can interrupt if anything looks wrong) and proceeds directly through:
+   - generating native Midscene Test `case.yaml` and `midscene.config.ts` in your conversation language by default (while preserving exact on-page UI labels and entered values verbatim);
+   - placing the generated project in a separate directory (by default `midscene_run/replays/<workflow>/`) while keeping source recording evidence unchanged;
+   - running the frozen candidate three times in sequence with `retry: 0` and clean state resets, then delivering the YAML path, exact run command, and three native HTML reports.
+
+The Agent pauses after recording only when a real blocker or decision requires your input (such as missing model API Keys, login barriers, unsafe resets, or unapproved writes in a shared environment).
+
+:::info Optional: accelerate fixed controls with `options.xpath`
+By default, the Skill produces pure AI-driven YAML cases. If execution speed or high-frequency reruns matter, ask explicitly to include `options.xpath` hints for stable Web controls.
+
+When XPath acceleration is requested, the Skill keeps independently meaningful visual prompts as fallback and validates both modes separately (three pure AI runs with locate cache disabled, plus three XPath-enabled runs).
+:::
+
+## Record standalone with the CLI
+
+If you want to capture evidence first and convert or consume it later, run `midscene-record` directly.
+
+### Basic recording
+
+```bash
+pnpm exec midscene-record web \
+  --url https://todomvc.com/examples/react/dist/ \
+  --out ./midscene_run/recordings/todo
+```
+
+- Uses Playwright's bundled Chromium by default. Pass `--browser chrome` or `--browser msedge` to launch an installed browser.
+- The `--out` directory must not already exist so existing evidence is never overwritten (parent directories are created as needed).
+- Press `Enter`, press `Ctrl+C`, or close all recorded windows to finish and finalize the trace.
+
+### Record with existing login state (CDP)
+
+For sites that require sign-in, launch a browser with a dedicated profile, sign in manually, and attach the recorder to the matching tab over local CDP.
+
+On macOS, you can use the built-in launcher (supports `chrome` and `msedge`):
+
+```bash
+# 1. Open a browser with a dedicated profile and sign in manually
+pnpm exec midscene-record browser chrome --port 9222 --url https://example.com
+
+# 2. Attach to the tab matching the exact URL
+pnpm exec midscene-record web \
+  --url https://example.com/ \
+  --out ./midscene_run/recordings/example \
+  --cdp http://127.0.0.1:9222
+```
+
+- On other operating systems, launch Chromium manually with `--remote-debugging-port=9222` and pass `--cdp http://127.0.0.1:9222`.
+- `--cdp` requires an exact URL match. If multiple tabs match, the error lists their target IDs so you can pass `--tab <target-id>`.
+- Stopping the recorder removes page instrumentation and disconnects without closing the existing browser.
+
+### Recover disconnected recordings
+
+If the browser disconnects or closes after capture has started, the recorder finalizes delivered events and frames with a limitation noting that no final stop screenshot was captured. For older `incomplete` directories left by a browser disconnect, copy delivered evidence into a new directory without modifying the original:
+
+```bash
+pnpm exec midscene-record recover \
+  --source ./midscene_run/recordings/interrupted \
+  --out ./midscene_run/recordings/recovered
+```
+
+## Output artifacts, privacy, and limits
+
+A completed recording directory contains:
+
+| File / directory | Purpose |
+| --- | --- |
+| `trace.json` | Recording status, termination reason (`requested`, `pages-closed`, `disconnected`, `recovered`), limitations, and frame metadata |
+| `events.jsonl` | Timestamped interaction events, target locator samples, and post-action effects |
+| `frames/*.jpg` | Key before/after screenshots referenced by events |
+| `brief.md` | Neutral evidence index for quick inspection by humans or coding Agents |
+
+:::warning Data and privacy
+Screenshots, entered text (including passwords), selected file names, and URLs are **not masked**. During downstream YAML validation, screenshots are sent to your configured visual model. Record only data you intend to retain, and avoid entering real passwords or production API Keys.
+:::
+
+Current coverage and boundaries:
+
+- **Supported**: top-level clicks, keys, text edits, select changes, scrolling, hover-induced UI changes, native dialogs (`alert` / `confirm` / `prompt`), selected file names, navigation, and popup pages.
+- **Not supported**: actions inside `iframe` documents and the contents of uploaded files.
+- **YAML coverage**: being recordable does not guarantee a corresponding native YAML Node (for example, complex native file pickers or dialogs). The Skill checks installed Nodes first and reports any remaining capability gap.
+
+## SDK usage
+
+To control recording from your own Playwright script or tooling, import `WebRecorder` and `readTrace` from `@midscene/web/recorder`:
+
+```typescript
+import { WebRecorder, readTrace } from '@midscene/web/recorder';
+
+const recorder = new WebRecorder(page, { captureAncestors: true });
+try {
+  await recorder.start('./midscene_run/recordings/demo');
+  // Wait for the user to complete browser actions
+  await waitForUserToFinish();
+  const dir = await recorder.stop();
+  const trace = readTrace(dir);
+  console.log(trace.meta.status, trace.events.length);
+} finally {
+  // Removes injected instrumentation without closing the browser
+  await recorder.dispose();
+}
+```
+
+## Next steps
+
+- [Write YAML cases](./writing): learn Midscene Test YAML syntax, conventions, and built-in Nodes.
+- [Run tests](./running): inspect CLI options, artifact directories, and HTML reports.

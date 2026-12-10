@@ -126,6 +126,9 @@ jobs:
     - name: Setup Puppeteer browser
       uses: ./.github/actions/setup-puppeteer-browser
 
+    - name: Install Playwright Chromium for recorder tests
+      run: pnpm --dir packages/web-integration exec playwright install --with-deps chromium
+
     - name: Check tsconfig references
       run: pnpm run check:references
 
