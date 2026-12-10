@@ -424,11 +424,13 @@ describe('Midscene Test hybrid report model', () => {
       }),
     );
     expect(standalone).not.toContain('runner-back-button');
+    expect(standalone).not.toContain('>Overview<');
     expect(standalone).not.toContain('Copy case link');
     expect(standalone).not.toContain('runner-attempt-switcher');
-    expect(standalone).toContain('run time');
-    expect(standalone).toContain('model calls');
-    expect(standalone).toContain('tokens');
+    expect(standalone).not.toContain('runner-single-run-info');
+    expect(standalone).not.toContain('Run information');
+    expect(standalone).not.toContain('run time');
+    expect(standalone).toContain('aria-label="Run model token usage"');
     expect(standalone).not.toContain('Run diagnostics');
     expect(standalone).toContain('Browser cleanup failed');
     expect(standalone).toContain('View all 3 issues');
@@ -441,6 +443,7 @@ describe('Midscene Test hybrid report model', () => {
       createElement(CaseWorkspaceHeader, props),
     );
     expect(regular).toContain('runner-back-button');
+    expect(regular).toContain('aria-label="Case model token usage"');
     expect(regular).not.toContain('Copy case link');
     expect(regular).not.toContain('Run information');
     expect(regular).not.toContain('Attempt 1');

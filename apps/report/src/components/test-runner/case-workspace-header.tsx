@@ -8,9 +8,9 @@ import {
   getCaseTokenSummary,
 } from './model';
 import { ReportHeader } from './report-header';
-import { SingleCaseRunInfo } from './single-case-run-info';
 import { RecoveryWarning, StatusBadge } from './status-badge';
 import { TokenUsageTooltip } from './token-usage';
+import { getRunTokenUsage } from './token-usage-model';
 import { CaseStatus } from './view-primitives';
 
 export function CaseWorkspaceHeader({
@@ -34,14 +34,18 @@ export function CaseWorkspaceHeader({
   right?: ReactNode;
   selectedAttempt?: TestRunReportAttempt;
 }): JSX.Element {
-  const tokens = getCaseTokenSummary(item.testCase);
+  const tokens = standaloneRun
+    ? getRunTokenUsage(standaloneRun.metrics)
+    : getCaseTokenSummary(item.testCase);
   const details = useMemo(
     () =>
-      item.testCase.attempts
-        .flatMap(flattenAttemptSteps)
-        .filter((step) => step.status !== 'not-run')
-        .flatMap((step) => step.agentDetails ?? []),
-    [item.testCase],
+      standaloneRun
+        ? undefined
+        : item.testCase.attempts
+            .flatMap(flattenAttemptSteps)
+            .filter((step) => step.status !== 'not-run')
+            .flatMap((step) => step.agentDetails ?? []),
+    [item.testCase, standaloneRun],
   );
   return (
     <section className="runner-detail-case-header">
@@ -74,7 +78,7 @@ export function CaseWorkspaceHeader({
             usage={tokens}
             reports={reports}
             details={details}
-            scope="case"
+            scope={standaloneRun ? 'run' : 'case'}
           >
             <span
               title={
@@ -94,9 +98,6 @@ export function CaseWorkspaceHeader({
           </TokenUsageTooltip>
         </div>
       </ReportHeader>
-      {standaloneRun && (
-        <SingleCaseRunInfo dump={standaloneRun} reports={reports} />
-      )}
       {children}
     </section>
   );
