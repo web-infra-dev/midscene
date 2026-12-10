@@ -13,6 +13,8 @@ import {
 } from '@midscene/shared/report-artifact';
 import { uuid } from '@midscene/shared/utils';
 
+const WINDOWS_RENAME_RETRY_DELAYS_MS = [25, 50, 100];
+
 /** Publish individual files atomically; readers never observe truncated JSON. */
 export async function writeReportArtifactFile(
   path: string,
@@ -22,7 +24,24 @@ export async function writeReportArtifactFile(
   const temporary = `${path}.${uuid()}.tmp`;
   try {
     await writeFile(temporary, content, 'utf8');
-    await rename(temporary, path);
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await rename(temporary, path);
+        break;
+      } catch (error) {
+        const { code } = error as NodeJS.ErrnoException;
+        const delayMs = WINDOWS_RENAME_RETRY_DELAYS_MS[attempt];
+        if (
+          process.platform !== 'win32' ||
+          delayMs === undefined ||
+          (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY')
+        ) {
+          throw error;
+        }
+        // An open handle can briefly block the source or destination on Windows.
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
   } finally {
     await unlink(temporary).catch((error) => {
       if (error.code !== 'ENOENT') throw error;
