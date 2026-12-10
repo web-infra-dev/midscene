@@ -291,6 +291,12 @@ export const EN_US = {
   groundingShowcasePlatform: 'Platform',
   groundingShowcaseResolution: 'UI screenshot resolution',
   groundingShowcaseLocates: 'UI grounding steps / $1',
+  groundingShowcaseApiCreditLabel: '{amount} API credit',
+  groundingShowcaseApiCreditLocates:
+    'UI grounding steps / {amount} in API credits',
+  groundingShowcaseApiCreditNote:
+    'Eligible ChatGPT Pro 100 subscribers can claim monthly credits. Use a project API key from the linked API organization. The first grant is prorated.',
+  groundingShowcaseApiCreditGuide: 'Claim API credits',
   groundingShowcaseTests: 'Estimated test runs',
   groundingShowcaseTestUnit: 'runs',
   groundingShowcaseTestAssumption: ' (~{steps} steps each)',

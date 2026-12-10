@@ -93,6 +93,17 @@ describe('Grounding estimates for a screenshot resolution', () => {
     });
   });
 
+  it('applies the full API credit before rounding locates and tests', () => {
+    expect(estimateGroundingAtResolution([30, 10], metrics)).toMatchObject({
+      budget: { locates: 17, tests: 1 },
+    });
+    expect(estimateGroundingAtResolution([30, 10], metrics, 100)).toMatchObject(
+      {
+        budget: { locates: 1_754, tests: 175 },
+      },
+    );
+  });
+
   it('prices fractional token estimates before rounding the available steps', () => {
     expect(
       estimateGroundingAtResolution([1, 1], {

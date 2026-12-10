@@ -25,6 +25,17 @@ type Model = {
   family: string;
 };
 
+const chatGptApiCredit = {
+  model: 'gpt-6-luna',
+  family: 'GPT',
+  budgetDollars: 100,
+  // OpenAI standard API prices, independent of the benchmark provider.
+  // https://developers.openai.com/api/docs/models/gpt-6-luna
+  pricing: { inputPerToken: 0.1 / 1_000_000, outputPerToken: 0.5 / 1_000_000 },
+};
+const chatGptApiCreditGuide =
+  'https://developers.openai.com/api/docs/guides/chatgpt-api-credits';
+
 const platformOrder = ['mobile', 'web'] as const;
 type Platform = (typeof platformOrder)[number];
 
@@ -302,8 +313,10 @@ function ModelLogo({ family, size = 20 }: { family: string; size?: number }) {
 
 export function GroundingModelShowcase({
   showSourceLink = true,
+  showChatGptApiCredit = false,
 }: {
   showSourceLink?: boolean;
+  showChatGptApiCredit?: boolean;
 } = {}) {
   const t = useI18n();
   const tUrl = useI18nUrl();
@@ -331,12 +344,18 @@ export function GroundingModelShowcase({
   }
 
   const { model, family } = selected;
-  const { resolutions, Icon: PlatformIcon } = platformOptions[platform];
+  const usesChatGptCredit = selected === chatGptApiCredit;
+  const creditAmount = `$${chatGptApiCredit.budgetDollars}`;
+  const { Icon: PlatformIcon } = platformOptions[platform];
   const resolution = selectedResolutions[platform];
   const resolutionLabel = formatResolution(resolution);
+  const tokenMetrics = screenshotTokenMetrics[model];
   const estimate = estimateGroundingAtResolution(
     resolution,
-    screenshotTokenMetrics[model],
+    usesChatGptCredit && tokenMetrics
+      ? { ...tokenMetrics, pricing: chatGptApiCredit.pricing }
+      : tokenMetrics,
+    usesChatGptCredit ? chatGptApiCredit.budgetDollars : undefined,
   );
   const budget = estimate?.budget;
   const locates =
@@ -363,7 +382,7 @@ export function GroundingModelShowcase({
         key={row.model}
         type="button"
         title={row.model}
-        aria-pressed={model === row.model}
+        aria-pressed={!usesChatGptCredit && model === row.model}
         onClick={() => setSelected(row)}
       >
         <ModelLogo family={row.family} size={18} />
@@ -415,6 +434,25 @@ export function GroundingModelShowcase({
             role="tabpanel"
           >
             {featured.map(renderModelButton)}
+            {showChatGptApiCredit && (
+              <button
+                className="grounding-showcase__credit-option"
+                type="button"
+                aria-pressed={usesChatGptCredit}
+                onClick={() => setSelected(chatGptApiCredit)}
+              >
+                <ModelLogo family={chatGptApiCredit.family} size={18} />
+                <span className="grounding-showcase__model-label">
+                  <strong>ChatGPT Pro</strong>
+                  <small>
+                    {t('groundingShowcaseApiCreditLabel').replace(
+                      '{amount}',
+                      creditAmount,
+                    )}
+                  </small>
+                </span>
+              </button>
+            )}
           </div>
         ) : (
           <div
@@ -461,7 +499,14 @@ export function GroundingModelShowcase({
           </header>
           <p className="grounding-showcase__locates" aria-live="polite">
             <strong>{locates}</strong>
-            <span>{t('groundingShowcaseLocates')}</span>
+            <span>
+              {usesChatGptCredit
+                ? t('groundingShowcaseApiCreditLocates').replace(
+                    '{amount}',
+                    creditAmount,
+                  )
+                : t('groundingShowcaseLocates')}
+            </span>
           </p>
           <dl className="grounding-showcase__details">
             <div>
@@ -497,16 +542,32 @@ export function GroundingModelShowcase({
           <p className="grounding-showcase__note">
             {t('groundingShowcaseNote')}
           </p>
+          {usesChatGptCredit && (
+            <p className="grounding-showcase__support">
+              {t('groundingShowcaseApiCreditNote')}
+            </p>
+          )}
         </div>
-        {setupAnchor && (
+        {(setupAnchor || usesChatGptCredit) && (
           <div className="grounding-showcase__links">
-            <Link
-              className="grounding-showcase__link"
-              href={tUrl(`/model-api-setup#${setupAnchor}`)}
-            >
-              {family} {t('groundingShowcaseProviderSetup')}
-              <ArrowRight size={15} aria-hidden="true" />
-            </Link>
+            {setupAnchor && (
+              <Link
+                className="grounding-showcase__link"
+                href={tUrl(`/model-api-setup#${setupAnchor}`)}
+              >
+                {family} {t('groundingShowcaseProviderSetup')}
+                <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            )}
+            {usesChatGptCredit && (
+              <Link
+                className="grounding-showcase__link"
+                href={chatGptApiCreditGuide}
+              >
+                {t('groundingShowcaseApiCreditGuide')}
+                <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            )}
           </div>
         )}
       </div>

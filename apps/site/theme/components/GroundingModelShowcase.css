@@ -707,6 +707,18 @@ input:focus-visible + .grounding-showcase__platform-option {
   background: rgb(128 168 255 / 18%);
 }
 
+.grounding-showcase__choices
+  .grounding-showcase__credit-option[aria-pressed="false"]:not(:hover) {
+  border-color: var(
+    --showcase-accent-border,
+    color-mix(in srgb, var(--rp-c-brand) 38%, var(--rp-c-divider))
+  );
+}
+
+.grounding-showcase__choices .grounding-showcase__credit-option small {
+  color: var(--showcase-accent, var(--rp-c-brand));
+}
+
 @container grounding-model-picker (max-width: 360px) {
   .grounding-showcase__choices {
     gap: 6px;
@@ -721,6 +733,10 @@ input:focus-visible + .grounding-showcase__platform-option {
   .grounding-showcase__choices strong {
     font-size: 12px;
     line-height: 16px;
+  }
+
+  .grounding-showcase__credit-option {
+    grid-column: span 2;
   }
 }
 
