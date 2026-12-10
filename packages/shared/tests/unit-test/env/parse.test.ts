@@ -78,11 +78,12 @@ describe('getUITarsModelVersion', () => {
     expect(getUITarsModelVersion('gpt-5')).toBeUndefined();
     expect(getUITarsModelVersion('kimi')).toBeUndefined();
     expect(getUITarsModelVersion('xiaomi-mimo')).toBeUndefined();
+    expect(getUITarsModelVersion('manina')).toBeUndefined();
   });
 });
 
 describe('validateModelFamily', () => {
-  it.each(['tencent-hy', 'qwen4'])(
+  it.each(['tencent-hy', 'qwen4', 'manina'])(
     'accepts %s through model config parsing',
     (family) => {
       expect(
@@ -93,6 +94,20 @@ describe('validateModelFamily', () => {
       ).toBe(family);
     },
   );
+
+  it('accepts MIDSCENE_LOCATE_MODEL_FAMILY=manina through locate config parsing', () => {
+    const result = parseOpenaiSdkConfig({
+      keys: LOCATE_MODEL_CONFIG_KEYS,
+      provider: {
+        MIDSCENE_LOCATE_MODEL_NAME: 'manina-locate-1',
+        MIDSCENE_LOCATE_MODEL_BASE_URL: 'https://llm.manina.ai/v1',
+        MIDSCENE_LOCATE_MODEL_FAMILY: 'manina',
+      },
+    });
+
+    expect(result.modelFamily).toBe('manina');
+    expect(result.modelDescription).toBe('manina mode');
+  });
 
   it('should not throw on valid model families', () => {
     expect(() => validateModelFamily('qwen3-vl')).not.toThrow();
@@ -105,6 +120,7 @@ describe('validateModelFamily', () => {
     expect(() => validateModelFamily('gpt-6')).not.toThrow();
     expect(() => validateModelFamily('kimi')).not.toThrow();
     expect(() => validateModelFamily('xiaomi-mimo')).not.toThrow();
+    expect(() => validateModelFamily('manina')).not.toThrow();
     expect(() => validateModelFamily('vlm-ui-tars')).not.toThrow();
     expect(() => validateModelFamily(undefined)).not.toThrow();
   });

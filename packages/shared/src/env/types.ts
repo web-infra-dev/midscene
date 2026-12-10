@@ -415,7 +415,8 @@ export type TModelFamily =
   | 'tencent-hy'
   | 'kimi'
   | 'kimi3'
-  | 'xiaomi-mimo';
+  | 'xiaomi-mimo'
+  | 'manina';
 
 export const MODEL_FAMILY_VALUES: TModelFamily[] = [
   'jev',
@@ -443,6 +444,7 @@ export const MODEL_FAMILY_VALUES: TModelFamily[] = [
   'kimi',
   'kimi3',
   'xiaomi-mimo',
+  'manina',
 ];
 
 export type TModelStreamMode = 'stream' | 'non-stream';
