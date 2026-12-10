@@ -20,7 +20,8 @@ import {
   getCaseTokenSummary,
   getRunnerHealth,
 } from './model';
-import { SingleCaseRunInfo } from './single-case-run-info';
+import { TokenUsageDetails } from './token-usage';
+import { getRunTokenUsage } from './token-usage-model';
 
 const source = {
   sources: [
@@ -196,7 +197,15 @@ describe('report lifecycle failures', () => {
     ];
     const html = renderToStaticMarkup(
       <>
-        <SingleCaseRunInfo dump={dump} />
+        <CaseWorkspace
+          item={flattenRunnerCases(dump)[0]}
+          standaloneRun={dump}
+          reports={[]}
+          visualIndex={buildRunnerVisualIndex([])}
+          renderAgentReport={() => null}
+          onBack={noop}
+          backLabel="Overview"
+        />
         <ErrorCards
           issues={collectReportIssues(dump).others}
           label="Other issues"
@@ -223,16 +232,15 @@ describe('report lifecycle failures', () => {
     dump.metrics.modelCallCount = 1;
     const html = renderToStaticMarkup(
       <>
-        <SingleCaseRunInfo dump={dump} />
+        <TokenUsageDetails usage={getRunTokenUsage(dump.metrics)} models={[]} />
         <ErrorCards
           issues={collectReportIssues(dump).others}
           label="Other issues"
         />
       </>,
     );
-    expect(html).toContain('<strong>1</strong> model calls');
-    expect(html).toContain('<strong>—</strong> tokens');
-    expect(html).toContain('<strong>—</strong> model time');
+    expect(html).toContain('<dt>Model calls</dt><dd>1</dd>');
+    expect(html).toContain('<dt>Total tokens</dt><dd>—</dd>');
   });
   it.each(['complete', 'partial', 'unknown'] as const)(
     'presents %s model metric collection honestly',
@@ -251,7 +259,10 @@ describe('report lifecycle failures', () => {
       };
       const markup = renderToStaticMarkup(
         <>
-          <SingleCaseRunInfo dump={dump} />
+          <TokenUsageDetails
+            usage={getRunTokenUsage(dump.metrics)}
+            models={[]}
+          />
           <ErrorCards
             issues={collectReportIssues(dump).others.filter((issue) =>
               ['PARTIAL_MODEL_METRICS', 'MODEL_METRICS_UNKNOWN'].includes(
@@ -264,11 +275,14 @@ describe('report lifecycle failures', () => {
       );
       if (status === 'unknown') {
         expect(markup).toContain('MODEL_METRICS_UNKNOWN');
-        expect(markup).toContain('<strong>—</strong> model calls');
-        expect(markup).not.toContain('<strong>5</strong> model calls');
+        expect(markup).toContain('<dt>Model calls</dt><dd>—</dd>');
+        expect(markup).not.toContain('<dt>Model calls</dt><dd>5');
       } else {
-        expect(markup).toContain('<strong>5</strong> model calls');
-        expect(markup).toContain('<strong>1,234</strong> tokens');
+        const suffix = status === 'partial' ? ' (partial)' : '';
+        expect(markup).toContain(`<dt>Model calls</dt><dd>5${suffix}</dd>`);
+        expect(markup).toContain(
+          `<dt>Total tokens</dt><dd>1,234${suffix}</dd>`,
+        );
         expect(markup.includes('PARTIAL_MODEL_METRICS')).toBe(
           status === 'partial',
         );
