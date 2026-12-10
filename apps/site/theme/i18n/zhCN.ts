@@ -266,6 +266,11 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   groundingShowcasePlatform: '平台',
   groundingShowcaseResolution: '界面截图分辨率',
   groundingShowcaseLocates: '次界面定位 / $1',
+  groundingShowcaseApiCreditLabel: '{amount} API 赠额',
+  groundingShowcaseApiCreditLocates: '次界面定位 / {amount} API 赠额',
+  groundingShowcaseApiCreditNote:
+    '符合条件的 ChatGPT Pro 100 订阅用户可领取每月额度。调用时请使用已绑定 API 组织的项目 API Key。首次额度按账期剩余时间折算。',
+  groundingShowcaseApiCreditGuide: '领取 API 额度',
   groundingShowcaseTests: '约合完整测试',
   groundingShowcaseTestUnit: '次',
   groundingShowcaseTestAssumption: '（按 {steps} 步/次估算）',
