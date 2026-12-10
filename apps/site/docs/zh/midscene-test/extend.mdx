@@ -142,7 +142,7 @@ $.continueOnError; // true
 `execute()` 接收的参数对象包含以下字段：
 
 * `input`：从 YAML 传入并经过 Zod 校验后的业务参数。
-* `$`：由 Midscene Test 控制的步骤级配置（包含规范化后的 `timeoutMs` 和 `continueOnError`）。
+* `$`：由 Midscene Test 控制的步骤级配置（包含规范化后的 `id`、`sensitive`、`timeoutMs` 和 `continueOnError`，执行期只读）。
 * `signal`：当步骤超时或整次运行被取消时触发的 `AbortSignal`，可在异步请求或长耗时循环中用于响应取消。
 * `context`：当前运行环境的上下文对象（若配置了 `fileSetup`，则为 `fileSetup` 的返回值；否则为项目级 `setup` 的返回值）。
 * `onTeardown()`：注册当前 Node 创建资源的清理回调（根据所在阶段自动绑定到单次用例尝试或整个文件级别，按后进先出顺序执行）。
@@ -153,7 +153,12 @@ $.continueOnError; // true
 
 ## 跨 Node 共享上下文
 
-每个 Node 的每次执行都是独立调用，框架不会把前一个步骤的返回值自动传给下一个步骤。当一条完整的测试链路需要由多个 Node 协作完成时（例如：先调用接口创建测试订单 → 打开该订单的退款页面 → 测试结束后删除该测试订单），可以通过读写共享的 `context` 对象来传递数据。
+每个 Node 的每次执行都是独立调用，框架不会把前一个步骤的返回值自动传给下一个步骤。跨步骤传递数据有两种显式方式：
+
+- **YAML 步骤输出引用（`$.id` + `${steps.<id>.data}`）**：适合在 YAML 用例中直接传递轻量的可 JSON 序列化数据（如页面提取的文本、订单号），详见[引用前序步骤输出](./writing#引用前序步骤输出)。
+- **共享 `context`**：适合在自定义 Node 之间共享运行句柄（如 Browser、Page、业务客户端）或内部管理的测试状态。
+
+当一条测试链路需要由多个自定义 Node 协作管理资源与状态时（例如：先调用接口创建测试订单 → 打开该订单的退款页面 → 测试结束后删除该测试订单），可以通过读写共享的 `context` 对象来传递数据。
 
 ### 创建共享上下文
 
@@ -303,7 +308,30 @@ cases:
 - `summary`（可选）：简短的执行摘要文本，用于在测试报告中展示。
 - `data`（可选）：结构化的输出数据，会保存在运行结果文件中。
 
-如果不需要在报告中记录额外输出，`execute()` 也可以不返回任何值。
+如果不需要在报告中记录额外输出，`execute()` 也可以不返回任何值。当 YAML 步骤声明了 `$.id` 时，后续步骤可以通过 `${steps.<id>.data}` 或 `${steps.<id>.summary}` 引用这里的返回值；命名步骤的 `data` 必须可 JSON 序列化且 UTF-8 序列化体积不超过 1 MiB。
+
+为了让测试编写者和 AI Agent 在 `midscene-test nodes` 生成的 Node 说明书中看到 `output.data` 的结构，可以在 `defineNode()` 中声明可选的 `outputDescription` 和 `outputSchema`：
+
+```ts
+const prepareOrder = defineNode({
+  name: 'order.prepare',
+  description: '调用订单服务创建测试订单。',
+  inputSchema: prepareOrderInputSchema,
+  outputDescription: '已创建的测试订单标识信息。',
+  outputSchema: z.strictObject({
+    orderId: z.string().describe('订单 ID。'),
+  }),
+  async execute({ input, context }) {
+    const order = await context.orderService.create(input);
+    return {
+      summary: `已创建测试订单 ${order.id}`,
+      data: { orderId: order.id },
+    };
+  },
+});
+```
+
+`outputSchema` 支持任意 Zod 类型（包括 `z.string()`、`z.boolean()` 等标量 Schema）。框架会在注册节点时校验 `outputDescription` 和 `outputSchema` 的合法性，并在生成的 Node 说明书的 `#### Output` 小节中渲染；`outputSchema` 仅用于文档描述，不会在运行时对返回值做 Schema 校验。
 
 ### 异步操作、错误与取消
 

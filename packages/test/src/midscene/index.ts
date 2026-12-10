@@ -310,6 +310,8 @@ export const createAgentTestRunnerNodes = <TContext>(
         ? {}
         : { stringInputKey: definition.stringInputKey }),
       inputSchema: definition.inputSchema,
+      outputSchema: definition.outputSchema,
+      outputDescription: definition.outputDescription,
       async execute(ctx) {
         const agent = await getAgent(ctx);
         ctx.signal.throwIfAborted();

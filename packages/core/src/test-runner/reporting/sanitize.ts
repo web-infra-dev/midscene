@@ -9,8 +9,9 @@ const MAX_ARRAY_ITEMS = 50;
 const MAX_OBJECT_KEYS = 50;
 const MAX_SERIALIZED_BYTES = 64 * 1024;
 const TRUNCATED_VALUE = '[Truncated: display value exceeded 64 KiB]';
+export const REDACTED = '[Redacted]';
 
-const objectPath = (parent: string, key: string): string =>
+export const objectPath = (parent: string, key: string): string =>
   /^[A-Za-z_$][\w$]*$/.test(key)
     ? `${parent}.${key}`
     : `${parent}[${JSON.stringify(key)}]`;
@@ -28,7 +29,10 @@ export function sanitizeReportText(
 }
 
 /** Convert arbitrary Node input/output to a bounded, JSON-safe display value. */
-export function sanitizeReportValue(value: unknown): TestRunReportValue {
+export function sanitizeReportValue(
+  value: unknown,
+  redactedPaths?: readonly string[],
+): TestRunReportValue {
   const truncatedPaths = new Set<string>();
   const ancestors = new WeakSet<object>();
   let remainingBytes = MAX_SERIALIZED_BYTES;
@@ -136,18 +140,41 @@ export function sanitizeReportValue(value: unknown): TestRunReportValue {
     return output;
   };
 
-  const sanitized = visit(value, '$', 0);
-  const serialized = JSON.stringify(sanitized);
-  if (
-    serialized === undefined ||
-    stringByteLength(serialized) > MAX_SERIALIZED_BYTES
-  ) {
-    return { value: TRUNCATED_VALUE, truncatedPaths: ['$'] };
+  let sanitized: unknown;
+  try {
+    sanitized = visit(value, '$', 0);
+  } catch {
+    // Proxies and getters can throw while we are displaying a failed Node's output.
+    sanitized = '[Unsupported: unreadable value]';
+    truncatedPaths.clear();
+    truncatedPaths.add('$');
   }
-
-  return {
+  const result: TestRunReportValue = {
     value: sanitized,
     ...(truncatedPaths.size > 0 ? { truncatedPaths: [...truncatedPaths] } : {}),
+  };
+  if (redactedPaths?.length) {
+    const collapse = (path: string): string => {
+      for (let i = 1; i < path.length; i++) {
+        if (path[i] !== '.' && path[i] !== '[') continue;
+        const parent = path.slice(0, i);
+        if (truncatedPaths.has(parent)) return parent;
+      }
+      return path;
+    };
+    result.redactedPaths = [...new Set(redactedPaths.map(collapse))];
+  }
+  if (stringByteLength(JSON.stringify(result)) <= MAX_SERIALIZED_BYTES)
+    return result;
+  if (result.redactedPaths) {
+    result.redactedPaths = ['$'];
+    if (stringByteLength(JSON.stringify(result)) <= MAX_SERIALIZED_BYTES)
+      return result;
+  }
+  return {
+    value: TRUNCATED_VALUE,
+    truncatedPaths: ['$'],
+    ...(result.redactedPaths && { redactedPaths: ['$'] }),
   };
 }
 
@@ -278,7 +305,16 @@ export function sanitizeReportError(error: unknown): TestRunReportError {
     ancestors.delete(current);
     return result;
   };
-  const result = visit(error, 0);
+  let result: TestRunReportError;
+  try {
+    result = visit(error, 0);
+  } catch {
+    return {
+      format: 'midscene-error',
+      name: 'Error',
+      message: '[Unsupported: unreadable error]',
+    };
+  }
   if (stringByteLength(JSON.stringify(result)) <= MAX_SERIALIZED_BYTES)
     return result;
   return {

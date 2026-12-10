@@ -1,8 +1,33 @@
 import { describe, expect, it, rs } from '@rstest/core';
 import { Agent } from '../../src/agent/agent';
 import { commonAgentTestRunnerNodeDefinitions } from '../../src/agent/test-runner-nodes';
+import { getLegacyYamlResultData } from '../../src/yaml/test-runner-nodes';
 
 describe('Agent Test Runner Node definitions', () => {
+  it.each([
+    ['aiBoolean', false],
+    ['aiNumber', 0],
+    ['aiString', ''],
+    ['aiAsk', 'say "yes"'],
+  ] as const)(
+    'exposes the scalar %s result through both Runner and legacy YAML',
+    async (method, value) => {
+      const node = commonAgentTestRunnerNodeDefinitions.find(
+        (item) => item.name === method,
+      )!;
+      const output = await node.execute(
+        { [method]: async () => value },
+        { prompt: 'read' },
+        { signal: new AbortController().signal },
+      );
+      expect(output).toEqual({
+        data: value,
+        summary: `${method} returned ${JSON.stringify(value)}`,
+      });
+      expect(node.outputSchema?.parse(value)).toBe(value);
+      expect(getLegacyYamlResultData(method, output!)).toBe(value);
+    },
+  );
   it.each([
     { timeoutMs: 100, checkIntervalMs: 200 },
     { timeoutMs: 100 },

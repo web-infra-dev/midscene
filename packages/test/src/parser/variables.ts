@@ -1,3 +1,10 @@
+import {
+  type ResolvedStepString,
+  type StepReferenceField,
+  isStepReferenceBody,
+  parseStepReferenceTemplate,
+  recordResolvedStepReferences,
+} from '@midscene/core/internal/test-runner';
 import type { JsonValue } from '../cli/test-project';
 import { WorkflowParseError } from '../errors';
 
@@ -26,6 +33,19 @@ const supportedEnvBody = new RegExp(`^\\s*(${variableNamePattern})\\s*$`);
 
 const supportedReferenceHint =
   'Use "${{NAME}}" for environment variables or "${name}" for project variables.';
+
+export function validateProjectVariableNames(
+  variables: Readonly<Record<string, unknown>>,
+  label: string,
+): void {
+  for (const key of Object.keys(variables)) {
+    if (isStepReferenceBody(key)) {
+      throw new WorkflowParseError(
+        `${label}: project variable "${key}" uses the reserved steps namespace.`,
+      );
+    }
+  }
+}
 
 const missingVariable = (
   kind: 'environment' | 'project',
@@ -100,40 +120,80 @@ const assertSupportedEnvReferences = (
 const resolveString = (
   value: string,
   options: ResolveWorkflowVariablesOptions,
+  embedded = false,
 ): JsonValue => {
-  assertSupportedEnvReferences(value, options);
-
   const exactProject = exactProjectExpression.exec(value);
-  if (exactProject) return projectVariable(exactProject[1], options);
+  if (!embedded && exactProject)
+    return isStepReferenceBody(exactProject[1])
+      ? value
+      : projectVariable(exactProject[1], options);
 
   return value.replace(
     interpolationExpression,
-    (_match, environmentName: string | undefined, projectName: string) =>
+    (match, environmentName: string | undefined, projectName: string) =>
       environmentName
         ? environmentVariable(environmentName, options)
-        : interpolationValue(
-            projectName,
-            projectVariable(projectName, options),
-            options,
-          ),
+        : isStepReferenceBody(projectName)
+          ? match
+          : interpolationValue(
+              projectName,
+              projectVariable(projectName, options),
+              options,
+            ),
   );
 };
 
 export const resolveWorkflowVariables = (
   value: unknown,
   options: ResolveWorkflowVariablesOptions,
+  stepReferences?: StepReferenceField[],
 ): unknown => {
-  if (typeof value === 'string') return resolveString(value, options);
-  if (Array.isArray(value)) {
-    return value.map((child) => resolveWorkflowVariables(child, options));
-  }
-  if (typeof value === 'object' && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, child]) => [
-        key,
-        resolveWorkflowVariables(child, options),
-      ]),
+  if (options.variables)
+    validateProjectVariableNames(
+      options.variables,
+      options.location.sourcePath,
     );
-  }
-  return value;
+  const visit = (
+    current: unknown,
+    path: (string | number)[],
+    authored = true,
+    parentStrings?: Map<string, ResolvedStepString>,
+  ): unknown => {
+    let parts: ResolvedStepString['parts'];
+    if (authored && typeof current === 'string') {
+      assertSupportedEnvReferences(current, options);
+      const template = parseStepReferenceTemplate(current);
+      if (template) {
+        parts = template.map((part) =>
+          typeof part === 'string'
+            ? String(resolveString(part, options, true))
+            : part,
+        );
+        stepReferences?.push({ path, parts });
+        current = parts
+          .map((part) => (typeof part === 'string' ? part : part.expression))
+          .join('');
+      } else current = resolveString(current, options);
+      authored = false;
+    }
+    if (typeof current === 'string')
+      parentStrings?.set(String(path.at(-1)), { raw: current, parts });
+    if (typeof current === 'object' && current !== null) {
+      const strings = new Map<string, ResolvedStepString>();
+      const visitChild = (child: unknown, key: string | number) =>
+        visit(child, [...path, key], authored, strings);
+      const resolved = Array.isArray(current)
+        ? current.map(visitChild)
+        : Object.fromEntries(
+            Object.entries(current).map(([key, child]) => [
+              key,
+              visitChild(child, key),
+            ]),
+          );
+      if (strings.size) recordResolvedStepReferences(resolved, strings);
+      return resolved;
+    }
+    return current;
+  };
+  return visit(value, []);
 };

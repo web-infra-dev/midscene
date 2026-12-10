@@ -1,3 +1,4 @@
+import { defineNode, runCollectedCase } from '@/test-runner';
 import { ScriptPlayer } from '@/yaml/player';
 import { getLegacyYamlPlayerState } from '@/yaml/player-state';
 import { collectLegacyYamlDocument } from '@/yaml/test-runner-compat';
@@ -6,6 +7,20 @@ import { parseYamlScript } from '@/yaml/utils';
 import { describe, expect, rstest as rs, test } from '@rstest/core';
 
 describe('legacy YAML Test Runner compatibility', () => {
+  test('passes literal JavaScript templates in legacy flows to the Agent', async () => {
+    const script = 'rows.map(row => `item ${steps[row.index]}`)';
+    const document = collectLegacyYamlDocument({
+      tasks: [{ name: 'script', flow: [{ javascript: script }] }],
+    });
+    const execute = rs.fn();
+    const run = await runCollectedCase(document.cases[0], {
+      resolveNode: (name) => defineNode({ name, execute }),
+    });
+    expect(run.status).toBe('success');
+    expect(execute).toHaveBeenCalledWith(
+      expect.objectContaining({ input: { script } }),
+    );
+  });
   test.each([
     {
       aiTap: { locate: { prompt: 'button', images: [] } },
@@ -246,6 +261,7 @@ describe('legacy YAML Test Runner compatibility', () => {
     expect(document.cases[0].definition.steps).toEqual([
       {
         node: 'aiTap',
+        stepReferences: [],
         input: {
           prompt: 'Buy now',
           options: {},
@@ -254,6 +270,7 @@ describe('legacy YAML Test Runner compatibility', () => {
       },
       {
         node: 'aiWaitFor',
+        stepReferences: [],
         input: {
           prompt: 'Order submitted',
           options: { timeout: 30_000, timeoutMs: 30_000 },
@@ -284,6 +301,7 @@ describe('legacy YAML Test Runner compatibility', () => {
     expect(document.cases[0].definition.steps).toEqual([
       {
         node: 'legacyAction',
+        stepReferences: [],
         input: { flow: { launch: 'com.example.app' } },
         meta: {
           continueOnError: false,
@@ -292,6 +310,7 @@ describe('legacy YAML Test Runner compatibility', () => {
       },
       {
         node: 'legacyAction',
+        stepReferences: [],
         input: { flow: { customAction: '', value: 7 } },
         meta: {
           continueOnError: false,
@@ -300,6 +319,7 @@ describe('legacy YAML Test Runner compatibility', () => {
       },
       {
         node: 'runAdbShell',
+        stepReferences: [],
         input: { command: 'dumpsys activity', timeout: 60_000 },
         meta: {
           continueOnError: false,

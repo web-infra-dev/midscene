@@ -1,10 +1,15 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { type StepInput, createCaseRunner, defineNode } from '../src';
 import { formatCliError } from '../src/cli/error-format';
 import { collectWorkflowDocument } from '../src/parser/collect';
-import { resolveWorkflowVariables } from '../src/parser/variables';
+import {
+  resolveWorkflowVariables,
+  validateProjectVariableNames,
+} from '../src/parser/variables';
 
 const directories: string[] = [];
 
@@ -23,6 +28,127 @@ const location = {
 };
 
 describe('workflow variables', () => {
+  it('preserves exact and embedded step references verbatim alongside static variables', () => {
+    const input = [
+      '${ steps.id.data[0] }',
+      '${{ REGION }}-${name}-${ steps.a.summary }',
+    ];
+    expect(
+      resolveWorkflowVariables(input, {
+        location,
+        variables: { name: 'web' },
+        env: { REGION: 'cn' },
+      }),
+    ).toEqual([input[0], 'cn-web-${ steps.a.summary }']);
+    for (const invalid of ['${steps}', '${steps[0]}'])
+      expect(() => resolveWorkflowVariables(invalid, { location })).toThrow(
+        'Invalid step output reference',
+      );
+    for (const key of ['steps', 'steps.foo', 'steps[0]', 'steps[']) {
+      expect(() =>
+        validateProjectVariableNames({ [key]: 1 }, 'config'),
+      ).toThrow('reserved steps namespace');
+      expect(() =>
+        resolveWorkflowVariables('constant', {
+          location,
+          variables: { [key]: 1 },
+        }),
+      ).toThrow('reserved steps namespace');
+    }
+  });
+
+  it('evaluates only authored references in resolved mappings and string shorthand', async () => {
+    const literal = '${steps.r.data}';
+    const resolved = resolveWorkflowVariables(
+      [
+        { producer: { $: { id: 'r' } } },
+        { consumer: { v: '${p}', real: '${steps.r.data}' } },
+        { consumer: '${p}' },
+        { consumer: '${steps.r.data}' },
+        { consumer: '${mapping}' },
+      ],
+      { variables: { p: literal, mapping: { v: literal } }, location },
+    );
+    const received: unknown[] = [];
+    const runner = createCaseRunner({
+      nodes: [
+        defineNode({ name: 'producer', execute: () => ({ data: 12 }) }),
+        defineNode({
+          name: 'consumer',
+          stringInputKey: 'v',
+          execute({ input }) {
+            received.push(input);
+          },
+        }),
+      ],
+    });
+    await runner.run({ steps: resolved as StepInput[] });
+    expect(received).toEqual([
+      { v: literal, real: 12 },
+      { v: literal },
+      { v: 12 },
+      { v: literal },
+    ]);
+  });
+
+  it('preserves authored fields when a CommonJS config supplies inputs to an ESM runner', async () => {
+    const cjs = createRequire(import.meta.url)(
+      '@midscene/test',
+    ) as typeof import('@midscene/test');
+    const esm = await import('@midscene/test');
+    const literal = '${steps.r.data}';
+    const steps = cjs.resolveWorkflowVariables([{ consumer: '${p}' }], {
+      variables: { p: literal },
+      location,
+    }) as StepInput[];
+    const runner = new esm.CaseRunner({
+      nodes: [
+        defineNode<{ v: string }>({
+          name: 'consumer',
+          stringInputKey: 'v',
+          execute: ({ input }) => ({ data: input.v }),
+        }),
+      ],
+    });
+    expect((await runner.run({ steps })).steps[0].output?.data).toBe(literal);
+  });
+
+  it('uses current strings and preserves variable literals inside rewrapped subtrees', async () => {
+    const expression = '${steps.r.data}';
+    const input = {
+      v: expression,
+      added: '${p}',
+      literal: '${p}',
+      nested: ['${p}', expression],
+    };
+    const resolved = resolveWorkflowVariables(input, {
+      variables: { p: expression },
+      location,
+    }) as typeof input;
+    resolved.v = 'plain text';
+    resolved.added = 'value=${steps.r.data}';
+    const runner = createCaseRunner({
+      nodes: [
+        defineNode({ name: 'read', execute: () => ({ data: 12 }) }),
+        defineNode({ name: 'use', execute: ({ input }) => ({ data: input }) }),
+      ],
+    });
+    const run = await runner.run({
+      steps: [
+        { read: { $: { id: 'r' } } },
+        { use: resolved },
+        { use: { nested: resolved } },
+      ],
+    });
+    const expected = {
+      v: 'plain text',
+      added: 'value=12',
+      literal: expression,
+      nested: [expression, 12],
+    };
+    expect(run.steps[1].output?.data).toEqual(expected);
+    expect(run.steps[2].output?.data).toEqual({ nested: expected });
+  });
   it('resolves recursively, preserves exact project value types, and keeps env strings', () => {
     const resolved = resolveWorkflowVariables(
       {
@@ -192,6 +318,7 @@ cases:
       node: 'inspect',
       input: { count: 2, nested: { value: 'secret' } },
       templateInput: { count: '${count}', nested: { value: '${{TOKEN}}' } },
+      stepReferences: [],
       meta: {
         timeoutMs: 1234,
         continueOnError: true,

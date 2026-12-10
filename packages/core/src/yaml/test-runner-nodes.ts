@@ -140,14 +140,9 @@ export const legacyAgentTestRunnerNodeDefinitions: readonly AgentTestRunnerNodeD
     legacyValidationErrorNodeDefinition,
   ];
 
-const insightNodes = new Set(['aiBoolean', 'aiNumber', 'aiString', 'aiAsk']);
-
-/** Keep Test's { value } contract; only the legacy output view unwraps insights. */
 export function getLegacyYamlResultData(
-  node: string,
+  _node: string,
   output: NodeResult,
 ): unknown {
-  return insightNodes.has(node)
-    ? (output.data as { value: unknown }).value
-    : output.data;
+  return output.data;
 }

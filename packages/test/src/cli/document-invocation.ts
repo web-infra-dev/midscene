@@ -1,12 +1,14 @@
 import {
   WorkflowExecutionFailure,
   decideRetry,
+  hasErrorCode,
+  hasResourceRecoveryError,
   isResourceRecoveryError,
   runDocumentAttempts,
   runWorkflowDocument,
 } from '@midscene/core/internal/test-runner';
 import type {
-  CaseRunOutcome,
+  CaseRunResult,
   StepExecutionInfo,
   StepRunResult,
   WorkflowDocumentExecutionResult,
@@ -74,43 +76,24 @@ const formatStepResult = (
   return `${indent}${symbol} ${formatStep(info)} (${result.durationMs} ms)${error}${continuation}`;
 };
 
-const caseHasFatalError = (outcome: CaseRunOutcome): boolean =>
-  (outcome.attempts ?? []).some(
-    (attempt) =>
-      [...attempt.beforeEach, ...attempt.steps, ...attempt.afterEach].some(
-        (step) => step.error && isFatalDeviceError(step.error),
-      ) ||
-      (attempt.teardownErrors ?? []).some(isFatalDeviceError) ||
-      !!attempt.executionErrors?.some(isResourceRecoveryError),
+function runHasError(
+  result: CaseRunResult | WorkflowDocumentRunResult,
+  matches: (error: unknown) => boolean,
+): boolean {
+  const steps =
+    'steps' in result
+      ? [...result.beforeEach, ...result.steps, ...result.afterEach]
+      : [...result.beforeAll, ...result.afterAll];
+  return (
+    steps.some((step) => step.error && matches(step.error)) ||
+    !!result.teardownErrors?.some(matches) ||
+    !!result.executionErrors?.some(matches)
   );
-
-const documentHasFatalError = (result: WorkflowDocumentRunResult): boolean =>
-  [...result.beforeAll, ...result.afterAll].some(
-    (step) => step.error && isFatalDeviceError(step.error),
-  ) ||
-  (result.teardownErrors ?? []).some(isFatalDeviceError) ||
-  !!result.executionErrors?.some(isResourceRecoveryError);
+}
 
 // Only an explicit ownership signal can establish a Project-wide failure.
-export const isSharedResourceFailure = (error: unknown): boolean => {
-  const seen = new Set<object>();
-  const pending: unknown[] = [error];
-  while (pending.length && seen.size < 50) {
-    const item = pending.pop();
-    if (typeof item !== 'object' || item === null || seen.has(item)) continue;
-    seen.add(item);
-    const failure = item as {
-      code?: string;
-      cause?: unknown;
-      errors?: unknown[];
-    };
-    if (failure.code === 'PROJECT_RESOURCE_ERROR') return true;
-    if (failure.cause) pending.push(failure.cause);
-    if (Array.isArray(failure.errors))
-      pending.push(...failure.errors.slice(0, 50));
-  }
-  return false;
-};
+export const isSharedResourceFailure = (error: unknown): boolean =>
+  hasErrorCode(error, 'PROJECT_RESOURCE_ERROR');
 
 /** Execute prepared document policies through the shared retry boundary. */
 export async function executeDocumentInvocation(
@@ -119,6 +102,13 @@ export async function executeDocumentInvocation(
   const { invocation, project, sinks } = options;
   const isProjectResourceFailure =
     options.isProjectResourceFailure ?? (() => false);
+  const isFatalError = (error: unknown) =>
+    isFatalDeviceError(error) ||
+    hasResourceRecoveryError(error) ||
+    isProjectResourceFailure(error);
+  const stopsProject = options.isolatedContext
+    ? isProjectResourceFailure
+    : isFatalError;
   const { document } = invocation;
   const documentRetry = invocation.retry.scope === 'document';
   const attempts: WorkflowDocumentExecutionResult[] = [];
@@ -203,17 +193,7 @@ export async function executeDocumentInvocation(
                 : options.isProjectFatal()
                   ? 'fatal-error'
                   : 'bail',
-            isFatalError: (run) =>
-              [...run.beforeEach, ...run.steps, ...run.afterEach].some(
-                (step) =>
-                  step.error &&
-                  (isFatalDeviceError(step.error) ||
-                    isProjectResourceFailure(step.error)),
-              ) ||
-              (run.teardownErrors ?? []).some(
-                (error) =>
-                  isFatalDeviceError(error) || isProjectResourceFailure(error),
-              ),
+            isFatalError: (run) => runHasError(run, isFatalError),
             onCaseStart: (collectedCase) => {
               options.onProgress(
                 `    [case ${collectedCase.caseIndex + 1}/${document.cases.length}] ${collectedCase.definition.name}`,
@@ -266,18 +246,10 @@ export async function executeDocumentInvocation(
                 });
               else options.onEvent?.({ type: 'case-end', outcome });
               if (
-                outcome.attempts?.some(
-                  (attempt) =>
-                    [
-                      ...attempt.beforeEach,
-                      ...attempt.steps,
-                      ...attempt.afterEach,
-                    ].some((step) => isProjectResourceFailure(step.error)) ||
-                    attempt.teardownErrors?.some(isProjectResourceFailure),
+                outcome.attempts?.some((attempt) =>
+                  runHasError(attempt, stopsProject),
                 )
               )
-                options.markProjectFatal();
-              if (!options.isolatedContext && caseHasFatalError(outcome))
                 options.markProjectFatal();
               if (!documentRetry && outcome.status === 'failed')
                 options.addFailedCases(1);
@@ -347,19 +319,11 @@ export async function executeDocumentInvocation(
         throw error;
       });
 
-      if (!options.isolatedContext && documentHasFatalError(execution.document))
-        options.markProjectFatal();
       if (
-        [
-          ...execution.document.beforeAll,
-          ...execution.document.afterAll,
-          ...(execution.document.hostErrors ?? []).map(({ error }) => ({
-            error,
-          })),
-          ...(execution.document.teardownErrors ?? []).map((error) => ({
-            error,
-          })),
-        ].some(({ error }) => isProjectResourceFailure(error))
+        runHasError(execution.document, stopsProject) ||
+        execution.document.hostErrors?.some(({ error }) =>
+          isProjectResourceFailure(error),
+        )
       )
         options.markProjectFatal();
       const owners = [
@@ -397,7 +361,12 @@ export async function executeDocumentInvocation(
         cleanupPending,
         cleanupFailed,
         operationPending,
-        fatalError: options.isProjectFatal(),
+        fatalError:
+          options.isProjectFatal() ||
+          (documentRetry &&
+            owners.some((owner) =>
+              runHasError(owner, hasResourceRecoveryError),
+            )),
         interrupted: options.signal.aborted || options.rootSignal.aborted,
         shouldStop: options.shouldBail(),
       });

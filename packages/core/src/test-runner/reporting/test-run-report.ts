@@ -83,7 +83,7 @@ const buildStep = (
       ...(step.waitForPreviousOperationMs
         ? { waitForPreviousOperationMs: step.waitForPreviousOperationMs }
         : {}),
-      input: sanitizeReportValue(step.input),
+      input: sanitizeReportValue(step.input, step.inputRedactedPaths),
       ...(step.error ? { error: sanitizeReportError(step.error) } : {}),
       ...(step.operations
         ? {
@@ -256,7 +256,7 @@ const buildStep = (
           },
         }
       : {}),
-    input: sanitizeReportValue(step.input),
+    input: sanitizeReportValue(step.input, step.inputRedactedPaths),
     ...(step.output
       ? {
           output: {
@@ -265,7 +265,12 @@ const buildStep = (
               : { summary: sanitizeReportText(step.output.summary) }),
             ...(step.output.data === undefined
               ? {}
-              : { data: sanitizeReportValue(step.output.data) }),
+              : {
+                  data: sanitizeReportValue(
+                    step.output.data,
+                    step.outputRedactedPaths,
+                  ),
+                }),
           },
         }
       : {}),

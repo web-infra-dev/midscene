@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { require as tsxRequire } from 'tsx/cjs/api';
 import { NodeRegistry } from '../engine/registry';
 import type { NodeDefinition } from '../node/types';
+import { validateProjectVariableNames } from '../parser/variables';
 
 import type {
   FileSetupDefinition,
@@ -327,6 +328,7 @@ const validateVariables = (
   if (!isRecord(value)) {
     throw new TypeError(`Midscene config ${label} must be an object.`);
   }
+  validateProjectVariableNames(value, `Midscene config ${label}`);
   assertJsonValue(value, label, new Set());
   return deepFreezeJson(value as Record<string, JsonValue>);
 };
