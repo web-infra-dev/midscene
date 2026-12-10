@@ -1,8 +1,12 @@
+import * as CoreUtils from '@midscene/core/utils';
 import { WebDriverRequestError } from '@midscene/webdriver';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { IOSAgent } from '../../src/agent';
 import { IOSDevice } from '../../src/device';
-import { InputFocusUnavailableError } from '../../src/input-focus';
+import {
+  InputFocusUnavailableError,
+  waitForKeyboardVisible,
+} from '../../src/input-focus';
 import { IOSWebDriverClient } from '../../src/ios-webdriver-client';
 
 const noFocus = () =>
@@ -305,5 +309,59 @@ describe('iOS input focus readiness', () => {
       expect(options.timeout).toBeGreaterThan(0);
       expect(options.timeout).toBeLessThanOrEqual(3000);
     }
+  });
+
+  it('waitForKeyboardVisible propagates an initial timeout, returns false on a trailing deadline timeout, and stops immediately once visible', async () => {
+    let now = 0;
+    rs.spyOn(Date, 'now').mockImplementation(() => now);
+    rs.spyOn(CoreUtils, 'sleep').mockImplementation(async (ms) => {
+      now += ms;
+    });
+
+    // Initial timeout (never observed hidden) must propagate.
+    await expect(
+      waitForKeyboardVisible(
+        async () => {
+          throw new WebDriverRequestError('Request timeout after 1000ms');
+        },
+        1000,
+        150,
+      ),
+    ).rejects.toThrow('Request timeout after 1000ms');
+
+    // Trailing timeout after observing hidden returns false cleanly.
+    now = 0;
+    let calls = 0;
+    await expect(
+      waitForKeyboardVisible(
+        async () => {
+          calls += 1;
+          if (calls === 1) {
+            now += 800;
+            return false;
+          }
+          now = 1000;
+          throw new WebDriverRequestError('Request timeout after 50ms');
+        },
+        1000,
+        150,
+      ),
+    ).resolves.toBe(false);
+    expect(calls).toBe(2);
+
+    // Stops immediately when visible.
+    now = 0;
+    let visibleCalls = 0;
+    await expect(
+      waitForKeyboardVisible(
+        async () => {
+          visibleCalls += 1;
+          return true;
+        },
+        1000,
+        150,
+      ),
+    ).resolves.toBe(true);
+    expect(visibleCalls).toBe(1);
   });
 });

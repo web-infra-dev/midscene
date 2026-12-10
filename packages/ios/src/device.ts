@@ -30,7 +30,10 @@ import { createImgBase64ByFormat } from '@midscene/shared/img';
 import { getDebug } from '@midscene/shared/logger';
 import { normalizeForComparison } from '@midscene/shared/utils';
 import { WDAManager } from '@midscene/webdriver';
-import { InputFocusUnavailableError } from './input-focus';
+import {
+  InputFocusUnavailableError,
+  waitForKeyboardVisible,
+} from './input-focus';
 import { IOSWebDriverClient as WebDriverAgentBackend } from './ios-webdriver-client';
 import { MjpegFrameSource } from './mjpeg-frame-source';
 import {
@@ -54,6 +57,9 @@ const DEFAULT_WDA_MJPEG_PORT = 9100;
 // WDA sends every Backspace even after the field is empty. Cap the batch
 // at 50 to keep short-field clears fast when Select All is unavailable.
 const customInputBackspaceCount = 50;
+const keyboardVisibilityInitialWaitMs = 1000;
+const keyboardVisibilityRetryWaitMs = 800;
+const keyboardVisibilityPollIntervalMs = 150;
 const keyboardFollowUpMaxAgeMs = 30_000;
 const keyboardFollowUpKeys: ReadonlySet<string> = new Set([
   'enter',
@@ -670,6 +676,37 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
     });
   }
 
+  private async ensureKeyboardInputReady(
+    typingApp: string,
+    point: PointerPoint | undefined,
+  ): Promise<void> {
+    const checkKeyboard = (options?: { timeout?: number }) =>
+      this.wdaBackend.isKeyboardVisible(options);
+    let keyboardVisible = await waitForKeyboardVisible(
+      checkKeyboard,
+      keyboardVisibilityInitialWaitMs,
+      keyboardVisibilityPollIntervalMs,
+    );
+    await this.checkInputApp(typingApp, 'no text was sent');
+    if (!keyboardVisible && point) {
+      debugDevice(
+        `Keyboard not visible in WDA tree; re-tapping located input at (${point.x}, ${point.y}) to confirm focus`,
+      );
+      await this.tapPoint(point);
+      keyboardVisible = await waitForKeyboardVisible(
+        checkKeyboard,
+        keyboardVisibilityRetryWaitMs,
+        keyboardVisibilityPollIntervalMs,
+      );
+      await this.checkInputApp(typingApp, 'no text was sent');
+    }
+    if (!keyboardVisible) {
+      debugDeviceWarning(
+        `iOS keyboard was not detected in the WDA accessibility tree for "${typingApp}" after retrying input focus; proceeding with text input. If text is not entered, verify the target is editable.`,
+      );
+    }
+  }
+
   private async prepareTextInput(
     typingApp: string | undefined,
     mode: 'clear' | 'replace' | 'typeOnly',
@@ -692,14 +729,7 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
       }
     }
     assert(typingApp, 'Cannot confirm the foreground app for keyboard input');
-    assert(
-      await this.wdaBackend.isKeyboardVisible(),
-      'Keyboard is not visible; no text was sent',
-    );
-    assert(
-      (await this.foregroundApp()) === typingApp,
-      'Foreground App changed during input; no text was sent',
-    );
+    await this.ensureKeyboardInputReady(typingApp, point);
     if (mode !== 'typeOnly') {
       assert(
         point,
@@ -718,10 +748,14 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
     }
   }
 
-  private async checkInputApp(expected: string): Promise<void> {
+  private async checkInputApp(
+    expected: string,
+    detail?: string,
+  ): Promise<void> {
+    const suffix = detail ? `; ${detail}` : '';
     assert(
       (await this.foregroundApp()) === expected,
-      'Foreground App changed during input',
+      `Foreground App changed during input${suffix}`,
     );
   }
 
