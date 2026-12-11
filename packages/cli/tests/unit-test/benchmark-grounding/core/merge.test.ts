@@ -169,6 +169,42 @@ async function savePayload(filename: string, data: unknown) {
 }
 
 describe('report bundle merging', () => {
+  it('includes report-scoped accuracy coverage in the full and brief scatter payloads', async () => {
+    const records = ['one', 'two', 'three', 'four'].map((name) =>
+      testcase(name),
+    );
+    const fullResults = records.map((record) => result(record, 'full'));
+    fullResults[3].output = { type: 'REFUSAL', correct: false };
+    fullResults[3].attempts[0].output = fullResults[3].output;
+    const full = await report({
+      records,
+      results: fullResults,
+      meta: metadata(['full']),
+    });
+    const smoke = await report({
+      records: records.slice(0, 1),
+      results: [result(records[0], 'smoke')],
+      meta: metadata(['smoke']),
+    });
+
+    expect(smoke.data.overview.chart.scatter.points).toMatchObject([
+      { model: 'smoke', accuracy: 100, coverage: { recorded: 1, total: 1 } },
+    ]);
+    const merged = await mergeReports({
+      reportFiles: [full.filename, smoke.filename],
+    });
+    const expected = [
+      { model: 'full', accuracy: 75, coverage: { recorded: 4, total: 4 } },
+      { model: 'smoke', accuracy: 100, coverage: { recorded: 1, total: 4 } },
+    ];
+    expect(payload(merged).overview.chart.scatter.points).toMatchObject(
+      expected,
+    );
+    expect(payload({ html: merged.briefHtml }).scatter.points).toMatchObject(
+      expected,
+    );
+  });
+
   it('preserves infinite throughput in packaged and merged reports and recalculates duration from the retained results', async () => {
     const first = await report();
     const two = testcase('two');
