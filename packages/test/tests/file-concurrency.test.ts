@@ -1143,6 +1143,86 @@ describe('native file concurrency', () => {
     await new Promise<void>((resolve) => setImmediate(resolve));
   });
 
+  it.each([
+    { limit: 'maxConcurrentFiles', global: 1, projectLimit: null },
+    { limit: 'maxConcurrentProjects', global: 2, projectLimit: 1 },
+  ] as const)(
+    'resumes queued Projects when unresolved isolated cleanup releases the only $limit slot',
+    async ({ global, projectLimit }) => {
+      const { state, run } = fixture({
+        projects: ['stuck', 'peer'],
+        files: 1,
+        global,
+        projectLimit,
+        teardownTimeout: 400,
+      });
+      const cleanup = gate();
+      state.fileCleanup = async (key) => {
+        if (key === 'stuck/1.yaml') await cleanup.promise;
+      };
+      const resultPromise = run();
+      await waitFor(() => state.events.includes('file-cleanup:stuck/1.yaml'));
+      // File and Project teardown each give up after the budget (~2x), leaving
+      // the only slot held by unresolved cleanup with nothing running. Release
+      // inside the scheduler's bounded wait for that slot.
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      cleanup.resolve();
+      const result = await resultPromise;
+
+      expect(result.errors).toBeUndefined();
+      expect(result.projects[1]).toMatchObject({
+        name: 'peer',
+        status: 'success',
+        cases: [{ status: 'success' }],
+      });
+      expect(state.events).toContain('step:peer/1.yaml');
+    },
+    10_000,
+  );
+
+  it.each([
+    { limit: 'maxConcurrentFiles', global: 1, projectLimit: null },
+    { limit: 'maxConcurrentProjects', global: 2, projectLimit: 1 },
+  ] as const)(
+    'stops with an explicit resource error when unresolved isolated cleanup keeps the only $limit slot',
+    async ({ global, projectLimit }) => {
+      const { state, run } = fixture({
+        projects: ['stuck', 'peer'],
+        files: 1,
+        global,
+        projectLimit,
+        teardownTimeout: 50,
+      });
+      const cleanup = gate();
+      state.fileCleanup = async (key) => {
+        if (key === 'stuck/1.yaml') await cleanup.promise;
+      };
+      const result = await run().catch((error: unknown) => {
+        expect(error).toBeInstanceOf(WorkflowExecutionFailure);
+        return (error as WorkflowExecutionFailure<TestProjectRunResult>).result;
+      });
+
+      expect(result.errors).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ code: 'UNRESOLVED_FILE_RESOURCES' }),
+        ]),
+      );
+      expect(result.projects[1].cases).toEqual([
+        expect.objectContaining({
+          status: 'not-run',
+          notRunReason: 'interrupted',
+        }),
+      ]);
+      expect(state.events).not.toContain('file:peer/1.yaml');
+
+      cleanup.resolve();
+      await waitFor(() => state.events.includes('file-end:stuck/1.yaml'));
+      await waitFor(() => state.events.includes('project-end:stuck'));
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    },
+    10_000,
+  );
+
   it('stops new admissions on bail and cleans idle initialized Projects', async () => {
     const { state, run } = fixture({
       projects: ['web', 'android'],
