@@ -6,7 +6,7 @@ import ShowcaseAndroid from './showcases-android.mdx';
 import ShowcaseHarmony from './showcases-harmony.mdx';
 import ShowcaseComputer from './showcases-computer.mdx';
 
-本文介绍了跨平台 GUI Agent、E2E 测试和社区实践等案例。
+本文介绍了跨平台 GUI Agent、物理设备与远程桌面接入（[Midscene Test Everything](https://github.com/web-infra-dev/midscene-test-everything/blob/main/README.zh.md)）、E2E 测试和社区实践等案例。
 
 ## 跨平台 GUI Agent 案例
 
@@ -35,6 +35,52 @@ import ShowcaseComputer from './showcases-computer.mdx';
 有社区开发者成功基于 Midscene 与[任意界面集成](./integrate-with-any-interface)的特性，扩展了机械臂 + 视觉模型 + 语音模型等模块，运用于车机大屏测试场景中。
 
 <video src="https://lf3-static.bytednsdoc.com/obj/eden-cn/vhaeh7vhabf/AI_Vision_Powered_Robotic_Arm.mp4" height="300" controls />
+
+## Midscene Test Everything（物理设备与远程桌面）
+
+[Midscene Test Everything](https://github.com/web-infra-dev/midscene-test-everything/blob/main/README.zh.md) 收录了基于 [Midscene Connect](./midscene-connect) 的硬件与跨设备接入方案，覆盖车机触屏、iPhone 真机与远程桌面等场景。
+
+### 机械臂 × 物理触屏
+
+面向车机、工控屏等无软件调试接口的物理触屏，通过摄像头采集画面并配合机械臂执行点击和滑动操作。仓库提供了相机标定、坐标转换、[`arm-kit`](https://github.com/web-infra-dev/midscene-test-everything/blob/main/packages/robot-arm/arm-kit/README.zh.md) 机械臂适配器接口，以及基于 DOBOT MG400 的端到端参考实现（[`mg400-service`](https://github.com/web-infra-dev/midscene-test-everything/blob/main/packages/robot-arm/mg400-service/README.zh.md)）。
+
+**DOBOT MG400 机械臂演示**
+
+<video src="https://github.com/user-attachments/assets/a8946f0f-245d-48aa-832e-8d77eb700bca" height="300" controls />
+
+**阿维塔的故事**
+
+<video src="https://github.com/user-attachments/assets/75f45f0e-daa9-464e-bfba-c68b09762d2e" height="300" controls />
+
+:::info
+该机械臂物理触屏自动化方案的核心架构与真实车载座舱落地实践由[阿维塔科技 Robotic 团队](https://www.avatr.com)贡献开源。视频中的 DOBOT MG400 仅作为跑通全流程的参考实现，并非硬件购买建议。
+:::
+
+### 蓝牙 HID × iPhone 真机（`ios-airlink`）
+
+无需越狱或开启开发者模式，在 macOS 上通过蓝牙 HID 驱动 iPhone 真机自动化，画面采集支持 USB、AirPlay 或外接摄像头。
+
+<video src="https://github.com/user-attachments/assets/e70a21f8-5b75-47c3-a2ae-895a7ee09e42" height="300" controls />
+
+查看接入指南：[`ios-airlink`](https://github.com/web-infra-dev/midscene-test-everything/blob/main/packages/ios-airlink/README.zh.md)
+
+### ESP32 × iPhone 真机（`ios-esp32`）
+
+基于 [esp32-iphone-agent](https://github.com/onehumanbeing/esp32-iphone-agent) 开发板在 iPhone 真机上运行 Midscene 端到端测试，无需越狱或开启开发者模式。
+
+<video src="https://github.com/user-attachments/assets/85f0fa37-1629-4aab-9c3d-3fbcec7fcec2" height="300" controls />
+
+查看接入指南：[`ios-esp32`](https://github.com/web-infra-dev/midscene-test-everything/blob/main/packages/ios-esp32/README.zh.md)
+
+### Screen Relay × 远程桌面（`screen-relay`）
+
+Midscene Connect 通过 [screen-relay](https://github.com/vercel-labs/screen-relay) 操作 Windows、macOS 或 Linux 上的本机、远程与虚拟桌面。在这个远程 Windows 桌面演示中，Agent 新建 `README.txt`，在记事本里写入网址，再核对文件名和完整网址。
+
+<video src="https://github.com/user-attachments/assets/e2c4ab5f-9780-46f4-a8e1-8480e5669d1d" height="300" controls />
+
+查看接入指南：[`screen-relay`](https://github.com/web-infra-dev/midscene-test-everything/blob/main/packages/screen-relay/README.zh.md)
+
+更多硬件与平台接入实践，或提交你的方案，请访问 [web-infra-dev/midscene-test-everything](https://github.com/web-infra-dev/midscene-test-everything/blob/main/README.zh.md)。
 
 ## E2E 测试场景
 

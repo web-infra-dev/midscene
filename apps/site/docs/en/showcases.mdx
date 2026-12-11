@@ -6,7 +6,7 @@ import ShowcaseAndroid from './showcases-android.mdx';
 import ShowcaseHarmony from './showcases-harmony.mdx';
 import ShowcaseComputer from './showcases-computer.mdx';
 
-This page introduces cross-platform GUI Agent, E2E test, and community showcases built with Midscene.
+This page introduces cross-platform GUI Agent, physical and remote device ([Midscene Test Everything](https://github.com/web-infra-dev/midscene-test-everything)), E2E test, and community showcases built with Midscene.
 
 ## Cross-platform GUI Agent Showcases
 
@@ -35,6 +35,52 @@ This page introduces cross-platform GUI Agent, E2E test, and community showcases
 Some community developers have successfully built on Midscene's capability to [integrate with any interface](./integrate-with-any-interface), extending it with a robotic arm plus vision and voice models for in-vehicle large-screen testing scenarios.
 
 <video src="https://lf3-static.bytednsdoc.com/obj/eden-cn/vhaeh7vhabf/AI_Vision_Powered_Robotic_Arm.mp4" height="300" controls />
+
+## Midscene Test Everything (Physical & Remote Devices)
+
+[Midscene Test Everything](https://github.com/web-infra-dev/midscene-test-everything) collects hardware and cross-device integrations built on [Midscene Connect](./midscene-connect), bringing vision-driven testing to car screens, physical iPhones, and remote desktops.
+
+### Robot arm × physical touchscreen
+
+Automate physical touchscreens such as car cockpits and industrial panels using a robotic arm and camera observation, with spatial calibration, coordinate mapping, reusable motion primitives, a pluggable adapter SDK ([`arm-kit`](https://github.com/web-infra-dev/midscene-test-everything/blob/main/packages/robot-arm/arm-kit/README.md)), and an end-to-end DOBOT MG400 reference setup ([`mg400-service`](https://github.com/web-infra-dev/midscene-test-everything/blob/main/packages/robot-arm/mg400-service/README.md)).
+
+**DOBOT MG400 demo**
+
+<video src="https://github.com/user-attachments/assets/a8946f0f-245d-48aa-832e-8d77eb700bca" height="300" controls />
+
+**The AVATR story**
+
+<video src="https://github.com/user-attachments/assets/d7a7594c-bd23-4354-a762-d6f727ecc6ef" height="300" controls />
+
+:::info
+The core architecture and production rollout of this robot arm testing solution were contributed by the [AVATR Robotic team](https://www.avatr.com). The DOBOT MG400 shown above is a reference implementation rather than a hardware endorsement.
+:::
+
+### Bluetooth HID × physical iPhone (`ios-airlink`)
+
+Run automated tests on physical iPhones from macOS over Bluetooth HID without jailbreaking or enabling Developer Mode, using USB, AirPlay, or external cameras for screen capture.
+
+<video src="https://github.com/user-attachments/assets/e70a21f8-5b75-47c3-a2ae-895a7ee09e42" height="300" controls />
+
+See setup guide: [`ios-airlink`](https://github.com/web-infra-dev/midscene-test-everything/blob/main/packages/ios-airlink/README.md)
+
+### ESP32 × physical iPhone (`ios-esp32`)
+
+Run Midscene end-to-end tests on a physical iPhone via an [esp32-iphone-agent](https://github.com/onehumanbeing/esp32-iphone-agent) board without jailbreaking or enabling Developer Mode.
+
+<video src="https://github.com/user-attachments/assets/85f0fa37-1629-4aab-9c3d-3fbcec7fcec2" height="300" controls />
+
+See setup guide: [`ios-esp32`](https://github.com/web-infra-dev/midscene-test-everything/blob/main/packages/ios-esp32/README.md)
+
+### Screen Relay × remote desktop (`screen-relay`)
+
+Use [screen-relay](https://github.com/vercel-labs/screen-relay) with Midscene Connect to control local, remote, or virtual desktops across Windows, macOS, and Linux. In this demo on a remote Windows desktop, the Agent creates `README.txt`, writes a URL in Notepad, then checks the filename and full URL.
+
+<video src="https://github.com/user-attachments/assets/e2c4ab5f-9780-46f4-a8e1-8480e5669d1d" height="300" controls />
+
+See setup guide: [`screen-relay`](https://github.com/web-infra-dev/midscene-test-everything/blob/main/packages/screen-relay/README.md)
+
+Explore more hardware integrations or contribute your own in [web-infra-dev/midscene-test-everything](https://github.com/web-infra-dev/midscene-test-everything).
 
 ## E2E Test Scenarios
 
