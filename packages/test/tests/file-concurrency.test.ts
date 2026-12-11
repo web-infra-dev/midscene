@@ -1089,6 +1089,60 @@ describe('native file concurrency', () => {
     await new Promise<void>((resolve) => setImmediate(resolve));
   });
 
+  it('keeps peer Projects running when an isolated file cleanup is unresolved', async () => {
+    const { state, run } = fixture({
+      projects: ['stuck', 'peer'],
+      files: 2,
+      global: 2,
+      teardownTimeout: 20,
+    });
+    const cleanup = gate();
+    const peer = gate();
+    let peerAborted = false;
+    state.fileCleanup = async (key) => {
+      if (key === 'stuck/1.yaml') await cleanup.promise;
+    };
+    state.node = async (phase, context, signal) => {
+      if (phase !== 'step' || context.key !== 'peer/1.yaml') return;
+      await peer.promise;
+      peerAborted = signal.aborted;
+      signal.throwIfAborted();
+    };
+    // Keep the result even if the run rejects so the peer symptoms are the
+    // assertions that fail, not the run-level infrastructure error.
+    const resultPromise = run().catch((error: unknown) => {
+      expect(error).toBeInstanceOf(WorkflowExecutionFailure);
+      return (error as WorkflowExecutionFailure<TestProjectRunResult>).result;
+    });
+    await waitFor(() => state.events.includes('file-cleanup:stuck/1.yaml'));
+    // Outlast the teardown budget so stuck/1 is reported as unresolved while
+    // peer/1 is still running.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    peer.resolve();
+    const result = await resultPromise;
+
+    expect(peerAborted).toBe(false);
+    expect(state.events).toContain('step:peer/2.yaml');
+    expect(result.errors).toBeUndefined();
+    const [stuck, peerProject] = result.projects;
+    expect(stuck.cases.at(-1)).toMatchObject({
+      status: 'not-run',
+      notRunReason: 'fatal-error',
+    });
+    expect(stuck.documents[0].cleanup?.status).toBe('pending');
+    expect(peerProject.status).toBe('success');
+    expect(peerProject.cases.map((item) => item.status)).toEqual([
+      'success',
+      'success',
+    ]);
+    expect(state.events).not.toContain('file:stuck/2.yaml');
+
+    cleanup.resolve();
+    await waitFor(() => state.events.includes('file-end:stuck/1.yaml'));
+    await waitFor(() => state.events.includes('project-end:stuck'));
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  });
+
   it('stops new admissions on bail and cleans idle initialized Projects', async () => {
     const { state, run } = fixture({
       projects: ['web', 'android'],

@@ -89,7 +89,12 @@ export async function runPreparedFiles(
     options.signal.aborted || options.shouldBail() || state.fatal;
   const invalid = (state: FileProjectState) =>
     options.preflightFailed || state.prepared.collectionErrors.length > 0;
-  const unresolved = () => {
+  const unresolved = (state: FileProjectState) => {
+    // Isolated files own their resources: the owning Project already stopped
+    // dispatch and the pending admission stays held until actual release, so
+    // global concurrency remains bounded. Aborting the run here would also
+    // cancel unrelated files that are still running in other Projects.
+    if (state.prepared.project.fileSetup !== undefined) return;
     if (resourcesUnresolved) return;
     resourcesUnresolved = true;
     options.onInfrastructureError(
@@ -168,7 +173,7 @@ export async function runPreparedFiles(
       state.lifecycle.cleanup?.status === 'pending' ||
       state.lifecycle.pendingOperations?.length
     ) {
-      unresolved();
+      unresolved(state);
       // A result snapshot can precede actual resource release.
       void Promise.all([
         waitForScopeOperations(state.runtime.signal),
@@ -323,7 +328,7 @@ export async function runPreparedFiles(
         teardownTimeoutMs: options.teardownTimeoutMs,
         onUnresolvedResources: () => {
           fileResourcesPending = true;
-          unresolved();
+          unresolved(state);
         },
       });
     } catch (error) {
