@@ -131,11 +131,12 @@ export async function runPreparedFiles(
   /** Resolves true when a held admission is released within the bound. */
   const waitForHeldAdmission = (changed: Promise<void>) =>
     new Promise<boolean>((resolve) => {
+      // Keep the timer ref'd: a stuck cleanup Promise holds no active handle,
+      // and settle() always clears it on release, abort, or timeout.
       const timer = setTimeout(
         () => settle(false),
         options.teardownTimeoutMs(),
       );
-      timer.unref?.();
       const onAbort = () => settle(true);
       function settle(released: boolean) {
         clearTimeout(timer);
