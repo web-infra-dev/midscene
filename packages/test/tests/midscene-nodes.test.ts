@@ -51,6 +51,36 @@ const testAgentClass = {
 };
 
 describe('createMidsceneNodes', () => {
+  it('runs mixed YAML spellings and lists short operations first', async () => {
+    const agent = { ...commonAgent(), query: rs.fn(async () => 42) };
+    const registry = new NodeRegistry(
+      createMidsceneNodes({
+        agentClass: testAgentClass,
+        getAgent: () => agent,
+      }),
+    );
+    const spec = renderNodeSpec(registry.definitions()).markdown;
+    expect(spec).toContain('## Node Details\n\n### `act`');
+    expect(spec).toContain('Compatibility alias for act.');
+    const result = await runCollectedCase(
+      collected(
+        normalizeSteps(
+          load(`
+- act: open the cart
+- query: item count
+- aiAssert: the cart is visible
+`),
+          registry.require.bind(registry),
+        ),
+      ),
+      { resolveNode: registry.require.bind(registry) },
+    );
+    expect(result.status).toBe('success');
+    expect(result.steps[1].output?.data).toBe(42);
+    expect(agent.aiAct).toHaveBeenCalledOnce();
+    expect(agent.aiAssert).toHaveBeenCalledOnce();
+  });
+
   it.each([true, false])(
     'registers and executes observe from the standard Agent catalog (pass=%s)',
     async (pass) => {

@@ -3,6 +3,8 @@ import SetupEnv from './common/setup-env.mdx';
 
 # Automate with scripts in YAML
 
+Use short names such as `act`, `query`, and `assert` in new code and YAML scripts. Existing names such as `aiAct`, `aiQuery`, and `aiAssert` still work with the same arguments and results.
+
 <LegacyYamlNotice />
 
 In most cases, developers write automation scripts just to perform some smoke tests, like checking for the appearance of certain content or verifying that a key user path is accessible. In such situations, maintaining a large test project is unnecessary.
@@ -18,12 +20,12 @@ page:
 tasks:
   - name: Search for weather
     flow:
-      - ai: Search for "today's weather"
+      - act: Search for "today's weather"
       - sleep: 3000
 
   - name: Check results
     flow:
-      - aiAssert: The results show weather information
+      - assert: The results show weather information
 ```
 
 :::info Sample Project
@@ -56,9 +58,9 @@ page:
 tasks:
   - name: Search for weather
     flow:
-      - ai: Search for "today's weather"
+      - act: Search for "today's weather"
       - sleep: 3000
-      - aiAssert: The results show weather information
+      - assert: The results show weather information
 ```
 
 Use `page:` for a page-level Agent. Use `browser:` when one Agent should manage a browser and its active page. `web:` remains supported as a compatibility entry; `web.mode: browser` maps to BrowserAgent and plain `web:` maps to PageAgent. Do not combine `page`, `browser`, `web`, or the deprecated `target` in the same script.
@@ -94,8 +96,8 @@ agent:
   # Additional AI guidance, optional. default is the shared fallback.
   aiContexts:
     default: <string>
-    aiAct: <string>
-    aiQuery: <string>
+    act: <string>
+    query: <string>
 
   # Cache configuration, optional
   cache:
@@ -110,7 +112,7 @@ agent:
 - **Applicable environments**: Web, iOS, and Android environments all support `agent` configuration
 - **testId priority**: CLI parameter > YAML agent.testId > filename
 - **aiContexts**: Provides additional AI guidance such as business facts, rules, constraints, or output requirements. If `default` is configured, it is used only when neither the current call nor the matching API has its own context. A per-call `context` overrides the API value, which overrides `default`; these values are not automatically merged. Empty strings explicitly clear inherited user context. For guidance on writing and supplying context, see [Provide application knowledge to a GUI Agent](./provide-application-knowledge-to-gui-agent).
-- **aiActContext / aiActionContext**: Deprecated compatibility fields for `aiContexts.aiAct`; both remain supported. Resolution uses `aiContexts.aiAct ?? aiActContext ?? aiActionContext`; an empty string takes precedence over lower-priority aliases. Use `aiContexts.aiAct` in new YAML scripts.
+- **aiActContext / aiActionContext**: Deprecated compatibility fields for `aiContexts.act`; both remain supported. Resolution uses `aiContexts.act ?? aiContexts.aiAct ?? aiActContext ?? aiActionContext`; an empty string takes precedence over lower-priority aliases. Use `aiContexts.act` in new YAML scripts.
 - **Cache configuration**: For detailed usage, refer to the [Caching documentation](./caching.mdx)
 
 :::
@@ -129,7 +131,7 @@ agent:
   replanningCycleLimit: 30
   aiContexts:
     default: "Prices are displayed in USD."
-    aiAct: "If any popup appears, click agree. If login page appears, skip it."
+    act: "If any popup appears, click agree. If login page appears, skip it."
   cache:
     id: "checkout-cache"
     strategy: "read-write"
@@ -147,8 +149,8 @@ android:
 tasks:
   - name: Search for weather
     flow:
-      - ai: Search for "today's weather"
-      - aiAssert: The results show weather information
+      - act: Search for "today's weather"
+      - assert: The results show weather information
 ```
 
 
@@ -216,7 +218,7 @@ page:
     Accept-Language: en-US
 
   # The strategy for waiting for network idle in Puppeteer mode, optional.
-  # `timeout` applies to the initial opening of `web.url` defined in YAML and to later actions such as `aiTap` and `aiInput`.
+  # `timeout` applies to the initial opening of `web.url` defined in YAML and to later actions such as `tap` and `input`.
   # `continueOnNetworkIdleError` only applies to the initial opening of `web.url` defined in YAML.
   waitForNetworkIdle:
     # The timeout in milliseconds for each network idle wait, optional, defaults to 2000ms.
@@ -225,7 +227,7 @@ page:
     # Later action-time waits always continue even if they time out.
     continueOnNetworkIdleError: <boolean>
 
-  # The path to the JSON file for outputting aiQuery/aiAssert results, optional.
+  # The path to the JSON file for outputting query/assert results, optional.
   output: <path-to-output-file>
 
   # Whether to save log content to a JSON file, optional, defaults to `false`. If true, saves to `unstableLogContent.json`. If a string, saves to the specified path. The log content structure may change in the future.
@@ -280,7 +282,7 @@ web:
 tasks:
   - name: Check the page
     flow:
-      - aiAssert: The page shows Example Domain
+      - assert: The page shows Example Domain
 ```
 
 Run with the [YAML script runner](./yaml-script-runner) and authorize the connection in the extension. `closeNewTabsAfterDisconnect` defaults to `false`; setting it to `true` closes bridge-created tabs during cleanup, leaving pre-existing tabs open.
@@ -306,7 +308,7 @@ android:
   # The launch URL, optional, defaults to the device's current page.
   launch: <url>
 
-  # The path to the JSON file for outputting aiQuery/aiAssert results, optional.
+  # The path to the JSON file for outputting query/assert results, optional.
   output: <path-to-output-file>
 
   # All other options supported by the AndroidDevice constructor
@@ -418,7 +420,7 @@ ios:
   # Launch URL or app bundle ID, optional, defaults to the device's current page.
   launch: <url-or-bundle-id>
 
-  # The path to the JSON file for outputting aiQuery/aiAssert results, optional.
+  # The path to the JSON file for outputting query/assert results, optional.
   output: <path-to-output-file>
 
   # Whether to save log content to a JSON file, optional, defaults to `false`. If true, saves to `unstableLogContent.json`. If a string, saves to the specified path. The log content structure may change in the future.
@@ -538,7 +540,7 @@ harmony:
   appNameMapping:
     <app-name>: <bundle-name-or-bundle/ability>
 
-  # The path to the JSON file for outputting aiQuery/aiAssert results, optional.
+  # The path to the JSON file for outputting query/assert results, optional.
   output: <path-to-output-file>
 
   # All other options supported by the HarmonyDevice constructor
@@ -600,7 +602,7 @@ computer:
   # The display ID to use, optional, defaults to the primary display.
   displayId: <display-id>
 
-  # The path to the JSON file for outputting aiQuery/aiAssert results, optional.
+  # The path to the JSON file for outputting query/assert results, optional.
   output: <path-to-output-file>
 ```
 
@@ -612,16 +614,16 @@ computer: {}
 tasks:
   - name: Open browser and search
     flow:
-      - aiAct: press Cmd+Space
+      - act: press Cmd+Space
       - sleep: 500
-      - aiAct: type "Safari" and press Enter
+      - act: type "Safari" and press Enter
       - sleep: 2000
-      - aiAct: press Cmd+L to focus address bar
-      - aiAct: type "https://www.bing.com"
-      - aiAct: press Enter
+      - act: press Cmd+L to focus address bar
+      - act: type "https://www.bing.com"
+      - act: press Enter
       - sleep: 3000
-      - aiAct: type "weather today" in the search box and press Enter
-      - aiAssert: The results show weather information
+      - act: type "weather today" in the search box and press Enter
+      - assert: The results show weather information
 ```
 
 :::info Platform Notes
@@ -644,54 +646,46 @@ tasks:
   - name: <name>
     continueOnError: <boolean> # Optional, whether to continue to the next task on error, defaults to false.
     flow:
-      # Auto Planning (.ai)
+      # Auto Planning (.act)
       # ----------------
 
-      # Perform an interaction. `ai` is a shorthand for `aiAct`.
-      - ai: <prompt>
+      - act: <prompt>
         cacheable: <boolean> # Optional, whether to cache the result of this API call when the [caching feature](./caching.mdx) is enabled. Defaults to True.
-        deepThink: <boolean> # Optional, guide aiAct to focus on task decomposition and separate planning from UI element locating. Defaults to false.
-        deepLocate: <boolean> # Optional, enable Deep Locate for UI element locating during aiAct execution. Defaults to false.
+        deepThink: <boolean> # Optional, guide act to focus on task decomposition and separate planning from UI element locating. Defaults to false.
+        deepLocate: <boolean> # Optional, enable Deep Locate for UI element locating during act execution. Defaults to false.
 
-      # This usage is the same as `ai`.
-      # Note: In earlier versions, this was also written as `aiAction`. The current version supports both names.
-      - aiAct: <prompt>
-        cacheable: <boolean> # Optional, whether to cache the result of this API call when the [caching feature](./caching.mdx) is enabled. Defaults to True.
-        deepThink: <boolean> # Optional, guide aiAct to focus on task decomposition and separate planning from UI element locating. Defaults to false.
-        deepLocate: <boolean> # Optional, enable Deep Locate for UI element locating during aiAct execution. Defaults to false.
-
-      # Instant Action (.aiTap, .aiHover, .aiInput, .aiKeyboardPress, .aiScroll)
+      # Instant Action (.tap, .hover, .input, .keyboardPress, .scroll)
       # ----------------
 
       # Tap an element described by a prompt.
-      - aiTap: <prompt>
+      - tap: <prompt>
         deepLocate: <boolean> # Optional, whether to enable Deep Locate for this element. Defaults to False.
         xpath: <xpath> # Optional, the xpath of the target element for the operation. If provided, Midscene will prioritize this xpath to find the element before using the cache and the AI model. Defaults to empty.
         cacheable: <boolean> # Optional, whether to cache the result of this API call when the [caching feature](./caching.mdx) is enabled. Defaults to True.
         fileChooserAccept: <path> | [<path1>, <path2>] # Optional, file path(s) to upload when the tap triggers a file chooser; only available on web
 
       # Hover over an element described by a prompt.
-      - aiHover: <prompt>
+      - hover: <prompt>
         deepLocate: <boolean> # Optional, whether to enable Deep Locate for this element. Defaults to False.
         xpath: <xpath> # Optional, the xpath of the target element for the operation. If provided, Midscene will prioritize this xpath to find the element before using the cache and the AI model. Defaults to empty.
         cacheable: <boolean> # Optional, whether to cache the result of this API call when the [caching feature](./caching.mdx) is enabled. Defaults to True.
 
       # Input text into an element described by a prompt.
-      - aiInput: <prompt> # The element to input text into.
+      - input: <prompt> # The element to input text into.
         value: <final text content of the input>
         deepLocate: <boolean> # Optional, whether to enable Deep Locate for this element. Defaults to False.
         xpath: <xpath> # Optional, the xpath of the target element for the operation. If provided, Midscene will prioritize this xpath to find the element before using the cache and the AI model. Defaults to empty.
         cacheable: <boolean> # Optional, whether to cache the result of this API call when the [caching feature](./caching.mdx) is enabled. Defaults to True.
 
       # Press a key (e.g., Enter, Tab, Escape) on an element described by a prompt.
-      - aiKeyboardPress: <prompt> # The element to press the key on.
+      - keyboardPress: <prompt> # The element to press the key on.
         keyName: <key>
         deepLocate: <boolean> # Optional, whether to enable Deep Locate for this element. Defaults to False.
         xpath: <xpath> # Optional, the xpath of the target element for the operation. If provided, Midscene will prioritize this xpath to find the element before using the cache and the AI model. Defaults to empty.
         cacheable: <boolean> # Optional, whether to cache the result of this API call when the [caching feature](./caching.mdx) is enabled. Defaults to True.
 
       # Scroll globally or on an element described by a prompt.
-      - aiScroll: <prompt> # Optional, the element to scroll on.
+      - scroll: <prompt> # Optional, the element to scroll on.
         scrollType: 'singleAction' # or 'scrollToBottom' | 'scrollToTop' | 'scrollToRight' | 'scrollToLeft'. Defaults to 'singleAction'.
         direction: 'down' # or 'up' | 'left' | 'right'. Defaults to 'down'. Only effective when scrollType is singleAction.
         distance: <number> # Optional, scroll distance in device logical pixels, meaning the coordinate units used by
@@ -710,22 +704,22 @@ tasks:
       # ----------------
 
       # Perform a query that returns a JSON object.
-      - aiQuery: <prompt> # Remember to describe the format of the result in the prompt.
+      - query: <prompt> # Remember to describe the format of the result in the prompt.
         name: <name> # The key for the query result in the JSON output.
 
       # More APIs
       # ----------------
 
       # Wait for a condition to be met, with a timeout (in ms, optional, defaults to 30000).
-      - aiWaitFor: <prompt>
+      - waitFor: <prompt>
         timeout: <ms>
 
       # Perform an assertion.
-      - aiAssert: <prompt>
+      - assert: <prompt>
         errorMessage: <error-message> # Optional, the error message to print if the assertion fails.
         name: <name> # Optional, give the assertion a name, which will be used as a key in the JSON output.
 
-      - aiBoolean: <prompt>
+      - boolean: <prompt>
         name: <name> # Optional, give the boolean result a name for JSON output.
 
       # Run one Gherkin Scenario. This is a Beta feature available starting in Midscene 1.10.
@@ -757,39 +751,39 @@ Steps that write a result with `name` save that value into the YAML run result a
 tasks:
   - name: Save extracted data
     flow:
-      - aiString: Get the product id shown on the page
+      - string: Get the product id shown on the page
         name: product_id
 
-      - aiQuery: Get the search result after submitting the product id
+      - query: Get the search result after submitting the product id
         name: search_result
 ```
 
-#### Upload Files With `aiTap`
+#### Upload Files With `tap`
 
-When clicking a button opens a file chooser, you can set `fileChooserAccept` directly on the `aiTap` step. It accepts either a single path or an array of paths.
+When clicking a button opens a file chooser, you can set `fileChooserAccept` directly on the `tap` step. It accepts either a single path or an array of paths.
 
 ```yaml
 tasks:
   - name: upload single file
     flow:
-      - aiTap: Choose file button
+      - tap: Choose file button
         fileChooserAccept: ./fixtures/document.pdf
 
   - name: upload multiple files
     flow:
-      - aiTap: Upload images button
+      - tap: Upload images button
         fileChooserAccept:
           - ./fixtures/image1.jpg
           - ./fixtures/image2.png
 ```
 
-If you are already using a `locate` object for `prompt`, `images`, or other locate options, keep `fileChooserAccept` at the same level as `locate`. Do not nest it inside `locate` or inside the `aiTap` object:
+If you are already using a `locate` object for `prompt`, `images`, or other locate options, keep `fileChooserAccept` at the same level as `locate`. Do not nest it inside `locate` or inside the `tap` object:
 
 ```yaml
 tasks:
   - name: upload file with locate
     flow:
-      - aiTap:
+      - tap:
         locate:
           prompt: Click the upload button
         fileChooserAccept: ./fixtures/document.pdf
@@ -813,13 +807,13 @@ For steps whose prompt accepts images, you can attach images to the prompt by se
 
 Image URLs can be local paths, Base64 strings, or remote links. When using image links that cannot be accessed for the model, set `convertHttpImage2Base64: true` so Midscene will download the image and send the base64 string to the model.
 
-For interactions like `aiTap`, `aiHover`, `aiDoubleClick`, `aiRightClick`, put the text and images in the `locate` field as a sibling of the action key.
+For interactions like `tap`, `hover`, `doubleClick`, `rightClick`, put the text and images in the `locate` field as a sibling of the action key.
 
 ```yaml
 tasks:
   - name: Verify branding
     flow:
-      - aiHover:
+      - hover:
         locate:
           prompt: Move the cursor to the region containing the GitHub logo.
           images:
@@ -827,7 +821,7 @@ tasks:
               url: https://github.githubassets.com/assets/GitHub-Mark-ea2971cee799.png
           convertHttpImage2Base64: true
 
-      - aiTap:
+      - tap:
         locate:
           prompt: Tap the region containing the GitHub logo.
           images:
@@ -836,15 +830,15 @@ tasks:
           convertHttpImage2Base64: true
 ```
 
-> The legacy nested format (where `locate` is indented under the action key, e.g. `aiTap: \n    locate: ...`) is still supported but not recommended.
+> The legacy nested format (where `locate` is indented under the action key, e.g. `tap: \n    locate: ...`) is still supported but not recommended.
 
-For `aiAct` (and its `ai` shorthand), and for insight steps like `aiAsk`, `aiQuery`, `aiBoolean`, `aiNumber`, `aiString`, and `aiAssert`, you can set the `prompt` and `images` fields directly under the action key.
+For `act` (and its `ai` shorthand), and for insight steps like `ask`, `query`, `boolean`, `number`, `string`, and `assert`, you can set the `prompt` and `images` fields directly under the action key.
 
 ```yaml
 tasks:
   - name: Verify branding
     flow:
-      - aiAssert:
+      - assert:
           prompt: Check whether the image appears on the page.
           images:
             - name: target logo

@@ -50,14 +50,14 @@ export function TestFramework({
     {
       indent: 6,
       item: true,
-      key: 'aiAct',
+      key: 'act',
       value: t('frameworkCaseAct'),
       kind: 'ai',
     },
     {
       indent: 6,
       item: true,
-      key: 'aiAssert',
+      key: 'assert',
       value: t('frameworkCaseAssert'),
       kind: 'ai',
     },

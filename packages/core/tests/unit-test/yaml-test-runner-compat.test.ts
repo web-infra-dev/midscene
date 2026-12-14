@@ -1,6 +1,9 @@
 import { ScriptPlayer } from '@/yaml/player';
 import { getLegacyYamlPlayerState } from '@/yaml/player-state';
-import { collectLegacyYamlDocument } from '@/yaml/test-runner-compat';
+import {
+  collectLegacyYamlDocument,
+  compileLegacyFlowItem,
+} from '@/yaml/test-runner-compat';
 import { legacyAgentTestRunnerNodeDefinitions } from '@/yaml/test-runner-nodes';
 import { parseYamlScript } from '@/yaml/utils';
 import { describe, expect, rstest as rs, test } from '@rstest/core';
@@ -482,5 +485,32 @@ describe('legacy YAML Test Runner compatibility', () => {
     expect(taskStatus).toMatchObject({ currentStep: 0 });
     expect(player.result.value).toBe('task result');
     expect(player.reportFile).toBe('/tmp/play-task-report.html');
+  });
+});
+
+describe('short YAML API names', () => {
+  test.each([
+    [{ act: 'sign in' }, { aiAct: 'sign in' }],
+    [
+      { query: 'count', name: 'total' },
+      { aiQuery: 'count', name: 'total' },
+    ],
+    [
+      { assert: 'ready', errorMessage: 'failed' },
+      { aiAssert: 'ready', errorMessage: 'failed' },
+    ],
+    [{ locate: 'box' }, { aiLocate: 'box' }],
+    [
+      { locate: 'box', input: 'abc' },
+      { locate: 'box', aiInput: 'abc' },
+    ],
+    [
+      { tap: null, locate: { prompt: 'box' } },
+      { aiTap: null, locate: { prompt: 'box' } },
+    ],
+  ])('compiles %j like its legacy form', (current, legacy) => {
+    expect(compileLegacyFlowItem(current)).toEqual(
+      compileLegacyFlowItem(legacy),
+    );
   });
 });

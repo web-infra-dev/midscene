@@ -13,8 +13,8 @@ beforeEach:
 cases:
   - name: 搜索商品
     steps:
-      - aiAct: 在搜索框输入“马克杯”，点击搜索按钮
-      - aiAssert: 搜索结果中包含马克杯
+      - act: 在搜索框输入“马克杯”，点击搜索按钮
+      - assert: 搜索结果中包含马克杯
 ```
 
 在 Midscene Test 中，我们遵循以下术语定义：
@@ -23,7 +23,7 @@ cases:
 - **Step（步骤）**：`steps` 列表下（或生命周期钩子内）的单次 Node 调用，每个步骤只调用一个 Node。
 - **Hook（生命周期钩子）**：在用例执行前后运行的准备与清理步骤（如 `beforeAll`、`beforeEach`、`afterEach`、`afterAll`）。
 
-上面的示例使用了字符串简写形式：`gotoUrl` 后的字符串会作为 `url` 参数传入，`aiAct` 和 `aiAssert` 后的字符串会作为 `prompt` 参数传入。如果需要传入更多参数，可以使用下文介绍的对象写法。某个 Node 是否支持字符串简写，以项目的 Node Spec 为准。
+上面的示例使用了字符串简写形式：`gotoUrl` 后的字符串会作为 `url` 参数传入，`act` 和 `assert` 后的字符串会作为 `prompt` 参数传入。如果需要传入更多参数，可以使用下文介绍的对象写法。某个 Node 是否支持字符串简写，以项目的 Node Spec 为准。
 
 ## 用例设计约定 {#用例设计约定}
 
@@ -36,17 +36,17 @@ Midscene Test 采用顺序执行与显式状态共享的设计，使每个 Node 
 
 ```yaml
 steps:
-  - aiAct: 点击商品详情页的收藏星标，将其点亮
+  - act: 点击商品详情页的收藏星标，将其点亮
   # ❌ 错误：断言不会继承前一步的指令上下文，无法通过“上一步的图标”明确识别目标。
-  - aiAssert: 上一步的图标已经点亮
+  - assert: 上一步的图标已经点亮
 ```
 
 正确的做法是在断言中直接写明检查对象与预期状态，使该步骤本身就能表达完整的检查条件：
 
 ```yaml
 steps:
-  - aiAct: 点击商品详情页的收藏星标，将其点亮
-  - aiAssert: 商品详情页的收藏星标处于点亮状态
+  - act: 点击商品详情页的收藏星标，将其点亮
+  - assert: 商品详情页的收藏星标处于点亮状态
 ```
 
 简言之，虽然界面本身会保留前一步操作后的画面，但每条自然语言指令都应明确写出目标元素，避免使用“上一步”“刚才那个”等指代词。
@@ -57,7 +57,7 @@ Midscene Test 将每一种可在 YAML 中调用的能力称为 **Node（节点�
 
 Node 既可以在用例的 `steps` 中调用，也可以在 `beforeEach`、`afterEach` 等[生命周期钩子](./execution#yaml-中的生命周期钩子)中调用，语法完全一致。
 
-Midscene Test 注入了 Midscene GUI Agent 上的能力：`aiAct` 根据自然语言操作界面，`aiAssert` 验证预期结果，`aiWaitFor` 等待界面出现指定状态；同时提供了框架内置的 `wait` 等待指定时长。
+Midscene Test 注入了 Midscene GUI Agent 上的能力：`act` 根据自然语言操作界面，`assert` 验证预期结果，`waitFor` 等待界面出现指定状态；同时提供了框架内置的 `wait` 等待指定时长。
 
 在 GUI Agent 的能力之外，Midscene 还为各个平台预置了专用操作。例如：
 - **Web**：`gotoUrl` 打开网页、`setCookies` 设置 Cookie、`setViewportSize` 调整浏览器视口大小。
@@ -67,19 +67,19 @@ Midscene Test 注入了 Midscene GUI Agent 上的能力：`aiAct` 根据自然�
 
 ### 常用 Node
 
-日常编写用例时，主要使用 `aiAct` 描述操作，使用 `aiAssert` 验证结果：
+日常编写用例时，主要使用 `act` 描述操作，使用 `assert` 验证结果：
 
 | Node | 用途 | 编写方式 |
 | --- | --- | --- |
-| `aiAct` | 根据自然语言完成界面操作，可包含连续的多个动作。 | 描述要执行的操作，例如“搜索马克杯，将第一个商品加入购物车”。 |
-| `aiAssert` | 检查界面是否符合预期；若不符合，则该步骤失败。 | 描述界面上可观察到的预期结果，例如“购物车中有一件马克杯”。 |
+| `act` | 根据自然语言完成界面操作，可包含连续的多个动作。 | 描述要执行的操作，例如“搜索马克杯，将第一个商品加入购物车”。 |
+| `assert` | 检查界面是否符合预期；若不符合，则该步骤失败。 | 描述界面上可观察到的预期结果，例如“购物车中有一件马克杯”。 |
 
-界面操作执行完成并不代表测试通过，应在关键节点使用 `aiAssert` 明确验证预期结果。如果需要自定义断言失败时的报错提示，可以将参数展开为对象形式：
+界面操作执行完成并不代表测试通过，应在关键节点使用 `assert` 明确验证预期结果。如果需要自定义断言失败时的报错提示，可以将参数展开为对象形式：
 
 ```yaml
 steps:
-  - aiAct: 搜索马克杯，将第一个商品加入购物车
-  - aiAssert:
+  - act: 搜索马克杯，将第一个商品加入购物车
+  - assert:
       prompt: 购物车中有一件马克杯
       message: 加购后购物车内容不符合预期
 ```
@@ -109,11 +109,11 @@ steps:
       quantity: 2
 ```
 
-参数值同样支持嵌套对象或数组。例如向 `aiAct` 传入参考图片时，文本和图片列表共同构成 `prompt` 对象，而 `options` 作为同级字段单独配置：
+参数值同样支持嵌套对象或数组。例如向 `act` 传入参考图片时，文本和图片列表共同构成 `prompt` 对象，而 `options` 作为同级字段单独配置：
 
 ```yaml
 steps:
-  - aiAct:
+  - act:
       prompt:
         prompt: 按照参考图完成设置
         images:
@@ -139,8 +139,8 @@ steps:
 
 | Node | Description |
 | --- | --- |
-| aiAct | Perform interface operations from natural language. |
-| aiAssert | Check whether the interface matches an expectation. |
+| act | Perform interface operations from natural language. |
+| assert | Check whether the interface matches an expectation. |
 | gotoUrl | Navigate the current browser Page to an absolute HTTP(S) URL or a relative path. |
 
 ## Node Details
@@ -242,7 +242,7 @@ cases:
   - name: Android 冒烟下单
     tags: [smoke, android]
     steps:
-      - aiAct: 完成下单
+      - act: 完成下单
 ```
 
 工程维护者可以在各个执行项目（Project）中配置 `tags.include` 与 `tags.exclude`：排除规则（`exclude`）始终优先；当包含规则（`include`）非空时，用例只需命中其中任意一个标签即会被选中执行。

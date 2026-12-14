@@ -251,7 +251,7 @@ const device = new SampleDevice();
 await device.launch();
 const agent = new Agent(device);
 
-await agent.aiAct('click the button');
+await agent.act('click the button');
 ```
 
 ### 步骤 6. 在 Midscene CLI 和 YAML 脚本中调用你的类
@@ -347,11 +347,11 @@ import {
 
 你可以在这些函数的类型定义中找到动作的参数。
 
-* `defineActionTap()`：定义点击动作。这也是 `aiTap` 方法的调用函数。
+* `defineActionTap()`：定义点击动作。这也是 `tap` 方法的调用函数。
 * `defineActionDoubleClick()`：定义双击动作
-* `defineActionInput()`：定义输入动作。这也是 `aiInput` 方法的调用函数。这也是 `aiInput` 方法的调用函数。
-* `defineActionKeyboardPress()`：定义键盘按下动作。这也是 `aiKeyboardPress` 方法的调用函数。
-* `defineActionScroll()`：定义滚动动作。这也是 `aiScroll` 方法的调用函数。
+* `defineActionInput()`：定义输入动作。这也是 `input` 方法的调用函数。这也是 `input` 方法的调用函数。
+* `defineActionKeyboardPress()`：定义键盘按下动作。这也是 `keyboardPress` 方法的调用函数。
+* `defineActionScroll()`：定义滚动动作。这也是 `scroll` 方法的调用函数。
 * `defineActionDragAndDrop()`：定义拖放动作
 * `defineActionLongPress()`：定义长按动作
 * `defineActionSwipe()`：定义滑动动作

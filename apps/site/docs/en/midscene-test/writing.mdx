@@ -13,8 +13,8 @@ beforeEach:
 cases:
   - name: Search for a product
     steps:
-      - aiAct: Enter "mug" in the search box and click the Search button
-      - aiAssert: The search results include mugs
+      - act: Enter "mug" in the search box and click the Search button
+      - assert: The search results include mugs
 ```
 
 In Midscene Test, we follow these terminology definitions:
@@ -23,7 +23,7 @@ In Midscene Test, we follow these terminology definitions:
 - **Step**: A single operation within `steps` (or within lifecycle hooks), which invokes exactly one Node.
 - **Hook**: Life cycle steps (`beforeAll`, `beforeEach`, `afterEach`, `afterAll`) that run around Cases.
 
-This example uses string shorthand: text after `gotoUrl` becomes `url`, while text after `aiAct` and `aiAssert` becomes `prompt`. To supply additional parameters, use the object form shown below. Check the project Node Spec for shorthand support.
+This example uses string shorthand: text after `gotoUrl` becomes `url`, while text after `act` and `assert` becomes `prompt`. To supply additional parameters, use the object form shown below. Check the project Node Spec for shorthand support.
 
 ## Test case design conventions {#test-case-design-conventions}
 
@@ -36,17 +36,17 @@ For example, the following assertion incorrectly refers to "the icon from the pr
 
 ```yaml
 steps:
-  - aiAct: Click the favorite star on the product details page to activate it
+  - act: Click the favorite star on the product details page to activate it
   # ❌ Incorrect: the assertion does not inherit the previous instruction's context, so "the icon from the previous step" does not identify its target.
-  - aiAssert: The icon from the previous step is active
+  - assert: The icon from the previous step is active
 ```
 
 Name the target and its expected state explicitly so the assertion expresses the complete check on its own:
 
 ```yaml
 steps:
-  - aiAct: Click the favorite star on the product details page to activate it
-  - aiAssert: The favorite star on the product details page is active
+  - act: Click the favorite star on the product details page to activate it
+  - assert: The favorite star on the product details page is active
 ```
 
 The interface retains the effects of previous actions, but each Node's instruction should describe its target independently, without references such as "the previous step" or "that item".
@@ -57,7 +57,7 @@ Midscene Test calls each capability you can invoke from YAML a **Node**.
 
 Nodes can be called from Case `steps` or from [lifecycle hooks](./execution#yaml-lifecycle-hooks) such as `beforeEach` and `afterEach`, using the same syntax.
 
-Midscene Test injects capabilities from the Midscene GUI Agent: `aiAct` operates the interface from natural-language instructions, `aiAssert` checks an expected result, and `aiWaitFor` waits for an observable condition; it also includes the framework-provided `wait` to pause for a specified duration.
+Midscene Test injects capabilities from the Midscene GUI Agent: `act` operates the interface from natural-language instructions, `assert` checks an expected result, and `waitFor` waits for an observable condition; it also includes the framework-provided `wait` to pause for a specified duration.
 
 Alongside these GUI Agent capabilities, Midscene provides platform-specific operations. For example:
 - **Web**: `gotoUrl` opens a page, `setCookies` sets cookies, and `setViewportSize` adjusts the browser viewport.
@@ -67,19 +67,19 @@ The project scaffold explicitly registers the official Nodes for the selected pl
 
 ### Common Nodes
 
-Most test steps rely on `aiAct` to perform actions and `aiAssert` to check expected outcomes:
+Most test steps rely on `act` to perform actions and `assert` to check expected outcomes:
 
 | Node | Purpose | What to write |
 | --- | --- | --- |
-| `aiAct` | Perform interface operations from natural language, including multiple actions. | Describe what to do, such as "Search for mugs and add the first product to the cart". |
-| `aiAssert` | Check whether the interface matches an expectation; fail the step if it does not. | Describe an observable result, such as "The cart contains one mug". |
+| `act` | Perform interface operations from natural language, including multiple actions. | Describe what to do, such as "Search for mugs and add the first product to the cart". |
+| `assert` | Check whether the interface matches an expectation; fail the step if it does not. | Describe an observable result, such as "The cart contains one mug". |
 
-Completing an action does not establish that the test passed. Always use `aiAssert` to check the expected result explicitly. To provide a custom assertion failure message, expand the parameters into an object:
+Completing an action does not establish that the test passed. Always use `assert` to check the expected result explicitly. To provide a custom assertion failure message, expand the parameters into an object:
 
 ```yaml
 steps:
-  - aiAct: Search for mugs and add the first product to the cart
-  - aiAssert:
+  - act: Search for mugs and add the first product to the cart
+  - assert:
       prompt: The cart contains one mug
       message: The cart contents do not match the expected result
 ```
@@ -109,11 +109,11 @@ steps:
       quantity: 2
 ```
 
-Parameters can also contain nested objects or arrays. When passing a reference image to `aiAct`, the text and images form one `prompt` value, while `options` is a separate field:
+Parameters can also contain nested objects or arrays. When passing a reference image to `act`, the text and images form one `prompt` value, while `options` is a separate field:
 
 ```yaml
 steps:
-  - aiAct:
+  - act:
       prompt:
         prompt: Match the page to the reference image
         images:
@@ -139,8 +139,8 @@ The Nodes registered by different platforms, Execution Projects, and package ver
 
 | Node | Description |
 | --- | --- |
-| aiAct | Perform interface operations from natural language. |
-| aiAssert | Check whether the interface matches an expectation. |
+| act | Perform interface operations from natural language. |
+| assert | Check whether the interface matches an expectation. |
 | gotoUrl | Navigate the current browser Page to an absolute HTTP(S) URL or a relative path. |
 
 ## Node Details
@@ -240,7 +240,7 @@ cases:
   - name: Android smoke test for placing an order
     tags: [smoke, android]
     steps:
-      - aiAct: Complete the order
+      - act: Complete the order
 ```
 
 Framework maintainers configure `tags.include` and `tags.exclude` for each Execution Project. Exclusions always take precedence. When the include list is not empty, a Case is selected if it matches any included tag.

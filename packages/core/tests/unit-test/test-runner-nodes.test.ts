@@ -139,28 +139,49 @@ describe('Agent Test Runner Node definitions', () => {
     ).toEqual([
       ['sleep', undefined],
       ['observe', false],
+      ['act', 'prompt'],
       ['aiAct', 'prompt'],
+      ['tap', 'prompt'],
       ['aiTap', 'prompt'],
+      ['assert', 'prompt'],
       ['aiAssert', 'prompt'],
+      ['boolean', 'prompt'],
       ['aiBoolean', 'prompt'],
+      ['number', 'prompt'],
       ['aiNumber', 'prompt'],
+      ['string', 'prompt'],
       ['aiString', 'prompt'],
+      ['ask', 'prompt'],
       ['aiAsk', 'prompt'],
       ['recordToReport', 'title'],
       ['setAIContext', undefined],
+      ['hover', 'prompt'],
       ['aiHover', 'prompt'],
+      ['doubleClick', 'prompt'],
       ['aiDoubleClick', 'prompt'],
+      ['rightClick', 'prompt'],
       ['aiRightClick', 'prompt'],
+      ['middleClick', 'prompt'],
       ['aiMiddleClick', 'prompt'],
+      ['clearInput', 'prompt'],
       ['aiClearInput', 'prompt'],
+      ['input', undefined],
       ['aiInput', undefined],
+      ['keyboardPress', 'keyName'],
       ['aiKeyboardPress', 'keyName'],
+      ['scroll', 'prompt'],
       ['aiScroll', 'prompt'],
+      ['pinch', undefined],
       ['aiPinch', undefined],
+      ['longPress', 'prompt'],
       ['aiLongPress', 'prompt'],
+      ['dragAndDrop', undefined],
       ['aiDragAndDrop', undefined],
+      ['locate', 'prompt'],
       ['aiLocate', 'prompt'],
+      ['query', 'prompt'],
       ['aiQuery', 'prompt'],
+      ['waitFor', 'prompt'],
       ['aiWaitFor', 'prompt'],
       ['javascript', 'script'],
       ['runGherkinScenario', 'scenario'],
@@ -421,5 +442,31 @@ describe('Agent Test Runner Node definitions', () => {
           images: [{ name: 'target', url: './target.png' }],
         }).success,
     ).toBe(false);
+  });
+});
+
+describe('short Test Runner Nodes', () => {
+  const context = { signal: new AbortController().signal };
+  const node = (name: string) =>
+    commonAgentTestRunnerNodeDefinitions.find((entry) => entry.name === name)!;
+
+  it('dispatches by spelling and supports legacy-only providers', async () => {
+    const agent = { act: rs.fn(), aiAct: rs.fn() };
+    const input = { prompt: 'continue' };
+    await node('act').execute(agent, input, context);
+    await node('aiAct').execute(agent, input, context);
+    expect(agent.act).toHaveBeenCalledWith('continue', {
+      abortSignal: context.signal,
+    });
+    expect(agent.aiAct).toHaveBeenCalledOnce();
+    await node('act').execute({ aiAct: agent.aiAct }, input, context);
+    expect(agent.aiAct).toHaveBeenCalledTimes(2);
+  });
+
+  it('names the invoked assertion in errors', async () => {
+    const agent = { assert: async () => ({ pass: false }) };
+    await expect(
+      node('assert').execute(agent, { prompt: 'ready' }, context),
+    ).rejects.toMatchObject({ node: 'assert' });
   });
 });

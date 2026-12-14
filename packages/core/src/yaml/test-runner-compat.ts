@@ -4,6 +4,10 @@ import type {
   MidsceneYamlScript,
   MidsceneYamlTask,
 } from '@/types';
+import {
+  API_NAMES,
+  legacyContextKey,
+} from '@midscene/shared/agent-tools/agent-context';
 import { type ZodTypeAny, z } from 'zod';
 import type {
   CollectedCase,
@@ -119,6 +123,35 @@ function normalizeLegacyLocateInput(
 }
 
 /** Translate known syntax; defer ActionSpace-dependent grammar to the YAML host. */
+const flowAliases = new Map<string, string>([
+  ...API_NAMES.map((key) => [key, legacyContextKey(key)] as const),
+  ['dragAndDrop', 'aiDragAndDrop'],
+  ['swipe', 'aiSwipe'],
+]);
+
+function normalizeFlowKey(
+  item: Record<string, any>,
+  actions: readonly LegacyYamlActionIdentity[],
+) {
+  // "locate" can be a sibling option on both old and new action steps.
+  const keys = Object.keys(item);
+  const key =
+    keys.find((key) => key !== 'locate' && flowAliases.has(key)) ??
+    (keys.includes('locate') &&
+    !keys.some(
+      (key) =>
+        key.startsWith('ai') ||
+        actions.some(
+          (action) => action.name === key || action.interfaceAlias === key,
+        ),
+    )
+      ? 'locate'
+      : undefined);
+  if (!key) return item;
+  const { [key]: value, ...rest } = item;
+  return { ...rest, [flowAliases.get(key)!]: value };
+}
+
 export function compileLegacyFlowItem(
   flowItem: MidsceneYamlFlowItem,
   actionSpace: readonly LegacyYamlActionIdentity[] = [],
@@ -153,7 +186,7 @@ function compileLegacyFlowItemInternal(
       input: { message: 'flow item must be an object' },
       meta: { continueOnError: false },
     };
-  const raw = flowItem as Record<string, any>;
+  const raw = normalizeFlowKey(flowItem as Record<string, any>, actionSpace);
   const { name, ...flow } = raw;
   const step = (
     node: string,

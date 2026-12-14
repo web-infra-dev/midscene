@@ -42,9 +42,9 @@ async function main() {
     await page.goto('https://todomvc.com/examples/react/dist/#/');
     const agent = new PlaywrightAgent(page);
     try {
-      await agent.aiWaitFor('The TodoMVC input is visible');
-      await agent.aiAct('Add a todo named Try Midscene, then mark it completed');
-      await agent.aiAssert('A todo named Try Midscene is marked completed');
+      await agent.waitFor('The TodoMVC input is visible');
+      await agent.act('Add a todo named Try Midscene, then mark it completed');
+      await agent.assert('A todo named Try Midscene is marked completed');
     } finally {
       await agent.destroy();
     }
@@ -103,9 +103,9 @@ async function main() {
     await page.goto('https://todomvc.com/examples/react/dist/#/');
     const agent = new PuppeteerAgent(page);
     try {
-      await agent.aiWaitFor('The TodoMVC input is visible');
-      await agent.aiAct('Add a todo named Try Midscene, then mark it completed');
-      await agent.aiAssert('A todo named Try Midscene is marked completed');
+      await agent.waitFor('The TodoMVC input is visible');
+      await agent.act('Add a todo named Try Midscene, then mark it completed');
+      await agent.assert('A todo named Try Midscene is marked completed');
     } finally {
       await agent.destroy();
     }
@@ -162,9 +162,9 @@ async function main() {
   const agent = new AgentOverChromeBridge({ closeNewTabsAfterDisconnect: true });
   try {
     await agent.connectNewTabWithUrl('https://todomvc.com/examples/react/dist/#/');
-    await agent.aiWaitFor('The TodoMVC input is visible');
-    await agent.aiAct('Add a todo named Try Midscene, then mark it completed');
-    await agent.aiAssert('A todo named Try Midscene is marked completed');
+    await agent.waitFor('The TodoMVC input is visible');
+    await agent.act('Add a todo named Try Midscene, then mark it completed');
+    await agent.assert('A todo named Try Midscene is marked completed');
   } finally {
     await agent.destroy();
   }
@@ -218,9 +218,9 @@ async function main() {
   const agent = await agentFromAdbDevice();
   try {
     await agent.launch('https://todomvc.com/examples/react/dist/#/');
-    await agent.aiWaitFor('The TodoMVC input is visible');
-    await agent.aiAct('Add a todo named Try Midscene, then mark it completed');
-    await agent.aiAssert('A todo named Try Midscene is marked completed');
+    await agent.waitFor('The TodoMVC input is visible');
+    await agent.act('Add a todo named Try Midscene, then mark it completed');
+    await agent.assert('A todo named Try Midscene is marked completed');
   } finally {
     await agent.destroy();
   }
@@ -277,9 +277,9 @@ async function main() {
   });
   try {
     await agent.launch('https://todomvc.com/examples/react/dist/#/');
-    await agent.aiWaitFor('The TodoMVC input is visible');
-    await agent.aiAct('Add a todo named Try Midscene, then mark it completed');
-    await agent.aiAssert('A todo named Try Midscene is marked completed');
+    await agent.waitFor('The TodoMVC input is visible');
+    await agent.act('Add a todo named Try Midscene, then mark it completed');
+    await agent.assert('A todo named Try Midscene is marked completed');
   } finally {
     await agent.destroy();
   }
@@ -333,9 +333,9 @@ async function main() {
   const agent = await agentFromHdcDevice();
   try {
     await agent.launch('https://todomvc.com/examples/react/dist/#/');
-    await agent.aiWaitFor('The TodoMVC input is visible');
-    await agent.aiAct('Add a todo named Try Midscene, then mark it completed');
-    await agent.aiAssert('A todo named Try Midscene is marked completed');
+    await agent.waitFor('The TodoMVC input is visible');
+    await agent.act('Add a todo named Try Midscene, then mark it completed');
+    await agent.assert('A todo named Try Midscene is marked completed');
   } finally {
     await agent.destroy();
   }
@@ -388,10 +388,10 @@ import { agentForComputer } from '@midscene/computer';
 async function main() {
   const agent = await agentForComputer();
   try {
-    await agent.aiAct('Open a browser and navigate to https://todomvc.com/examples/react/dist/#/');
-    await agent.aiWaitFor('The TodoMVC input is visible');
-    await agent.aiAct('Add a todo named Try Midscene, then mark it completed');
-    await agent.aiAssert('A todo named Try Midscene is marked completed');
+    await agent.act('Open a browser and navigate to https://todomvc.com/examples/react/dist/#/');
+    await agent.waitFor('The TodoMVC input is visible');
+    await agent.act('Add a todo named Try Midscene, then mark it completed');
+    await agent.assert('A todo named Try Midscene is marked completed');
   } finally {
     await agent.destroy();
   }
@@ -438,7 +438,7 @@ pnpm exec tsx demo.ts
 使用 SDK 时，主要涉及两个核心概念：
 
 - **Device**：负责与底层浏览器或设备通信，提供截图、点击、输入等基础操作能力。例如，`AndroidDevice` 通过 `adb` 连接并控制 Android 设备。
-- **Agent**：基于 Device 提供的底层能力，结合 AI 模型理解界面并执行任务。业务代码主要调用 Agent 上的 `aiAct`、`aiAssert`、`aiQuery` 等方法。
+- **Agent**：基于 Device 提供的底层能力，结合 AI 模型理解界面并执行任务。业务代码主要调用 Agent 上的 `act`、`assert`、`query` 等方法。
 
 你可以先手动实例化 Device，再将其传给对应的 Agent；也可以直接使用 SDK 提供的快捷工厂函数，例如 `agentFromAdbDevice()`、`agentFromWebDriverAgent()`、`agentFromHdcDevice()` 和 `agentForComputer()`。这些工厂函数会在内部完成 Device 的创建与连接，直接返回可用的 Agent。
 
@@ -458,4 +458,4 @@ pnpm exec tsx demo.ts
 
 各平台的 Agent 均继承自基础 `Agent` 类，并在此之上扩展了平台特有的方法。例如，Web Agent 与浏览器的 `Page` 对象集成，Android Agent 额外提供 `back()`、`home()` 等系统按键操作，iOS Agent 则通过 WebDriverAgent 与设备通信。
 
-因此，`aiAct`、`aiAssert` 等核心 AI 方法的调用方式可以在不同平台间复用，而设备连接、系统级操作和资源清理则因平台而异。各平台的具体配置参数与限制，请查阅对应的平台接入指南。
+因此，`act`、`assert` 等核心 AI 方法的调用方式可以在不同平台间复用，而设备连接、系统级操作和资源清理则因平台而异。各平台的具体配置参数与限制，请查阅对应的平台接入指南。

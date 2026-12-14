@@ -29,6 +29,8 @@ import {
 import type { RunReportCaseInput, RunReportInput } from './types';
 
 const exactMidsceneDetailNodes = new Set([
+  'act',
+  'assert',
   'aiAct',
   'aiAssert',
   'recordToReport',

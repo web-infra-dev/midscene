@@ -109,59 +109,87 @@ export class UIObservationImpl implements UIObservation {
     );
   }
 
-  async aiQuery<ReturnType = any>(
+  async query<ReturnType = any>(
     demand: ServiceExtractParam,
     options?: ObservationQueryOptions,
   ): Promise<ReturnType> {
     this.ensureUsable();
     this.ensureFixedWindowOptions(options);
-    return this.insight.aiQuery<ReturnType>(demand, options);
+    return this.insight.query<ReturnType>(demand, options);
   }
 
-  async aiBoolean(
+  async boolean(
     prompt: TUserPrompt,
     options?: ObservationQueryOptions,
   ): Promise<boolean> {
     this.ensureUsable();
     this.ensureFixedWindowOptions(options);
-    return this.insight.aiBoolean(prompt, options);
+    return this.insight.boolean(prompt, options);
   }
 
-  async aiNumber(
+  async number(
     prompt: TUserPrompt,
     options?: ObservationQueryOptions,
   ): Promise<number> {
     this.ensureUsable();
     this.ensureFixedWindowOptions(options);
-    return this.insight.aiNumber(prompt, options);
+    return this.insight.number(prompt, options);
   }
 
-  async aiString(
+  async string(
     prompt: TUserPrompt,
     options?: ObservationQueryOptions,
   ): Promise<string> {
     this.ensureUsable();
     this.ensureFixedWindowOptions(options);
-    return this.insight.aiString(prompt, options);
+    return this.insight.string(prompt, options);
   }
 
-  async aiAsk(
+  async ask(
     prompt: TUserPrompt,
     options?: ObservationQueryOptions,
   ): Promise<string> {
     this.ensureUsable();
     this.ensureFixedWindowOptions(options);
-    return this.insight.aiAsk(prompt, options);
+    return this.insight.ask(prompt, options);
   }
 
-  async aiAssert(
+  async assert(
     assertion: TUserPrompt,
     message?: string,
     options?: ObservationAssertOptions,
   ): Promise<AgentAssertResult | undefined> {
     this.ensureUsable();
     this.ensureFixedWindowOptions(options);
-    return this.insight.aiAssert(assertion, message, options);
+    return this.insight.assert(assertion, message, options);
+  }
+
+  // Compatibility methods forward dynamically so subclasses can override the short API.
+  async aiQuery<ReturnType = any>(
+    demand: ServiceExtractParam,
+    options?: ObservationQueryOptions,
+  ): Promise<ReturnType> {
+    return this.query<ReturnType>(demand, options);
+  }
+
+  aiBoolean(...args: Parameters<typeof this.boolean>) {
+    return this.boolean(...args);
+  }
+
+  aiNumber(...args: Parameters<typeof this.number>) {
+    return this.number(...args);
+  }
+
+  aiString(...args: Parameters<typeof this.string>) {
+    return this.string(...args);
+  }
+
+  aiAsk(...args: Parameters<typeof this.ask>) {
+    return this.ask(...args);
+  }
+
+  aiAssert(...args: Parameters<typeof this.assert>) {
+    return this.assert(...args);
   }
 
   /** @internal Used only by the CLI observation artifact adapter. */

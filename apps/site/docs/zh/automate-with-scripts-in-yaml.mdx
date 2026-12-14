@@ -3,6 +3,8 @@ import SetupEnv from './common/setup-env.mdx';
 
 # 使用 YAML 格式的自动化脚本
 
+新代码和 YAML 脚本推荐使用 `act`、`query`、`assert` 等短名。原有的 `aiAct`、`aiQuery`、`aiAssert` 等名称仍然可用，参数和返回值保持不变。
+
 <LegacyYamlNotice />
 
 在大多数情况下，开发者编写自动化脚本只是为了执行一些简单流程，比如检查某些内容是否出现，或者验证某个关键用户路径是否可用。此时维护一个大型测试项目会显得毫无必要。
@@ -18,12 +20,12 @@ page:
 tasks:
   - name: 搜索天气
     flow:
-      - ai: 搜索 "今日天气"
+      - act: 搜索 "今日天气"
       - sleep: 3000
 
   - name: 检查结果
     flow:
-      - aiAssert: 结果中展示了天气信息
+      - assert: 结果中展示了天气信息
 ```
 
 :::info 样例项目
@@ -56,9 +58,9 @@ page:
 tasks:
   - name: 搜索天气
     flow:
-      - ai: 搜索 "今日天气"
+      - act: 搜索 "今日天气"
       - sleep: 3000
-      - aiAssert: 结果显示天气信息
+      - assert: 结果显示天气信息
 ```
 
 使用 `page:` 表示 page-level Agent。使用 `browser:` 表示一个 Agent 管理 browser 和它的 active page。`web:` 仍作为兼容入口保留；`web.mode: browser` 会映射到 BrowserAgent，普通 `web:` 会映射到 PageAgent。不要在同一份脚本里同时使用 `page`、`browser`、`web` 或已废弃的 `target`。
@@ -94,8 +96,8 @@ agent:
   # 提供给 AI 的补充信息，可选；default 是共享的缺省回退值
   aiContexts:
     default: <string>
-    aiAct: <string>
-    aiQuery: <string>
+    act: <string>
+    query: <string>
 
   # 缓存配置，可选
   cache:
@@ -110,7 +112,7 @@ agent:
 - **适用环境**：Web、iOS 和 Android 环境都支持 `agent` 配置
 - **testId 优先级**：CLI 参数 > YAML agent.testId > 文件名
 - **aiContexts**：提供给 AI 的补充信息，例如业务事实、规则、约束或输出要求。如果配置了 `default`，仅当本次调用和对应 API 都没有自己的 context 时才使用它。单次调用的 `context` 覆盖 API 级值，API 级值覆盖 `default`，这些值不会自动合并；空字符串会显式清空继承的用户 context。关于上下文知识的编写和传入方式，参见[为 GUI Agent 补充应用知识](./provide-application-knowledge-to-gui-agent)。
-- **aiActContext / aiActionContext**：`aiContexts.aiAct` 的已废弃兼容字段，均仍受支持。解析规则为 `aiContexts.aiAct ?? aiActContext ?? aiActionContext`；空字符串也会覆盖低优先级的兼容字段。新 YAML 脚本请使用 `aiContexts.aiAct`。
+- **aiActContext / aiActionContext**：`aiContexts.act` 的已废弃兼容字段，均仍受支持。解析规则为 `aiContexts.act ?? aiContexts.aiAct ?? aiActContext ?? aiActionContext`；空字符串也会覆盖低优先级的兼容字段。新 YAML 脚本请使用 `aiContexts.act`。
 - **缓存配置**：详细用法请参考 [缓存功能文档](./caching.mdx)
 
 :::
@@ -129,7 +131,7 @@ agent:
   replanningCycleLimit: 30
   aiContexts:
     default: "页面中的价格单位是美元。"
-    aiAct: "如果出现弹窗，点击同意。如果出现登录页面，跳过它。"
+    act: "如果出现弹窗，点击同意。如果出现登录页面，跳过它。"
   cache:
     id: "checkout-cache"
     strategy: "read-write"
@@ -147,8 +149,8 @@ android:
 tasks:
   - name: 搜索天气
     flow:
-      - ai: 搜索 "今日天气"
-      - aiAssert: 结果显示天气信息
+      - act: 搜索 "今日天气"
+      - assert: 结果显示天气信息
 ```
 
 
@@ -216,7 +218,7 @@ page:
     Accept-Language: en-US
 
   # Puppeteer 模式下等待网络空闲的策略，可选
-  # `timeout` 会作用于初始打开 YAML 中的 `web.url`，以及后续 `aiTap`、`aiInput` 等操作后的等待
+  # `timeout` 会作用于初始打开 YAML 中的 `web.url`，以及后续 `tap`、`input` 等操作后的等待
   # `continueOnNetworkIdleError` 只作用于初始打开 YAML 中的 `web.url`
   waitForNetworkIdle:
     # 每次网络空闲等待的超时时间，可选，默认 2000ms
@@ -225,7 +227,7 @@ page:
     # 后续脚本执行中的等待即使超时也总是继续执行
     continueOnNetworkIdleError: <boolean>
 
-  # 输出 aiQuery/aiAssert 结果的 JSON 文件路径，可选
+  # 输出 query/assert 结果的 JSON 文件路径，可选
   output: <path-to-output-file>
 
   # 是否保存日志内容到 JSON 文件，可选，默认 `false`。如果为 true，保存到 `unstableLogContent.json` 文件中。如果为字符串，则保存到该字符串指定的路径中。日志内容的结构可能会在未来发生变化。
@@ -281,7 +283,7 @@ web:
 tasks:
   - name: Check the page
     flow:
-      - aiAssert: The page shows Example Domain
+      - assert: The page shows Example Domain
 ```
 
 使用 [YAML 脚本运行器](./yaml-script-runner)运行，首次连接时在插件中确认授权。`closeNewTabsAfterDisconnect` 默认 `false`；设为 `true` 时清理桥接创建的新标签页，不关闭连接前已有的标签页。
@@ -307,7 +309,7 @@ android:
   # 启动 URL，可选，默认使用设备当前页面
   launch: <url>
 
-  # 输出 aiQuery/aiAssert 结果的 JSON 文件路径，可选
+  # 输出 query/assert 结果的 JSON 文件路径，可选
   output: <path-to-output-file>
 
   # 其他 AndroidDevice 构造函数支持的所有选项
@@ -420,7 +422,7 @@ ios:
   # 启动 URL 或应用包名，可选，默认使用设备当前页面
   launch: <url-or-bundle-id>
 
-  # 输出 aiQuery/aiAssert 结果的 JSON 文件路径，可选
+  # 输出 query/assert 结果的 JSON 文件路径，可选
   output: <path-to-output-file>
 
   # 是否保存日志内容到 JSON 文件，可选，默认 `false`。如果为 true，保存到 `unstableLogContent.json` 文件中。如果为字符串，则保存到该字符串指定的路径中。日志内容的结构可能会在未来发生变化。
@@ -542,7 +544,7 @@ harmony:
   appNameMapping:
     <app-name>: <bundle-name-or-bundle/ability>
 
-  # 用于输出 aiQuery/aiAssert 结果的 JSON 文件路径,可选。
+  # 用于输出 query/assert 结果的 JSON 文件路径,可选。
   output: <path-to-output-file>
 
   # HarmonyDevice 构造函数支持的其他所有选项
@@ -604,7 +606,7 @@ computer:
   # 使用的显示器 ID，可选，默认使用主显示器
   displayId: <display-id>
 
-  # 输出 aiQuery/aiAssert 结果的 JSON 文件路径，可选
+  # 输出 query/assert 结果的 JSON 文件路径，可选
   output: <path-to-output-file>
 ```
 
@@ -616,16 +618,16 @@ computer: {}
 tasks:
   - name: 打开浏览器并搜索
     flow:
-      - aiAct: 按下 Cmd+Space
+      - act: 按下 Cmd+Space
       - sleep: 500
-      - aiAct: 输入 "Safari" 并按回车
+      - act: 输入 "Safari" 并按回车
       - sleep: 2000
-      - aiAct: 按下 Cmd+L 聚焦地址栏
-      - aiAct: 输入 "https://www.bing.com"
-      - aiAct: 按下回车
+      - act: 按下 Cmd+L 聚焦地址栏
+      - act: 输入 "https://www.bing.com"
+      - act: 按下回车
       - sleep: 3000
-      - aiAct: 在搜索框中输入 "今日天气" 并按回车
-      - aiAssert: 结果显示天气信息
+      - act: 在搜索框中输入 "今日天气" 并按回车
+      - assert: 结果显示天气信息
 ```
 
 :::info 平台说明
@@ -648,48 +650,40 @@ tasks:
   - name: <name>
     continueOnError: <boolean> # 可选，错误时是否继续执行下一个任务，默认 false
     flow:
-      # 自动规划(Auto Planning, .ai)
+      # 自动规划(Auto Planning, .act)
       # ----------------
 
-      # 执行一个交互，`ai` 是 `aiAct` 的简写方式
-      - ai: <prompt>
-        cacheable: <boolean> # 可选，当启用 [缓存功能](./caching.mdx) 时,是否允许缓存当前 API 调用结果。默认值为 True
-        deepThink: <boolean> # 可选，引导 aiAct 注重任务拆解，并将任务 Planning 和 UI 元素定位拆解为不同的模型调用。默认值为 false。
-        deepLocate: <boolean> # 可选，在 aiAct 执行过程中为 UI 元素定位开启深度定位。默认值为 false。
-
-      # 这种用法与 `ai` 相同
-      # 注意：在之前版本中也被写作 `aiAction`，当前版本兼容两种写法
-      - aiAct: <prompt>
+      - act: <prompt>
         cacheable: <boolean> # 可选，当启用 [缓存功能](./caching.mdx) 时，是否允许缓存当前 API 调用结果。默认值为 True
-        deepThink: <boolean> # 可选，引导 aiAct 注重任务拆解，并将任务 Planning 和 UI 元素定位拆解为不同的模型调用。默认值为 false。
-        deepLocate: <boolean> # 可选，在 aiAct 执行过程中为 UI 元素定位开启深度定位。默认值为 false。
+        deepThink: <boolean> # 可选，引导 act 注重任务拆解，并将任务 Planning 和 UI 元素定位拆解为不同的模型调用。默认值为 false。
+        deepLocate: <boolean> # 可选，在 act 执行过程中为 UI 元素定位开启深度定位。默认值为 false。
 
-      # 即时操作(Instant Action, .aiTap, .aiHover, .aiInput, .aiKeyboardPress, .aiScroll)
+      # 即时操作(Instant Action, .tap, .hover, .input, .keyboardPress, .scroll)
       # ----------------
 
       # 点击一个元素，用 prompt 描述元素位置
-      - aiTap: <prompt>
+      - tap: <prompt>
         deepLocate: <boolean> # 可选，是否为该元素开启深度定位。默认值为 False
         xpath: <xpath> # 可选，目标元素的 xpath 路径，用于执行当前操作。如果提供了这个 xpath，Midscene 会优先使用该 xpath 来找到元素，然后依次使用缓存和 AI 模型。默认值为空
         cacheable: <boolean> # 可选，当启用 [缓存功能](./caching.mdx) 时，是否允许缓存当前 API 调用结果。默认值为 True
         fileChooserAccept: <path> | [<path1>, <path2>] # 可选，当点击触发文件选择器时，指定要上传的文件路径；仅在 web 中可用
 
       # 鼠标悬停一个元素，用 prompt 描述元素位置
-      - aiHover: <prompt>
+      - hover: <prompt>
         deepLocate: <boolean> # 可选，是否为该元素开启深度定位。默认值为 False
         xpath: <xpath> # 可选，目标元素的 xpath 路径，用于执行当前操作。如果提供了这个 xpath，Midscene 会优先使用该 xpath 来找到元素，然后依次使用缓存和 AI 模型。默认值为空
 
         cacheable: <boolean> # 可选，当启用 [缓存功能](./caching.mdx) 时，是否允许缓存当前 API 调用结果。默认值为 True
 
       # 输入文本到一个元素，用 prompt 描述元素位置
-      - aiInput: <prompt> # 要输入文本的元素
+      - input: <prompt> # 要输入文本的元素
         value: <输入框的最终文本内容>
         deepLocate: <boolean> # 可选，是否为该元素开启深度定位。默认值为 False
         xpath: <xpath> # 可选，目标元素的 xpath 路径，用于执行当前操作。如果提供了这个 xpath，Midscene 会优先使用该 xpath 来找到元素，然后依次使用缓存和 AI 模型。默认值为空
         cacheable: <boolean> # 可选，当启用 [缓存功能](./caching.mdx) 时，是否允许缓存当前 API 调用结果。默认值为 True
 
       # 在元素上按下某个按键（如 Enter，Tab，Escape 等），用 prompt 描述元素位置
-      - aiKeyboardPress: <prompt> # 要按键的目标元素
+      - keyboardPress: <prompt> # 要按键的目标元素
         keyName: <按键>
         deepLocate: <boolean> # 可选，是否为该元素开启深度定位。默认值为 False
         xpath: <xpath> # 可选，目标元素的 xpath 路径，用于执行当前操作。如果提供了这个 xpath，Midscene 会优先使用该 xpath 来找到元素，然后依次使用缓存和 AI 模型。默认值为空
@@ -697,7 +691,7 @@ tasks:
         cacheable: <boolean> # 可选，当启用 [缓存功能](./caching.mdx) 时，是否允许缓存当前 API 调用结果。默认值为 True
 
       # 全局滚动，或滚动 prompt 描述的元素
-      - aiScroll: <prompt> # 可选，执行滚动的元素
+      - scroll: <prompt> # 可选，执行滚动的元素
         scrollType: 'singleAction' # 或 'scrollToBottom' | 'scrollToTop' | 'scrollToRight' | 'scrollToLeft'，默认值为 'singleAction'
         direction: 'down' # 或 'up' | 'left' | 'right'，默认值为 'down'。仅在 scrollType 为 singleAction 时生效
         distance: <number> # 可选，滚动距离，单位为设备的逻辑像素，
@@ -717,22 +711,22 @@ tasks:
       # ----------------
 
       # 执行一个查询，返回一个 JSON 对象
-      - aiQuery: <prompt> # 记得在提示词中描述输出结果的格式
+      - query: <prompt> # 记得在提示词中描述输出结果的格式
         name: <name> # 查询结果在 JSON 输出中的 key
 
       # 更多 API
       # ----------------
 
       # 等待某个条件满足，并设置超时时间(ms，可选，默认 30000)
-      - aiWaitFor: <prompt>
+      - waitFor: <prompt>
         timeout: <ms>
 
       # 执行一个断言
-      - aiAssert: <prompt>
+      - assert: <prompt>
         errorMessage: <error-message> # 可选，当断言失败时打印的错误信息。
         name: <name> # 可选，给断言一个名称，会在 JSON 输出中作为 key 使用
 
-      - aiBoolean: <prompt>
+      - boolean: <prompt>
         name: <name> # 可选，给布尔结果一个名称，会在 JSON 输出中作为 key 使用
 
       # 运行一个 Gherkin Scenario。此功能从 Midscene 1.10 开始支持，目前仍处于 Beta 阶段。
@@ -764,39 +758,39 @@ tasks:
 tasks:
   - name: 保存提取结果
     flow:
-      - aiString: 读取页面中的商品 id
+      - string: 读取页面中的商品 id
         name: product_id
 
-      - aiQuery: 提交商品 id 后，获取搜索结果
+      - query: 提交商品 id 后，获取搜索结果
         name: search_result
 ```
 
-#### 使用 `aiTap` 上传文件
+#### 使用 `tap` 上传文件
 
-当点击某个按钮会弹出文件选择器时，可以在 `aiTap` 步骤上直接设置 `fileChooserAccept`。它支持单个路径，也支持路径数组。
+当点击某个按钮会弹出文件选择器时，可以在 `tap` 步骤上直接设置 `fileChooserAccept`。它支持单个路径，也支持路径数组。
 
 ```yaml
 tasks:
   - name: 上传单个文件
     flow:
-      - aiTap: 选择文件按钮
+      - tap: 选择文件按钮
         fileChooserAccept: ./fixtures/document.pdf
 
   - name: 上传多个文件
     flow:
-      - aiTap: 上传图片按钮
+      - tap: 上传图片按钮
         fileChooserAccept:
           - ./fixtures/image1.jpg
           - ./fixtures/image2.png
 ```
 
-如果你已经在用 `locate` 对象写 `prompt`、`images` 等定位信息，`fileChooserAccept` 仍然要和 `locate` 保持同级，不要放到 `locate` 或 `aiTap` 的嵌套对象里：
+如果你已经在用 `locate` 对象写 `prompt`、`images` 等定位信息，`fileChooserAccept` 仍然要和 `locate` 保持同级，不要放到 `locate` 或 `tap` 的嵌套对象里：
 
 ```yaml
 tasks:
   - name: 带 locate 的文件上传
     flow:
-      - aiTap:
+      - tap:
         locate:
           prompt: 点击上传按钮
         fileChooserAccept: ./fixtures/document.pdf
@@ -820,13 +814,13 @@ tasks:
 
 图片 URL 可以是本地路径、Base64 字符串或远程链接。如果图片链接无法被模型访问，请设置 `convertHttpImage2Base64: true`，Midscene 会将图像下载后以 Base64 字符串的形式发送给模型。
 
-对于 `aiTap`、`aiHover`、`aiDoubleClick`、`aiRightClick` 等交互操作，请把文本和图像配置写在 `locate` 字段中，`locate` 与操作指令同级。
+对于 `tap`、`hover`、`doubleClick`、`rightClick` 等交互操作，请把文本和图像配置写在 `locate` 字段中，`locate` 与操作指令同级。
 
 ```yaml
 tasks:
   - name: 校验品牌一致性
     flow:
-      - aiHover:
+      - hover:
         locate:
           prompt: 将鼠标移动到包含 GitHub 标志的区域。
           images:
@@ -834,7 +828,7 @@ tasks:
               url: https://github.githubassets.com/assets/GitHub-Mark-ea2971cee799.png
           convertHttpImage2Base64: true
 
-      - aiTap:
+      - tap:
         locate:
           prompt: 点击包含 GitHub 标志的区域。
           images:
@@ -843,15 +837,15 @@ tasks:
           convertHttpImage2Base64: true
 ```
 
-> 旧的嵌套写法（将 `locate` 缩进到操作指令内部，例如 `aiTap: \n    locate: ...`）仍然支持，但不推荐使用。
+> 旧的嵌套写法（将 `locate` 缩进到操作指令内部，例如 `tap: \n    locate: ...`）仍然支持，但不推荐使用。
 
-对于 `aiAct`（及其简写 `ai`），以及 `aiAsk`、`aiQuery`、`aiBoolean`、`aiNumber`、`aiString`、`aiAssert` 等视觉问答类步骤，都可以直接在操作指令下设置 `prompt` 和 `images` 字段。
+对于 `act`（及其简写 `ai`），以及 `ask`、`query`、`boolean`、`number`、`string`、`assert` 等视觉问答类步骤，都可以直接在操作指令下设置 `prompt` 和 `images` 字段。
 
 ```yaml
 tasks:
   - name: 校验品牌一致性
     flow:
-      - aiAssert:
+      - assert:
           prompt: 判断页面上是否出现该图像。
           images:
             - name: 目标标志

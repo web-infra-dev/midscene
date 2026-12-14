@@ -74,7 +74,7 @@ test('inspect another page', async ({ context, agentForPage }) => {
   await page.goto('https://todomvc.com/examples/react/dist/');
 
   const agent = await agentForPage(page);
-  await agent.aiAssert('The page contains a todo input');
+  await agent.assert('The page contains a todo input');
 });
 ```
 

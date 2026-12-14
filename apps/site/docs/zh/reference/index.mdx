@@ -1,5 +1,9 @@
 # 通用 Agent API
 
+新代码和 YAML 脚本推荐使用 `act`、`query`、`assert` 等短名。原有的 `aiAct`、`aiQuery`、`aiAssert` 等名称仍然可用，参数和返回值保持不变。将旧方法名去掉 `ai` 前缀，再将首字母改为小写即可，例如 `aiWaitFor` 改为 `waitFor`。Playwright fixture 和 UI 观察结果也支持短名。
+
+`aiContexts` 和 `setAIContext()` 接受新旧两种键名。如果同时配置了 `act` 和 `aiAct`，则优先使用 `act`，即使它是空字符串。
+
 本文介绍各平台 Agent 继承的通用 API，涵盖配置选项、交互方法、数据提取、元素定位、断言与等待、持续观察、工作流执行、报告与用量，以及生命周期与运行时配置。
 
 <a id="common"></a>
@@ -31,7 +35,7 @@
 
 ### 执行与等待 {#execution-options}
 
-- `replanningCycleLimit?: number` —— `aiAct` 的最大重规划次数。标准模型默认为 `20`，UI-TARS 模型默认为 `40`，AutoGLM 模型默认为 `100`。推荐通过此 Agent 参数设置（环境变量 `MIDSCENE_REPLANNING_CYCLE_LIMIT` 仅保留作向后兼容）。
+- `replanningCycleLimit?: number` —— `act` 的最大重规划次数。标准模型默认为 `20`，UI-TARS 模型默认为 `40`，AutoGLM 模型默认为 `100`。推荐通过此 Agent 参数设置（环境变量 `MIDSCENE_REPLANNING_CYCLE_LIMIT` 仅保留作向后兼容）。
 - `waitForActionReady?: (context: ActionReadyContext) => Promise<void>` —— 自定义[每个动作执行后的就绪判断](#action-ready)。
 - `waitAfterAction?: number` —— 每次动作执行后的固定等待延迟（单位：毫秒），默认值为 `300`。详见[默认等待策略](#default-waiting-strategy)。
 - `useDeviceTime?: boolean` —— 是否使用目标设备的本地时间记录任务时间戳。要求底层 Device 实现 `getDeviceLocalTimeString` 方法；若未实现，Midscene 会记录一条警告日志并回退为宿主机的系统时间。默认值：`false`。
@@ -40,7 +44,7 @@
 
 **每个动作执行后的就绪判断**
 
-配置 `waitForActionReady` 可自定义每次动作完成后何时允许进入下一步。该回调作用于每个原子动作（如 `Input`、`Tap` 等，包含 `aiAct` 拆解出的子步骤和缓存回放步骤），但不会在初始页面加载或只读查询时触发。
+配置 `waitForActionReady` 可自定义每次动作完成后何时允许进入下一步。该回调作用于每个原子动作（如 `Input`、`Tap` 等，包含 `act` 拆解出的子步骤和缓存回放步骤），但不会在初始页面加载或只读查询时触发。
 
 回调仅在动作执行成功后触发，SDK 会等待其返回的 Promise 完成后再继续执行。回调入参 `context` 包含：
 - `action: { id, name, param }`：每次执行都会生成新的 `id`，且 `param` 已完成参数解析与元素定位；
@@ -57,7 +61,7 @@ const agent = new PlaywrightAgent(page, {
   },
 });
 
-await agent.aiAct('登录');
+await agent.act('登录');
 ```
 
 注意事项：
@@ -131,8 +135,8 @@ await agent.aiAct('登录');
 ### AI 上下文 {#ai-context-options}
 
 - `aiContexts?: { default?: string; [apiName]?: string }` —— Agent 级别的 AI 补充上下文，默认值为 `undefined`。优先级规则详见[`context` 与 `aiContexts` 的优先级](#per-call-context)。
-- `aiActContext?: string`（已废弃）—— `aiContexts.aiAct` 的旧版兼容字段。当两者同时存在时以 `aiContexts.aiAct` 为准；新代码请使用 `aiContexts.aiAct`。关于如何编写高质量的应用上下文，请参阅[为 GUI Agent 补充应用知识](../provide-application-knowledge-to-gui-agent)。
-- `aiActionContext?: string`（已废弃）—— 更早期的兼容别名，仅在 `aiContexts.aiAct` 和 `aiActContext` 均未设置时生效（解析顺序为 `aiContexts.aiAct ?? aiActContext ?? aiActionContext`，传入空字符串 `''` 同样会屏蔽低优先级字段）。新代码请使用 `aiContexts.aiAct`。
+- `aiActContext?: string`（已废弃）—— `aiContexts.act` 的旧版兼容字段。当两者同时存在时以 `aiContexts.act` 为准；新代码请使用 `aiContexts.act`。关于如何编写高质量的应用上下文，请参阅[为 GUI Agent 补充应用知识](../provide-application-knowledge-to-gui-agent)。
+- `aiActionContext?: string`（已废弃）—— 更早期的兼容别名，仅在 `aiContexts.act` 和 `aiActContext` 均未设置时生效（解析顺序为 `aiContexts.act ?? aiContexts.aiAct ?? aiActContext ?? aiActionContext`，传入空字符串 `''` 同样会屏蔽低优先级字段）。新代码请使用 `aiContexts.act`。
 
 ## 提示词与调用选项 {#prompt-options}
 
@@ -167,7 +171,7 @@ await agent.aiAct('登录');
 - 示例一：结合参考图片定位点击目标
 
 ```javascript
-await agent.aiTap({
+await agent.tap({
   prompt: '指定 logo',
   images: [
     {
@@ -181,7 +185,7 @@ await agent.aiTap({
 - 示例二：结合参考图片断言页面内容
 
 ```javascript
-await agent.aiAssert({
+await agent.assert({
   prompt: '页面上是否存在指定 logo',
   images: [
     {
@@ -192,10 +196,10 @@ await agent.aiAssert({
 });
 ```
 
-- 示例三：结合参考图片引导自动规划（`aiAct`）
+- 示例三：结合参考图片引导自动规划（`act`）
 
 ```javascript
-await agent.aiAct({
+await agent.act({
   prompt: '点击与参考 logo 一致的图标',
   images: [
     {
@@ -229,16 +233,16 @@ const defaultContext =
 const agent = new PlaywrightAgent(page, {
   aiContexts: {
     default: defaultContext,
-    aiAct: '', // 显式忽略默认 context
-    aiQuery: '提取金额时只返回数字，不包含货币符号。',
-    aiBoolean: `${defaultContext}\n\n仅当当前售价低于原价时，才判断商品正在促销。`,
+    act: '', // 显式忽略默认 context
+    query: '提取金额时只返回数字，不包含货币符号。',
+    boolean: `${defaultContext}\n\n仅当当前售价低于原价时，才判断商品正在促销。`,
   },
 });
 
-const isOnSale = await agent.aiBoolean('这个商品是否正在促销？');
+const isOnSale = await agent.boolean('这个商品是否正在促销？');
 ```
 
-`aiContexts` 支持配置的键名包括：`aiAct`、`aiTap`、`aiRightClick`、`aiMiddleClick`、`aiDoubleClick`、`aiHover`、`aiInput`、`aiKeyboardPress`、`aiScroll`、`aiPinch`、`aiLongPress`、`aiClearInput`、`aiLocate`、`aiQuery`、`aiBoolean`、`aiNumber`、`aiString`、`aiAsk`、`aiAssert` 和 `aiWaitFor`（其中 `ai` 及已废弃的 `aiAction` 别名共用 `aiAct` 的上下文）。
+`aiContexts` 支持配置的键名包括：`act`、`tap`、`rightClick`、`middleClick`、`doubleClick`、`hover`、`input`、`keyboardPress`、`scroll`、`pinch`、`longPress`、`clearInput`、`locate`、`query`、`boolean`、`number`、`string`、`ask`、`assert` 和 `waitFor`（其中 `ai` 及已废弃的 `aiAction` 别名共用 `act` 的上下文）。
 
 <a id="深度定位deeplocate"></a>
 
@@ -246,7 +250,7 @@ const isOnSale = await agent.aiBoolean('这个商品是否正在促销？');
 
 ### `deepLocate` {#deep-locate}
 
-`deepLocate` 适用于所有涉及元素定位的 API（包括 `aiAct`、`aiTap`、`aiHover`、`aiInput`、`aiKeyboardPress`、`aiScroll`、`aiDoubleClick`、`aiRightClick`、`aiLocate` 等）。
+`deepLocate` 适用于所有涉及元素定位的 API（包括 `act`、`tap`、`hover`、`input`、`keyboardPress`、`scroll`、`doubleClick`、`rightClick`、`locate` 等）。
 
 开启后，Midscene 会调用两次 AI 模型来精确定位目标元素，适用于目标元素面积较小或与周围元素难以区分的场景。对于新一代模型（如 Qwen3.x、Doubao 2.0、Gemini 3.5），常规模式通常已具备足够的定位精度，建议仅在确有需要时按需开启。
 
@@ -254,20 +258,20 @@ const isOnSale = await agent.aiBoolean('这个商品是否正在促销？');
 
 ```typescript
 // 开启 deepLocate 精确定位较难识别的元素
-await agent.aiTap('右上角购物车图标', { deepLocate: true });
+await agent.tap('右上角购物车图标', { deepLocate: true });
 ```
 
 :::note
 
 在早期版本中，`deepThink` 参数名在不同 API 中曾代表两种不同的含义：
 
-- 在 `aiAct()` 中，`deepThink` 表示**规划模式**，用于引导更深入的任务拆解与规划推理（详见 [`deepThink` 规划模式](#aiact-deepthink)）。
-- 在 `aiTap`、`aiHover` 等单步操作方法中，旧版 `deepThink` 表示**定位增强**，即现在的 `deepLocate`。
+- 在 `act()` 中，`deepThink` 表示**规划模式**，用于引导更深入的任务拆解与规划推理（详见 [`deepThink` 规划模式](#aiact-deepthink)）。
+- 在 `tap`、`hover` 等单步操作方法中，旧版 `deepThink` 表示**定位增强**，即现在的 `deepLocate`。
 
-为消除歧义，自 v1.5.1 起，`deepThink` 仅用于表示 `aiAct()` 的规划模式，定位增强统一命名为 `deepLocate`：
+为消除歧义，自 v1.5.1 起，`deepThink` 仅用于表示 `act()` 的规划模式，定位增强统一命名为 `deepLocate`：
 
-- 在 `aiAct()` 中，可同时传入 `deepThink`（控制规划模式）和 `deepLocate`（控制本节所述的深度定位）。
-- 在 `aiTap`、`aiHover` 等单步操作方法中，请使用语义更明确的 `deepLocate`（旧参数名 `deepThink` 仍保留向后兼容，效果与 `deepLocate` 等同）。
+- 在 `act()` 中，可同时传入 `deepThink`（控制规划模式）和 `deepLocate`（控制本节所述的深度定位）。
+- 在 `tap`、`hover` 等单步操作方法中，请使用语义更明确的 `deepLocate`（旧参数名 `deepThink` 仍保留向后兼容，效果与 `deepLocate` 等同）。
 
 :::
 
@@ -275,24 +279,24 @@ await agent.aiTap('右上角购物车图标', { deepLocate: true });
 
 ## 自动规划 {#planning-interaction}
 
-`agent.aiAct()`（及其简写别名 `agent.ai()`）会根据自然语言指令自动规划并执行一连串操作；而下文的即时交互方法（如 `aiTap`、`aiInput`）则在定位到目标元素后直接执行单步指定动作。
+`agent.act()`会根据自然语言指令自动规划并执行一连串操作；而下文的即时交互方法（如 `tap`、`input`）则在定位到目标元素后直接执行单步指定动作。
 
 <a id="agentaiact-或-agentai"></a>
 
-### `aiAct()` 或 `ai()` {#agentaiact}
+### `act()` {#agentaiact}
 
-通过自然语言描述 UI 操作目标及可选的断言条件。执行期间，Midscene 会根据最新的界面状态持续进行 AI 规划并执行动作，直到达成目标；如果提示词中包含的断言未通过，`aiAct` 会立即中止并抛出错误。
+通过自然语言描述 UI 操作目标及可选的断言条件。执行期间，Midscene 会根据最新的界面状态持续进行 AI 规划并执行动作，直到达成目标；如果提示词中包含的断言未通过，`act` 会立即中止并抛出错误。
 
 :::info 向后兼容
 
-该方法在早期版本中名为 `aiAction()`，当前版本仍保留兼容；为保持代码风格统一，新代码推荐使用 `aiAct()`。
+旧代码可以继续使用 `aiAct()`、`ai()` 和 `aiAction()`。
 
 :::
 
 - 类型
 
 ```typescript
-function aiAct(
+function act(
   prompt: string | object,
   options?: {
     cacheable?: boolean;
@@ -312,7 +316,7 @@ function ai(prompt: string, options?: Object): Promise<string | undefined>; // �
   - `prompt: string | object` —— 用自然语言描述的操作目标与可选断言条件，或[带参考图片的提示词](#使用图片作为提示词)。
   - `options?: object` —— 可选配置对象：
     - `cacheable?: boolean` —— 启用[缓存功能](../caching.mdx)时，是否允许缓存本次调用结果。默认值：`true`。
-    - `deepThink?: 'unset' | true | false` —— 控制 `aiAct` 的规划模式实现，详见 [`deepThink` 规划模式](#aiact-deepthink)。
+    - `deepThink?: 'unset' | true | false` —— 控制 `act` 的规划模式实现，详见 [`deepThink` 规划模式](#aiact-deepthink)。
     - `deepLocate?: boolean` —— 是否开启[深度定位](#深度定位deeplocate)。默认值：`false`。
     - `context?: string` —— 本次调用的补充上下文，详见[`context` 与 `aiContexts` 的优先级](#per-call-context)。
     - `fileChooserAccept?: string | string[]` —— 当页面弹出文件选择器时自动填入的文件路径（支持单个路径字符串或路径数组）。仅在 Web 页面（Playwright、Puppeteer 或 Chrome Bridge）中可用，且不受 `fileChooserAllowedDir` 限制。
@@ -320,8 +324,8 @@ function ai(prompt: string, options?: Object): Promise<string | undefined>; // �
       - **注意**：若操作触发了文件选择器但未传入 `fileChooserAccept`，文件选择器会被忽略，后续页面操作仍可正常继续。
       - **注意**：在 Chrome Bridge 模式下上传本地文件，需先在 `chrome://extensions` 中进入 Midscene 插件详情页，开启**允许访问文件网址**（**Allow access to file URLs**），再切回目标 `http(s)://` 页面重新连接。
       - **注意**：Chrome Bridge 模式不支持文件夹上传输入框（`webkitdirectory` / `directory`）；如需上传文件夹，请使用 Playwright。
-    - `fileChooserAllowedDir?: string` —— 显式授权当前 `aiAct` 调用在通过提示词触发文件上传时允许访问的本地目录（未配置此项时，由模型在规划阶段生成的文件上传动作会被拒绝）。提示词中的相对路径会基于该目录解析，并校验解析后的真实路径（包含软链接）是否仍位于该目录内；绝对路径同样会校验是否处于该目录下。建议将其设为测试用例的 `fixtures` 目录，以防范因 AI 幻觉或页面提示词注入攻击而误传敏感文件。
-    - `abortSignal?: AbortSignal` —— 用于中止 `aiAct` 执行的 [`AbortSignal`](https://developer.mozilla.org/zh-CN/docs/Web/API/AbortSignal)。信号触发后，Midscene 会立即停止规划循环并抛出错误，适用于自定义超时控制或主动取消任务。
+    - `fileChooserAllowedDir?: string` —— 显式授权当前 `act` 调用在通过提示词触发文件上传时允许访问的本地目录（未配置此项时，由模型在规划阶段生成的文件上传动作会被拒绝）。提示词中的相对路径会基于该目录解析，并校验解析后的真实路径（包含软链接）是否仍位于该目录内；绝对路径同样会校验是否处于该目录下。建议将其设为测试用例的 `fixtures` 目录，以防范因 AI 幻觉或页面提示词注入攻击而误传敏感文件。
+    - `abortSignal?: AbortSignal` —— 用于中止 `act` 执行的 [`AbortSignal`](https://developer.mozilla.org/zh-CN/docs/Web/API/AbortSignal)。信号触发后，Midscene 会立即停止规划循环并抛出错误，适用于自定义超时控制或主动取消任务。
 
 - 返回值：
 
@@ -331,7 +335,7 @@ function ai(prompt: string, options?: Object): Promise<string | undefined>; // �
 
 ```typescript
 // 执行操作并校验结果
-await agent.aiAct(
+await agent.act(
   '搜索耳机，将第一件商品加入购物车，并确认购物车数量变为 1',
 );
 
@@ -343,12 +347,12 @@ await agent.ai(
 // 使用 abortSignal 设置 30 秒超时
 const controller = new AbortController();
 setTimeout(() => controller.abort('timeout'), 30000);
-await agent.aiAct('填写表单并提交', {
+await agent.act('填写表单并提交', {
   abortSignal: controller.signal,
 });
 
 // 针对复杂任务开启 deepThink 规划模式
-await agent.aiAct(
+await agent.act(
   '完成 GitHub 账号注册表单填写，地区必须选择“加拿大”。确保表单无遗漏字段且所有字段通过校验。只需填写表单，不要真正提交注册，最后返回表单中实际填写的字段内容',
   { deepThink: true },
 );
@@ -358,42 +362,42 @@ await agent.aiAct(
 
 **`deepThink` 规划模式**
 
-`deepThink` 用于控制 `aiAct` 的内部规划策略：
+`deepThink` 用于控制 `act` 的内部规划策略：
 
-- 默认情况下（`false` 或 `'unset'`），`aiAct` 会在单次模型调用中同时完成下一步动作规划与目标元素定位。
-- 设为 `true` 后，`aiAct` 会侧重于任务拆解，并将「任务规划」与「元素定位」拆分为独立的模型调用。这有助于提升复杂长链路任务的稳定性，但会相应增加模型调用次数与整体耗时。
+- 默认情况下（`false` 或 `'unset'`），`act` 会在单次模型调用中同时完成下一步动作规划与目标元素定位。
+- 设为 `true` 后，`act` 会侧重于任务拆解，并将「任务规划」与「元素定位」拆分为独立的模型调用。这有助于提升复杂长链路任务的稳定性，但会相应增加模型调用次数与整体耗时。
 
 注意：`deepThink` 仅控制 Midscene 自身的规划策略，不控制大模型底层的原生推理（Thinking / Reasoning）开关；模型原生推理配置请参阅[模型原生思考](../model-config#model-native-reasoning)。
 
 <a id="在-aiact-提示词中上传文件"></a>
 
-**在 `aiAct` 提示词中上传文件**
+**在 `act` 提示词中上传文件**
 
-如需在 `aiAct` 的自然语言提示词中直接指定要上传的文件，必须同时传入 `fileChooserAllowedDir`（推荐设为测试工程的 `fixtures` 目录）。Midscene 会在触发文件选择器前自动解析提示词中的路径，并校验该路径是否位于授权目录内：
+如需在 `act` 的自然语言提示词中直接指定要上传的文件，必须同时传入 `fileChooserAllowedDir`（推荐设为测试工程的 `fixtures` 目录）。Midscene 会在触发文件选择器前自动解析提示词中的路径，并校验该路径是否位于授权目录内：
 
 ```typescript
 const agent = new PlaywrightAgent(page);
 
-await agent.aiAct(
+await agent.act(
   '先点击“上传头像”按钮并上传 avatar.png；然后点击“上传封面”按钮并上传 cover.png。上传完成后，请确认页面头像显示一只猫、封面显示一片海滩。',
   { fileChooserAllowedDir: './fixtures' },
 );
 ```
 
-如果单次 `aiAct` 需要分步上传多个文件，请在提示词中将每个相对路径与其对应的点击上传动作明确写在一起（后一次上传配置会覆盖前一次的文件选择器路径）。切勿将提示词中的文件路径与 `options.fileChooserAccept` 混用，因为模型在规划过程中动态生成的文件选择器配置可能会覆盖 `options.fileChooserAccept`。
+如果单次 `act` 需要分步上传多个文件，请在提示词中将每个相对路径与其对应的点击上传动作明确写在一起（后一次上传配置会覆盖前一次的文件选择器路径）。切勿将提示词中的文件路径与 `options.fileChooserAccept` 混用，因为模型在规划过程中动态生成的文件选择器配置可能会覆盖 `options.fileChooserAccept`。
 
 该能力仅支持 Web 页面（Playwright、Puppeteer 和 Chrome Bridge）。在 Chrome Bridge 模式下上传本地文件时，请确保已在 `chrome://extensions` 的 Midscene 插件详情页中开启**允许访问文件网址**（**Allow access to file URLs**）。
 
 ## 即时交互 {#instant-interactions}
 
-### `aiTap()` {#agentaitap}
+### `tap()` {#agentaitap}
 
 点击指定元素。
 
 - 类型
 
 ```typescript
-function aiTap(locate: string | object, options?: object): Promise<void>;
+function tap(locate: string | object, options?: object): Promise<void>;
 ```
 
 - 参数：
@@ -414,24 +418,24 @@ function aiTap(locate: string | object, options?: object): Promise<void>;
 - 示例：
 
 ```typescript
-await agent.aiTap('页面顶部的登录按钮');
+await agent.tap('页面顶部的登录按钮');
 
 // 开启 deepLocate 精确定位元素
-await agent.aiTap('页面顶部的登录按钮', { deepLocate: true });
+await agent.tap('页面顶部的登录按钮', { deepLocate: true });
 
 // 文件上传：点击上传按钮并选择文件
-await agent.aiTap('选择文件按钮', { fileChooserAccept: ['./document.pdf'] });
-await agent.aiTap('上传图片', { fileChooserAccept: ['./image1.jpg', './image2.png'] });
+await agent.tap('选择文件按钮', { fileChooserAccept: ['./document.pdf'] });
+await agent.tap('上传图片', { fileChooserAccept: ['./image1.jpg', './image2.png'] });
 ```
 
-### `aiDoubleClick()` {#agentaidoubleclick}
+### `doubleClick()` {#agentaidoubleclick}
 
 双击指定元素。
 
 - 类型
 
 ```typescript
-function aiDoubleClick(locate: string | object, options?: object): Promise<void>;
+function doubleClick(locate: string | object, options?: object): Promise<void>;
 ```
 
 - 参数：
@@ -450,13 +454,13 @@ function aiDoubleClick(locate: string | object, options?: object): Promise<void>
 - 示例：
 
 ```typescript
-await agent.aiDoubleClick('页面顶部的文件名称');
+await agent.doubleClick('页面顶部的文件名称');
 
 // 开启 deepLocate 精确定位元素
-await agent.aiDoubleClick('页面顶部的文件名称', { deepLocate: true });
+await agent.doubleClick('页面顶部的文件名称', { deepLocate: true });
 ```
 
-### `aiMiddleClick()` {#agentaimiddleclick}
+### `middleClick()` {#agentaimiddleclick}
 
 > 仅支持 Web 页面和桌面端（`@midscene/computer`），不支持移动设备（Android、iOS 或 HarmonyOS）。
 
@@ -465,7 +469,7 @@ await agent.aiDoubleClick('页面顶部的文件名称', { deepLocate: true });
 - 类型
 
 ```typescript
-function aiMiddleClick(locate: string | object, options?: object): Promise<void>;
+function middleClick(locate: string | object, options?: object): Promise<void>;
 ```
 
 - 参数：
@@ -484,13 +488,13 @@ function aiMiddleClick(locate: string | object, options?: object): Promise<void>
 - 示例：
 
 ```typescript
-await agent.aiMiddleClick('搜索结果中的链接');
+await agent.middleClick('搜索结果中的链接');
 
 // 开启 deepLocate 精确定位元素
-await agent.aiMiddleClick('搜索结果中的链接', { deepLocate: true });
+await agent.middleClick('搜索结果中的链接', { deepLocate: true });
 ```
 
-### `aiRightClick()` {#agentairightclick}
+### `rightClick()` {#agentairightclick}
 
 > 仅支持 Web 页面和桌面端（`@midscene/computer`），不支持移动设备（Android、iOS 或 HarmonyOS）。
 
@@ -499,7 +503,7 @@ await agent.aiMiddleClick('搜索结果中的链接', { deepLocate: true });
 - 类型
 
 ```typescript
-function aiRightClick(locate: string | object, options?: object): Promise<void>;
+function rightClick(locate: string | object, options?: object): Promise<void>;
 ```
 
 - 参数：
@@ -518,13 +522,13 @@ function aiRightClick(locate: string | object, options?: object): Promise<void>;
 - 示例：
 
 ```typescript
-await agent.aiRightClick('页面顶部的文件名称');
+await agent.rightClick('页面顶部的文件名称');
 
 // 开启 deepLocate 精确定位元素
-await agent.aiRightClick('页面顶部的文件名称', { deepLocate: true });
+await agent.rightClick('页面顶部的文件名称', { deepLocate: true });
 ```
 
-### `aiHover()` {#agentaihover}
+### `hover()` {#agentaihover}
 
 > 仅支持 Web 页面和桌面端（`@midscene/computer`），不支持移动设备（Android、iOS 或 HarmonyOS）。
 
@@ -533,7 +537,7 @@ await agent.aiRightClick('页面顶部的文件名称', { deepLocate: true });
 - 类型
 
 ```typescript
-function aiHover(locate: string | object, options?: object): Promise<void>;
+function hover(locate: string | object, options?: object): Promise<void>;
 ```
 
 - 参数：
@@ -550,17 +554,17 @@ function aiHover(locate: string | object, options?: object): Promise<void>;
 - 示例：
 
 ```typescript
-await agent.aiHover('页面顶部的登录按钮');
+await agent.hover('页面顶部的登录按钮');
 ```
 
-### `aiLongPress()` {#agentailongpress}
+### `longPress()` {#agentailongpress}
 
 长按（按住不放）指定元素，常用于呼出上下文菜单、进入多选模式或触发其他长按手势。
 
 - 类型
 
 ```typescript
-function aiLongPress(
+function longPress(
   locate: string | object,
   opt?: {
     duration?: number;
@@ -589,10 +593,10 @@ function aiLongPress(
 
 ```typescript
 // 长按首页的第一篇文章以呼出菜单
-await agent.aiLongPress('首页的第一篇文章');
+await agent.longPress('首页的第一篇文章');
 
 // 自定义长按持续时间
-await agent.aiLongPress('消息气泡', { duration: 2000 });
+await agent.longPress('消息气泡', { duration: 2000 });
 ```
 
 :::info 平台支持
@@ -601,7 +605,7 @@ await agent.aiLongPress('消息气泡', { duration: 2000 });
 
 :::
 
-### `aiInput()` {#agentaiinput}
+### `input()` {#agentaiinput}
 
 向指定输入框输入文本。
 
@@ -609,7 +613,7 @@ await agent.aiLongPress('消息气泡', { duration: 2000 });
 
 ```typescript
 // 推荐用法：定位描述在前，配置项（含 value）在后
-function aiInput(
+function input(
   locate: string | object,
   opt: {
     value: string | number;
@@ -624,7 +628,7 @@ function aiInput(
 ): Promise<void>;
 
 // 旧版兼容用法
-function aiInput(
+function input(
   value: string | number,
   locate: string | object,
   options?: object,
@@ -650,7 +654,7 @@ function aiInput(
       - `'legacy'`（默认）：沿用各平台的历史默认输入行为，确保升级版本后不改变既有测试的表现。
       - `'sequential'`：始终逐个 Unicode 码点发送字符（即使未设置 `keyboardTypeDelay` 或设为 `0`）。
       - `'bulk'`：在平台支持的情况下，通过单次底层输入调用发送完整字符串。在 Web 上，`'replace'` 模式会先全选旧内容再调用 `insertText`，从而只触发一次插入 `input` 事件（而非先触发清空事件再逐字触发 `input` 事件）；其他平台则由 Midscene 向底层驱动发起一次调用（操作系统或驱动内部仍可能向应用派发多个事件）。
-      - 使用 `'bulk'` 时，不能设置 `keyboardTypeDelay`（或须将其设为 `0`），若传入正数会直接抛出错误（任何策略下传入负数或非有限数值均会报错）。动作级参数优先于 Device 或 Agent 级默认配置，因此当全局配置了正数延迟时，可在单次 `aiInput` 中传入 `keyboardTypeDelay: 0` 来配合 `'bulk'` 使用。
+      - 使用 `'bulk'` 时，不能设置 `keyboardTypeDelay`（或须将其设为 `0`），若传入正数会直接抛出错误（任何策略下传入负数或非有限数值均会报错）。动作级参数优先于 Device 或 Agent 级默认配置，因此当全局配置了正数延迟时，可在单次 `input` 中传入 `keyboardTypeDelay: 0` 来配合 `'bulk'` 使用。
     - `mode?: 'replace' | 'clear' | 'typeOnly'` —— 输入模式。默认值：`'replace'`：
       - `'replace'`：先清空输入框，再输入新文本。
       - `'typeOnly'`：不清空输入框，直接输入文本。
@@ -683,26 +687,26 @@ function aiInput(
 
 ```typescript
 // 推荐用法
-await agent.aiInput('搜索框', { value: 'Hello World' });
+await agent.input('搜索框', { value: 'Hello World' });
 
 // 旧版兼容用法（不推荐）
-await agent.aiInput('Hello World', '搜索框');
+await agent.input('Hello World', '搜索框');
 ```
 
 :::note 签名变更说明
 
-推荐使用将定位描述放在第一个参数的新签名 `aiInput(locate, opt)`。旧版签名 `aiInput(value, locate, options)` 仍保留向后兼容，但新代码请统一使用新签名。
+推荐使用将定位描述放在第一个参数的新签名 `input(locate, opt)`。旧版签名 `input(value, locate, options)` 仍保留向后兼容，但新代码请统一使用新签名。
 
 :::
 
-### `aiClearInput()` {#agentaiclearinput}
+### `clearInput()` {#agentaiclearinput}
 
 清空指定输入框的内容。适合将「清空」作为独立步骤执行（例如测试输入框清空后的校验提示，或需要将清空与重新输入拆分为两个独立步骤）。
 
 - 类型
 
 ```typescript
-function aiClearInput(
+function clearInput(
   locate: string | object,
   opt?: {
     deepLocate?: boolean;
@@ -729,20 +733,20 @@ function aiClearInput(
 
 ```typescript
 // 清空搜索框
-await agent.aiClearInput('搜索框');
+await agent.clearInput('搜索框');
 
 // 先清空再输入新值
-await agent.aiClearInput('邮箱输入框');
-await agent.aiInput('邮箱输入框', { value: 'user@example.com' });
+await agent.clearInput('邮箱输入框');
+await agent.input('邮箱输入框', { value: 'user@example.com' });
 ```
 
-:::info `aiClearInput` 与 `aiInput` 的选择
+:::info `clearInput` 与 `input` 的选择
 
-`aiInput(locate, { value: '...' })` 默认（`mode: 'replace'`）就会先清空输入框再填入新值。仅当你需要将「清空」作为独立步骤执行时，才需要单独调用 `aiClearInput`。
+`input(locate, { value: '...' })` 默认（`mode: 'replace'`）就会先清空输入框再填入新值。仅当你需要将「清空」作为独立步骤执行时，才需要单独调用 `clearInput`。
 
 :::
 
-### `aiKeyboardPress()` {#agentaikeyboardpress}
+### `keyboardPress()` {#agentaikeyboardpress}
 
 按下指定的键盘按键或组合键。
 
@@ -750,7 +754,7 @@ await agent.aiInput('邮箱输入框', { value: 'user@example.com' });
 
 ```typescript
 // 推荐用法：定位描述在前，配置项（含 keyName）在后
-function aiKeyboardPress(
+function keyboardPress(
   locate: string | object | undefined,
   opt: {
     keyName: string;
@@ -761,7 +765,7 @@ function aiKeyboardPress(
 ): Promise<void>;
 
 // 旧版兼容用法
-function aiKeyboardPress(
+function keyboardPress(
   key: string,
   locate?: string | object,
   options?: object,
@@ -773,7 +777,7 @@ function aiKeyboardPress(
   **推荐用法**：
   - `locate: string | object | undefined` —— 可选的目标元素自然语言描述，或[带参考图片的提示词](#使用图片作为提示词)。传入 `undefined` 时，不会执行 AI 元素定位和预先点击，而是直接向当前拥有焦点的元素发送按键。
   - `opt: object` —— 配置对象：
-    - `keyName: string` —— **必填**。要按下的键名（如 `'Enter'`、`'Tab'`、`'Escape'`；如需输入普通文本请使用 `aiInput()`）。Web 和桌面端（Computer）支持以 `'+'` 连接的修饰键组合（如 `'Control+A'`、`'Shift+Enter'`），候选键名见[共享按键名称定义](https://github.com/web-infra-dev/midscene/blob/main/packages/shared/src/us-keyboard-layout.ts)（具体支持情况因平台而异）。内置的 Android、iOS 和 HarmonyOS 设备仅支持单键（其中 HarmonyOS 支持常见控制键以及 `A`–`Z`、`0`–`9`，不支持 `'?'` 等没有独立键码的字符）；传入不支持的键名或在移动端传入组合键会直接抛出错误。
+    - `keyName: string` —— **必填**。要按下的键名（如 `'Enter'`、`'Tab'`、`'Escape'`；如需输入普通文本请使用 `input()`）。Web 和桌面端（Computer）支持以 `'+'` 连接的修饰键组合（如 `'Control+A'`、`'Shift+Enter'`），候选键名见[共享按键名称定义](https://github.com/web-infra-dev/midscene/blob/main/packages/shared/src/us-keyboard-layout.ts)（具体支持情况因平台而异）。内置的 Android、iOS 和 HarmonyOS 设备仅支持单键（其中 HarmonyOS 支持常见控制键以及 `A`–`Z`、`0`–`9`，不支持 `'?'` 等没有独立键码的字符）；传入不支持的键名或在移动端传入组合键会直接抛出错误。
     - `deepLocate?: boolean` —— 是否开启[深度定位](#深度定位deeplocate)（旧参数名 `deepThink` 仍保留兼容）。默认值：`false`。
     - `context?: string` —— 本次调用的补充上下文，详见[`context` 与 `aiContexts` 的优先级](#per-call-context)。
     - `xpath?: string` —— 目标元素的 XPath。传入后，Midscene 会优先按该 XPath 查找元素，未命中时再依次尝试缓存与 AI 模型。默认值：`undefined`。
@@ -792,23 +796,23 @@ function aiKeyboardPress(
 
 ```typescript
 // 推荐用法
-await agent.aiKeyboardPress('搜索框', { keyName: 'Enter' });
-await agent.aiKeyboardPress('搜索框', { keyName: 'Control+A' });
+await agent.keyboardPress('搜索框', { keyName: 'Enter' });
+await agent.keyboardPress('搜索框', { keyName: 'Control+A' });
 
 // 直接对当前焦点元素发送按键（不定位、不点击）
-await agent.aiKeyboardPress(undefined, { keyName: 'Control+X' });
+await agent.keyboardPress(undefined, { keyName: 'Control+X' });
 
 // 旧版兼容用法（不推荐）
-await agent.aiKeyboardPress('Enter', '搜索框');
+await agent.keyboardPress('Enter', '搜索框');
 ```
 
 :::note 签名变更说明
 
-推荐使用将可选定位描述放在第一个参数的新签名 `aiKeyboardPress(locate, opt)`。当按键直接作用于当前焦点时，第一个参数传 `undefined` 即可（此时虽不会向模型发起定位请求，但在执行动作前仍会校验模型配置是否有效）。旧版签名 `aiKeyboardPress(key, locate, options)` 仍保留向后兼容，但新代码请统一使用新签名。
+推荐使用将可选定位描述放在第一个参数的新签名 `keyboardPress(locate, opt)`。当按键直接作用于当前焦点时，第一个参数传 `undefined` 即可（此时虽不会向模型发起定位请求，但在执行动作前仍会校验模型配置是否有效）。旧版签名 `keyboardPress(key, locate, options)` 仍保留向后兼容，但新代码请统一使用新签名。
 
 :::
 
-### `aiScroll()` {#agentaiscroll}
+### `scroll()` {#agentaiscroll}
 
 滚动页面或某个元素。
 
@@ -816,7 +820,7 @@ await agent.aiKeyboardPress('Enter', '搜索框');
 
 ```typescript
 // 推荐用法：定位提示在前，其他选项在 opt 中
-function aiScroll(
+function scroll(
   locate: string | object | undefined,
   opt: {
     scrollType?: 'singleAction' | 'scrollToBottom' | 'scrollToTop' | 'scrollToRight' | 'scrollToLeft';
@@ -829,7 +833,7 @@ function aiScroll(
 ): Promise<void>;
 
 // 兼容用法：保留向后兼容性
-function aiScroll(
+function scroll(
   scrollParam: PlanningActionParamScroll,
   locate?: string | object,
   options?: object,
@@ -862,14 +866,14 @@ function aiScroll(
 
 ```typescript
 // 推荐用法
-await agent.aiScroll('表单区域', {
+await agent.scroll('表单区域', {
   scrollType: 'singleAction',
   direction: 'up',
   distance: 100,
 });
 
 // 兼容用法（不推荐）
-await agent.aiScroll(
+await agent.scroll(
   { scrollType: 'singleAction', direction: 'up', distance: 100 },
   '表单区域',
 );
@@ -896,25 +900,25 @@ Android、iOS 和鸿蒙的默认手势一致：从屏幕中间经过，滑动范
 在弹窗或局部列表中滚动时，建议同时指定 `locate` 和合适的 `distance`。例如：
 
 ```typescript
-await agent.aiScroll('弹窗中的列表', { direction: 'down', distance: 100 });
+await agent.scroll('弹窗中的列表', { direction: 'down', distance: 100 });
 ```
 
 需要快速划动或指定起终点时，使用 `Swipe`。`Swipe` 按指定坐标或方向执行手势，可设置 `duration`；`Scroll` 用于浏览内容。
 
 :::note 关于签名变更
 
-我们最近更新了 `aiScroll` 的 API 签名，将定位提示作为第一个参数，使得参数顺序更直观。旧的签名 `aiScroll(scrollParam, locate, options)` 仍然完全兼容，但建议新代码使用推荐的签名。
+我们最近更新了 `scroll` 的 API 签名，将定位提示作为第一个参数，使得参数顺序更直观。旧的签名 `scroll(scrollParam, locate, options)` 仍然完全兼容，但建议新代码使用推荐的签名。
 
 :::
 
-### `aiPinch()` {#agentaipinch}
+### `pinch()` {#agentaipinch}
 
 执行双指缩放手势，用于放大或缩小。支持 Android、iOS 和 Web（基于 Chromium 的浏览器）。
 
 - 类型
 
 ```typescript
-function aiPinch(
+function pinch(
   locate: string | object | undefined,
   opt: {
     direction: 'in' | 'out';
@@ -947,13 +951,13 @@ function aiPinch(
 
 ```typescript
 // 在地图上放大（双指张开）
-await agent.aiPinch('地图区域', { direction: 'out', distance: 200 });
+await agent.pinch('地图区域', { direction: 'out', distance: 200 });
 
 // 在屏幕中心缩小（双指收拢）
-await agent.aiPinch(undefined, { direction: 'in' });
+await agent.pinch(undefined, { direction: 'in' });
 
 // 自定义持续时间放大
-await agent.aiPinch('图片', { direction: 'out', distance: 300, duration: 1000 });
+await agent.pinch('图片', { direction: 'out', distance: 300, duration: 1000 });
 ```
 
 :::info 平台支持
@@ -967,16 +971,16 @@ await agent.aiPinch('图片', { direction: 'out', distance: 300, duration: 1000 
 
 ## 数据提取 {#extraction-location-assertion}
 
-### `aiAsk()` {#agentaiask}
+### `ask()` {#agentaiask}
 
 使用此方法，你可以针对当前页面，直接向 AI 模型发起提问，并获得字符串形式的回答。
 
-`aiAsk()` 与 `aiString()` 的查询和返回行为相同，但仍可分别通过 `aiContexts.aiAsk` 和 `aiContexts.aiString` 配置 Agent 级 context。
+`ask()` 与 `string()` 的查询和返回行为相同，但仍可分别通过 `aiContexts.ask` 和 `aiContexts.string` 配置 Agent 级 context。
 
 - 类型
 
 ```typescript
-function aiAsk(prompt: string | object, options?: object): Promise<string>;
+function ask(prompt: string | object, options?: object): Promise<string>;
 ```
 
 - 参数：
@@ -994,20 +998,20 @@ function aiAsk(prompt: string | object, options?: object): Promise<string>;
 - 示例：
 
 ```typescript
-const result = await agent.aiAsk('当前页面的应该怎么进行测试？');
+const result = await agent.ask('当前页面的应该怎么进行测试？');
 console.log(result); // 输出 AI 模型的回答
 ```
 
-除了 `aiAsk` 方法，你还可以使用 `aiQuery` 方法，直接从 UI 提取结构化的数据。
+除了 `ask` 方法，你还可以使用 `query` 方法，直接从 UI 提取结构化的数据。
 
-### `aiQuery()` {#agentaiquery}
+### `query()` {#agentaiquery}
 
 使用此方法，你可以直接从 UI 提取结构化的数据。只需在 `dataDemand` 中描述期望的数据格式（如字符串、数字、JSON、数组等），Midscene 即返回相应结果。
 
 - 类型
 
 ```typescript
-function aiQuery<T>(dataDemand: string | object, options?: object): Promise<T>;
+function query<T>(dataDemand: string | object, options?: object): Promise<T>;
 ```
 
 - 参数：
@@ -1026,7 +1030,7 @@ function aiQuery<T>(dataDemand: string | object, options?: object): Promise<T>;
 - 示例：
 
 ```typescript
-const dataA = await agent.aiQuery({
+const dataA = await agent.query({
   time: '左上角展示的日期和时间，string',
   userInfo: '用户信息，{name: string}',
   tableFields: '表格的字段名，string[]',
@@ -1036,30 +1040,30 @@ const dataA = await agent.aiQuery({
 // 你也可以用纯字符串描述预期的返回值格式：
 
 // dataB 将是一个字符串数组
-const dataB = await agent.aiQuery('string[]，列表中的任务名称');
+const dataB = await agent.query('string[]，列表中的任务名称');
 
 // dataC 将是一个包含对象的数组
-const dataC = await agent.aiQuery(
+const dataC = await agent.query(
   '{name: string, age: string}[], 表格中的数据记录',
 );
 
 // 使用 domIncluded 功能提取 UI 中不可见的属性
-const dataD = await agent.aiQuery(
+const dataD = await agent.query(
   '{name: string, age: string, avatarUrl: string}[], 表格中的数据记录',
   { domIncluded: true },
 );
 ```
 
-此外，我们还提供了 `aiBoolean()`, `aiNumber()`, `aiString()` 三个便捷方法，用于直接提取布尔值、数字和字符串。
+此外，我们还提供了 `boolean()`, `number()`, `string()` 三个便捷方法，用于直接提取布尔值、数字和字符串。
 
-### `aiBoolean()` {#agentaiboolean}
+### `boolean()` {#agentaiboolean}
 
 从 UI 中提取一个布尔值。
 
 - 类型
 
 ```typescript
-function aiBoolean(prompt: string | object, options?: object): Promise<boolean>;
+function boolean(prompt: string | object, options?: object): Promise<boolean>;
 ```
 
 - 参数：
@@ -1077,22 +1081,22 @@ function aiBoolean(prompt: string | object, options?: object): Promise<boolean>;
 - 示例：
 
 ```typescript
-const boolA = await agent.aiBoolean('是否存在登录对话框');
+const boolA = await agent.boolean('是否存在登录对话框');
 
 // 使用 domIncluded 功能提取 UI 中不可见的属性
-const boolB = await agent.aiBoolean('忘记密码按钮是否存在链接', {
+const boolB = await agent.boolean('忘记密码按钮是否存在链接', {
   domIncluded: true,
 });
 ```
 
-### `aiNumber()` {#agentainumber}
+### `number()` {#agentainumber}
 
 从 UI 中提取一个数字。
 
 - 类型
 
 ```typescript
-function aiNumber(prompt: string | object, options?: object): Promise<number>;
+function number(prompt: string | object, options?: object): Promise<number>;
 ```
 
 - 参数：
@@ -1110,24 +1114,24 @@ function aiNumber(prompt: string | object, options?: object): Promise<number>;
 - 示例：
 
 ```typescript
-const numberA = await agent.aiNumber('账户剩余的积分');
+const numberA = await agent.number('账户剩余的积分');
 
 // 使用 domIncluded 功能提取 UI 中不可见的属性
-const numberB = await agent.aiNumber('账户剩余的积分元素的 value 值', {
+const numberB = await agent.number('账户剩余的积分元素的 value 值', {
   domIncluded: true,
 });
 ```
 
-### `aiString()` {#agentaistring}
+### `string()` {#agentaistring}
 
 从 UI 中提取一个字符串。
 
-`aiString()` 与 `aiAsk()` 的查询和返回行为相同，但仍可分别通过 `aiContexts.aiString` 和 `aiContexts.aiAsk` 配置 Agent 级 context。
+`string()` 与 `ask()` 的查询和返回行为相同，但仍可分别通过 `aiContexts.string` 和 `aiContexts.ask` 配置 Agent 级 context。
 
 - 类型
 
 ```typescript
-function aiString(prompt: string | object, options?: object): Promise<string>;
+function string(prompt: string | object, options?: object): Promise<string>;
 ```
 
 - 参数：
@@ -1145,24 +1149,24 @@ function aiString(prompt: string | object, options?: object): Promise<string>;
 - 示例：
 
 ```typescript
-const stringA = await agent.aiString('当前列表的第一条记录的名称');
+const stringA = await agent.string('当前列表的第一条记录的名称');
 
 // 使用 domIncluded 功能提取 UI 中不可见的属性
-const stringB = await agent.aiString('当前列表的第一条记录的跳转链接', {
+const stringB = await agent.string('当前列表的第一条记录的跳转链接', {
   domIncluded: true,
 });
 ```
 
 ## 元素定位 {#element-location}
 
-### `aiLocate()` {#agentailocate}
+### `locate()` {#agentailocate}
 
 通过自然语言描述一个元素的定位。
 
 - 类型
 
 ```typescript
-function aiLocate(
+function locate(
   locate: string | object,
   options?: object,
 ): Promise<{
@@ -1199,20 +1203,20 @@ function aiLocate(
 - 示例：
 
 ```typescript
-const locateInfo = await agent.aiLocate('页面顶部的登录按钮');
+const locateInfo = await agent.locate('页面顶部的登录按钮');
 console.log(locateInfo);
 ```
 
 ## 断言与等待 {#assertions-waiting}
 
-### `aiAssert()` {#agentaiassert}
+### `assert()` {#agentaiassert}
 
 通过自然语言描述一个断言条件，让 AI 判断该条件是否为真。当条件不满足时，SDK 会抛出错误，并在错误信息中追加 AI 返回的详细原因。
 
 - 类型
 
 ```typescript
-function aiAssert(
+function assert(
   assertion: string | object,
   errorMsg?: string,
   options?: object,
@@ -1235,17 +1239,17 @@ function aiAssert(
 - 示例：
 
 ```typescript
-await agent.aiAssert('"Sauce Labs Onesie" 的价格是 7.99');
+await agent.assert('"Sauce Labs Onesie" 的价格是 7.99');
 ```
 
 :::info
 
-断言在测试脚本中非常重要。为了降低因 AI 幻觉导致错误断言的风险（例如遗漏错误），你也可以使用 `.aiQuery` 加上常规的 JavaScript 断言来替代 `.aiAssert`。
+断言在测试脚本中非常重要。为了降低因 AI 幻觉导致错误断言的风险（例如遗漏错误），你也可以使用 `.query` 加上常规的 JavaScript 断言来替代 `.assert`。
 
 例如，你可以这样替代上面的断言代码：
 
 ```typescript
-const items = await agent.aiQuery(
+const items = await agent.query(
   '{name: string, price: number}[], 返回商品名称和价格列表',
 );
 const onesieItem = items.find((item) => item.name === 'Sauce Labs Onesie');
@@ -1255,14 +1259,14 @@ expect(onesieItem.price).toBe(7.99);
 
 :::
 
-### `aiWaitFor()` {#agentaiwaitfor}
+### `waitFor()` {#agentaiwaitfor}
 
 等待某个条件达成。为控制 AI 服务成本，相邻两次检查的开始时间至少间隔 `checkIntervalMs` 毫秒。
 
 - 类型
 
 ```typescript
-function aiWaitFor(
+function waitFor(
   assertion: string,
   options?: {
     timeoutMs?: number;
@@ -1288,10 +1292,10 @@ function aiWaitFor(
 
 ```typescript
 // 基本用法
-await agent.aiWaitFor('界面上至少有一个耳机的信息');
+await agent.waitFor('界面上至少有一个耳机的信息');
 
 // 使用自定义配置
-await agent.aiWaitFor('购物车图标显示数量为 2', {
+await agent.waitFor('购物车图标显示数量为 2', {
   timeoutMs: 30000, // 等待 30 秒
   checkIntervalMs: 5000, // 每 5 秒检查一次
 });
@@ -1299,7 +1303,7 @@ await agent.aiWaitFor('购物车图标显示数量为 2', {
 
 :::info
 
-`aiWaitFor()` 每次检查都会消耗模型调用时间和 token。应用提供就绪信号时，可直接等待该信号。
+`waitFor()` 每次检查都会消耗模型调用时间和 token。应用提供就绪信号时，可直接等待该信号。
 
 :::
 
@@ -1307,7 +1311,7 @@ await agent.aiWaitFor('购物车图标显示数量为 2', {
 
 | 入口 | 用途 |
 | --- | --- |
-| [`agent.aiWaitFor(condition)`](#agentaiwaitfor) | 在脚本步骤中通过 AI 等待可见条件。 |
+| [`agent.waitFor(condition)`](#agentaiwaitfor) | 在脚本步骤中通过 AI 等待可见条件。 |
 | [`browserAgent.waitForNewPage(action)`](../sdk/playwright#wait-for-new-page) | 先监听，再执行 `action`，然后返回新页面（Playwright/Puppeteer）。 |
 | [`waitForActionReady`](#action-ready) | 自定义每个原子动作之后何时可以继续。 |
 
@@ -1334,16 +1338,16 @@ function startObserving(options?: {
 - `observer.bufferedFrameCount: number` —— 录制过程中当前已缓冲的帧数。
 - `observer.stop(): Promise<UIObservation>` —— 停止录制并返回 `UIObservation` 实例。
 
-`UIObservation` 保存了录制期间采集的画面帧（调用 `stop()` 后帧列表即固定不再变化）。你可以在 `UIObservation` 上调用 `aiQuery()`、`aiBoolean()`、`aiNumber()`、`aiString()`、`aiAsk()` 和 `aiAssert()`。由于这些方法仅基于录制的图像帧进行分析、不读取当前页面的实时 DOM，因此不支持传入 `domIncluded`（TypeScript 会在编译期报错，运行时传入也会直接抛出错误）。
+`UIObservation` 保存了录制期间采集的画面帧（调用 `stop()` 后帧列表即固定不再变化）。你可以在 `UIObservation` 上调用 `query()`、`boolean()`、`number()`、`string()`、`ask()` 和 `assert()`。由于这些方法仅基于录制的图像帧进行分析、不读取当前页面的实时 DOM，因此不支持传入 `domIncluded`（TypeScript 会在编译期报错，运行时传入也会直接抛出错误）。
 
 此外，`UIObservation` 还提供 `frameCount`、`startedAt` 和 `endedAt` 属性。使用完毕后，可调用 `observation.dispose()` 清理落盘的临时图片（调用 `agent.destroy()` 时也会一并清理未释放的临时图片）。
 
 ```typescript
 const observer = await agent.startObserving();
-await agent.aiAct('提交表单');
+await agent.act('提交表单');
 const observation = await observer.stop();
-await observation.aiAssert('提交过程中弹出了成功提示 Toast');
-const toastCount = await observation.aiNumber('共出现了多少次成功 Toast？');
+await observation.assert('提交过程中弹出了成功提示 Toast');
+const toastCount = await observation.number('共出现了多少次成功 Toast？');
 await observation.dispose();
 ```
 
@@ -1360,7 +1364,7 @@ await observation.dispose();
 
 ### `runYaml()` {#agentrunyaml}
 
-解析并执行一段 YAML 格式的自动化脚本（仅执行其中的 `tasks` 部分），并返回脚本内所有 `aiQuery` 步骤的结果。
+解析并执行一段 YAML 格式的自动化脚本（仅执行其中的 `tasks` 部分），并返回脚本内所有 `query` 步骤的结果。
 
 - 类型
 
@@ -1374,7 +1378,7 @@ function runYaml(yamlScriptContent: string): Promise<{ result: any }>;
 
 - 返回值：
 
-  - 返回形如 `{ result: any }` 的对象，其中 `result` 汇总了脚本内所有 `aiQuery` 调用的返回值。
+  - 返回形如 `{ result: any }` 的对象，其中 `result` 汇总了脚本内所有 `query` 调用的返回值。
 
 - 示例：
 
@@ -1383,12 +1387,12 @@ const { result } = await agent.runYaml(`
 tasks:
   - name: search weather
     flow:
-      - ai: input 'weather today' in input box, click search button
+      - act: input 'weather today' in input box, click search button
       - sleep: 3000
 
   - name: query weather
     flow:
-      - aiQuery: "the result shows the weather info, {description: string}"
+      - query: "the result shows the weather info, {description: string}"
 `);
 console.log(result);
 ```
@@ -1429,8 +1433,8 @@ function runGherkinScenario(
   - `options?: object` —— 可选运行配置：
     - `context?: string` —— 作用于本次运行所有步骤的 AI 补充上下文（对映射出的每次 API 调用，其优先级高于 Agent 上的 `aiContexts[apiName]` 和 `aiContexts.default`）。
     - `abortSignal?: AbortSignal` —— 用于中止本次运行的可选取消信号。
-    - `deepThink?: 'unset' | true | false` —— 透传给 `Given` 和 `When` 步骤底层调用的 `aiAct`。
-    - `deepLocate?: boolean` —— 透传给 `Given` 和 `When` 步骤底层调用的 `aiAct`。
+    - `deepThink?: 'unset' | true | false` —— 透传给 `Given` 和 `When` 步骤底层调用的 `act`。
+    - `deepLocate?: boolean` —— 透传给 `Given` 和 `When` 步骤底层调用的 `act`。
 
 - 返回值：
 
@@ -1468,23 +1472,23 @@ function setAIContext(
 
 - 参数：
 
-  - `target` —— 传入 `'default'` 表示设置所有 AI 方法共享的全局回退上下文；也可传入具体的 API 名称（如 `'aiAct'`、`'aiTap'`、`'aiQuery'` 或 `'aiAssert'`）。
+  - `target` —— 传入 `'default'` 表示设置所有 AI 方法共享的全局回退上下文；也可传入具体的 API 名称（如 `'act'`、`'tap'`、`'query'` 或 `'assert'`）。
   - `context` —— 提供给 AI 的补充背景信息（如业务事实、规则约束或输出格式要求）。当 `target` 为具体 API 名称时，传入 `''` 会显式屏蔽全局默认上下文 `aiContexts.default`，传入 `undefined` 则会移除该 API 的专属覆盖并恢复继承 `aiContexts.default`；当 `target` 为 `'default'` 时，传入 `undefined` 会清除全局默认上下文。
 
 - 示例：
 
 ```typescript
 agent.setAIContext('default', '页面中的价格单位均为美元。');
-agent.setAIContext('aiQuery', '提取金额时不要包含货币符号。');
-agent.setAIContext('aiQuery', '');        // 显式令 aiQuery 忽略 aiContexts.default
-agent.setAIContext('aiQuery', undefined); // 恢复 aiQuery 对 aiContexts.default 的继承
+agent.setAIContext('query', '提取金额时不要包含货币符号。');
+agent.setAIContext('query', '');        // 显式令 query 忽略 aiContexts.default
+agent.setAIContext('query', undefined); // 恢复 query 对 aiContexts.default 的继承
 ```
 
 <a id="agentsetaiactcontext"></a>
 
 **`setAIActContext()`（已废弃）**
 
-用于设置后续 `agent.aiAct()` 或 `agent.ai()` 调用的背景上下文（不影响 `aiTap()` 等即时交互方法）。该方法等价于 `agent.setAIContext('aiAct', context)` 并会覆盖已有的 `aiContexts.aiAct`，新代码请统一使用 `agent.setAIContext('aiAct', context)`。
+用于设置后续 `agent.act()` 或 `agent.ai()` 调用的背景上下文（不影响 `tap()` 等即时交互方法）。该方法等价于 `agent.setAIContext('act', context)` 并会覆盖已有的 `aiContexts.act`，新代码请统一使用 `agent.setAIContext('act', context)`。
 
 - 类型
 
@@ -1504,7 +1508,7 @@ agent.setAIActContext('如果存在 Cookie 授权弹窗，请先将其关闭');
 
 :::info
 
-`agent.setAIActContext()` 与更早期的 `agent.setAIActionContext()` 均仅保留作向后兼容，新代码请使用 `agent.setAIContext('aiAct', context)`。
+`agent.setAIActContext()` 与更早期的 `agent.setAIActionContext()` 均仅保留作向后兼容，新代码请使用 `agent.setAIContext('act', context)`。
 
 :::
 
@@ -1534,9 +1538,9 @@ function freezePageContext(): Promise<void>;
 await agent.freezePageContext();
 
 const results = await Promise.all([
-  agent.aiQuery('用户名输入框的值'),
-  agent.aiQuery('密码输入框的值'),
-  agent.aiLocate('登录按钮'),
+  agent.query('用户名输入框的值'),
+  agent.query('密码输入框的值'),
+  agent.locate('登录按钮'),
 ]);
 console.log(results);
 
@@ -1706,7 +1710,7 @@ interface MidsceneUsageMetrics {
 - 示例
 
 ```typescript
-await agent.aiAct('搜索耳机');
+await agent.act('搜索耳机');
 const usage = agent.metrics;
 console.log(usage.totalTokens, usage.byIntent, usage.byModel);
 ```

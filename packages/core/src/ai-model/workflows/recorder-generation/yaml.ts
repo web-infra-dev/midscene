@@ -118,12 +118,12 @@ ${JSON.stringify(
 )}
 
 Convert events:
-- navigation → target URL or aiAction only when the target platform supports it
-- click → aiTap with the semantic element description
-- input → aiInput with value and semantic locate
-- scroll → aiScroll with appropriate direction and semantic scroll area
-- keydown → aiKeyboardPress
-- Add aiAssert for important state changes
+- navigation → target URL or act only when the target platform supports it
+- click → tap with the semantic element description
+- input → input with value and semantic locate
+- scroll → scroll with appropriate direction and semantic scroll area
+- keydown → keyboardPress
+- Add assert for important state changes
 - Prefer event.semantic.replayInstruction and event.semantic.elementDescription when event.semantic.source is "aiDescribe" or "recorderAI" and event.semantic.status is "ready".
 - If event.semantic.source is "heuristic" or event.semantic.status is "pending"/"failed", use the screenshot/context to write the best visual instruction, and avoid raw coordinates unless there is no reliable semantic description.
 - Screenshot assets are context only. Use their eventIndex/eventHashId relationship to understand the matching event, but do not include screenshot file paths in the YAML unless the Midscene YAML API explicitly needs them.${getYamlLanguageInstruction(language)}

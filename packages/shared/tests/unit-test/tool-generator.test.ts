@@ -350,6 +350,22 @@ describe('generateToolsFromActionSpace', () => {
     );
   });
 
+  it('supports agents exposing only short methods in common tools', async () => {
+    const agent = {
+      getActionSpace: rs.fn().mockResolvedValue([]),
+      act: rs.fn(),
+      assert: rs.fn(),
+      page: { screenshotBase64: rs.fn().mockResolvedValue(screenshotBase64) },
+    };
+    const tools = generateCommonTools(async () => agent);
+    for (const name of ['act', 'assert'] as const) {
+      await tools
+        .find((tool) => tool.name === name)
+        ?.handler({ prompt: 'ready' });
+      expect(agent[name]).toHaveBeenCalledOnce();
+    }
+  });
+
   it('includes aiAction return values in the common act tool result', async () => {
     const aiAction = rs.fn().mockResolvedValue('Midscene');
     const commonTools = generateCommonTools(async () => ({

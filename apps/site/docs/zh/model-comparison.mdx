@@ -149,7 +149,7 @@ pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.byted
 
 **测试原理**
 
-本评测基于固定页面截图直接调用 Midscene 的 [`aiLocate()` API](./reference/#agentailocate)（`aiTap()`、`aiInput()` 等交互能力的底层定位接口），通过校验返回定位框中心点是否落在 ground truth 区域（拒识题需正确报告无匹配元素）来评估定位表现；完整评测代码与公开题集均托管在 [packages/benchmark-grounding](https://github.com/web-infra-dev/midscene/tree/main/packages/benchmark-grounding)，可按需查阅或复用。
+本评测基于固定页面截图直接调用 Midscene 的 [`locate()` API](./reference/#agentailocate)（`tap()`、`input()` 等交互能力的底层定位接口），通过校验返回定位框中心点是否落在 ground truth 区域（拒识题需正确报告无匹配元素）来评估定位表现；完整评测代码与公开题集均托管在 [packages/benchmark-grounding](https://github.com/web-infra-dev/midscene/tree/main/packages/benchmark-grounding)，可按需查阅或复用。
 
 **开源许可**
 

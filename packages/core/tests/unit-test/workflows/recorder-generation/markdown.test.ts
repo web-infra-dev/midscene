@@ -153,7 +153,7 @@ describe('markdown-generator', () => {
     );
   });
 
-  it('creates a compact aiAct-focused prompt with recorder data', () => {
+  it('creates a compact act-focused prompt with recorder data', () => {
     const prompt = createRecorderMarkdownReplayPrompt({
       target: {
         platformId: 'android',
@@ -172,7 +172,7 @@ describe('markdown-generator', () => {
           .join('\n')
       : '';
 
-    expect(text).toContain('await agent.aiAct(markdownReplayPrompt)');
+    expect(text).toContain('await agent.act(markdownReplayPrompt)');
     expect(text).toContain('- Platform: android');
     expect(text).toContain('Target block:');
     expect(text).toContain('Replay goal:');
@@ -191,7 +191,7 @@ describe('markdown-generator', () => {
       'Do not include screenshots, image syntax, image paths, or reference-image names',
     );
     expect(text).toContain(
-      'agent.aiAct(markdownReplayPrompt), which accepts text only and cannot receive attached images',
+      'agent.act(markdownReplayPrompt), which accepts text only and cannot receive attached images',
     );
     expect(text).toContain(
       'Never write Markdown image syntax such as ![step context](...)',

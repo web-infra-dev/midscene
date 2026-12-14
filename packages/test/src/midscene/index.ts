@@ -437,3 +437,37 @@ export function createMidsceneNodes<TContext>(
     }),
   ];
 }
+
+export {
+  actOptionsInputSchema,
+  actInputSchema,
+  assertOptionsInputSchema,
+  assertInputSchema,
+  tapInputSchema,
+  inputInputSchema,
+  keyboardPressInputSchema,
+  scrollInputSchema,
+  pinchInputSchema,
+  longPressInputSchema,
+  dragAndDropInputSchema,
+  queryInputSchema,
+  waitForOptionsInputSchema,
+  waitForInputSchema,
+} from '@midscene/core/agent/test';
+export type {
+  WaitForNodeOptions,
+  ActNodeOptions,
+  ActNodeInput,
+  AssertNodeOptions,
+  AssertNodeInput,
+  TapNodeOptions,
+  TapNodeInput,
+  InputNodeInput,
+  KeyboardPressNodeInput,
+  ScrollNodeInput,
+  PinchNodeInput,
+  LongPressNodeInput,
+  DragAndDropNodeInput,
+  QueryNodeInput,
+  WaitForNodeInput,
+} from '@midscene/core/agent/test';

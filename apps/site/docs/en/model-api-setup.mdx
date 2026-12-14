@@ -306,8 +306,8 @@ Copy the following configuration to use Jev for Planning, Locate, and Insight:
 When the corresponding model role is configured to use Jev, tasks are handled as follows:
 
 - **Locate**: Jev performs element localization.
-- **Insight**: Jev evaluates `aiBoolean`, `aiAssert`, and `aiWaitFor`. The general-purpose default model handles `aiQuery`, `aiString`, `aiNumber`, and `aiAsk`.
-- **Planning**: In `aiAct`, Jev plans simple actions such as clicking, double-clicking, and going back. The default model plans complex actions such as input and scrolling.
+- **Insight**: Jev evaluates `boolean`, `assert`, and `waitFor`. The general-purpose default model handles `query`, `string`, `number`, and `ask`.
+- **Planning**: In `act`, Jev plans simple actions such as clicking, double-clicking, and going back. The default model plans complex actions such as input and scrolling.
 
 Model selection is based on the capabilities required by each task. Failed Jev requests do not automatically switch to the default model.
 
@@ -391,7 +391,7 @@ AutoGLM provides two model versions, distinguished by `MIDSCENE_MODEL_FAMILY`:
 Choose the appropriate version based on your application language.
 
 :::info
-AutoGLM is best suited for mobile interaction. APIs such as `aiAssert` and `aiQuery` require page understanding. When using these APIs, configure a separate Insight model with the `MIDSCENE_INSIGHT_MODEL_...` environment variables. See [Model Selection Guide](./model-selection) for details.
+AutoGLM is best suited for mobile interaction. APIs such as `assert` and `query` require page understanding. When using these APIs, configure a separate Insight model with the `MIDSCENE_INSIGHT_MODEL_...` environment variables. See [Model Selection Guide](./model-selection) for details.
 :::
 
 **Learn more about Zhipu AutoGLM**

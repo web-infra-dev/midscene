@@ -7,7 +7,7 @@ From Midscene v0.14.0, we have introduced two new features: Instant Actions and 
 You may have already been familiar with our `.ai` interface. It's an auto-planning interface to interact with web pages. For example, when performing a search, you can do this:
 
 ```typescript
-await agent.ai('type "Headphones" in search box, hit Enter');
+await agent.act('type "Headphones" in search box, hit Enter');
 ```
 
 Behind the scene, Midscene will call the LLM to plan the steps and execute them. You can see the report file to see the process. It's a very common way for AI agents to these kinds of tasks.
@@ -16,13 +16,13 @@ Behind the scene, Midscene will call the LLM to plan the steps and execute them.
 
 In the meantime, there are many testing engineers who want a faster way to perform actions. When using AI models with complex prompts, some of the LLM models may find it hard to plan the proper steps, or the coordinates of the elements may not be accurate. It could be frustrating for debugging the unpredictable process.
 
-To solve this problem, we have introduced the `aiTap()`, `aiHover()`, `aiInput()`, `aiKeyboardPress()`, `aiScroll()` interfaces. They are call the **"instant actions"**. These interfaces will directly perform the specified action as the interface name suggests, while the AI model is responsible for the easier tasks such as locating elements. The whole process can be obviously faster and more reliable after using them.
+To solve this problem, we have introduced the `tap()`, `hover()`, `input()`, `keyboardPress()`, `scroll()` interfaces. They are call the **"instant actions"**. These interfaces will directly perform the specified action as the interface name suggests, while the AI model is responsible for the easier tasks such as locating elements. The whole process can be obviously faster and more reliable after using them.
 
 For example, the search action above can be rewritten as:
 
 ```typescript
-await agent.aiInput('Headphones', 'search-box');
-await agent.aiKeyboardPress('Enter');
+await agent.input('Headphones', 'search-box');
+await agent.keyboardPress('Enter');
 ```
 
 The typical workflow in the report file is like this, as you can see there is no planning process in the report file:
@@ -38,7 +38,7 @@ When using Midscene with some complex widgets, the LLM may find it hard to locat
 The signature of the instant actions with `deepThink` is like this:
 
 ```typescript
-await agent.aiTap('target', { deepThink: true });
+await agent.tap('target', { deepThink: true });
 ```
 
 `deepThink` is a strategy of locating elements. It will first find an area that contains the target element, then "focus" on this area to search the element again. By this way, the coordinates of the target element will be more accurate. 
@@ -53,15 +53,15 @@ After using `deepThink` in instant actions, the yaml scripts will be like this (
 tasks:
   - name: edit input panel
     flow:
-      - aiTap: the triangle icon on the left side of the text "Input"
+      - tap: the triangle icon on the left side of the text "Input"
         deepThink: true
-      - aiTap: the first checkbox in the Input form
+      - tap: the first checkbox in the Input form
         deepThink: true
-      - aiTap: the expand button on the second row of the Input form (on the right of the checkbox)
+      - tap: the expand button on the second row of the Input form (on the right of the checkbox)
         deepThink: true
-      - aiTap: the delete button on the second last row of the Input form
+      - tap: the delete button on the second last row of the Input form
         deepThink: true
-      - aiTap: the add button on the last row of the Input form （second button from the right）
+      - tap: the add button on the last row of the Input form （second button from the right）
         deepThink: true
 ```
 

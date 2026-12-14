@@ -83,11 +83,11 @@ pnpm test
 cases:
   - name: Complete a todo
     steps:
-      - aiAct: Mark the Todo named "Learn JS today" as completed.
-      - aiAssert: The Todo named "Learn JS today" has a checked checkbox and strikethrough text.
+      - act: Mark the Todo named "Learn JS today" as completed.
+      - assert: The Todo named "Learn JS today" has a checked checkbox and strikethrough text.
 ```
 
-再次运行 `pnpm test`，在报告中确认该用例执行通过。其中 `aiAct` 用于描述界面操作，`aiAssert` 用于验证预期结果。移动端和桌面端模板的数据准备方式与 Web 不同，修改用例时请先查看项目中的 `README.zh.md`，保留原有的初始化步骤。
+再次运行 `pnpm test`，在报告中确认该用例执行通过。其中 `act` 用于描述界面操作，`assert` 用于验证预期结果。移动端和桌面端模板的数据准备方式与 Web 不同，修改用例时请先查看项目中的 `README.zh.md`，保留原有的初始化步骤。
 
 ## 从示例到自己的测试
 

@@ -13,8 +13,11 @@ const GENERATED_COMMENT =
 export const sortNodesForSpec = (
   nodes: readonly NodeDefinition<any, any, any>[],
 ): NodeDefinition<any, any, any>[] => {
-  const priority = (name: string) =>
-    name === 'aiAct' ? 0 : name === 'aiAssert' ? 1 : 2;
+  const first = ['act', 'assert', 'query', 'aiAct', 'aiAssert'];
+  const priority = (name: string) => {
+    const index = first.indexOf(name);
+    return index < 0 ? first.length : index;
+  };
   return [...nodes].sort(
     (left, right) =>
       priority(left.name) - priority(right.name) ||

@@ -22,24 +22,24 @@ export function AgentInstructions() {
     {
       title: t('instructionPlanTitle'),
       description: t('instructionPlanDesc'),
-      methods: [{ name: 'aiAct', anchor: '#agentaiact' }],
+      methods: [{ name: 'act', anchor: '#agentaiact' }],
     },
     {
       title: t('instructionInstantTitle'),
       description: t('instructionInstantDesc'),
       methods: [
-        { name: 'aiTap', anchor: '#agentaitap' },
-        { name: 'aiInput', anchor: '#agentaiinput' },
-        { name: 'aiScroll', anchor: '#agentaiscroll' },
+        { name: 'tap', anchor: '#agentaitap' },
+        { name: 'input', anchor: '#agentaiinput' },
+        { name: 'scroll', anchor: '#agentaiscroll' },
       ],
     },
     {
       title: t('instructionInsightTitle'),
       description: t('instructionInsightDesc'),
       methods: [
-        { name: 'aiAssert', anchor: '#agentaiassert' },
-        { name: 'aiQuery', anchor: '#agentaiquery' },
-        { name: 'aiBoolean', anchor: '#agentaiboolean' },
+        { name: 'assert', anchor: '#agentaiassert' },
+        { name: 'query', anchor: '#agentaiquery' },
+        { name: 'boolean', anchor: '#agentaiboolean' },
       ],
     },
   ];

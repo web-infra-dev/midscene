@@ -181,8 +181,8 @@ beforeEach:
 cases:
   - name: Search for mugs
     steps:
-      - aiAct: Search for mugs
-      - aiAssert: The search results include mugs
+      - act: Search for mugs
+      - assert: The search results include mugs
 ```
 
 This example creates the Agent in `fileSetup`. File cleanup destroys the Agent and then closes the BrowserContext. The shared Browser closes after all file cleanup.
@@ -265,12 +265,12 @@ Add `nodes` to your Project configuration. YAML calls the registered names:
 cases:
   - name: Complete a Todo across devices
     steps:
-      - mobile.aiAct: Create a Todo titled "Buy milk".
-      - web.aiWaitFor: The Todo "Buy milk" is visible.
-      - web.aiTap: the checkbox beside "Buy milk"
+      - mobile.act: Create a Todo titled "Buy milk".
+      - web.waitFor: The Todo "Buy milk" is visible.
+      - web.tap: the checkbox beside "Buy milk"
 ```
 
-The namespace prefixes every returned Node, including common AI operations, platform operations, and `wait`. For example, this registration provides `mobile.aiAct` and `mobile.wait`; it does not also register the unprefixed names. Omit `namespace` to keep the original names.
+The namespace prefixes every returned Node, including common AI operations, platform operations, and `wait`. For example, this registration provides `mobile.act` and `mobile.wait`; it does not also register the unprefixed names. Omit `namespace` to keep the original names.
 
 A namespace must be a non-empty string without whitespace, leading or trailing dots, or empty dot-separated segments. Nested namespaces such as `checkout.mobile` are supported. Invalid values fail during registration, before an Agent is acquired.
 
@@ -465,7 +465,7 @@ export default defineTestProject<FileContext, undefined>({
 });
 ```
 
-`agent.destroy()` releases client resources when a test file finishes while the device server keeps running. Custom actions exposed by the served device are available to `aiAct`, can be called explicitly via the built-in `action` Node (`action: { name, params }`), or can be wrapped with `defineNode` in `midscene.config.ts`. See [Connect any UI](../midscene-connect) for starting a device server.
+`agent.destroy()` releases client resources when a test file finishes while the device server keeps running. Custom actions exposed by the served device are available to `act`, can be called explicitly via the built-in `action` Node (`action: { name, params }`), or can be wrapped with `defineNode` in `midscene.config.ts`. See [Connect any UI](../midscene-connect) for starting a device server.
 
 ## Configure execution projects
 
