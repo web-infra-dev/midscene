@@ -242,26 +242,28 @@ When automatic dismissal is disabled, the keyboard remains on screen and may cov
 
 ### English text is altered by the Android input method
 
-If the report shows the expected input string, but the app receives garbled characters, missing letters, or Chinese/pinyin candidates, the active Android input method is likely intercepting and rewriting the input. This commonly occurs when pure ASCII text is sent via the native `adb input text` path while a Chinese IME or predictive keyboard is active.
+If you type `python` and the letters stay in the candidate bar while the field remains empty, the keyboard may be intercepting key events from `adb input text`. Autocorrect can also change the text. The report shows the requested text, which may differ from what the app received.
 
-With the default strategy and `autoDismissKeyboard: false`, Midscene automatically uses yadb for ASCII text when WeType, QQ, Sogou, Baidu, or iFlytek is active (including recognized OEM variants). This commits text instead of leaving it in the composition bar while keeping the keyboard open. This fallback applies only to the default display. For other IMEs, you can still set `imeStrategy: 'always-yadb'` manually.
-
-Set `imeStrategy` to `'always-yadb'` to route all text input through yadb:
+On the default display, use these options together to commit text while keeping the keyboard open.
 
 ```typescript
 const device = new AndroidDevice('device-id', {
   imeStrategy: 'always-yadb',
+  autoDismissKeyboard: false,
 });
 ```
+
+`autoDismissKeyboard: false` only controls keyboard dismissal. `imeStrategy: 'always-yadb'` pastes all text, including ASCII, and overwrites the device clipboard. The field must allow pasting. Newlines are pasted as text. Send Enter separately to trigger a submit action. For a delay between characters, set both `inputStrategy: 'sequential'` and `keyboardTypeDelay`.
 
 In a YAML script:
 
 ```yaml
 android:
   imeStrategy: always-yadb
+  autoDismissKeyboard: false
 ```
 
-Or via an environment variable:
+You can also set the input channel via an environment variable. Keyboard dismissal still depends on `autoDismissKeyboard`.
 
 ```bash
 export MIDSCENE_ANDROID_IME_STRATEGY=always-yadb

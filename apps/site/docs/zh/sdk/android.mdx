@@ -238,26 +238,28 @@ const device = new AndroidDevice('device-id', {
 
 ### 英文文本被 Android 输入法改写
 
-如果报告中记录的输入参数无误，但输入框实际收到的是乱序字符、缺字或中文拼音候选词，通常是因为当前激活的系统输入法拦截并改写了输入内容（当纯 ASCII 文本走原生 `adb input text` 路径，且设备当前处于中文输入法或开启了自动纠错时容易触发）。
+如果输入 `python` 后，字母只出现在拼音候选栏，输入框仍为空，可能是输入法拦截了原生 `adb input text` 发送的按键。开启自动纠错时，输入框也可能收到被改写的文本。报告里的输入参数只能说明请求发送了什么。
 
-在默认策略下，设置 `autoDismissKeyboard: false` 时，如果当前使用微信、QQ、搜狗、百度或讯飞输入法（包括可识别的 OEM 变体），Midscene 会自动通过 yadb 输入 ASCII 文本，避免文本停留在组词候选栏，同时保持键盘打开。此兜底仅适用于默认显示屏。未覆盖的输入法仍可手动设置 `imeStrategy: 'always-yadb'`。
-
-此时可通过 `imeStrategy: 'always-yadb'` 强制所有文本输入均走 yadb 通道：
+在默认显示屏上，如果需要保持键盘打开并直接提交文本，可以同时设置以下两个选项。
 
 ```typescript
 const device = new AndroidDevice('device-id', {
   imeStrategy: 'always-yadb',
+  autoDismissKeyboard: false,
 });
 ```
+
+`autoDismissKeyboard: false` 只控制输入后是否收起键盘。`imeStrategy: 'always-yadb'` 让所有文本（包括纯 ASCII）通过剪贴板粘贴，会覆盖设备剪贴板。请确认目标输入框允许粘贴。换行符会随文本一起粘贴，如需触发提交动作，请单独发送 Enter。需要逐字延迟时，请同时设置 `inputStrategy: 'sequential'` 和 `keyboardTypeDelay`。
 
 在 YAML 脚本中配置：
 
 ```yaml
 android:
   imeStrategy: always-yadb
+  autoDismissKeyboard: false
 ```
 
-或通过环境变量配置：
+也可以单独通过环境变量设置输入通道，键盘是否收起仍由 `autoDismissKeyboard` 控制。
 
 ```bash
 export MIDSCENE_ANDROID_IME_STRATEGY=always-yadb

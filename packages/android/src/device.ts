@@ -78,16 +78,6 @@ const defaultFastScrollDuration = 100;
 const defaultNormalScrollDuration = 1000;
 
 const IME_STRATEGY_ALWAYS_YADB = 'always-yadb' as const;
-// These IMEs can retain injected Latin keys as uncommitted composition.
-// Match exact packages and dot/underscore suffixes for OEM variants only.
-const COMPOSING_IME_PACKAGE_PREFIXES = [
-  'com.tencent.wetype',
-  'com.tencent.qqpinyin',
-  'com.sohu.inputmethod.sogou',
-  'com.baidu.input',
-  'com.iflytek.inputmethod',
-];
-
 const IME_STRATEGY_YADB_FOR_NON_ASCII = 'yadb-for-non-ascii' as const;
 const androidTextClearKeyRepeatCount = 100;
 const androidClearInputKeyCodes = {
@@ -2083,24 +2073,6 @@ ${Object.keys(size)
     );
   }
 
-  private async hasComposingIme(): Promise<boolean> {
-    try {
-      // Query once per input so a user switching keyboards takes effect immediately.
-      const adb = await this.getAdb();
-      const id = await adb.shell('settings get secure default_input_method');
-      const packageName = id.trim().toLowerCase().split('/')[0];
-      return COMPOSING_IME_PACKAGE_PREFIXES.some(
-        (prefix) =>
-          packageName === prefix ||
-          packageName.startsWith(`${prefix}.`) ||
-          packageName.startsWith(`${prefix}_`),
-      );
-    } catch {
-      // Detection is best-effort; preserve native input if settings is unavailable.
-      return false;
-    }
-  }
-
   private async typeText(
     text: string,
     options?: AndroidDeviceInputOpt,
@@ -2141,14 +2113,7 @@ ${Object.keys(size)
       );
     }
 
-    const commitComposingText =
-      !needsYadb &&
-      !isNonDefaultDisplay &&
-      IME_STRATEGY === IME_STRATEGY_YADB_FOR_NON_ASCII &&
-      shouldAutoDismissKeyboard === false &&
-      (await this.hasComposingIme());
-
-    if (needsYadb || commitComposingText) {
+    if (needsYadb) {
       if (inputYadbSequentially) {
         await sendTextSequentially(
           text,
