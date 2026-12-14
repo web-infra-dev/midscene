@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { buildBlockMap } from 'app-builder-lib/out/targets/blockmap/blockmap.js';
 
 const GITHUB_OWNER = 'web-infra-dev';
 const GITHUB_REPO = 'midscene';
@@ -126,7 +127,11 @@ export const writeUpdateMetadataForArtifact = async ({
   platform,
   version,
 }) => {
-  const { sha512, size } = await hashFile(artifactPath);
+  // MacUpdater looks for a gzip blockmap beside each release ZIP.
+  const { sha512, size } =
+    platform === 'darwin'
+      ? await buildBlockMap(artifactPath, 'gzip', `${artifactPath}.blockmap`)
+      : await hashFile(artifactPath);
   const artifactName = path.basename(artifactPath);
   const releaseDate = new Date().toISOString();
 

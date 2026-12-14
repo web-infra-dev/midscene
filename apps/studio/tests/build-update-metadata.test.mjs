@@ -2,7 +2,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from '@rstest/core';
+import {
+  OperationKind,
+  computeOperations,
+} from 'electron-updater/out/differentialDownloader/downloadPlanBuilder.js';
 import {
   buildAppUpdateYml,
   buildLatestYmlForPlatform,
@@ -164,6 +169,13 @@ describe('writeUpdateMetadataForArtifact', () => {
         version: '0.30.0',
       });
 
+      const map = JSON.parse(
+        gunzipSync(await fs.readFile(`${artifactPath}.blockmap`)).toString(),
+      );
+      expect(map.version).toBe('2');
+      expect(map.files[0].sizes).toEqual([payload.length]);
+      expect(map.files[0].checksums).toHaveLength(1);
+      expect(await fs.readFile(artifactPath)).toEqual(payload);
       expect(result.sha512).toBe(expectedSha);
       expect(result.size).toBe(payload.length);
       expect(result.writtenPaths).toEqual([
@@ -174,6 +186,45 @@ describe('writeUpdateMetadataForArtifact', () => {
       expect(yml).toContain(`sha512: ${expectedSha}`);
       expect(yml).toContain(`size: ${payload.length}`);
       expect(yml).toContain('path: midscene-studio-v0.30.0-darwin-arm64.zip');
+    } finally {
+      await fs.rm(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('produces consecutive macOS blockmaps that the updater can reuse', async () => {
+    const tmp = await makeTempDir();
+    try {
+      const shared = Buffer.alloc(512 * 1024, 0x61);
+      const previous = Buffer.concat([shared, Buffer.from('old release')]);
+      const next = Buffer.concat([shared, Buffer.from('new release')]);
+
+      const writeMap = async (version, payload) => {
+        const artifactPath = path.join(tmp, `studio-${version}-darwin-x64.zip`);
+        await fs.writeFile(artifactPath, payload);
+        await writeUpdateMetadataForArtifact({
+          artifactPath,
+          artifactDir: tmp,
+          platform: 'darwin',
+          version,
+        });
+        return JSON.parse(
+          gunzipSync(await fs.readFile(`${artifactPath}.blockmap`)).toString(),
+        );
+      };
+
+      const oldMap = await writeMap('1.0.0', previous);
+      const newMap = await writeMap('1.0.1', next);
+      const plan = computeOperations(oldMap, newMap, { info() {} });
+      expect(plan.some(({ kind }) => kind === OperationKind.COPY)).toBe(true);
+      expect(plan.some(({ kind }) => kind === OperationKind.DOWNLOAD)).toBe(
+        true,
+      );
+      const reconstructed = Buffer.concat(
+        plan.map(({ kind, start, end }) =>
+          (kind === OperationKind.COPY ? previous : next).subarray(start, end),
+        ),
+      );
+      expect(reconstructed.equals(next)).toBe(true);
     } finally {
       await fs.rm(tmp, { recursive: true, force: true });
     }
