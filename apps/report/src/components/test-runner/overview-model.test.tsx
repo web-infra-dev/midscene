@@ -5,7 +5,10 @@ import type {
 } from '@midscene/core';
 import { describe, expect, it } from '@rstest/core';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createTestReportFixture } from '../../../e2e/fixtures/test-report.mjs';
+import {
+  createOverviewReportFixture,
+  createTestReportFixture,
+} from '../../../e2e/fixtures/test-report.mjs';
 import { buildRunnerVisualIndex, flattenRunnerCases } from './model';
 import {
   type OverviewFilters,
@@ -87,14 +90,10 @@ describe('Detailed Case summaries', () => {
     expect(summary?.label).toContain(attempt.steps[0].node);
   });
 
-  it('identifies recovered errors as an earlier attempt rather than a current failure', () => {
-    const item = flattenRunnerCases(fixture())[0];
-    expect(getOverviewCaseSummary(item)).toMatchObject({
-      label: 'Earlier attempt · order.create',
-      message: 'Inventory was not ready.',
-      tone: 'warning',
-      stepId: 'attempt-1:steps:0',
-    });
+  it('omits earlier failures after a successful retry', () => {
+    expect(
+      getOverviewCaseSummary(flattenRunnerCases(fixture())[0]),
+    ).toBeUndefined();
   });
 
   it('shows a final cleanup error instead of a recovered Step failure', () => {
@@ -562,13 +561,103 @@ describe('Project → File → Case overview', () => {
       expect(html.match(/title="checkout.yaml"/g)).toHaveLength(1);
       expect(html.includes('variant="overview"')).toBe(false);
       expect(html).toContain('Checkout with retry');
+      expect(html).not.toContain('Retry history');
       expect(html).toContain('Verify cart summary');
-      expect(html).toContain('Inventory was not ready.');
+      expect(html).not.toContain('Inventory was not ready.');
+      expect(html).toContain('<small>1 retry</small>');
       expect(html.includes('Open step 1:')).toBe(displayMode === 'detailed');
       expect(html.includes('2 attempts')).toBe(displayMode === 'detailed');
       expect(html.includes('AI call')).toBe(displayMode === 'detailed');
     },
   );
+
+  it('counts retries without the initial attempt', () => {
+    const dump = fixture();
+    const attempts = dump.projects[0].documents[0].cases[0].attempts;
+    attempts.unshift({ ...attempts[0], attemptId: 'initial' });
+    const projects = projectsFor(dump);
+    const state = createOverviewState(projects);
+    const html = renderToStaticMarkup(
+      <ProjectBreakdownTree
+        projects={filterOverviewProjects(projects, state)}
+        visualIndex={buildRunnerVisualIndex([])}
+        caseDisplayMode="compact"
+        expandedFileKeys={state.expandedFileKeys}
+        query=""
+        onToggleFile={() => {}}
+        hasActiveFilters={false}
+        onResetFilters={() => {}}
+        onOpenCase={() => {}}
+      />,
+    );
+    expect(html).toContain('<small>2 retries</small>');
+  });
+
+  it('summarizes blocked cases and empty files even when collapsed', () => {
+    const projects = projectsFor(
+      createOverviewReportFixture(source) as TestRunReportDump,
+    );
+    const state = createOverviewState(projects);
+    const render = (expandedFileKeys: Set<string>) =>
+      renderToStaticMarkup(
+        <ProjectBreakdownTree
+          projects={filterOverviewProjects(projects, state)}
+          visualIndex={buildRunnerVisualIndex([])}
+          caseDisplayMode="compact"
+          expandedFileKeys={expandedFileKeys}
+          query=""
+          onToggleFile={() => {}}
+          hasActiveFilters={false}
+          onResetFilters={() => {}}
+          onOpenCase={() => {}}
+        />,
+      );
+    const collapsed = render(new Set());
+    expect(collapsed).toContain('3/5 passed, 1 failed, 1 not run');
+    expect(collapsed).toContain('>Setup failed</button>');
+    expect(collapsed).not.toContain('>1 not run</span>');
+    expect(collapsed).toContain('aria-label="0 passed, 0 failed, 1 not run"');
+    expect(collapsed).not.toContain('>1 failed</span>');
+    expect(collapsed).toContain('aria-label="1 passed, 1 failed, 0 not run"');
+    expect(collapsed).toContain('Case count unknown');
+    expect(collapsed).toContain('No cases collected');
+    expect(collapsed).not.toContain('Expand file empty.yaml');
+    const expanded = render(new Set(state.expandedFileKeys));
+    expect(expanded).toContain('Open Blocked by document setup');
+    expect(expanded.match(/class="runner-file-duration"><\/td>/g)).toHaveLength(
+      2,
+    );
+    expect(expanded).toContain('>0ms</td>');
+    expect(expanded).not.toContain('Open the case to inspect');
+    expect(expanded).not.toContain('No cases were collected for this file.');
+    const mixed = projects[0].files.find((file) => file.failedCount === 1)!;
+    mixed.notRunCount = 1;
+    mixed.totalCaseCount = 3;
+    const mixedHtml = render(new Set());
+    expect(mixedHtml).not.toContain('>1 not run</span>');
+    expect(mixedHtml).toContain('aria-label="1 passed, 1 failed, 1 not run"');
+    expect(mixedHtml).not.toContain('>1 failed</span>');
+  });
+
+  it('keeps cases matched by file name without repeating the file path', () => {
+    const projects = projectsFor(fixture());
+    const state = { ...createOverviewState(projects), query: 'check' };
+    const html = renderToStaticMarkup(
+      <ProjectBreakdownTree
+        projects={filterOverviewProjects(projects, state)}
+        visualIndex={buildRunnerVisualIndex([])}
+        caseDisplayMode="compact"
+        expandedFileKeys={state.expandedFileKeys}
+        query={state.query}
+        onToggleFile={() => {}}
+        hasActiveFilters
+        onResetFilters={() => {}}
+        onOpenCase={() => {}}
+      />,
+    );
+    expect(html).toContain('Verify cart summary');
+    expect(html).not.toContain('Source file:');
+  });
 
   it('keeps filtered rows concise with an inline failure summary', () => {
     const dump = fixture();
@@ -604,7 +693,7 @@ describe('Project → File → Case overview', () => {
     expect(html.match(/data-case-key=/g)).toHaveLength(1);
     expect(html).toContain('at the failed Step');
     expect(html).toContain('runner-file-case-total');
-    expect(html).not.toMatch(/\d+%/);
+    expect(html.replace(/<[^>]*>/g, '')).not.toMatch(/\d+%/);
     expect(html).not.toContain('matching of');
     expect(html).toContain('Detailed failure belongs in the Case inspector');
     expect(html).not.toContain('runner-file-sort-icon');

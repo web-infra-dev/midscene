@@ -14,7 +14,7 @@ Report 的开发、评审和测试优先关注核心流程与数据正确性。�
 
 ## 结果口径
 
-所有位置统一使用最终结果：Passed、Failed、Not run。Passed 包含此前失败、后来通过的 Case。运行汇总浮层中的 “passed after retry” 数量及名称旁的警告图标表示历史，不是额外类别，也不会增加 Case 数。项目分组和数量遵循同一口径。概览表格展示所选 Project，运行汇总浮层包含全部 Project。打开通过的 Case 默认展示最后一次执行，通过 Attempts 仍可查看失败记录。整文件恢复通过的历史保留在 File 的 Attention 和 Project 提示中，一直通过的 Case 不继承该警告。File、Project 的作用域错误仍属于失败，不受 Case 通过率影响。
+所有位置统一使用最终结果：Passed、Failed、Not run。Passed 包含此前失败、后来通过的 Case。运行汇总浮层中的 “passed after retry” 数量和概览中的重试标签表示历史执行情况。每个 Case 只计一次。项目分组和数量遵循同一口径。概览表格展示所选 Project，运行汇总浮层包含全部 Project。打开通过的 Case 默认展示最后一次执行，通过 Attempts 仍可查看失败记录。整文件恢复通过的历史保留在 File 的 Attention 和 Project 提示中，一直通过的 Case 不继承该警告。File、Project 的作用域错误仍属于失败，不受 Case 通过率影响。
 
 ## 应覆盖的功能
 

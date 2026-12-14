@@ -19,6 +19,46 @@ const step = (
 });
 
 describe('execution panel', () => {
+  it('opens all groups on entry even when a main step is selected', () => {
+    const html = renderToStaticMarkup(
+      <RunnerExecutionPanel
+        groups={[
+          { label: 'Setup', steps: [step('open', 'beforeEach')] },
+          { label: 'Steps', steps: [step('aiAct')] },
+          { label: 'Teardown', steps: [step('close', 'afterEach')] },
+        ]}
+        selectedStepId="aiAct"
+        onSelect={() => {}}
+      />,
+    );
+    expect(html.match(/aria-expanded="true"/g)).toHaveLength(3);
+    expect(html.match(/>#\d+<\/span>/g)).toEqual([
+      '>#1</span>',
+      '>#2</span>',
+      '>#3</span>',
+    ]);
+    expect(html).not.toContain('class="runner-detail-step-list" hidden');
+  });
+
+  it('shows a distinct description without repeating the step name', () => {
+    const html = renderToStaticMarkup(
+      <RunnerExecutionPanel
+        groups={[
+          {
+            label: 'Steps',
+            steps: [
+              step('cart.verify'),
+              { ...step('fixture.prepare'), title: 'Fixture ready' },
+            ],
+          },
+        ]}
+        onSelect={() => {}}
+      />,
+    );
+    expect(html.match(/>cart\.verify</g)).toHaveLength(1);
+    expect(html).toContain('>Fixture ready<');
+  });
+
   it('retains the full step name in a hover hint independently of recording indicators', () => {
     const name = 'demo.applyProjectOutcomeWithALongCustomNodeName';
     const html = renderToStaticMarkup(

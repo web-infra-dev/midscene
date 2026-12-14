@@ -103,8 +103,8 @@ export function RunSummary({
         >
           <PassRing
             passed={dump.summary.passed}
-            total={totalCaseCount}
-            failed={dump.summary.failed > 0}
+            failed={dump.summary.failed}
+            notRun={dump.summary.notRun}
           />
           <span>
             <b>{dump.summary.passed}</b>/{totalCaseCount}

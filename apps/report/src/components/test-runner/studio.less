@@ -1,6 +1,8 @@
 // Studio report shell. Agent embedding adaptations live in App.less.
 .test-runner-report {
   --runner-header-inset: 14px;
+  --runner-list-row-height: 40px;
+  --runner-chevron-width: 14px;
   font-family: var(--runner-font-sans);
   font-size: 13px;
   line-height: 1.5;
@@ -95,8 +97,12 @@
     color: var(--runner-muted);
     cursor: pointer;
   }
+  .runner-icon-button:disabled {
+    opacity: 0.35;
+    pointer-events: none;
+  }
   .runner-theme-toggle:hover,
-  .runner-icon-button:hover {
+  .runner-icon-button:enabled:hover {
     background: var(--runner-hover);
   }
   .runner-overview-summary {
@@ -410,6 +416,14 @@
     background: none;
   }
   .runner-file-table {
+    --file-row-gap: 8px;
+    --file-status-offset: calc(
+      var(--runner-chevron-width) + var(--file-row-gap)
+    );
+    --file-title-offset: calc(
+      var(--file-status-offset) + 16px + var(--file-row-gap)
+    );
+
     display: block;
     min-width: 0;
     width: 100%;
@@ -450,8 +464,44 @@
     background: transparent;
     height: auto;
   }
+  .runner-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .runner-file-outcomes {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .runner-file-error-toggle {
+    border: 0;
+    border-radius: 6px;
+    padding: 2px 7px;
+    background: var(--runner-danger-soft);
+    color: var(--runner-danger);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .runner-file-empty,
+  .runner-file-attention,
+  .runner-case-inline-summary.is-muted em {
+    color: var(--runner-muted);
+    font-size: 12px;
+  }
+  .runner-file-toggle:disabled {
+    cursor: default;
+    .runner-disclosure-chevron {
+      visibility: hidden;
+    }
+  }
   .runner-file-row {
-    height: 40px;
+    height: var(--runner-list-row-height);
     gap: 8px;
   }
   .runner-file-row > th {
@@ -462,16 +512,24 @@
     flex: none;
   }
   .runner-file-toggle {
-    min-height: 40px;
-    height: 40px;
-    gap: 8px;
+    min-height: var(--runner-list-row-height);
+    height: var(--runner-list-row-height);
+    gap: var(--file-row-gap);
     padding: 0;
     font-size: 13px;
+  }
+  .runner-file-toggle:focus-visible,
+  .runner-events-disclosure > summary:focus-visible {
+    border-radius: 8px;
+    outline-offset: -2px;
   }
   .runner-file-path {
     font-family: inherit;
     font-size: 13px;
     font-weight: 500;
+  }
+  .runner-file-duration:empty {
+    display: none;
   }
   .runner-file-duration {
     margin-left: 24px;
@@ -485,11 +543,11 @@
     order: -2;
   }
   .runner-file-group.is-expanded .runner-file-row {
-    border-bottom: 1px solid var(--runner-border);
+    box-shadow: inset 0 -1px var(--runner-border);
   }
   .runner-file-case-row {
-    min-height: 40px;
-    padding-left: 21px;
+    min-height: var(--runner-list-row-height);
+    padding-left: var(--file-status-offset);
   }
   .runner-file-case-row + .runner-file-case-row {
     border-top: 1px solid var(--runner-border);
@@ -504,8 +562,8 @@
   .runner-case-open {
     display: flex;
     align-items: center;
-    min-height: 40px;
-    gap: 12px;
+    min-height: var(--runner-list-row-height);
+    gap: var(--file-row-gap);
     padding: 0;
   }
   .runner-case-name {
@@ -537,6 +595,31 @@
   }
   .runner-file-content-anchor > td {
     width: 100%;
+  }
+  .runner-file-content-anchor .runner-error-cards {
+    margin-inline-start: var(--file-status-offset);
+
+    .runner-error-card.is-error {
+      .runner-error-icon {
+        display: none;
+      }
+      .runner-error-content {
+        display: block;
+      }
+      .runner-error-body {
+        padding-left: 0;
+      }
+      > button {
+        border: 0;
+        align-self: start;
+        margin: -6px -10px 0 0;
+        justify-self: end;
+      }
+    }
+  }
+  // The next Case row already adds 10px above its text.
+  .runner-file-content-anchor:has(+ .runner-file-case-row) .runner-error-cards {
+    margin-bottom: 6px;
   }
   .runner-case-evidence-row > td {
     width: 100%;
@@ -579,12 +662,13 @@
     gap: 6px;
   }
   .runner-studio-brand .runner-back-button {
-    font-size: 14px;
+    color: var(--runner-text);
+    font: inherit;
     flex: none;
   }
   .runner-case-heading-inline h1 {
-    font-size: 14px;
-    font-weight: 500;
+    font: inherit;
+    color: var(--runner-text);
     margin: 0;
     white-space: nowrap;
     overflow: hidden;
@@ -598,12 +682,6 @@
     height: 27px;
     width: auto;
     padding: 3px 6px;
-  }
-  .runner-case-browse > .runner-case-index {
-    background: var(--runner-control-bg);
-    border-radius: 12px;
-    padding: 0 7px;
-    font-size: 12px;
   }
   .runner-case-browse svg {
     width: 12px;
@@ -723,8 +801,8 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    height: 28px;
-    padding: 6px 10px 0;
+    height: 32px;
+    padding: 0 10px;
     background: none;
     border: 0;
     color: var(--runner-subtle);
@@ -742,8 +820,8 @@
     display: flex;
     gap: 10px;
     align-items: center;
-    min-height: 34px;
-    height: 34px;
+    min-height: var(--runner-list-row-height);
+    height: var(--runner-list-row-height);
     padding: 0 10px;
     border: 0;
     border-radius: 8px;
@@ -765,12 +843,13 @@
   }
   .runner-detail-step-list .runner-step-number {
     width: 18px;
+    line-height: 20px;
     text-align: left;
   }
   .runner-detail-step-copy {
     display: flex;
-    align-items: baseline;
-    gap: 7px;
+    align-items: center;
+    gap: 8px;
     flex: 1;
     min-width: 0;
     overflow: hidden;
@@ -780,11 +859,7 @@
     gap: 4px;
     flex: none;
     max-width: 100%;
-    font:
-      600 13px/20px 'SF Mono',
-      ui-monospace,
-      Menlo,
-      monospace;
+    font: 400 13px/20px var(--runner-font-sans);
     color: var(--runner-text);
   }
   .runner-detail-step-copy small {
@@ -794,7 +869,7 @@
     white-space: nowrap;
     text-overflow: ellipsis;
     color: var(--runner-muted);
-    font-size: 13px;
+    font-size: 12px;
     line-height: 20px;
   }
   .runner-detail-step-tail {
@@ -802,6 +877,8 @@
     display: block;
   }
   .runner-detail-step-tail time {
+    display: block;
+    line-height: 20px;
     color: var(--runner-subtle);
     font-size: 12px;
   }
@@ -828,33 +905,39 @@
     padding-inline: 4px;
   }
   .runner-detail-evidence-panel {
+    --runner-step-text-gap: 8px;
+    --runner-step-section-gap: 16px;
     border-radius: 0;
     padding: 12px 24px 24px;
     background: var(--runner-bg);
     min-width: 0;
   }
   .runner-detail-evidence-heading {
-    padding: 12px 0 16px;
+    padding: 12px 0 var(--runner-step-text-gap);
   }
   .runner-detail-evidence-title {
     gap: 8px;
+    flex-wrap: wrap;
   }
   .runner-detail-evidence-title h2 {
     font:
-      700 16px/24px 'SF Mono',
+      600 16px/24px 'SF Mono',
       ui-monospace,
       Menlo,
       monospace;
     color: var(--runner-text);
   }
   .runner-detail-evidence-heading .runner-detail-step-description {
+    margin: var(--runner-step-text-gap) 0 0;
     font-size: 13px;
-    margin: 4px 0 0;
-    color: var(--runner-muted);
+    line-height: 20px;
+    color: var(--runner-text);
   }
   .runner-step-metrics {
-    font-size: 12px;
+    font-size: 13px;
+    line-height: 20px;
     color: var(--runner-muted);
+    font-variant-numeric: tabular-nums;
   }
   .runner-step-navigation {
     margin-left: auto;
@@ -877,7 +960,7 @@
     cursor: default;
   }
   .runner-detail-evidence-panel > .runner-error-cards {
-    margin: 0 0 16px;
+    margin: 0 0 var(--runner-step-section-gap);
   }
   .runner-detail-inspector {
     margin-top: 0;
@@ -904,8 +987,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    min-height: 36px;
-    padding: 0 14px;
+    min-height: var(--runner-list-row-height);
+    padding: 0 16px;
     border-bottom: 1px solid var(--runner-border);
   }
   .runner-studio-card-head h4,
@@ -964,7 +1047,7 @@
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
   }
   .runner-studio-card-body {
-    padding: 12px 14px;
+    padding: 12px 16px;
     font-family: var(--runner-font-sans);
     font-size: 13px;
     line-height: 1.55;
@@ -1150,19 +1233,20 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .runner-file-chevron {
+  .runner-disclosure-chevron {
     display: inline-block;
     flex: none;
-    width: 14px;
+    width: var(--runner-chevron-width);
     height: 14px;
     background: none;
     color: var(--runner-subtle);
     transform: rotate(0);
   }
-  .runner-file-chevron.is-expanded {
+  [aria-expanded='true'] > .runner-disclosure-chevron,
+  details[open] > summary > .runner-disclosure-chevron {
     transform: rotate(90deg);
   }
-  .runner-file-chevron svg {
+  .runner-disclosure-chevron svg {
     width: 13px;
     height: 13px;
     display: block;
@@ -1248,9 +1332,6 @@
     display: flex;
     gap: 6px;
     align-items: center;
-  }
-  .runner-project-nav-copy .runner-recovery-warning {
-    font-size: 12px;
   }
   .runner-project-title > .runner-pass-ring {
     margin-right: -2px;
@@ -1358,8 +1439,12 @@
   .has-agent-trace .runner-detail-inspector-content {
     padding-top: 0;
   }
-  .has-agent-trace .runner-detail-evidence-heading {
-    padding-bottom: 12px;
+  .runner-detail-evidence-panel:has(
+      > .runner-error-cards,
+      .runner-detail-inline-trace
+    )
+    .runner-detail-evidence-heading {
+    padding-bottom: var(--runner-step-section-gap);
   }
   @media (max-width: 1100px) {
     .has-agent-trace .runner-detail-inspector-tabs {
@@ -1372,19 +1457,18 @@
   .runner-file-pass-rate {
     display: flex;
     align-items: center;
-    gap: 3px;
+    gap: 20px;
   }
   .runner-file-pass-rate > .runner-file-bar {
     display: flex;
     width: 84px;
     height: 4px;
-    margin-left: 20px;
     border-radius: 2px;
     overflow: hidden;
     background: var(--runner-border);
   }
   .runner-case-evidence-row {
-    padding: 2px 0 7px 49px;
+    padding: 2px 0 7px var(--file-title-offset);
     border-bottom: 0;
   }
   .runner-case-evidence-row + .runner-file-case-row {
@@ -1544,11 +1628,6 @@
     gap: 8px;
     color: var(--runner-subtle);
   }
-  .runner-case-browse > .runner-case-index {
-    color: var(--runner-muted);
-    font-weight: 400;
-    line-height: 18px;
-  }
   .runner-case-browse > svg {
     width: 16px;
     height: 16px;
@@ -1564,7 +1643,7 @@
     width: 542px;
     max-width: calc(100vw - 32px);
     color: var(--runner-text);
-    font: inherit;
+    font: 400 13px/20px var(--runner-font-sans);
     padding: 0;
     margin: 0;
     border: 0;
@@ -1635,14 +1714,13 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-weight: 500;
   }
   .runner-switcher-list small {
     max-width: 45%;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-family: ui-monospace, monospace;
+    font: 12px/20px var(--runner-font-sans);
     color: var(--runner-subtle);
   }
   .runner-switcher-list time {
@@ -1689,7 +1767,7 @@
     padding-block: 5px;
     height: auto;
     min-height: 0;
-    align-items: start;
+    align-items: center;
   }
   .is-table .runner-detail-step-copy {
     display: contents;
@@ -1715,7 +1793,9 @@
   .is-table .runner-step-status {
     width: 14px;
     height: 14px;
-    margin-top: 2px;
+  }
+  .is-table .runner-detail-step-tail {
+    display: flex;
   }
   .is-table .runner-step-number,
   .runner-step-tokens,
@@ -1868,7 +1948,6 @@
     display: none;
   }
   .runner-filmstrip-frame.is-group-start {
-    border-left: 1px dashed var(--runner-border);
     margin-left: 4px;
   }
   .runner-filmstrip-frame:hover,
@@ -1938,9 +2017,7 @@
   .runner-detail-step-list > button > .runner-detail-step-tail {
     align-self: center;
   }
-  .runner-detail-step-list > button > .runner-detail-step-tail time {
-    line-height: 20px;
-  }
+
   .runner-studio-header .runner-status-pill > .anticon,
   .runner-detail-evidence-title > .runner-status-pill > .anticon {
     display: none;
@@ -1956,8 +2033,7 @@
     border-radius: 7px;
   }
   .runner-case-browse .runner-case-trigger-title {
-    font-size: 14px;
-    font-weight: 500;
+    font: 400 14px/20px var(--runner-font-sans);
     color: var(--runner-text);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2015,7 +2091,6 @@
     min-width: 0;
     max-width: 340px;
   }
-  .runner-case-browse > .runner-case-index,
   .runner-case-browse > svg {
     flex: none;
   }
@@ -2193,10 +2268,15 @@
   }
 
   // Unified single-column Step Details panel.
+  .runner-step-summary {
+    display: flex;
+    flex-direction: column;
+    gap: var(--runner-step-text-gap);
+  }
   .runner-step-details {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--runner-step-section-gap);
     min-width: 0;
     width: 100%;
   }
@@ -2204,7 +2284,7 @@
     margin: 0;
   }
   .runner-detail-evidence-panel .runner-error-card {
-    padding: 12px 14px;
+    padding: 12px 16px;
     border-radius: 10px;
     font-family: var(--runner-font-sans);
     font-size: 13px;
@@ -2273,12 +2353,10 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 20px;
+    gap: var(--runner-step-text-gap) 20px;
     margin: 0;
-    padding: 0 2px;
-    font-family: var(--runner-font-sans);
-    font-size: 12px;
-    line-height: 20px;
+    padding: 0;
+    font: 13px/20px var(--runner-font-sans);
   }
   .runner-step-meta-strip > div {
     display: inline-flex;
@@ -2286,23 +2364,18 @@
     gap: 6px;
   }
   .runner-step-meta-strip dt {
-    color: var(--runner-subtle);
-    font-weight: 400;
+    color: var(--runner-muted);
   }
   .runner-step-meta-strip dd {
     margin: 0;
-    color: var(--runner-muted);
+    color: var(--runner-text);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
   .runner-step-empty {
     margin: 0;
-    padding: 12px 14px;
-    border: 1px dashed var(--runner-border);
-    border-radius: 10px;
-    color: var(--runner-subtle);
-    font-family: var(--runner-font-sans);
-    font-size: 13px;
+    color: var(--runner-muted);
+    font: 13px/20px var(--runner-font-sans);
   }
 
   // Collapsible compact execution events.
@@ -2310,28 +2383,18 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 36px;
-    padding: 0 14px;
+    height: var(--runner-list-row-height);
+    padding: 0 16px;
     list-style: none;
     cursor: pointer;
     font-family: var(--runner-font-sans);
     font-size: 13px;
     font-weight: 500;
-    color: var(--runner-muted);
+    color: var(--runner-text);
     user-select: none;
 
     &::-webkit-details-marker {
       display: none;
-    }
-    &::before {
-      content: '';
-      width: 6px;
-      height: 6px;
-      flex: none;
-      border-right: 1.5px solid currentColor;
-      border-bottom: 1.5px solid currentColor;
-      transform: rotate(-45deg);
-      transition: transform 0.15s ease;
     }
     &:hover {
       background: var(--runner-hover);
@@ -2345,11 +2408,7 @@
     font-variant-numeric: tabular-nums;
   }
   .runner-events-disclosure[open] > summary {
-    border-bottom: 1px solid var(--runner-border);
-    color: var(--runner-text);
-    &::before {
-      transform: rotate(45deg);
-    }
+    box-shadow: inset 0 -1px var(--runner-border);
   }
   .runner-events-disclosure .runner-events-empty {
     min-height: 0;
@@ -2372,7 +2431,7 @@
     color: var(--runner-subtle);
   }
   .runner-event-list {
-    padding: 8px 14px 10px;
+    padding: 8px 16px 10px;
   }
   .runner-event-row {
     position: relative;

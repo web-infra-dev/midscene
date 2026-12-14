@@ -473,6 +473,26 @@ describe('one home for errors and supporting information', () => {
     expect(html).not.toContain('<small>Execution still running</small>');
   });
 
+  it.each([
+    ['2026-10-09T06:00:01.000Z', '-1.00s'],
+    ['2026-10-09T06:00:00.001Z', '-1ms'],
+    ['2026-10-09T06:00:00.000Z', '0ms'],
+    ['2026-10-09T05:59:59.750Z', '+250ms'],
+  ])(
+    'formats step start relative to attempt start %s',
+    (attemptStartedAt, expected) => {
+      const html = renderToStaticMarkup(
+        <EvidenceTabs
+          step={step}
+          attemptStartedAt={attemptStartedAt}
+          tab="io"
+          onChange={() => {}}
+        />,
+      );
+      expect(html).toContain(`<dt>Started</dt><dd>${expected}</dd>`);
+    },
+  );
+
   it('retains start and completion facts when no operation snapshot exists', () => {
     const html = renderToStaticMarkup(
       <EvidenceTabs step={step} tab="io" onChange={() => {}} />,
@@ -535,7 +555,7 @@ describe('one home for errors and supporting information', () => {
     );
     expect(html).toContain('runner-step-meta-strip');
     expect(html).toContain('Timeout');
-    expect(html).toContain('1m 0s');
+    expect(html).toContain('1m0s');
     expect(html).not.toContain('Properties');
     expect(html).not.toContain('Continue on error');
     expect(html).not.toContain('Template');

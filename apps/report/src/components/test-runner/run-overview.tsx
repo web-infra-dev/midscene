@@ -16,6 +16,7 @@ import {
   filterOverviewProjects,
   getOverviewProjectStatus,
   getSelectedOverviewProject,
+  isFileExpandable,
   selectOverviewProject,
   toggleOverviewFiles,
 } from './overview-model';
@@ -72,7 +73,9 @@ export function RunOverview({
   }, [selectedProject, state]);
   const stepScale = useMemo(() => getOverviewStepScale(cases), [cases]);
   const visibleFileKeys = breakdownProjects.flatMap(({ files }) =>
-    files.map(({ item }) => item.key),
+    files
+      .filter(({ item }) => isFileExpandable(item))
+      .map(({ item }) => item.key),
   );
   const allFilesExpanded =
     visibleFileKeys.length > 0 &&

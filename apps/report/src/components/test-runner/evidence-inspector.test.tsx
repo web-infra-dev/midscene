@@ -90,7 +90,7 @@ describe('case evidence inspection', () => {
   };
 
   it.each([
-    ['success', undefined, 'passed'],
+    ['success', undefined, 'Success'],
     ['failed', { name: 'Error', message: 'Assertion failed' }, 'failed'],
     ['failed', { name: 'TimeoutError', message: 'Timed out' }, 'timeout'],
     ['not-run', undefined, 'not run'],
@@ -115,9 +115,13 @@ describe('case evidence inspection', () => {
         html.indexOf('runner-detail-evidence-title'),
         html.indexOf('</header>'),
       );
-      expect(heading).toContain(`<span>${label}</span>`);
-      if (status !== 'success')
-        expect(heading).not.toContain('<span>passed</span>');
+      expect(heading).not.toContain('<span>passed</span>');
+      if (status === 'success') {
+        expect(heading).toContain(`aria-label="${label}"`);
+        expect(heading).not.toContain('runner-status-badge');
+      } else {
+        expect(heading).toContain(`<span>${label}</span>`);
+      }
     },
   );
 
@@ -258,6 +262,17 @@ describe('case evidence inspection', () => {
     expect(html).toContain('Captured evidence for custom.verify');
     expect(html).toContain(screenshotFrame.screenshot.base64);
     expect(html).not.toContain('has-stable-trace-height');
+  });
+
+  it('shows a summary-only output once without an empty I/O notice', () => {
+    const { html } = render('io', [], {
+      ...step,
+      title: undefined,
+      agentDetails: undefined,
+      output: { summary: 'Fixture ready' },
+    });
+    expect(html.match(/Fixture ready/g)).toHaveLength(1);
+    expect(html).not.toContain('No input or output recorded');
   });
 
   it('shows the output summary as the step description and keeps the error copy action icon-only', () => {

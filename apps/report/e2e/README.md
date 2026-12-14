@@ -14,7 +14,7 @@ The repository-wide policy is documented in [Report Development and Test Scope](
 
 ## Outcome semantics
 
-Use final outcomes everywhere: Passed, Failed and Not run. Passed includes Cases that recover after earlier failed attempts. The run summary popover’s “passed after retry” count and warnings beside names describe history; they are not another category or additional Cases. Project groups and counts follow the same rule. The overview table shows the selected Project; the run summary popover includes all Projects. Opening a passed Case shows its final attempt, while Attempts retains access to failed executions. Whole-file recovery remains in File attention and the Project warning; an always-passing Case does not inherit that warning. File and Project scope errors remain failures independently of their Case pass rates.
+Use final outcomes everywhere: Passed, Failed and Not run. Passed includes Cases that recover after earlier failed attempts. The run summary popover’s “passed after retry” count and the retry badges in the overview describe earlier attempts. Each Case counts once. Project groups and counts follow the same rule. The overview table shows the selected Project; the run summary popover includes all Projects. Opening a passed Case shows its final attempt, while Attempts retains access to failed executions. Whole-file recovery remains in File attention and the Project warning; an always-passing Case does not inherit that warning. File and Project scope errors remain failures independently of their Case pass rates.
 
 ## What belongs here
 

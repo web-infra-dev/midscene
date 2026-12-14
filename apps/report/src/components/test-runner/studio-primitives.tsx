@@ -64,20 +64,29 @@ export function StudioIcon({
   );
 }
 
+export function DisclosureChevron() {
+  return (
+    <span className="runner-disclosure-chevron" aria-hidden="true">
+      <StudioIcon name="chevron" />
+    </span>
+  );
+}
+
 export function PassRing({
   passed,
-  total,
   failed,
-}: { passed: number; total: number; failed: boolean }) {
-  const percent = total ? Math.round((passed / total) * 100) : 0;
-  const failDegrees = 360 - Math.max(0, Math.min(100, percent)) * 3.6;
+  notRun,
+}: { passed: number; failed: number; notRun: number }) {
+  const total = passed + failed + notRun;
+  const failedEnd = total ? (failed / total) * 100 : 0;
+  const notRunEnd = total ? ((failed + notRun) / total) * 100 : 100;
   return (
     <span
       className="runner-pass-ring"
       role="img"
-      aria-label={`${passed}/${total} passed`}
+      aria-label={`${passed}/${total} passed, ${failed} failed, ${notRun} not run`}
       style={{
-        background: `conic-gradient(${failed ? 'var(--runner-danger)' : 'var(--runner-border)'} 0deg ${failDegrees}deg, var(--runner-success) ${failDegrees}deg 360deg)`,
+        background: `conic-gradient(var(--runner-danger) 0% ${failedEnd}%, var(--runner-subtle) ${failedEnd}% ${notRunEnd}%, var(--runner-success) ${notRunEnd}% 100%)`,
       }}
     />
   );

@@ -10,13 +10,13 @@ cases:
   - name: Test report outcomes, file hierarchy and overview navigation
     steps:
       # Run totals live in the summary popover; the table shows one Project.
-      - aiAssert: The header shows 4 of 5 Cases passed. Web regression is selected with 5 Files. blocked.yaml reports a setup failure and broken.yaml reports a collection failure with an unknown Case count.
-      - aiHover: the 4/5 Case passed summary in the top header
-      - aiAssert: The Case results popover shows 2 projects, 6 files, 4 Passed, 0 Failed and 1 Not run. It says 1 passed after retry is included in Passed.
+      - aiAssert: The header shows 4 of 6 Cases passed. Web regression is selected with 5 Files. blocked.yaml reports a setup failure and broken.yaml reports a collection failure with an unknown Case count.
+      - aiHover: the 4/6 Case passed summary in the top header
+      - aiAssert: The Case results popover shows 2 projects, 6 files, 4 Passed, 1 Failed and 1 Not run. It says 1 passed after retry is included in Passed.
       - aiHover: the Web regression heading above the File list
 
       # Files start expanded. Collapsing hides child rows while preserving File errors.
-      - aiAssert: Checkout with retry, Smoke checkout and the not-run Blocked by document setup are visible. empty.yaml reports that no Cases were collected.
+      - aiAssert: Checkout with retry, Smoke checkout, the failed Verify discount total and the not-run Blocked by document setup are visible. empty.yaml reports that no Cases were collected.
       - aiTap: Collapse all files, the icon button to the right of the report search input
       - aiAssert: File rows remain visible and their child Case rows are hidden. blocked.yaml still reports Setup failed and broken.yaml still reports Collection failed.
       - aiTap: Expand all files, the icon button to the right of the report search input
@@ -30,10 +30,10 @@ cases:
       - aiInput:
           prompt: the report search input
           value: checkout
-      - aiAssert: Only checkout.yaml and smoke/checkout.yaml remain in the Web regression File list. The run header still shows 4 of 5 Cases passed.
+      - aiAssert: Only checkout.yaml and smoke/checkout.yaml remain in the Web regression File list. The run header still shows 4 of 6 Cases passed.
       - aiTap: the Smoke checkout Case
       - aiAssert: Smoke checkout is open with cart.verify selected.
-      - aiTap: the Smoke checkout title and case counter dropdown in the top header
+      - aiTap: the Smoke checkout title dropdown in the top header
       - aiAssert: The Case picker shows the Web regression and Mobile regression groups, and includes Checkout with retry and Blocked by document setup. Smoke checkout is marked as the current Case.
       # Focus and routing are browser integration contracts, not visual styling.
       - javascript:
@@ -56,10 +56,10 @@ cases:
                 throw new Error('Closing the Case picker must restore focus to its trigger');
               }
             })();
-      - aiTap: the Smoke checkout title and case counter dropdown in the top header
+      - aiTap: the Smoke checkout title dropdown in the top header
       - aiTap: Mobile checkout in the Mobile regression section
       - aiAssert: Mobile checkout is open and the Case picker is closed.
-      - aiTap: the Mobile checkout title and case counter dropdown in the top header
+      - aiTap: the Mobile checkout title dropdown in the top header
       - aiTap: Checkout with retry in the Web regression section
       - aiAssert: Checkout with retry is Passed, its successful Attempt 2 is selected and recorded evidence is available.
       - aiTap: the Overview back link
@@ -71,4 +71,4 @@ cases:
           value: no-report-content-matches-this-query
       - aiAssert: No matching projects is displayed with a Clear filters action.
       - aiTap: Clear filters in the main empty state
-      - aiAssert: The search is empty and Web regression and its File list are visible again. The run header still shows 4 of 5 Cases passed.
+      - aiAssert: The search is empty and Web regression and its File list are visible again. The run header still shows 4 of 6 Cases passed.
