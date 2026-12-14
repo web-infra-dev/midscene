@@ -400,7 +400,10 @@ describe('report lifecycle failures', () => {
     expect(html).not.toContain('Test plan');
     expect(html).not.toContain('aria-label="Attempts"');
     expect(html).not.toContain('Attempt 1');
-    expect(html).toContain('aria-label="Screenshot timeline"');
+    expect(html).not.toContain('aria-label="Case model token usage"');
+    expect(html).toMatch(
+      /<button[^>]*aria-label="Screenshot timeline"[^>]*aria-pressed="false"[^>]*disabled=""/,
+    );
     expect(html).not.toContain('aria-label="Execution visual timeline"');
   });
 

@@ -32,7 +32,31 @@ describe('execution panel', () => {
       />,
     );
     expect(html.match(/aria-expanded="true"/g)).toHaveLength(3);
+    expect(html.match(/>#\d+<\/span>/g)).toEqual([
+      '>#1</span>',
+      '>#2</span>',
+      '>#3</span>',
+    ]);
     expect(html).not.toContain('class="runner-detail-step-list" hidden');
+  });
+
+  it('shows a distinct description without repeating the step name', () => {
+    const html = renderToStaticMarkup(
+      <RunnerExecutionPanel
+        groups={[
+          {
+            label: 'Steps',
+            steps: [
+              step('cart.verify'),
+              { ...step('fixture.prepare'), title: 'Fixture ready' },
+            ],
+          },
+        ]}
+        onSelect={() => {}}
+      />,
+    );
+    expect(html.match(/>cart\.verify</g)).toHaveLength(1);
+    expect(html).toContain('>Fixture ready<');
   });
 
   it('retains the full step name in a hover hint independently of recording indicators', () => {

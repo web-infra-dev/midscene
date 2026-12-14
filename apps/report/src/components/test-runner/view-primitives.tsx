@@ -91,8 +91,10 @@ export function CaseStatus({
 export function StepStatus({
   status,
   recovered = false,
+  successLabel = 'Passed',
 }: {
   recovered?: boolean;
+  successLabel?: string;
   status: TestRunReportStep['status'];
 }): JSX.Element {
   if (status === 'not-run')
@@ -106,7 +108,7 @@ export function StepStatus({
     <span
       className={`runner-step-status ${recovered ? 'is-recovered' : 'is-success'}`}
       role="img"
-      aria-label={recovered ? 'Passed after retry' : 'Passed'}
+      aria-label={recovered ? 'Passed after retry' : successLabel}
     >
       <StudioIcon name={recovered ? 'retry' : 'check'} />
     </span>

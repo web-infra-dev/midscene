@@ -69,13 +69,18 @@ export function OverviewCaseSteps({
           : ''}{' '}
         ·{' '}
         {steps.filter((step) => (step.metrics?.modelCallCount ?? 0) > 0).length}{' '}
-        AI call ·{' '}
-        {tokens.status === 'unknown'
-          ? '—'
-          : new Intl.NumberFormat('en', { notation: 'compact' })
-              .format(tokens.totalTokens)
-              .toLowerCase()}{' '}
-        token
+        AI call
+        {tokens.status === 'unknown' || tokens.totalTokens > 0 ? (
+          <>
+            {' · '}
+            {tokens.status === 'unknown'
+              ? '—'
+              : new Intl.NumberFormat('en', { notation: 'compact' })
+                  .format(tokens.totalTokens)
+                  .toLowerCase()}{' '}
+            token
+          </>
+        ) : null}
       </span>
     </div>
   );

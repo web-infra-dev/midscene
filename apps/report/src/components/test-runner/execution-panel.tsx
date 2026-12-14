@@ -297,10 +297,12 @@ export function RunnerExecutionPanel({
                             )[0]?.screenshot.base64
                           : undefined;
                       const tokens = step.metrics?.totalTokens;
-                      const description =
+                      const displayName =
                         (sidebarMode === 'table'
                           ? step.error?.message
                           : undefined) || getStepDisplayName(step);
+                      const description =
+                        displayName === step.node ? undefined : displayName;
 
                       return (
                         <button
@@ -311,8 +313,13 @@ export function RunnerExecutionPanel({
                           aria-pressed={isSelected}
                           onClick={() => onSelect(step)}
                         >
-                          <span className="runner-step-number">
-                            {steps.indexOf(step) + 1}
+                          <span
+                            className="runner-step-number"
+                            style={{
+                              minWidth: `${String(steps.length).length + 1}ch`,
+                            }}
+                          >
+                            #{steps.indexOf(step) + 1}
                           </span>
                           <StepStatus status={step.status} />
                           <span className="runner-detail-step-copy">

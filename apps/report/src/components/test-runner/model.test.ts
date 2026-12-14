@@ -443,7 +443,7 @@ describe('Midscene Test hybrid report model', () => {
       createElement(CaseWorkspaceHeader, props),
     );
     expect(regular).toContain('runner-back-button');
-    expect(regular).toContain('aria-label="Case model token usage"');
+    expect(regular).not.toContain('aria-label="Case model token usage"');
     expect(regular).not.toContain('Copy case link');
     expect(regular).not.toContain('Run information');
     expect(regular).not.toContain('Attempt 1');
@@ -651,14 +651,20 @@ describe('Midscene Test hybrid report model', () => {
     );
   });
 
-  it('marks partial token totals and distinguishes a measured zero from unknown usage', () => {
-    for (const status of ['complete', 'partial'] as const) {
+  it('hides zero token totals while retaining unknown and partial usage indicators', () => {
+    for (const [status, totalTokens] of [
+      ['complete', 0],
+      ['partial', 0],
+      ['unknown', 0],
+      ['partial', 42],
+    ] as const) {
       const markup = renderToStaticMarkup(
         createElement(RunSummary, {
           dump: {
             ...dump,
             metrics: {
               ...dump.metrics,
+              totalTokens,
               collection: {
                 status,
                 expectedExecutionCount: 1,
@@ -672,8 +678,14 @@ describe('Midscene Test hybrid report model', () => {
           onReviewOutcome() {},
         }),
       );
-      expect(markup).toContain('<strong>0</strong>');
-      expect(markup.includes('(partial)')).toBe(status === 'partial');
+      if (status === 'unknown') {
+        expect(markup).toContain('<strong>—</strong>');
+      } else if (totalTokens === 0) {
+        expect(markup).not.toContain('Run model token usage');
+      } else {
+        expect(markup).toContain('<strong>42</strong>');
+        expect(markup).toContain('(partial)');
+      }
     }
   });
 

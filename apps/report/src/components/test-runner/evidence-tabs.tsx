@@ -265,6 +265,26 @@ function StepDetails({
 
   return (
     <div className="runner-step-details">
+      <div className="runner-step-summary">
+        <dl className="runner-step-meta-strip">
+          {metaItems.map((item) => (
+            <div key={item.label}>
+              <dt>{item.label}</dt>
+              <dd>{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+        {!hasVisibleErrors &&
+        !hasNotRunIssue &&
+        !hasInput &&
+        !hasOutput &&
+        !step.output?.summary?.trim() ? (
+          <p className="runner-step-empty">
+            No input or output recorded for this step.
+          </p>
+        ) : null}
+      </div>
+
       {includeErrors ? (
         <ErrorCards
           issues={issues}
@@ -279,17 +299,6 @@ function StepDetails({
         navigableStepIds={navigableStepIds}
         currentStepId={step.id}
       />
-
-      {metaItems.length ? (
-        <dl className="runner-step-meta-strip">
-          {metaItems.map((item) => (
-            <div key={item.label}>
-              <dt>{item.label}</dt>
-              <dd>{item.value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
 
       {hasInput ? (
         <section className="runner-studio-card">
@@ -332,12 +341,6 @@ function StepDetails({
             {hasOutputData ? <ReportValue value={step.output?.data} /> : null}
           </div>
         </section>
-      ) : null}
-
-      {!hasVisibleErrors && !hasNotRunIssue && !hasInput && !hasOutput ? (
-        <p className="runner-step-empty">
-          No input or output recorded for this step.
-        </p>
       ) : null}
 
       {showEventsSection ? (

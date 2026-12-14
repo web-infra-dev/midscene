@@ -1,6 +1,7 @@
 import type { TestRunReportAttempt, TestRunReportDump } from '@midscene/core';
 import { type ReactNode, cloneElement, isValidElement, useMemo } from 'react';
 import type { PlaywrightTasks } from '../../types';
+import { maxInlineAttempts } from './attempt-select';
 import {
   type RunnerCaseView,
   flattenAttemptSteps,
@@ -20,6 +21,7 @@ export function CaseWorkspaceHeader({
   caseNavigation,
   children,
   controls,
+  selectedAttempt,
   right,
 }: {
   item: RunnerCaseView;
@@ -33,6 +35,12 @@ export function CaseWorkspaceHeader({
   right?: ReactNode;
   selectedAttempt?: TestRunReportAttempt;
 }): JSX.Element {
+  const { attempts } = item.testCase;
+  const showsFinalCaseAttempt =
+    (item.document.attempts?.length ?? 0) <= 1 &&
+    attempts.length > 0 &&
+    (attempts.length <= maxInlineAttempts ||
+      selectedAttempt?.attemptId === item.finalAttempt?.attemptId);
   const tokens = standaloneRun
     ? getRunTokenUsage(standaloneRun.metrics)
     : getCaseTokenSummary(item.testCase);
@@ -54,7 +62,7 @@ export function CaseWorkspaceHeader({
         breadcrumbs={
           <div className="runner-case-heading-inline">
             <span className="runner-studio-slash">/</span>
-            {item.status !== 'not-run' ? (
+            {item.status !== 'not-run' && !showsFinalCaseAttempt ? (
               <CaseStatus status={item.status} quiet />
             ) : null}
             {standaloneRun?.status === 'failed' && item.status !== 'failed' ? (
