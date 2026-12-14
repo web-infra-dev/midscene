@@ -150,7 +150,7 @@ describe('attempt timeline', () => {
 
     expect(html).toContain('runner-detail-timeline-card is-overview');
     expect(html).toContain('runner-detail-timeline-preview-callout');
-    expect(html).toContain('aria-label="First frame at 100 ms"');
+    expect(html).toContain('aria-label="First frame at 100ms"');
     expect(html).not.toContain('runner-detail-timeline-toolbar');
   });
 
@@ -158,9 +158,9 @@ describe('attempt timeline', () => {
     'formats axis ticks and frame previews consistently in the %s timeline',
     (variant) => {
       for (const [durationMs, offsetMs, tickLabel, previewLabel] of [
-        [1000, 600, '250 ms', '600 ms'],
-        [8000, 6000, '2 s', '6 s'],
-        [240_000, 164_223, '1m 0s', '2m 44s'],
+        [1000, 600, '250ms', '600ms'],
+        [8000, 6000, '2s', '6s'],
+        [240_000, 164_223, '1m0s', '2m44s'],
       ] as const) {
         const html = renderToStaticMarkup(
           <RunnerAttemptTimeline

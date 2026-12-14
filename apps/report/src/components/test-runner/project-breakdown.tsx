@@ -4,7 +4,6 @@ import { ErrorCards } from './error-card';
 import {
   type RunnerCaseView,
   type RunnerVisualIndex,
-  caseRecoveredAfterFailure,
   getCaseFailure,
   getCaseSearchMatch,
 } from './model';
@@ -16,7 +15,7 @@ import {
   fileAttention,
   fileDisplayName,
   getOverviewCaseSummary,
-  getOverviewProjectStatus,
+  isFileExpandable,
   projectDisplayName,
 } from './overview-model';
 import { PassRing, StudioIcon } from './studio-primitives';
@@ -63,21 +62,11 @@ function CaseRows({
   const searchMatch = query.trim()
     ? getCaseSearchMatch(item, query)
     : undefined;
-  const failedAttemptCount = item.testCase.attempts.filter(
-    (attempt) => attempt.status === 'failed',
-  ).length;
-  const attention =
-    item.status === 'not-run'
-      ? item.testCase.notRunReason || 'Not run'
-      : item.status === 'passed' && !item.firstPass
-        ? `${failedAttemptCount} earlier failed ${failedAttemptCount === 1 ? 'attempt' : 'attempts'}`
-        : '-';
-  const attentionLabel =
-    item.status === 'not-run'
-      ? 'Not run'
-      : caseRecoveredAfterFailure(item)
-        ? `${failedAttemptCount} ${failedAttemptCount === 1 ? 'retry' : 'retries'}`
-        : '-';
+  const retryCount = item.testCase.attempts.length - 1;
+  const retryLabel =
+    retryCount > 0
+      ? `${retryCount} ${retryCount === 1 ? 'retry' : 'retries'}`
+      : '';
   return (
     <>
       <tr
@@ -92,7 +81,6 @@ function CaseRows({
             aria-label={`Open ${item.testCase.name} in project ${item.project.name}${failure ? ' at the failed Step' : ''} · ${caseStatusLabel(item.status, !item.firstPass)}`}
           >
             <StepStatus
-              recovered={caseRecoveredAfterFailure(item)}
               status={
                 item.status === 'passed'
                   ? 'success'
@@ -104,9 +92,7 @@ function CaseRows({
             <span className="runner-case-name" title={item.testCase.name}>
               {item.testCase.name}
             </span>
-            {item.testCase.attempts.length > 1 ? (
-              <small>{item.testCase.attempts.length} Retry</small>
-            ) : null}
+            {retryLabel ? <small>{retryLabel}</small> : null}
             {summary ? (
               <span
                 className={`runner-case-inline-summary is-${summary.tone}`}
@@ -118,6 +104,7 @@ function CaseRows({
           </button>
           {searchMatch &&
           searchMatch.label !== 'Case name' &&
+          searchMatch.label !== 'Source file' &&
           searchMatch.label !== 'Project' ? (
             <span
               className="runner-case-search-match"
@@ -128,14 +115,19 @@ function CaseRows({
           ) : null}
         </th>
         <td>
-          <AttentionText label={attentionLabel} details={attention} />
+          {item.status === 'not-run' ? (
+            <AttentionText
+              label="Not run"
+              details={item.testCase.notRunReason || 'Not run'}
+            />
+          ) : (
+            retryLabel
+          )}
         </td>
         <td className="runner-file-duration">
-          <time>
-            {item.testCase.attempts.length
-              ? formatDuration(item.durationMs)
-              : '—'}
-          </time>
+          {item.testCase.attempts.length > 0 ? (
+            <time>{formatDuration(item.durationMs)}</time>
+          ) : null}
         </td>
       </tr>
       {displayMode === 'detailed' ? (
@@ -151,7 +143,7 @@ function CaseRows({
 
 function FileRows({
   view,
-  expanded,
+  expanded: requestedExpanded,
   onToggle,
   displayMode,
   visualIndex,
@@ -173,6 +165,8 @@ function FileRows({
   const { item, cases } = view;
   const id = useId();
   const name = fileDisplayName(item);
+  const expandable = isFileExpandable(item);
+  const expanded = expandable && requestedExpanded;
   const attention = fileAttention(item);
   const attentionLabel = fileAttention(item, true);
   return (
@@ -185,9 +179,14 @@ function FileRows({
           <button
             type="button"
             className="runner-file-toggle"
-            aria-expanded={expanded}
+            disabled={!expandable}
+            aria-expanded={expandable ? expanded : undefined}
             aria-controls={expanded ? id : undefined}
-            aria-label={`${expanded ? 'Collapse' : 'Expand'} ${item.sourceKind === 'agent' ? 'source report' : 'file'} ${name}`}
+            aria-label={
+              expandable
+                ? `${expanded ? 'Collapse' : 'Expand'} ${item.sourceKind === 'agent' ? 'source report' : 'file'} ${name}`
+                : name
+            }
             onClick={onToggle}
           >
             <span
@@ -211,10 +210,6 @@ function FileRows({
               </span>
               {item.sourceKind === 'agent' ? (
                 <small>Source report · Agent report</small>
-              ) : item.totalCaseCount === undefined ? (
-                <small>Case count unknown · Collection failed</small>
-              ) : !item.cases.length ? (
-                <small>No cases collected</small>
               ) : null}
             </span>
           </button>
@@ -222,32 +217,39 @@ function FileRows({
         <td className="runner-file-pass-rate">
           {item.totalCaseCount ? (
             <>
-              <span>{item.passedCount}</span>
-              <span className="runner-file-case-total">
-                {' / '}
-                {item.totalCaseCount}
-              </span>{' '}
-              passed
+              <span>
+                {item.passedCount}
+                <span className="runner-file-case-total">
+                  {' '}
+                  / {item.totalCaseCount}
+                </span>{' '}
+                passed
+              </span>
+              <span
+                className="runner-file-bar"
+                role="img"
+                aria-label={`${item.passedCount} passed, ${item.failedCount} failed, ${item.notRunCount} not run`}
+              >
+                <span
+                  style={{ flexGrow: item.passedCount }}
+                  className="is-success"
+                />
+                <span
+                  style={{ flexGrow: item.failedCount }}
+                  className="is-failed"
+                />
+                <span style={{ flexGrow: item.notRunCount }} />
+              </span>
             </>
           ) : (
-            '—'
+            <span className="runner-file-empty">
+              {item.totalCaseCount === undefined
+                ? 'Case count unknown'
+                : 'No cases collected'}
+            </span>
           )}
-          <span
-            className="runner-file-bar"
-            aria-label={`${item.passedCount} passed, ${item.failedCount} failed, ${item.notRunCount} not run`}
-          >
-            <span
-              style={{ flexGrow: item.passedCount }}
-              className="is-success"
-            />
-            <span
-              style={{ flexGrow: item.failedCount }}
-              className="is-failed"
-            />
-            <span style={{ flexGrow: item.notRunCount }} />
-          </span>
         </td>
-        <td>
+        <td className="runner-file-outcomes">
           {item.hasScopeError ? (
             <Tooltip title={attention} trigger={['hover', 'focus']}>
               <button
@@ -260,12 +262,14 @@ function FileRows({
                 {attentionLabel}
               </button>
             </Tooltip>
-          ) : (
+          ) : attentionLabel !== '-' ? (
             <AttentionText label={attentionLabel} details={attention} />
-          )}
+          ) : null}
         </td>
         <td className="runner-file-duration">
-          {formatDuration(item.durationMs)}
+          {item.durationMs !== undefined
+            ? formatDuration(item.durationMs)
+            : null}
         </td>
       </tr>
       {expanded ? (
@@ -278,13 +282,9 @@ function FileRows({
                   label={`File ${name} issues`}
                 />
               ) : null}
-              {!cases.length ? (
+              {filtered && item.cases.length > 0 && !cases.length ? (
                 <p className="runner-file-empty">
-                  {filtered && item.cases.length
-                    ? `No cases match these filters.${item.hasScopeError ? ' File errors are shown above.' : ''}`
-                    : item.totalCaseCount === undefined
-                      ? 'Cases could not be collected. File errors are shown above.'
-                      : 'No cases were collected for this file.'}
+                  No cases match these filters.
                 </p>
               ) : null}
             </td>
@@ -353,7 +353,6 @@ export function ProjectBreakdownTree({
     <div className="runner-project-tables">
       {projects.map(({ item, files }) => {
         const name = projectDisplayName(item);
-        const status = getOverviewProjectStatus(item);
         return (
           <section
             className="runner-project-section"
@@ -365,8 +364,8 @@ export function ProjectBreakdownTree({
                 <h2 title={name}>{name}</h2>
                 <PassRing
                   passed={item.passedCount}
-                  total={item.cases.length}
-                  failed={status === 'failed'}
+                  failed={item.failedCount}
+                  notRun={item.notRunCount}
                 />
                 {item.project.projectId.endsWith('legacy-yaml') ? (
                   <small>

@@ -535,7 +535,7 @@ describe('one home for errors and supporting information', () => {
     );
     expect(html).toContain('runner-step-meta-strip');
     expect(html).toContain('Timeout');
-    expect(html).toContain('1m 0s');
+    expect(html).toContain('1m0s');
     expect(html).not.toContain('Properties');
     expect(html).not.toContain('Continue on error');
     expect(html).not.toContain('Template');

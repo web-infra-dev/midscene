@@ -150,22 +150,17 @@ export function getSelectedOverviewProject(
 }
 
 export function getOverviewCaseSummary(item: RunnerCaseView) {
-  const recovered = caseRecoveredAfterFailure(item);
-  if (item.status === 'passed' && !recovered) return undefined;
-  if (item.status === 'not-run')
+  if (item.status === 'passed') return undefined;
+  if (item.status === 'not-run') {
+    if (!item.testCase.notRunReason) return undefined;
     return {
       label: 'Case not run',
-      message:
-        item.testCase.notRunReason ||
-        'Open the case to inspect why it did not run.',
+      message: item.testCase.notRunReason,
       tone: 'muted',
       stepId: undefined,
     };
-  const attempt = recovered
-    ? [...item.testCase.attempts]
-        .reverse()
-        .find((value) => value.status === 'failed')
-    : item.finalAttempt;
+  }
+  const attempt = item.finalAttempt;
   const step =
     attempt &&
     flattenAttemptSteps(attempt).find((value) => value.status === 'failed');
@@ -178,13 +173,13 @@ export function getOverviewCaseSummary(item: RunnerCaseView) {
     attempt?.teardownErrors?.[0];
   const error = issue?.error ?? scopeError;
   return {
-    label: `${recovered ? 'Earlier attempt' : (presentation?.title ?? 'Case failed')}${issue && step ? ` · ${step.node}` : ''}`,
+    label: `${presentation?.title ?? 'Case failed'}${issue && step ? ` · ${step.node}` : ''}`,
     message:
       presentation?.message ??
       error?.cause?.message ??
       error?.message ??
       'Open the case to inspect execution details.',
-    tone: recovered ? 'warning' : 'danger',
+    tone: 'danger',
     stepId: issue ? step?.id : undefined,
   };
 }
@@ -402,6 +397,9 @@ export function filterOverviewProjects(
   });
 }
 
+export const isFileExpandable = (file: RunnerFileView) =>
+  file.cases.length > 0 || file.issues.length > 0;
+
 export const fileDisplayName = (file: RunnerFileView) =>
   file.sourceKind === 'inline' ? 'Inline YAML' : file.sourcePath;
 export const projectDisplayName = (item: OverviewProject) =>
@@ -422,12 +420,12 @@ export function fileAttention(file: RunnerFileView, compact = false): string {
             document?.cleanup?.status === 'failed'
           ? 'Teardown failed'
           : `${file.issues.filter((issue) => issue.severity === 'error').length} file error${file.issues.filter((issue) => issue.severity === 'error').length === 1 ? '' : 's'}`;
+  const notRun = file.notRunCount ? `${file.notRunCount} not run` : '';
+  if (compact && scopeFailure) return scopeFailure;
   const hints = [
-    file.failedCount && `${file.failedCount} failed`,
+    !compact && file.failedCount && `${file.failedCount} failed`,
     scopeFailure,
-    file.notRunCount && `${file.notRunCount} not run`,
-    file.retryPassedCount &&
-      (compact ? 'Retry history' : 'Earlier failed attempts'),
+    !compact && notRun,
     file.retryCount &&
       (compact
         ? `${file.retryCount} ${file.retryCount === 1 ? 'retry' : 'retries'}`
