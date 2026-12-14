@@ -2,6 +2,7 @@ import { WorkflowParseError } from '../errors';
 import type { NormalizedStep, NormalizedStepMeta } from './types';
 
 interface StringInputNodeDefinition {
+  aliasFor?: string;
   stringInputKey?: string | false;
 }
 
@@ -98,19 +99,23 @@ export function normalizeStep(
     );
   }
 
+  const resolvedNode = resolveNode?.(node);
+  const alias = resolvedNode?.aliasFor
+    ? { aliasFor: resolvedNode.aliasFor }
+    : {};
   if (typeof rawValue === 'string') {
-    const resolvedNode = resolveNode?.(node);
     const stringInputKey = resolvedNode
       ? resolvedNode.stringInputKey
       : 'prompt';
     if (stringInputKey === false || stringInputKey === undefined) {
       throw new WorkflowParseError(
-        `${formatStep(index)} node "${node}" does not accept string shorthand.`,
+        `${formatStep(index)} node "${resolvedNode?.aliasFor ?? node}" does not accept string shorthand.`,
         { index, node },
       );
     }
     return {
       node,
+      ...alias,
       input: { [stringInputKey]: rawValue },
       meta: { continueOnError: false },
     };
@@ -127,6 +132,7 @@ export function normalizeStep(
 
   return {
     node,
+    ...alias,
     input,
     meta: normalizeMeta(rawMeta, index),
   };

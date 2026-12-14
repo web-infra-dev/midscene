@@ -419,7 +419,7 @@ describe('Agent Test Runner Node definitions', () => {
           signal: new AbortController().signal,
         },
       ),
-    ).rejects.toThrow('with aiInput()');
+    ).rejects.toThrow('with input()');
   });
 
   it('keeps multimodal prompts and method options nested', () => {
@@ -463,10 +463,13 @@ describe('short Test Runner Nodes', () => {
     expect(agent.aiAct).toHaveBeenCalledTimes(2);
   });
 
-  it('names the invoked assertion in errors', async () => {
-    const agent = { assert: async () => ({ pass: false }) };
-    await expect(
-      node('assert').execute(agent, { prompt: 'ready' }, context),
-    ).rejects.toMatchObject({ node: 'assert' });
-  });
+  it.each(['assert', 'aiAssert'])(
+    'displays assert for %s failures',
+    async (name) => {
+      const agent = { [name]: async () => ({ pass: false }) };
+      await expect(
+        node(name).execute(agent, { prompt: 'ready' }, context),
+      ).rejects.toMatchObject({ node: 'assert' });
+    },
+  );
 });

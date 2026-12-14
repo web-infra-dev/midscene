@@ -61,7 +61,7 @@ describe('createMidsceneNodes', () => {
     );
     const spec = renderNodeSpec(registry.definitions()).markdown;
     expect(spec).toContain('## Node Details\n\n### `act`');
-    expect(spec).toContain('Compatibility alias for act.');
+    expect(spec).not.toMatch(/\bai(?:Act|Assert|Query|Tap)\b/);
     const result = await runCollectedCase(
       collected(
         normalizeSteps(
@@ -76,6 +76,11 @@ describe('createMidsceneNodes', () => {
       { resolveNode: registry.require.bind(registry) },
     );
     expect(result.status).toBe('success');
+    expect(result.steps.map((step) => step.node)).toEqual([
+      'act',
+      'query',
+      'assert',
+    ]);
     expect(result.steps[1].output?.data).toBe(42);
     expect(agent.aiAct).toHaveBeenCalledOnce();
     expect(agent.aiAssert).toHaveBeenCalledOnce();
@@ -194,8 +199,9 @@ describe('createMidsceneNodes', () => {
     expect(getMobile).toHaveBeenCalledOnce();
     expect(getWeb).toHaveBeenCalledOnce();
     const spec = renderNodeSpec(registry.definitions()).markdown;
-    expect(spec).toContain('### `mobile.aiAct`');
-    expect(spec).toContain('### `web.aiTap`');
+    expect(spec).toContain('### `mobile.act`');
+    expect(spec).not.toContain('`mobile.aiAct`');
+    expect(spec).toContain('### `web.tap`');
     expect(spec).toContain('### `mobile.wait`');
   });
 
@@ -344,8 +350,7 @@ describe('createMidsceneNodes', () => {
       expect(webSnapshot).toHaveBeenCalledWith(result.runId, ['web-execution']);
       expect(mobileListeners.size).toBe(0);
       expect(webListeners.size).toBe(0);
-      if (fail)
-        expect(result.steps[0].error?.message).toContain('mobile.aiAct');
+      if (fail) expect(result.steps[0].error?.message).toContain('mobile.act');
     },
   );
 
@@ -989,7 +994,7 @@ describe('createMidsceneNodes', () => {
     expect(invalidOptions.steps[0].error).toMatchObject({
       code: 'NODE_INPUT_VALIDATION_ERROR',
       message: expect.stringContaining('input validation failed'),
-      details: { node: 'aiAssert' },
+      details: { node: 'assert' },
     });
 
     const missingMethod = await run(
@@ -999,7 +1004,7 @@ describe('createMidsceneNodes', () => {
     );
     expect(missingMethod.steps[0].error).toMatchObject({
       code: 'NODE_EXECUTION_ERROR',
-      message: expect.stringContaining('Agent with aiAct()'),
+      message: expect.stringContaining('Agent with act()'),
     });
   });
 

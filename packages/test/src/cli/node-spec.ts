@@ -18,11 +18,13 @@ export const sortNodesForSpec = (
     const index = first.indexOf(name);
     return index < 0 ? first.length : index;
   };
-  return [...nodes].sort(
-    (left, right) =>
-      priority(left.name) - priority(right.name) ||
-      (left.name < right.name ? -1 : left.name > right.name ? 1 : 0),
-  );
+  return nodes
+    .filter((node) => !node.aliasFor)
+    .sort(
+      (left, right) =>
+        priority(left.name) - priority(right.name) ||
+        (left.name < right.name ? -1 : left.name > right.name ? 1 : 0),
+    );
 };
 
 const escapeTableCell = (value: string): string =>

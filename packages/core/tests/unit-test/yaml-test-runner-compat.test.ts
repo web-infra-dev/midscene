@@ -249,6 +249,7 @@ describe('legacy YAML Test Runner compatibility', () => {
     expect(document.cases[0].definition.steps).toEqual([
       {
         node: 'aiTap',
+        aliasFor: 'tap',
         input: {
           prompt: 'Buy now',
           options: {},
@@ -257,6 +258,7 @@ describe('legacy YAML Test Runner compatibility', () => {
       },
       {
         node: 'aiWaitFor',
+        aliasFor: 'waitFor',
         input: {
           prompt: 'Order submitted',
           options: { timeout: 30_000, timeoutMs: 30_000 },
@@ -433,7 +435,7 @@ describe('legacy YAML Test Runner compatibility', () => {
     expect(
       getLegacyYamlPlayerState(player).executionResult?.cases[0].run?.steps[0],
     ).toMatchObject({
-      node: 'aiAct',
+      node: 'act',
       status: 'success',
       report: {
         traces: [

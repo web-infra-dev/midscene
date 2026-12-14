@@ -129,6 +129,10 @@ const flowAliases = new Map<string, string>([
   ['swipe', 'aiSwipe'],
 ]);
 
+const flowNames = new Map(
+  [...flowAliases].map(([name, alias]) => [alias, name]),
+);
+
 function normalizeFlowKey(
   item: Record<string, any>,
   actions: readonly LegacyYamlActionIdentity[],
@@ -226,7 +230,7 @@ function compileLegacyFlowItemInternal(
         : undefined;
     return prompt
       ? step('aiAct', { prompt, options })
-      : invalid('missing prompt for ai (aiAct)');
+      : invalid('missing prompt for act');
   }
   if ('runGherkinScenario' in flow) {
     return flow.runGherkinScenario
@@ -238,10 +242,10 @@ function compileLegacyFlowItemInternal(
   }
   if ('aiAssert' in flow) {
     const { aiAssert: prompt, errorMessage: message, ...options } = flow;
-    if (!prompt) return invalid('missing prompt for aiAssert');
+    if (!prompt) return invalid('missing prompt for assert');
     if (Object.hasOwn(raw, 'observe'))
       return invalid(
-        '`observe` is not supported in YAML aiAssert. Use agent.startObserving() from code instead.',
+        '`observe` is not supported in YAML assert. Use agent.startObserving() from code instead.',
       );
     return step(
       'aiAssert',
@@ -263,7 +267,8 @@ function compileLegacyFlowItemInternal(
   ]) {
     if (node in flow) {
       const { [node]: prompt, ...options } = flow;
-      if (!prompt) return invalid(`missing prompt for ${node}`);
+      if (!prompt)
+        return invalid(`missing prompt for ${flowNames.get(node) ?? node}`);
       if (Object.hasOwn(raw, 'observe'))
         return invalid(
           '`observe` is not supported in YAML flow items. Use agent.startObserving() from code instead.',
@@ -276,7 +281,7 @@ function compileLegacyFlowItemInternal(
   }
   if ('aiWaitFor' in flow) {
     const { aiWaitFor: prompt, timeout, ...options } = raw;
-    if (!prompt) return invalid('missing prompt for aiWaitFor');
+    if (!prompt) return invalid('missing prompt for waitFor');
     return step('aiWaitFor', {
       prompt,
       options: {
@@ -364,7 +369,7 @@ function compileLegacyFlowItemInternal(
     const locateBlock = locate ?? embeddedLocate;
     if (locateBlock?.prompt && typeof locateBlock.prompt !== 'string') {
       return invalid(
-        'aiTap locate.prompt must be a string. Put images alongside locate.prompt, not inside another prompt object.',
+        'tap locate.prompt must be a string. Put images alongside locate.prompt, not inside another prompt object.',
       );
     }
     const target = locateBlock?.prompt ? locateBlock : directTarget;
@@ -384,7 +389,7 @@ function compileLegacyFlowItemInternal(
     const fallbackPrompt = prompt || locateBlock;
     return fallbackPrompt
       ? step('aiTap', normalizeLegacyLocateInput(fallbackPrompt, tapOptions))
-      : invalid('missing prompt for aiTap');
+      : invalid('missing prompt for tap');
   }
   if (typeof flow.runAdbShell === 'string' && typeof flow.timeout === 'number')
     return step(
@@ -462,9 +467,11 @@ export const collectLegacyYamlTask = (
       name: task.name,
       onFailure: task.continueOnError ? 'continue' : 'stop-document',
       steps: Array.isArray(task.flow)
-        ? task.flow.map((flowItem) =>
-            compileLegacyFlowItem(flowItem, actionSpace),
-          )
+        ? task.flow.map((flowItem) => {
+            const step = compileLegacyFlowItem(flowItem, actionSpace);
+            const aliasFor = flowNames.get(step.node);
+            return aliasFor ? { ...step, aliasFor } : step;
+          })
         : [
             {
               node: 'legacyValidationError',

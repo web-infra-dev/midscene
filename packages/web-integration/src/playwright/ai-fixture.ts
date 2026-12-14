@@ -8,6 +8,7 @@ import {
   API_NAMES,
   type AiApiName,
   type ApiName,
+  apiName,
 } from '@midscene/shared/agent-tools/agent-context';
 import {
   DEFAULT_WAIT_FOR_NAVIGATION_TIMEOUT,
@@ -232,9 +233,15 @@ export const PlaywrightAiFixture = (options?: PlaywrightAiFixtureOptions) => {
       waitForNetworkIdleTimeout,
     }) as PlaywrightAgent;
 
+    const stepName =
+      aiActionType === 'ai' || aiActionType === 'aiAction'
+        ? 'act'
+        : AI_API_NAMES.includes(aiActionType as AiApiName)
+          ? apiName(aiActionType as AiApiName)
+          : aiActionType;
     await use(async (taskPrompt: unknown, ...args: any[]) => {
       return new Promise((resolve, reject) => {
-        test.step(`ai-${aiActionType} - ${JSON.stringify(taskPrompt)}`, async () => {
+        test.step(`${stepName} - ${JSON.stringify(taskPrompt)}`, async () => {
           try {
             type AgentMethod = (...methodArgs: any[]) => Promise<any>;
             const result = await (agent[aiActionType] as AgentMethod).bind(

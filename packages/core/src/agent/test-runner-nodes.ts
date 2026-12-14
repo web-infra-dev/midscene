@@ -1,6 +1,7 @@
 import {
   AGENT_AI_CONTEXT_KEYS,
   AI_API_NAMES,
+  API_NAMES,
   apiName,
 } from '@midscene/shared/agent-tools/agent-context';
 import { z } from 'zod/v4';
@@ -29,6 +30,8 @@ export interface AgentTestRunnerNodeDefinition<
   TData = unknown,
 > {
   name: string;
+  /** Canonical name for display. The original name still selects the implementation. */
+  aliasFor?: string;
   title?: string;
   description?: string;
   /** Node input field populated by YAML string shorthand; omit to disable. */
@@ -78,7 +81,6 @@ export interface DefineAgentTestRunnerNodeOptions<
   toResult?(
     result: Awaited<ReturnType<AgentMethod<TAgent, TMethod>>>,
     input: z.output<TSchema>,
-    nodeName: string,
   ): AgentTestRunnerNodeResult<TData> | undefined;
 }
 
@@ -126,7 +128,7 @@ export const createAgentTestRunnerNodeDefinition =
         typeof methods?.[methodName] !== 'function'
       ) {
         throw new TypeError(
-          `getAgent() must return ${agentLabel} with ${definition.method}().`,
+          `getAgent() must return ${agentLabel} with ${shortNodeNames.get(definition.method) ?? definition.method}().`,
         );
       }
       const typedAgent = agent as TAgent;
@@ -136,7 +138,7 @@ export const createAgentTestRunnerNodeDefinition =
         typedAgent,
         definition.toArgs(typedInput, context),
       )) as Awaited<ReturnType<AgentMethod<TAgent, TMethod>>>;
-      return definition.toResult?.(result, typedInput, nodeName);
+      return definition.toResult?.(result, typedInput);
     },
   });
 
@@ -220,6 +222,8 @@ export const aiActOptionsInputSchema = z.strictObject({
 export const setAIContextInputSchema = z.strictObject({
   target: z
     .enum(AGENT_AI_CONTEXT_KEYS)
+    // Accept legacy targets at runtime but advertise only current names.
+    .meta({ enum: ['default', ...API_NAMES] })
     .describe(
       'The AI API to configure, e.g. act or assert. Use default as the shared fallback for all AI APIs when neither the call nor the API has its own context.',
     ),
@@ -591,7 +595,7 @@ const aiAssertNode = defineCommonAgentNode({
       },
     ];
   },
-  toResult(output, input, nodeName) {
+  toResult(output, input) {
     const result = {
       summary: `Assertion ${output?.pass === false ? 'failed' : 'passed'}: ${promptText(input.prompt)}`,
       ...(output === undefined
@@ -610,7 +614,7 @@ const aiAssertNode = defineCommonAgentNode({
     };
     if (output?.pass === false)
       throw new NodeExecutionError(
-        nodeName,
+        'assert',
         new Error(
           output.message ||
             input.message ||
@@ -647,8 +651,8 @@ const locateActionNode = (
     stringInputKey: 'prompt',
     inputSchema: aiTapInputSchema,
     toArgs: (input) => [input.prompt, input.options],
-    toResult: (_output, input, nodeName) => ({
-      summary: `${nodeName}: ${promptText(input.prompt)}`,
+    toResult: (_output, input) => ({
+      summary: `${apiName(method)}: ${promptText(input.prompt)}`,
     }),
   });
 
@@ -798,8 +802,8 @@ const insightNode = (method: 'aiBoolean' | 'aiNumber' | 'aiString' | 'aiAsk') =>
       input.prompt,
       { ...input.options, abortSignal: context.signal },
     ],
-    toResult: (value, _input, nodeName) => ({
-      summary: `${nodeName} returned ${
+    toResult: (value) => ({
+      summary: `${apiName(method)} returned ${
         method === 'aiString' || method === 'aiAsk'
           ? JSON.stringify(value)
           : value
@@ -870,7 +874,8 @@ export const commonAgentTestRunnerNodeDefinitions: readonly AgentTestRunnerNodeD
       shortNode,
       {
         ...node,
-        description: `Compatibility alias for ${name}. ${node.description}`,
+        aliasFor: name,
+        description: shortNode.description,
       },
     ];
   });

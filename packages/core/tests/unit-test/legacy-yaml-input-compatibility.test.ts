@@ -175,12 +175,12 @@ const forbidden = [
   ].map((method) => ({
     id: `${method} missing prompt`,
     input: { [method]: '' },
-    error: `missing prompt for ${method}`,
+    error: `missing prompt for ${method[2].toLowerCase() + method.slice(3)}`,
   })),
   {
     id: 'act nullish alias precedence',
     input: { aiAct: '', aiAction: 'must not replace an empty primary alias' },
-    error: 'missing prompt for ai (aiAct)',
+    error: 'missing prompt for act',
   },
   {
     id: 'missing gherkin scenario',

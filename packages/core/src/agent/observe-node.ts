@@ -47,7 +47,7 @@ export async function executeObserve(
     )
   ) {
     throw new TypeError(
-      'observe requires an Agent with startObserving(), aiAct(), and flushReport().',
+      'observe requires an Agent with startObserving(), act(), and flushReport().',
     );
   }
   const agent = value as ObservationAgent;

@@ -377,7 +377,10 @@ async function parseNodeInput<TInput, TData, TContext>(
 
   const parsed = await node.inputSchema.safeParseAsync(input);
   if (!parsed.success) {
-    throw NodeInputValidationError.fromZod(node.name, parsed.error);
+    throw NodeInputValidationError.fromZod(
+      node.aliasFor ?? node.name,
+      parsed.error,
+    );
   }
   return parsed.data as TInput;
 }
@@ -397,6 +400,7 @@ export async function executeStep<
     onTeardown?(node: string, teardown: NodeScopeTeardown): void;
   } = {},
 ): Promise<StepRunResult<TOutputData>> {
+  if (node.aliasFor) step = { ...step, node: node.aliasFor };
   const phase =
     target.scope === 'case' ? target.case.phase : target.document.phase;
   const stepIndex =

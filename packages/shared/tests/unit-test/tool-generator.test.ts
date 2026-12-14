@@ -1495,50 +1495,46 @@ describe('toolDefaults (deep locate / deep think)', () => {
     const messages = consoleSpy.mock.calls.flatMap(([message]) =>
       String(message).split('\n'),
     );
-    expect(messages).toContain('[Midscene][aiAct] Start: open settings');
+    expect(messages).toContain('[Midscene][act] Start: open settings');
     expect(messages).toContain(
-      '[Midscene][aiAct][Plan 1/10] Thinking with the latest screenshot: midscene_run/report/screenshots/shot-1.png',
+      '[Midscene][act][Plan 1/10] Thinking with the latest screenshot: midscene_run/report/screenshots/shot-1.png',
     );
     expect(messages).toContain(
-      '[Midscene][aiAct][Plan 1/10] Planned: Need to open settings first.',
+      '[Midscene][act][Plan 1/10] Planned: Need to open settings first.',
     );
     expect(messages).toContain(
-      '[Midscene][aiAct][Plan 1/10] Action: Tap "Submit button" at (100, 200), bbox=(80,180,120,220)',
+      '[Midscene][act][Plan 1/10] Action: Tap "Submit button" at (100, 200), bbox=(80,180,120,220)',
     );
     expect(messages).not.toContain(
-      '[Midscene][aiAct][Plan 1/10] Action: Tap: {"locate":"Submit button"}',
+      '[Midscene][act][Plan 1/10] Action: Tap: {"locate":"Submit button"}',
     );
     expect(messages).toContain(
-      '[Midscene][aiAct][Action] Running: Tap at (100, 200)',
+      '[Midscene][act][Action] Running: Tap at (100, 200)',
+    );
+    expect(messages).toContain('[Midscene][act][Action] Done: Tap cost=208ms');
+    expect(messages).toContain(
+      '[Midscene][act][Plan 2/10] Thinking with the latest screenshot: midscene_run/report/screenshots/shot-2.png',
     );
     expect(messages).toContain(
-      '[Midscene][aiAct][Action] Done: Tap cost=208ms',
+      '[Midscene][act][Plan 2/10] Planned: The page is still transitioning, so wait briefly.',
     );
     expect(messages).toContain(
-      '[Midscene][aiAct][Plan 2/10] Thinking with the latest screenshot: midscene_run/report/screenshots/shot-2.png',
+      '[Midscene][act][Plan 2/10] Action: Sleep 2000ms',
+    );
+    expect(messages).toContain('[Midscene][act][Action] Running: Sleep 2000ms');
+    expect(messages).toContain(
+      '[Midscene][act][Action] Done: Sleep cost=2004ms',
     );
     expect(messages).toContain(
-      '[Midscene][aiAct][Plan 2/10] Planned: The page is still transitioning, so wait briefly.',
+      '[Midscene][act][Plan 3/10] Thinking with the latest screenshot: midscene_run/report/screenshots/shot-3.png',
     );
     expect(messages).toContain(
-      '[Midscene][aiAct][Plan 2/10] Action: Sleep 2000ms',
+      '[Midscene][act][Plan 3/10] Planned: The selected page is open, so the requested task is complete.',
     );
-    expect(messages).toContain(
-      '[Midscene][aiAct][Action] Running: Sleep 2000ms',
-    );
-    expect(messages).toContain(
-      '[Midscene][aiAct][Action] Done: Sleep cost=2004ms',
-    );
-    expect(messages).toContain(
-      '[Midscene][aiAct][Plan 3/10] Thinking with the latest screenshot: midscene_run/report/screenshots/shot-3.png',
-    );
-    expect(messages).toContain(
-      '[Midscene][aiAct][Plan 3/10] Planned: The selected page is open, so the requested task is complete.',
-    );
-    expect(messages).toContain('[Midscene][aiAct] Complete: Settings opened.');
+    expect(messages).toContain('[Midscene][act] Complete: Settings opened.');
     expect(
       messages.filter((message) =>
-        message.includes('[Midscene][aiAct][Plan 1/10] Action: Tap'),
+        message.includes('[Midscene][act][Plan 1/10] Action: Tap'),
       ),
     ).toHaveLength(1);
     expect(addProgressListener).toHaveBeenCalledOnce();
@@ -1575,7 +1571,7 @@ describe('toolDefaults (deep locate / deep think)', () => {
       String(message).split('\n'),
     );
     expect(
-      messages.some((message) => message.startsWith('[Midscene][aiAct]')),
+      messages.some((message) => message.startsWith('[Midscene][act]')),
     ).toBe(false);
     expect(addDumpUpdateListener).not.toHaveBeenCalled();
     expect(unsubscribe).not.toHaveBeenCalled();
@@ -1699,15 +1695,15 @@ describe('toolDefaults (deep locate / deep think)', () => {
       String(message).split('\n'),
     );
     expect(result?.isError).toBe(true);
-    expect(messages).toContain('[Midscene][aiAct] Start: open settings');
+    expect(messages).toContain('[Midscene][act] Start: open settings');
     expect(messages).toContain(
-      '[Midscene][aiAct][Plan 1/3] Thinking with the latest screenshot: midscene_run/report/screenshots/failed-shot.png',
+      '[Midscene][act][Plan 1/3] Thinking with the latest screenshot: midscene_run/report/screenshots/failed-shot.png',
     );
     expect(messages).toContain(
-      '[Midscene][aiAct][Plan 1/3] Failed: Task failed: The settings entry is not visible.',
+      '[Midscene][act][Plan 1/3] Failed: Task failed: The settings entry is not visible.',
     );
     expect(messages).not.toContain(
-      '[Midscene][aiAct] Complete: The settings entry is not visible.',
+      '[Midscene][act] Complete: The settings entry is not visible.',
     );
     expect(addProgressListener).toHaveBeenCalledOnce();
     expect(addDumpUpdateListener).not.toHaveBeenCalled();
@@ -1804,14 +1800,14 @@ describe('toolDefaults (deep locate / deep think)', () => {
     );
     const screenshotMessage = messages.find((message) =>
       message.includes(
-        '[Midscene][aiAct][Plan 1] Thinking with the latest screenshot: ',
+        '[Midscene][act][Plan 1] Thinking with the latest screenshot: ',
       ),
     );
     expect(screenshotMessage).toMatch(
-      /^\[Midscene\]\[aiAct\]\[Plan 1\] Thinking with the latest screenshot: .+screenshots\/inline-shot-1\.png$/,
+      /^\[Midscene\]\[act\]\[Plan 1\] Thinking with the latest screenshot: .+screenshots\/inline-shot-1\.png$/,
     );
     const screenshotPath = screenshotMessage?.replace(
-      '[Midscene][aiAct][Plan 1] Thinking with the latest screenshot: ',
+      '[Midscene][act][Plan 1] Thinking with the latest screenshot: ',
       '',
     );
     expect(screenshotPath).toBeDefined();

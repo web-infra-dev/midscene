@@ -302,6 +302,7 @@ export const createAgentTestRunnerNodes = <TContext>(
   return definitions.map((definition) =>
     defineNode({
       name: definition.name,
+      ...(definition.aliasFor && { aliasFor: definition.aliasFor }),
       ...(definition.title === undefined ? {} : { title: definition.title }),
       ...(definition.description === undefined
         ? {}
@@ -317,7 +318,7 @@ export const createAgentTestRunnerNodes = <TContext>(
           definition.execute(agent, ctx.input, { signal: ctx.signal });
         if (typeof agent !== 'object' || agent === null) return call();
         return runAgentCall(
-          definition.name,
+          definition.aliasFor ?? definition.name,
           ctx,
           agent as MidsceneUIAgent,
           call,
@@ -414,6 +415,9 @@ export function createMidsceneNodes<TContext>(
       : definitions.map((definition) => ({
           ...definition,
           name: nodeName(definition.name),
+          ...(definition.aliasFor && {
+            aliasFor: nodeName(definition.aliasFor),
+          }),
         }));
 
   return [

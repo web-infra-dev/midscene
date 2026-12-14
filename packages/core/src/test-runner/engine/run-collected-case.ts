@@ -101,16 +101,17 @@ export async function runCollectedCase<TContext = undefined>(
         phase,
         stepIndex,
       };
+      const node = nodes[phase][stepIndex];
       const stepInfo = {
         scope: 'case' as const,
-        node: step.node,
+        node: node.aliasFor ?? step.node,
         stepCount: phases[phase].length,
         case: caseContext,
       };
       await options.onStepStart?.(stepInfo);
       const result = await executeStep(
         step,
-        nodes[phase][stepIndex],
+        node,
         { scope: 'case', case: caseContext },
         options.context as TContext,
         {

@@ -466,12 +466,12 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
           defineActionRegisterFileChooserAccept(async (files) => {
             if (!this.activeFileChooserAccepter) {
               throw new Error(
-                'RegisterFileChooserAccept can only be used while aiAct is running',
+                'RegisterFileChooserAccept can only be used while act is running',
               );
             }
             if (!this.activeFileChooserAllowedDir) {
               throw new Error(
-                'RegisterFileChooserAccept requires aiAct option fileChooserAllowedDir',
+                'RegisterFileChooserAccept requires act option fileChooserAllowedDir',
               );
             }
             await this.activeFileChooserAccepter.registerFromAllowedDir(
@@ -1346,7 +1346,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     const abortSignal = opt?.abortSignal;
     if (abortSignal?.aborted) {
       throw new Error(
-        `aiAct aborted: ${abortSignal.reason || 'signal already aborted'}`,
+        `act aborted: ${abortSignal.reason || 'signal already aborted'}`,
       );
     }
 
@@ -1372,7 +1372,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
           planningModel.adapter.planning.kind === 'custom'
         ) {
           throw new Error(
-            `The "fast" aiAct effort is not supported with custom planning adapters (modelFamily: ${planningModel.config.modelFamily ?? 'unknown'}).`,
+            `The "fast" act effort is not supported with custom planning adapters (modelFamily: ${planningModel.config.modelFamily ?? 'unknown'}).`,
           );
         }
 
@@ -1381,7 +1381,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
           planningModel.adapter.planning.kind === 'custom'
         ) {
           warn(
-            `The "deepThink" aiAct effort is not supported with custom planning adapters (modelFamily: ${planningModel.config.modelFamily ?? 'unknown'}). It will be ignored.`,
+            `The "deepThink" act effort is not supported with custom planning adapters (modelFamily: ${planningModel.config.modelFamily ?? 'unknown'}). It will be ignored.`,
           );
           return 'balance';
         }
@@ -1395,7 +1395,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
         !planningModel.adapter.planning.supportsActionDeepLocate
       ) {
         warn(
-          `The "deepLocate" option is not supported for aiAct with the current planning adapter (modelFamily: ${planningModel.config.modelFamily ?? 'unknown'}). It will be ignored.`,
+          `The "deepLocate" option is not supported for act with the current planning adapter (modelFamily: ${planningModel.config.modelFamily ?? 'unknown'}). It will be ignored.`,
         );
         deepLocate = false;
       }
@@ -1454,7 +1454,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
           abortSignal?.throwIfAborted();
           cachedYamlFailed = true;
           warn(
-            `cached aiAct plan failed, will replan and disable the stale cache: ${
+            `cached act plan failed, will replan and disable the stale cache: ${
               error instanceof Error ? error.message : String(error)
             }`,
           );
@@ -1626,7 +1626,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       prompt,
       this.withUserContext('aiLocate', opt),
     );
-    assert(locateParam, 'cannot get locate param for aiLocate');
+    assert(locateParam, 'cannot get locate param for locate');
     const locatePlan = locatePlanForLocate(locateParam);
     const plans = [locatePlan];
     const locateModel = this.resolveModelRuntime('locate', 'locate');

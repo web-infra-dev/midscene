@@ -205,7 +205,7 @@ it('creates, installs, and runs the packaged Web starter with a real browser and
       'utf8',
     );
     expect(spec).toContain('## `todo.setup`');
-    expect(spec).toContain('## `aiAssert`');
+    expect(spec).toContain('## `assert`');
     await run(
       'install-chromium',
       ['exec', 'playwright', 'install', 'chromium'],
