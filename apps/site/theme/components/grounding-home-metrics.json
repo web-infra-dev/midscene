@@ -1,6 +1,6 @@
 {
   "evaluationId": "1795427046466",
-  "metricsSha256": "e768068a6d230b56ef2b7473d47205d6ef4ba551e75ca6ccf2ee9e46ef01d792",
+  "metricsSha256": "a5adc5b7aa66c75ffa82b00a5f62806aba8e7efe1682d1a8573c1a287a5f4173",
   "models": [
     {
       "model": "deepseek-v4.1-flash",
@@ -68,6 +68,10 @@
     },
     {
       "model": "gpt-6.2-sol",
+      "family": "GPT"
+    },
+    {
+      "model": "gpt-6.3-astra",
       "family": "GPT"
     },
     {
@@ -2715,6 +2719,222 @@
       "pricing": {
         "inputPerToken": 0.000002,
         "outputPerToken": 0.00001
+      }
+    },
+    "gpt-6.3-astra": {
+      "tokenFit": {
+        "input": {
+          "points": [
+            {
+              "pixels": 838755,
+              "tokens": 1532
+            },
+            {
+              "pixels": 916256,
+              "tokens": 1644.875
+            },
+            {
+              "pixels": 921600,
+              "tokens": 1644.875
+            },
+            {
+              "pixels": 925024,
+              "tokens": 1650
+            },
+            {
+              "pixels": 1000500,
+              "tokens": 1734
+            },
+            {
+              "pixels": 1201216,
+              "tokens": 1985.7142857142858
+            },
+            {
+              "pixels": 1296000,
+              "tokens": 2090.6666666666665
+            },
+            {
+              "pixels": 1440000,
+              "tokens": 2266
+            },
+            {
+              "pixels": 1572792,
+              "tokens": 2391
+            },
+            {
+              "pixels": 1573140,
+              "tokens": 2418
+            },
+            {
+              "pixels": 1573538,
+              "tokens": 2418
+            },
+            {
+              "pixels": 1782000,
+              "tokens": 2678
+            },
+            {
+              "pixels": 2073600,
+              "tokens": 2968.1666666666665
+            },
+            {
+              "pixels": 2105520,
+              "tokens": 3057
+            },
+            {
+              "pixels": 2527200,
+              "tokens": 3538.612244897959
+            },
+            {
+              "pixels": 2592000,
+              "tokens": 3575.1428571428573
+            },
+            {
+              "pixels": 2962440,
+              "tokens": 4073.846153846154
+            },
+            {
+              "pixels": 3013524,
+              "tokens": 4073.846153846154
+            },
+            {
+              "pixels": 3550720,
+              "tokens": 4691
+            },
+            {
+              "pixels": 3583440,
+              "tokens": 4795.75
+            },
+            {
+              "pixels": 3655680,
+              "tokens": 4839.5
+            },
+            {
+              "pixels": 3686400,
+              "tokens": 4839.5
+            },
+            {
+              "pixels": 4090880,
+              "tokens": 5322
+            },
+            {
+              "pixels": 5715360,
+              "tokens": 7362.375
+            },
+            {
+              "pixels": 6545664,
+              "tokens": 8288
+            },
+            {
+              "pixels": 6580224,
+              "tokens": 8303
+            },
+            {
+              "pixels": 6594048,
+              "tokens": 8306
+            },
+            {
+              "pixels": 6621696,
+              "tokens": 8337
+            },
+            {
+              "pixels": 6635520,
+              "tokens": 8337
+            },
+            {
+              "pixels": 6642432,
+              "tokens": 8426.5
+            },
+            {
+              "pixels": 6649344,
+              "tokens": 8469
+            },
+            {
+              "pixels": 8294400,
+              "tokens": 10314.02564102564
+            },
+            {
+              "pixels": 15360000,
+              "tokens": 18551
+            },
+            {
+              "pixels": 18490000,
+              "tokens": 22390
+            },
+            {
+              "pixels": 26365500,
+              "tokens": 31911
+            }
+          ]
+        },
+        "output": {
+          "points": [
+            {
+              "pixels": 838755,
+              "tokens": 18
+            },
+            {
+              "pixels": 917352,
+              "tokens": 18
+            },
+            {
+              "pixels": 921600,
+              "tokens": 20
+            },
+            {
+              "pixels": 1000500,
+              "tokens": 20
+            },
+            {
+              "pixels": 1201216,
+              "tokens": 21.181818181818183
+            },
+            {
+              "pixels": 2073600,
+              "tokens": 21.181818181818183
+            },
+            {
+              "pixels": 2105520,
+              "tokens": 21.28235294117647
+            },
+            {
+              "pixels": 3550720,
+              "tokens": 21.28235294117647
+            },
+            {
+              "pixels": 3583440,
+              "tokens": 22.157894736842106
+            },
+            {
+              "pixels": 6642432,
+              "tokens": 22.157894736842106
+            },
+            {
+              "pixels": 6649344,
+              "tokens": 24.025
+            },
+            {
+              "pixels": 8294400,
+              "tokens": 24.025
+            },
+            {
+              "pixels": 15360000,
+              "tokens": 33.5
+            },
+            {
+              "pixels": 18490000,
+              "tokens": 33.5
+            },
+            {
+              "pixels": 26365500,
+              "tokens": 68
+            }
+          ]
+        }
+      },
+      "pricing": {
+        "inputPerToken": 0.000008,
+        "outputPerToken": 0.00004
       }
     },
     "hy4": {
