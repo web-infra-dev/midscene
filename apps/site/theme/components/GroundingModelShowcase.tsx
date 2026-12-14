@@ -1,3 +1,4 @@
+import { useLang } from '@rspress/core/runtime';
 import { Link } from '@rspress/core/theme-original';
 import {
   ArrowRight,
@@ -318,11 +319,15 @@ export function GroundingModelShowcase({
   showSourceLink?: boolean;
   showChatGptApiCredit?: boolean;
 } = {}) {
+  const lang = useLang();
   const t = useI18n();
   const tUrl = useI18nUrl();
   const featuredPanelId = useId();
   const familyPanelId = useId();
-  const [selected, setSelected] = useState(featured[0] ?? models[0]);
+  const prioritizeChatGptCredit = showChatGptApiCredit && lang === 'en';
+  const [selected, setSelected] = useState<Model>(() =>
+    prioritizeChatGptCredit ? chatGptApiCredit : (featured[0] ?? models[0]),
+  );
   const [view, setView] = useState<'featured' | 'family'>('featured');
   const [platform, setPlatform] = useState<Platform>('mobile');
   const [selectedResolutions, setSelectedResolutions] = useState<
@@ -394,6 +399,26 @@ export function GroundingModelShowcase({
     );
   };
 
+  const chatGptCreditButton = showChatGptApiCredit ? (
+    <button
+      className="grounding-showcase__credit-option"
+      type="button"
+      aria-pressed={usesChatGptCredit}
+      onClick={() => setSelected(chatGptApiCredit)}
+    >
+      <ModelLogo family={chatGptApiCredit.family} size={18} />
+      <span className="grounding-showcase__model-label">
+        <strong>ChatGPT Pro</strong>
+        <small>
+          {t('groundingShowcaseApiCreditLabel').replace(
+            '{amount}',
+            creditAmount,
+          )}
+        </small>
+      </span>
+    </button>
+  ) : null;
+
   return (
     <div className="grounding-showcase">
       <div className="grounding-showcase__panel grounding-showcase__picker">
@@ -433,26 +458,9 @@ export function GroundingModelShowcase({
             id={featuredPanelId}
             role="tabpanel"
           >
+            {prioritizeChatGptCredit && chatGptCreditButton}
             {featured.map(renderModelButton)}
-            {showChatGptApiCredit && (
-              <button
-                className="grounding-showcase__credit-option"
-                type="button"
-                aria-pressed={usesChatGptCredit}
-                onClick={() => setSelected(chatGptApiCredit)}
-              >
-                <ModelLogo family={chatGptApiCredit.family} size={18} />
-                <span className="grounding-showcase__model-label">
-                  <strong>ChatGPT Pro</strong>
-                  <small>
-                    {t('groundingShowcaseApiCreditLabel').replace(
-                      '{amount}',
-                      creditAmount,
-                    )}
-                  </small>
-                </span>
-              </button>
-            )}
+            {!prioritizeChatGptCredit && chatGptCreditButton}
           </div>
         ) : (
           <div
