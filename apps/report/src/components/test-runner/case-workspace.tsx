@@ -229,6 +229,7 @@ export function CaseWorkspace({
         }
       >
         <ErrorCards
+          compact
           issues={otherIssues}
           label="Other issues"
           navigableStepIds={navigableStepIds}

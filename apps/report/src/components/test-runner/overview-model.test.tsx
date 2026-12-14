@@ -771,6 +771,19 @@ describe('overview project navigation', () => {
 });
 
 describe('visible File expansion', () => {
+  it('opens Files by default even when every Case passed on the first try', () => {
+    const dump = fixture();
+    const document = dump.projects[0].documents[0];
+    document.cases = [document.cases[1]];
+    const projects = projectsFor(dump);
+    const file = projects[0].files[0];
+    expect(file.status).toBe('passed');
+    expect(fileRecoveredAfterFailure(file)).toBe(false);
+    expect(createOverviewState(projects).expandedFileKeys.has(file.key)).toBe(
+      true,
+    );
+  });
+
   it('collapses all visible Files while preserving hidden Files and other Projects', () => {
     const initial = new Set(['web:a', 'web:b', 'web:hidden', 'mobile:a']);
     expect(toggleOverviewFiles(initial, ['web:a', 'web:b'])).toEqual(

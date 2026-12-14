@@ -1,5 +1,6 @@
 // Studio report shell. Agent embedding adaptations live in App.less.
 .test-runner-report {
+  --runner-header-inset: 14px;
   font-family: var(--runner-font-sans);
   font-size: 13px;
   line-height: 1.5;
@@ -23,7 +24,7 @@
     align-items: center;
     gap: 12px;
     height: 48px;
-    padding: 0 14px;
+    padding: 0 var(--runner-header-inset);
     position: sticky;
     top: 0;
     z-index: 30;
@@ -2470,15 +2471,15 @@
   margin: 0;
 }
 
-// Lock Case detail workspace to viewport height so normal/tall viewports have
-// zero phantom vertical scroll; only genuinely overflowing content or extreme
-// short windows (< 440px trace stage) scroll inside the right pane.
+// Keep the workspace in the viewport and scroll overflowing evidence independently.
 .test-runner-report {
   .runner-main:has(> .runner-case-workspace) {
     height: 100dvh;
     overflow: hidden;
   }
   .runner-case-workspace {
+    // Reserve more room for portrait recordings below the timeline.
+    --runner-trace-min-height: clamp(620px, 70dvh, 760px);
     display: flex;
     flex-direction: column;
     height: 100dvh;
@@ -2549,12 +2550,27 @@
   }
   .runner-case-workspace .runner-detail-inline-trace {
     flex: 1;
-    min-height: 0;
+    min-height: var(--runner-trace-min-height);
+  }
+  @media (min-width: 801px) {
+    // Propagate the frame's minimum to the scrolling pane, without using
+    // the recording's intrinsic size or the length of the execution log.
+    .runner-case-workspace
+      :is(
+        .runner-detail-inspector,
+        .runner-detail-tabs-row,
+        .runner-detail-inspector-content
+      ):has(.runner-detail-inline-trace) {
+      min-height: auto;
+    }
+    .runner-case-workspace .runner-detail-inline-trace {
+      contain: size;
+    }
   }
   .runner-case-workspace .runner-detail-inline-trace .runner-detail-trace-view {
     flex: 1;
     height: 100%;
-    min-height: 440px;
+    min-height: 0;
   }
   .runner-case-workspace .runner-detail-screenshot-canvas {
     min-height: 220px;
@@ -2593,8 +2609,7 @@
     .runner-case-workspace
     .runner-detail-inline-trace
     .runner-detail-trace-view {
-    height: 560px;
-    min-height: 440px;
+    height: var(--runner-trace-min-height);
   }
   .test-runner-report .runner-case-workspace .runner-studio-header-right {
     margin-left: auto;
