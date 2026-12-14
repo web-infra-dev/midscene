@@ -34,16 +34,19 @@ const escapeTableCell = (value: string): string =>
     .replace(/\|/g, '\\|')
     .replace(/\r\n|\r|\n/g, '<br>');
 
-const renderNodeOverview = (
-  nodes: readonly NodeDefinition<any, any, any>[],
-): string => {
+interface SpecEntry {
+  node: NodeDefinition<any, any, any>;
+  formerNames: string;
+}
+
+const renderNodeOverview = (nodes: readonly SpecEntry[]): string => {
   const heading = '## Available Nodes';
   if (nodes.length === 0) {
     return `${heading}\n\nNo nodes are registered by the current Test Project.`;
   }
   const rows = nodes.map(
-    (node) =>
-      `| ${escapeTableCell(node.name)} | ${escapeTableCell(node.description || 'Description not declared.')} |`,
+    ({ node, formerNames }) =>
+      `| ${escapeTableCell(node.name + formerNames)} | ${escapeTableCell(node.description || 'Description not declared.')} |`,
   );
   return `${heading}\n\nThis table lists all available Nodes. See [Node Details](#node-details) below for each Node's usage and input schema.\n\n${['| Node | Description |', '| --- | --- |', ...rows].join('\n')}`;
 };
@@ -157,10 +160,10 @@ const toJsonSchema = (node: NodeDefinition<any, any, any>): unknown => {
 };
 
 const renderNode = (
-  node: NodeDefinition<any, any, any>,
+  { node, formerNames }: SpecEntry,
   warnings: string[],
 ): string => {
-  const sections = [`### \`${node.name}\``];
+  const sections = [`### \`${node.name}\`${formerNames}`];
 
   if (node.title) sections.push(`**Title:** ${node.title.trim()}`);
   if (node.description) {
@@ -200,7 +203,20 @@ export const renderNodeSpec = (
   location?: NodeSpecLocation,
 ): NodeSpecDocument => {
   const warnings: string[] = [];
-  const sortedNodes = sortNodesForSpec(nodes);
+  const aliases = new Map<string, string[]>();
+  for (const { name, aliasFor } of nodes) {
+    if (!aliasFor) continue;
+    const names = aliases.get(aliasFor) ?? [];
+    names.push(`\`${name}\``);
+    aliases.set(aliasFor, names);
+  }
+  const sortedNodes = sortNodesForSpec(nodes).map((node) => {
+    const names = aliases.get(node.name);
+    return {
+      node,
+      formerNames: names ? ` (formerly ${names.sort().join(', ')})` : '',
+    };
+  });
   const sections = [
     GENERATED_COMMENT,
     '# Midscene Test Node Spec',

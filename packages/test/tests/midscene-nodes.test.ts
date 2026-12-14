@@ -60,8 +60,11 @@ describe('createMidsceneNodes', () => {
       }),
     );
     const spec = renderNodeSpec(registry.definitions()).markdown;
-    expect(spec).toContain('## Node Details\n\n### `act`');
-    expect(spec).not.toMatch(/\bai(?:Act|Assert|Query|Tap)\b/);
+    expect(spec).toContain('## Node Details\n\n### `act` (formerly `aiAct`)');
+    expect(spec).toContain('| act (formerly `aiAct`) |');
+    expect(spec).toContain('### `assert` (formerly `aiAssert`)');
+    expect(spec).toContain('### `query` (formerly `aiQuery`)');
+    expect(spec).not.toMatch(/^(?:### `|\| )ai[A-Z]/m);
     const result = await runCollectedCase(
       collected(
         normalizeSteps(
@@ -199,9 +202,9 @@ describe('createMidsceneNodes', () => {
     expect(getMobile).toHaveBeenCalledOnce();
     expect(getWeb).toHaveBeenCalledOnce();
     const spec = renderNodeSpec(registry.definitions()).markdown;
-    expect(spec).toContain('### `mobile.act`');
-    expect(spec).not.toContain('`mobile.aiAct`');
-    expect(spec).toContain('### `web.tap`');
+    expect(spec).toContain('### `mobile.act` (formerly `mobile.aiAct`)');
+    expect(spec).toContain('### `web.tap` (formerly `web.aiTap`)');
+    expect(spec).not.toMatch(/^(?:### `|\| )(?:mobile|web)\.ai[A-Z]/m);
     expect(spec).toContain('### `mobile.wait`');
   });
 

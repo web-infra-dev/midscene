@@ -738,7 +738,7 @@ describe('generated project integration', () => {
         join(cwd, `midscene-node-spec.${platform}.md`),
         'utf8',
       );
-      expect(markdown).toContain('## `assert`');
+      expect(markdown).toContain('### `assert` (formerly `aiAssert`)');
       if (platform !== 'connect') {
         expect(markdown).toContain('## `todo.setup`');
       }
