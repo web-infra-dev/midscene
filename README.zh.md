@@ -78,7 +78,7 @@ await agent.assert('搜索结果中有商品，且每件商品价格都低于 10
 | 单步精确交互 | `tap`、`input`、`hover`、`scroll`、`keyboardPress` | 明确的单步动作，更快、更省 Token、更确定 |
 | 只读校验与提取 | `assert`、`query`、`waitFor`、`boolean`、`string`、`number` | 视觉断言与结构化数据提取，不触发操作 |
 
-新代码和 YAML 脚本推荐使用 `act`、`query`、`assert` 等短名。原有的 `aiAct`、`aiQuery`、`aiAssert` 等名称仍然可用，参数和返回值保持不变。
+Agent SDK 和 Midscene Test（`cases/steps`）推荐使用 `act`、`query`、`assert` 等短名。原有的 `aiAct`、`aiQuery`、`aiAssert` 等名称仍然可用，参数和返回值保持不变。
 
 ### 一套 API，覆盖不同平台
 

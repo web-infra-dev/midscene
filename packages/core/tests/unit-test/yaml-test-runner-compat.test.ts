@@ -488,31 +488,15 @@ describe('legacy YAML Test Runner compatibility', () => {
     expect(player.result.value).toBe('task result');
     expect(player.reportFile).toBe('/tmp/play-task-report.html');
   });
-});
 
-describe('short YAML API names', () => {
-  test.each([
-    [{ act: 'sign in' }, { aiAct: 'sign in' }],
-    [
-      { query: 'count', name: 'total' },
-      { aiQuery: 'count', name: 'total' },
-    ],
-    [
-      { assert: 'ready', errorMessage: 'failed' },
-      { aiAssert: 'ready', errorMessage: 'failed' },
-    ],
-    [{ locate: 'box' }, { aiLocate: 'box' }],
-    [
-      { locate: 'box', input: 'abc' },
-      { locate: 'box', aiInput: 'abc' },
-    ],
-    [
-      { tap: null, locate: { prompt: 'box' } },
-      { aiTap: null, locate: { prompt: 'box' } },
-    ],
-  ])('compiles %j like its legacy form', (current, legacy) => {
-    expect(compileLegacyFlowItem(current)).toEqual(
-      compileLegacyFlowItem(legacy),
-    );
+  test('preserves sibling parameters when replaying a custom action', () => {
+    const flow = { Search: '', query: 'headphones', input: 'catalog' };
+    expect(compileLegacyFlowItem(flow, [{ name: 'Search' }])).toMatchObject({
+      node: 'action',
+      input: {
+        name: 'Search',
+        params: { query: 'headphones', input: 'catalog' },
+      },
+    });
   });
 });

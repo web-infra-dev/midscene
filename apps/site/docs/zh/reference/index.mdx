@@ -1,6 +1,6 @@
 # 通用 Agent API
 
-新代码和 YAML 脚本推荐使用 `act`、`query`、`assert` 等短名。原有的 `aiAct`、`aiQuery`、`aiAssert` 等名称仍然可用，参数和返回值保持不变。将旧方法名去掉 `ai` 前缀，再将首字母改为小写即可，例如 `aiWaitFor` 改为 `waitFor`。Playwright fixture 和 UI 观察结果也支持短名。
+Agent SDK 和 Midscene Test（`cases/steps`）推荐使用 `act`、`query`、`assert` 等短名。原有的 `aiAct`、`aiQuery`、`aiAssert` 等名称仍然可用，参数和返回值保持不变。将旧方法名去掉 `ai` 前缀，再将首字母改为小写即可，例如 `aiWaitFor` 改为 `waitFor`。Playwright fixture 和 UI 观察结果也支持短名。
 
 `aiContexts` 和 `setAIContext()` 接受新旧两种键名。如果同时配置了 `act` 和 `aiAct`，则优先使用 `act`，即使它是空字符串。
 
@@ -1364,7 +1364,7 @@ await observation.dispose();
 
 ### `runYaml()` {#agentrunyaml}
 
-解析并执行一段 YAML 格式的自动化脚本（仅执行其中的 `tasks` 部分），并返回脚本内所有 `query` 步骤的结果。
+`runYaml()` 只执行[旧版 YAML](../automate-with-scripts-in-yaml)（`tasks/flow`）中的 `tasks` 部分，不支持 Midscene Test 的 `cases/steps` 语法。请保留 `aiAct`、`aiQuery` 等动作名的 `ai` 前缀。
 
 - 类型
 
@@ -1378,7 +1378,7 @@ function runYaml(yamlScriptContent: string): Promise<{ result: any }>;
 
 - 返回值：
 
-  - 返回形如 `{ result: any }` 的对象，其中 `result` 汇总了脚本内所有 `query` 调用的返回值。
+  - 返回形如 `{ result: any }` 的对象，其中 `result` 汇总了脚本内所有 `aiQuery` 调用的返回值。
 
 - 示例：
 
@@ -1387,21 +1387,15 @@ const { result } = await agent.runYaml(`
 tasks:
   - name: search weather
     flow:
-      - act: input 'weather today' in input box, click search button
+      - aiAct: input 'weather today' in input box, click search button
       - sleep: 3000
 
   - name: query weather
     flow:
-      - query: "the result shows the weather info, {description: string}"
+      - aiQuery: "the result shows the weather info, {description: string}"
 `);
 console.log(result);
 ```
-
-:::info
-
-关于 YAML 脚本的完整语法与配置，请参阅[使用 YAML 编写自动化脚本](../automate-with-scripts-in-yaml)。
-
-:::
 
 ### `runGherkinScenario()` {#agentrungherkinscenario}
 

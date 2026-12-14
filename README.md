@@ -78,7 +78,7 @@ Mix three levels of control in the same test ([API reference](https://www.midsce
 | Precise single action | `tap`, `input`, `hover`, `scroll`, `keyboardPress` | Single fixed action — faster, lower cost, more predictable |
 | Read-only insight | `assert`, `query`, `waitFor`, `boolean`, `string`, `number` | Visual assertions and structured data extraction |
 
-Use short names such as `act`, `query`, and `assert` in new code and YAML scripts. Existing names such as `aiAct`, `aiQuery`, and `aiAssert` still work with the same arguments and results.
+Use short names such as `act`, `query`, and `assert` in the Agent SDK and Midscene Test (`cases/steps`). Existing names such as `aiAct`, `aiQuery`, and `aiAssert` still work with the same arguments and results.
 
 ### One API, across platforms
 

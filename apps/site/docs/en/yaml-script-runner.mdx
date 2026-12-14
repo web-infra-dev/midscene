@@ -15,9 +15,9 @@ page:
 tasks:
   - name: Search for weather
     flow:
-      - act: Search for "today's weather"
+      - aiAct: Search for "today's weather"
       - sleep: 3000
-      - assert: The results show weather information
+      - aiAssert: The results show weather information
 ```
 
 Run it with one command:
@@ -78,9 +78,9 @@ page:
 tasks:
   - name: Search for weather
     flow:
-      - act: Search for "today's weather"
+      - aiAct: Search for "today's weather"
       - sleep: 3000
-      - assert: The results show weather information
+      - aiAssert: The results show weather information
 ```
 
 Drive an Android device connected over adb:
@@ -92,11 +92,11 @@ android:
 tasks:
   - name: Maps Navigation
     flow:
-      - act: Open the Maps app
-      - act: Input 'West Lake, Hangzhou' in the search bar, and click the search button
-      - act: Click the first search result, enter the details page
-      - act: Click "Directions" button, enter the route planning page
-      - act: Click "Start" button to start navigation
+      - aiAct: Open the Maps app
+      - aiAct: Input 'West Lake, Hangzhou' in the search bar, and click the search button
+      - aiAct: Click the first search result, enter the details page
+      - aiAct: Click "Directions" button, enter the route planning page
+      - aiAct: Click "Start" button to start navigation
 ```
 
 Or drive an iOS device with WebDriverAgent configured:
@@ -108,10 +108,10 @@ ios:
 tasks:
   - name: Change System Settings
     flow:
-      - act: Open the Settings app
-      - act: Tap "Display & Brightness"
-      - act: Turn on "Dark Mode"
-      - assert: Dark Mode is enabled
+      - aiAct: Open the Settings app
+      - aiAct: Tap "Display & Brightness"
+      - aiAct: Turn on "Dark Mode"
+      - aiAssert: Dark Mode is enabled
 ```
 
 ### Run the script
@@ -136,7 +136,7 @@ topic=weather today
 
 ```yaml
 # ...
-- act: type ${topic} in input box
+- ai: type ${topic} in input box
 # ...
 ```
 

@@ -175,12 +175,12 @@ const forbidden = [
   ].map((method) => ({
     id: `${method} missing prompt`,
     input: { [method]: '' },
-    error: `missing prompt for ${method[2].toLowerCase() + method.slice(3)}`,
+    error: `missing prompt for ${method}`,
   })),
   {
     id: 'act nullish alias precedence',
     input: { aiAct: '', aiAction: 'must not replace an empty primary alias' },
-    error: 'missing prompt for act',
+    error: 'missing prompt for ai (aiAct)',
   },
   {
     id: 'missing gherkin scenario',
@@ -192,6 +192,20 @@ const forbidden = [
     input: { sleep: 0 },
     error: 'ms for sleep must be greater than 0',
   },
+  ...[
+    'act',
+    'input',
+    'query',
+    'assert',
+    'locate',
+    'tap',
+    'swipe',
+    'dragAndDrop',
+  ].map((key) => ({
+    id: `unsupported short Agent name ${key}`,
+    input: { [key]: 'target' },
+    error: 'unknown flowItem in yaml',
+  })),
   {
     id: 'unknown action',
     input: { unknownAction: 'target' },

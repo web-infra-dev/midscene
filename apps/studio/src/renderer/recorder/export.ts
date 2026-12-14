@@ -248,20 +248,20 @@ function eventToYamlFlow(event: StudioRecordedEvent) {
   const description = eventDescription(event);
   switch (event.type) {
     case 'click':
-      return [`      - tap: ${scalarToYaml(description)}`];
+      return [`      - aiTap: ${scalarToYaml(description)}`];
     case 'input':
       return [
-        `      - input: ${scalarToYaml(description)}`,
+        `      - aiInput: ${scalarToYaml(description)}`,
         `        value: ${scalarToYaml(event.value || '')}`,
       ];
     case 'keydown':
-      return [`      - keyboardPress: ${scalarToYaml(event.value || '')}`];
+      return [`      - aiKeyboardPress: ${scalarToYaml(event.value || '')}`];
     case 'scroll':
-      return [`      - act: ${scalarToYaml(description)}`];
+      return [`      - aiAction: ${scalarToYaml(description)}`];
     case 'navigation':
-      return [`      - act: ${scalarToYaml(description)}`];
+      return [`      - aiAction: ${scalarToYaml(description)}`];
     default:
-      return [`      - act: ${scalarToYaml(description)}`];
+      return [`      - aiAction: ${scalarToYaml(description)}`];
   }
 }
 
@@ -351,7 +351,7 @@ export function generateStudioRecorderYaml(session: StudioRecordingSession) {
     '    flow:',
   );
   if (session.events.length === 0) {
-    lines.push('      - assert: "Recording has no events yet"');
+    lines.push('      - aiAssert: "Recording has no events yet"');
   } else {
     for (const event of session.events) {
       lines.push(...eventToYamlFlow(event));

@@ -8,7 +8,7 @@ const assertionResultSchema = z.object({
   thought: z.string().optional(),
   message: z.string().optional(),
 });
-type ObservationAgent = Pick<Agent, 'startObserving' | 'aiAct' | 'flushReport'>;
+type ObservationAgent = Pick<Agent, 'startObserving' | 'act' | 'flushReport'>;
 type ObservationData = Partial<z.infer<typeof assertionResultSchema>> & {
   frameCount: number;
   durationMs: number;
@@ -42,7 +42,7 @@ export async function executeObserve(
   if (
     typeof value !== 'object' ||
     value === null ||
-    !['startObserving', 'aiAct', 'flushReport'].every(
+    !['startObserving', 'act', 'flushReport'].every(
       (name) => typeof Reflect.get(value, name) === 'function',
     )
   ) {
@@ -101,13 +101,13 @@ export async function executeObserve(
     signal.throwIfAborted();
     if (!hasInitialFrame)
       throw new Error('Observation did not capture an initial frame.');
-    await agent.aiAct(input.act, { abortSignal: signal });
+    await agent.act(input.act, { abortSignal: signal });
     signal.throwIfAborted();
     await settle(input.settleMs, signal);
     const observation = await stop()!;
     signal.throwIfAborted();
     const result = assertionResultSchema.parse(
-      await observation.aiAssert(input.assert, undefined, {
+      await observation.assert(input.assert, undefined, {
         keepRawResponse: true,
         abortSignal: signal,
       }),

@@ -425,7 +425,7 @@ describe('studio recorder export', () => {
       'url: "https://example.com"',
     );
     expect(generateStudioRecorderYaml(session)).toContain(
-      '      - tap: "Tap at (10, 20)"',
+      '      - aiTap: "Tap at (10, 20)"',
     );
   });
 });

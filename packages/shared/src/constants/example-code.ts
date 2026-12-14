@@ -82,20 +82,20 @@ test('ai shop', async ({
 
 export const YAML_EXAMPLE_CODE = `
 CRITICAL - YAML Indentation Rules:
-For actions with additional parameters (scroll, input, keyboardPress), the parameters must be SIBLING keys at the SAME indentation level as the action key, NOT nested children indented further.
+For actions with additional parameters (aiScroll, aiInput, aiKeyboardPress), the parameters must be SIBLING keys at the SAME indentation level as the action key, NOT nested children indented further.
 CORRECT (parameters align with the action key):
-      - scroll:
+      - aiScroll:
         direction: 'down'
         scrollType: 'singleAction'
         distance: 500
         locate: "main content area"
-      - input: 'text value'
+      - aiInput: 'text value'
         locate: 'input field description'
 WRONG (parameters are indented further than the action key, DO NOT do this):
-      - scroll:
+      - aiScroll:
           direction: 'down'
           scrollType: 'singleAction'
-      - input: 'text value'
+      - aiInput: 'text value'
           locate: 'input field description'
 
 1. Format:
@@ -108,25 +108,25 @@ web:
 tasks:
   - name: "descriptive task name"
     flow:
-      - tap: "element description"
+      - aiTap: "element description"
         xpath: '/html/body/div[1]/button[1]'
-      - input: 'text value'
+      - aiInput: 'text value'
         locate: 'input field description'
         xpath: '/html/body/div[1]/input[1]'
-      - scroll:
+      - aiScroll:
         direction: 'down'
         scrollType: 'singleAction'
         distance: 500
         locate: "scrollable area description"
         xpath: '/html/body/div[1]/main[1]'
-      - assert: "expected state"
+      - aiAssert: "expected state"
       - sleep: 1000
 
 2. Action Types:
-- tap: for clicks (natural language targeting)
-- input: for text input with 'locate' field
-- scroll: with direction and scrollType
-- assert: for validations
+- aiTap: for clicks (natural language targeting)
+- aiInput: for text input with 'locate' field
+- aiScroll: with direction and scrollType
+- aiAssert: for validations
 - sleep: for delays (milliseconds)
 
 
@@ -136,49 +136,54 @@ tasks:
   - name: <name>
     continueOnError: <boolean> # Optional, whether to continue to the next task on error, defaults to false.
     flow:
-      # Auto Planning (.act)
+      # Auto Planning (.ai)
       # ----------------
 
-      - act: <prompt>
+      # Perform an interaction. \`ai\` is a shorthand for \`aiAct\`.
+      - ai: <prompt>
         cacheable: <boolean> # Optional, whether to cache the result of this API call when the [caching feature](./caching.mdx) is enabled. Defaults to True.
 
-      # Instant Action (.tap, .doubleClick, .hover, .input, .keyboardPress, .scroll)
+      # This usage is the same as \`ai\`.
+      - aiAct: <prompt>
+        cacheable: <boolean> # Optional, whether to cache the result of this API call when the [caching feature](./caching.mdx) is enabled. Defaults to True.
+
+      # Instant Action (.aiTap, .aiDoubleClick, .aiHover, .aiInput, .aiKeyboardPress, .aiScroll)
       # ----------------
 
       # Tap an element described by a prompt.
-      - tap: <prompt>
+      - aiTap: <prompt>
         deepLocate: <boolean> # Optional, whether to use deepLocate to precisely locate the element. Defaults to False.
         xpath: <xpath> # Optional, the xpath of the target element for the operation. If provided, Midscene will prioritize this xpath to find the element before using the cache and the AI model. Defaults to empty.
         cacheable: <boolean> # Optional, whether to cache the result of this API call when the [caching feature](./caching.mdx) is enabled. Defaults to True.
 
       # Double click an element described by a prompt.
-      - doubleClick: <prompt>
+      - aiDoubleClick: <prompt>
         deepLocate: <boolean> # Optional, whether to use deepLocate to precisely locate the element. Defaults to False.
         xpath: <xpath> # Optional, the xpath of the target element for the operation. If provided, Midscene will prioritize this xpath to find the element before using the cache and the AI model. Defaults to empty.
         cacheable: <boolean> # Optional, whether to cache the result of this API call when the [caching feature](./caching.mdx) is enabled. Defaults to True.
 
       # Hover over an element described by a prompt.
-      - hover: <prompt>
+      - aiHover: <prompt>
         deepLocate: <boolean> # Optional, whether to use deepLocate to precisely locate the element. Defaults to False.
         xpath: <xpath> # Optional, the xpath of the target element for the operation. If provided, Midscene will prioritize this xpath to find the element before using the cache and the AI model. Defaults to empty.
         cacheable: <boolean> # Optional, whether to cache the result of this API call when the [caching feature](./caching.mdx) is enabled. Defaults to True.
 
       # Input text into an element described by a prompt.
-      - input: <final text content of the input>
+      - aiInput: <final text content of the input>
         locate: <prompt>
         deepLocate: <boolean> # Optional, whether to use deepLocate to precisely locate the element. Defaults to False.
         xpath: <xpath> # Optional, the xpath of the target element for the operation. If provided, Midscene will prioritize this xpath to find the element before using the cache and the AI model. Defaults to empty.
         cacheable: <boolean> # Optional, whether to cache the result of this API call when the [caching feature](./caching.mdx) is enabled. Defaults to True.
 
       # Press a key (e.g., Enter, Tab, Escape) on an element described by a prompt.
-      - keyboardPress: <key>
+      - aiKeyboardPress: <key>
         locate: <prompt>
         deepLocate: <boolean> # Optional, whether to use deepLocate to precisely locate the element. Defaults to False.
         xpath: <xpath> # Optional, the xpath of the target element for the operation. If provided, Midscene will prioritize this xpath to find the element before using the cache and the AI model. Defaults to empty.
         cacheable: <boolean> # Optional, whether to cache the result of this API call when the [caching feature](./caching.mdx) is enabled. Defaults to True.
 
       # Scroll globally or on an element described by a prompt.
-      - scroll:
+      - aiScroll:
         direction: 'up' # or 'down' | 'left' | 'right'
         scrollType: 'singleAction' # or 'scrollToTop' | 'scrollToBottom' | 'scrollToLeft' | 'scrollToRight'
         distance: <number> # Optional, the scroll distance in pixels.
@@ -195,18 +200,18 @@ tasks:
       # ----------------
 
       # Perform a query that returns a JSON object.
-      - query: <prompt> # Remember to describe the format of the result in the prompt.
+      - aiQuery: <prompt> # Remember to describe the format of the result in the prompt.
         name: <name> # The key for the query result in the JSON output.
 
       # More APIs
       # ----------------
 
       # Wait for a condition to be met, with a timeout (in ms, optional, defaults to 30000).
-      - waitFor: <prompt>
+      - aiWaitFor: <prompt>
         timeout: <ms>
 
       # Perform an assertion.
-      - assert: <prompt>
+      - aiAssert: <prompt>
         errorMessage: <error-message> # Optional, the error message to print if the assertion fails.
 
       # Wait for a specified amount of time.

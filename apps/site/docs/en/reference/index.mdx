@@ -1,6 +1,6 @@
 # Shared Agent APIs
 
-Use short names such as `act`, `query`, and `assert` in new code and YAML scripts. Existing names such as `aiAct`, `aiQuery`, and `aiAssert` still work with the same arguments and results. Remove the `ai` prefix and lowercase the first letter, as in `aiWaitFor` → `waitFor`. Playwright fixtures and UI observations also support short names.
+Use short names such as `act`, `query`, and `assert` in the Agent SDK and Midscene Test (`cases/steps`). Existing names such as `aiAct`, `aiQuery`, and `aiAssert` still work with the same arguments and results. Remove the `ai` prefix and lowercase the first letter, as in `aiWaitFor` → `waitFor`. Playwright fixtures and UI observations also support short names.
 
 `aiContexts` and `setAIContext()` accept both spellings. If you configure both `act` and `aiAct`, `act` takes precedence, even when set to an empty string.
 
@@ -1380,7 +1380,7 @@ Sampling and resource management:
 
 ### `runYaml()` {#agentrunyaml}
 
-Parse and execute a YAML automation script (running only its `tasks` section), returning the results of all `query` steps in the script.
+`runYaml()` executes only the `tasks` section of a [legacy YAML script](../automate-with-scripts-in-yaml) (`tasks/flow`). It does not support the Midscene Test `cases/steps` syntax. Keep the `ai` prefix in action names such as `aiAct` and `aiQuery`.
 
 - Type
 
@@ -1394,7 +1394,7 @@ function runYaml(yamlScriptContent: string): Promise<{ result: any }>;
 
 - Return value:
 
-  - Returns `{ result: any }`, where `result` contains the outputs of all `query` steps in the script.
+  - Returns `{ result: any }`, where `result` contains the outputs of all `aiQuery` steps in the script.
 
 - Example:
 
@@ -1403,21 +1403,15 @@ const { result } = await agent.runYaml(`
 tasks:
   - name: search weather
     flow:
-      - act: input 'weather today' in input box, click search button
+      - aiAct: input 'weather today' in input box, click search button
       - sleep: 3000
 
   - name: query weather
     flow:
-      - query: "the result shows the weather info, {description: string}"
+      - aiQuery: "the result shows the weather info, {description: string}"
 `);
 console.log(result);
 ```
-
-:::info
-
-For full YAML script syntax and configuration, see [Automate with scripts in YAML](../automate-with-scripts-in-yaml).
-
-:::
 
 ### `runGherkinScenario()` {#agentrungherkinscenario}
 

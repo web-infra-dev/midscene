@@ -323,7 +323,6 @@ export interface MidsceneYamlFlowItemAIAction {
   // defined as aiAction for backward compatibility
   aiAction?: TUserPrompt | null;
   ai?: TUserPrompt | null; // this is the shortcut for aiAct
-  act?: TUserPrompt | null;
   aiAct?: TUserPrompt | null;
   instruction?: TUserPrompt;
   aiActionProgressTips?: string[];

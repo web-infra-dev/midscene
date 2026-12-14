@@ -96,7 +96,7 @@ describe('createMidsceneNodes', () => {
         frameCount: 4,
         startedAt: 100,
         endedAt: 900,
-        aiAssert: rs.fn(async () => ({ pass, thought: 'recorded sequence' })),
+        assert: rs.fn(async () => ({ pass, thought: 'recorded sequence' })),
       };
       const observer = {
         bufferedFrameCount: 1,
@@ -105,6 +105,7 @@ describe('createMidsceneNodes', () => {
       };
       const agent = {
         ...commonAgent(),
+        act: rs.fn(async () => undefined),
         startObserving: rs.fn(async () => observer),
         flushReport: rs.fn(async () => undefined),
       };
@@ -134,6 +135,8 @@ describe('createMidsceneNodes', () => {
         durationMs: 800,
       });
       expect(agent.startObserving).toHaveBeenCalledOnce();
+      expect(agent.act).toHaveBeenCalledOnce();
+      expect(agent.aiAct).not.toHaveBeenCalled();
       expect(observer.dispose).toHaveBeenCalledOnce();
     },
   );
@@ -367,7 +370,7 @@ describe('createMidsceneNodes', () => {
       frameCount: 4,
       startedAt: 100,
       endedAt: 900,
-      aiAssert: rs.fn(),
+      assert: rs.fn(),
     };
     const observer = {
       bufferedFrameCount: 1,
@@ -378,6 +381,7 @@ describe('createMidsceneNodes', () => {
     };
     const agent = {
       ...commonAgent(),
+      act: rs.fn(async () => undefined),
       startObserving: rs.fn(async () => observer),
       flushReport: rs.fn(async () => undefined),
     };
@@ -406,7 +410,7 @@ describe('createMidsceneNodes', () => {
       await rs.advanceTimersByTimeAsync(120);
       expect(observer.stop).toHaveBeenCalledOnce();
       expect(observer.dispose).toHaveBeenCalledOnce();
-      expect(observation.aiAssert).not.toHaveBeenCalled();
+      expect(observation.assert).not.toHaveBeenCalled();
       expect(agent.aiAssert).not.toHaveBeenCalled();
       release();
       const result = await running;
