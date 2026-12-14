@@ -15,8 +15,7 @@ cases:
       - aiAssert: The Case results popover shows 2 projects, 6 files, 4 Passed, 0 Failed and 1 Not run. It says 1 passed after retry is included in Passed.
       - aiHover: the Web regression heading above the File list
 
-      # Expand/collapse affects child rows, not aggregate results or File errors.
-      - aiTap: Expand all files, the icon button to the right of the report search input
+      # Files start expanded. Collapsing hides child rows while preserving File errors.
       - aiAssert: Checkout with retry, Smoke checkout and the not-run Blocked by document setup are visible. empty.yaml reports that no Cases were collected.
       - aiTap: Collapse all files, the icon button to the right of the report search input
       - aiAssert: File rows remain visible and their child Case rows are hidden. blocked.yaml still reports Setup failed and broken.yaml still reports Collection failed.

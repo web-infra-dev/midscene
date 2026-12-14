@@ -350,14 +350,7 @@ export function createOverviewState(
     selectedProjectKey: getSelectedOverviewProject(projects)?.key,
     collapsedProjectGroups: new Set(),
     expandedFileKeys: new Set(
-      projects.flatMap((item) =>
-        item.files
-          .filter(
-            (file) =>
-              file.status === 'failed' || fileRecoveredAfterFailure(file),
-          )
-          .map((file) => file.key),
-      ),
+      projects.flatMap((project) => project.files.map((file) => file.key)),
     ),
   };
 }

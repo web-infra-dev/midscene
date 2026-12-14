@@ -33,6 +33,23 @@ const step: TestRunReportStep = {
 };
 
 describe('one home for errors and supporting information', () => {
+  it('keeps a single header issue concise with access to its full details', () => {
+    const issue: ReportIssue = {
+      id: 'cleanup',
+      severity: 'error',
+      code: 'RESOURCE_CLEANUP_FAILED',
+      message: 'Missing result. Diagnostics: {"outcome":"missing_result"}',
+    };
+    const html = renderToStaticMarkup(
+      <ErrorCards compact issues={[issue]} label="Other issues" />,
+    );
+    expect(html).toContain('Resource cleanup failed');
+    expect(html).toContain('Missing result.');
+    expect(html).not.toContain('missing_result');
+    expect(html).toContain('View details');
+    expect(html).toContain('aria-haspopup="dialog"');
+  });
+
   it('renders the core message once and keeps technical details collapsed in its card', () => {
     const issues = getStepIssues(step);
     const html = renderToStaticMarkup(

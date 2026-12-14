@@ -116,11 +116,13 @@ function ErrorCard({
 export function ErrorCards({
   issues,
   label,
+  compact = false,
   navigableStepIds,
   currentStepId,
 }: {
   issues: readonly ReportIssue[];
   label: string;
+  compact?: boolean;
   navigableStepIds?: ReadonlySet<string>;
   currentStepId?: string;
 }): JSX.Element | null {
@@ -131,6 +133,7 @@ export function ErrorCards({
   );
   const [first] = visibleIssues;
   if (!first) return null;
+  const summary = compact ? getIssuePresentation(first) : undefined;
   const renderCard = (issue: ReportIssue, onNavigate?: () => void) => (
     <ErrorCard
       key={issue.id}
@@ -146,17 +149,34 @@ export function ErrorCards({
       className="runner-error-cards"
       aria-label={label}
     >
-      {renderCard(first)}
-      {visibleIssues.length > 1 ? (
+      {!compact && renderCard(first)}
+      {compact || visibleIssues.length > 1 ? (
         <>
           <button
             type="button"
-            className="runner-error-more"
+            className={
+              compact
+                ? `runner-error-card runner-error-summary is-${first.severity}`
+                : 'runner-error-more'
+            }
             aria-haspopup="dialog"
             aria-expanded={drawerOpen}
             onClick={() => setDrawerOpen(true)}
           >
-            View all {visibleIssues.length} issues
+            {summary && (
+              <>
+                <span className="runner-error-icon" aria-hidden="true" />
+                <span className="runner-error-preview">
+                  <strong>{summary.title}</strong>{' '}
+                  {summary.message?.split(/\s*Diagnostics:\s*\{/, 1)[0]}
+                </span>
+              </>
+            )}
+            <span>
+              {visibleIssues.length > 1
+                ? `View all ${visibleIssues.length} issues`
+                : 'View details'}
+            </span>
           </button>
           <Drawer
             title={`${label} (${visibleIssues.length})`}
