@@ -149,7 +149,7 @@ pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.byted
 
 **Test methodology**
 
-The benchmark calls Midscene's [`aiLocate()` API](./reference/#agentailocate) (the underlying grounding capability behind `aiTap()`, `aiInput()`, and other interaction APIs) on fixed screenshots, checking whether the returned bounding box center falls within the ground truth region (or whether the model reports no match on refusal cases); the evaluation code and public test set are open-sourced at [packages/benchmark-grounding](https://github.com/web-infra-dev/midscene/tree/main/packages/benchmark-grounding) for inspection and reuse.
+The benchmark calls Midscene's [`locate()` API](./reference/#agentailocate) (the underlying grounding capability behind `tap()`, `input()`, and other interaction APIs) on fixed screenshots, checking whether the returned bounding box center falls within the ground truth region (or whether the model reports no match on refusal cases); the evaluation code and public test set are open-sourced at [packages/benchmark-grounding](https://github.com/web-infra-dev/midscene/tree/main/packages/benchmark-grounding) for inspection and reuse.
 
 **Open-source licenses**
 

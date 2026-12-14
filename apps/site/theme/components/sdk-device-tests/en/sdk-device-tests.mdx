@@ -36,4 +36,4 @@ Before running the test, open your system Settings app and bring a scrollable se
 
 `dotenv/config` loads model settings from the project's `.env` file (settings in the Playground are not automatically shared with test runs).
 
-When an `aiAssert` check fails, it throws an error, causing the test runner to mark the test as failed before running `afterEach` to clean up the Agent. You can also extract data from the screen with methods like `aiQuery` and pass the result to the test runner's `expect`. For more interaction and extraction methods, see the [Agent API reference](/reference/#interaction-methods).
+When an `assert` check fails, it throws an error, causing the test runner to mark the test as failed before running `afterEach` to clean up the Agent. You can also extract data from the screen with methods like `query` and pass the result to the test runner's `expect`. For more interaction and extraction methods, see the [Agent API reference](/reference/#interaction-methods).

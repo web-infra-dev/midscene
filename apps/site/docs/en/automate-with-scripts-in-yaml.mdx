@@ -18,7 +18,7 @@ page:
 tasks:
   - name: Search for weather
     flow:
-      - ai: Search for "today's weather"
+      - aiAct: Search for "today's weather"
       - sleep: 3000
 
   - name: Check results
@@ -56,7 +56,7 @@ page:
 tasks:
   - name: Search for weather
     flow:
-      - ai: Search for "today's weather"
+      - aiAct: Search for "today's weather"
       - sleep: 3000
       - aiAssert: The results show weather information
 ```
@@ -147,7 +147,7 @@ android:
 tasks:
   - name: Search for weather
     flow:
-      - ai: Search for "today's weather"
+      - aiAct: Search for "today's weather"
       - aiAssert: The results show weather information
 ```
 

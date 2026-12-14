@@ -641,3 +641,47 @@ describe('Agent per-call context option', () => {
     });
   });
 });
+
+describe('short Agent methods', () => {
+  it('prioritizes explicit blank short contexts over prefixed keys', () => {
+    const agent = new Agent(createInterfaceStub(), {
+      generateReport: false,
+      aiContexts: { act: '', aiAct: 'old', query: 'new', aiQuery: 'old' },
+    });
+    expect((agent as any).opts.aiContexts).toMatchObject({
+      aiAct: '',
+      aiQuery: 'new',
+    });
+  });
+
+  it('forwards legacy methods through the matching short methods', async () => {
+    const { agent } = createAgentStub();
+    const act = rs.spyOn(agent, 'act').mockResolvedValue('done');
+    await expect(agent.ai('task')).resolves.toBe('done');
+    await expect(agent.aiAction('task')).resolves.toBe('done');
+    await expect(agent.aiAct('task')).resolves.toBe('done');
+    expect(act).toHaveBeenCalledTimes(3);
+    const assert = rs
+      .spyOn(agent, 'assert')
+      .mockRejectedValue(new Error('not ready'));
+    await expect(agent.aiAssert('ready', 'message')).rejects.toThrow(
+      'not ready',
+    );
+    expect(assert).toHaveBeenCalledWith('ready', 'message');
+  });
+
+  it('shares context and execution across both spellings', async () => {
+    const { agent, taskExecutor } = createAgentStub();
+    agent.setAIContext('query', 'Only visible rows');
+    await agent.aiQuery('row count');
+    await agent.query<number>('row count');
+    const calls = taskExecutor.createTypeQueryExecution.mock.calls;
+    expect(calls[0]?.[3]).toMatchObject({ userContext: 'Only visible rows' });
+    expect(calls[1]?.[3]).toEqual(calls[0]?.[3]);
+    agent.setAIContext('aiQuery', undefined);
+    await agent.query('row count');
+    expect(
+      taskExecutor.createTypeQueryExecution.mock.calls[2]?.[3],
+    ).toMatchObject({ userContext: 'Default context.' });
+  });
+});

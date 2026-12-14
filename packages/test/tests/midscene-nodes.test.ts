@@ -51,6 +51,44 @@ const testAgentClass = {
 };
 
 describe('createMidsceneNodes', () => {
+  it('runs mixed YAML spellings and lists short operations first', async () => {
+    const agent = { ...commonAgent(), query: rs.fn(async () => 42) };
+    const registry = new NodeRegistry(
+      createMidsceneNodes({
+        agentClass: testAgentClass,
+        getAgent: () => agent,
+      }),
+    );
+    const spec = renderNodeSpec(registry.definitions()).markdown;
+    expect(spec).toContain('## Node Details\n\n### `act` (formerly `aiAct`)');
+    expect(spec).toContain('| act (formerly `aiAct`) |');
+    expect(spec).toContain('### `assert` (formerly `aiAssert`)');
+    expect(spec).toContain('### `query` (formerly `aiQuery`)');
+    expect(spec).not.toMatch(/^(?:### `|\| )ai[A-Z]/m);
+    const result = await runCollectedCase(
+      collected(
+        normalizeSteps(
+          load(`
+- act: open the cart
+- query: item count
+- aiAssert: the cart is visible
+`),
+          registry.require.bind(registry),
+        ),
+      ),
+      { resolveNode: registry.require.bind(registry) },
+    );
+    expect(result.status).toBe('success');
+    expect(result.steps.map((step) => step.node)).toEqual([
+      'act',
+      'query',
+      'assert',
+    ]);
+    expect(result.steps[1].output?.data).toBe(42);
+    expect(agent.aiAct).toHaveBeenCalledOnce();
+    expect(agent.aiAssert).toHaveBeenCalledOnce();
+  });
+
   it.each([true, false])(
     'registers and executes observe from the standard Agent catalog (pass=%s)',
     async (pass) => {
@@ -58,7 +96,7 @@ describe('createMidsceneNodes', () => {
         frameCount: 4,
         startedAt: 100,
         endedAt: 900,
-        aiAssert: rs.fn(async () => ({ pass, thought: 'recorded sequence' })),
+        assert: rs.fn(async () => ({ pass, thought: 'recorded sequence' })),
       };
       const observer = {
         bufferedFrameCount: 1,
@@ -67,6 +105,7 @@ describe('createMidsceneNodes', () => {
       };
       const agent = {
         ...commonAgent(),
+        act: rs.fn(async () => undefined),
         startObserving: rs.fn(async () => observer),
         flushReport: rs.fn(async () => undefined),
       };
@@ -96,6 +135,8 @@ describe('createMidsceneNodes', () => {
         durationMs: 800,
       });
       expect(agent.startObserving).toHaveBeenCalledOnce();
+      expect(agent.act).toHaveBeenCalledOnce();
+      expect(agent.aiAct).not.toHaveBeenCalled();
       expect(observer.dispose).toHaveBeenCalledOnce();
     },
   );
@@ -164,8 +205,9 @@ describe('createMidsceneNodes', () => {
     expect(getMobile).toHaveBeenCalledOnce();
     expect(getWeb).toHaveBeenCalledOnce();
     const spec = renderNodeSpec(registry.definitions()).markdown;
-    expect(spec).toContain('### `mobile.aiAct`');
-    expect(spec).toContain('### `web.aiTap`');
+    expect(spec).toContain('### `mobile.act` (formerly `mobile.aiAct`)');
+    expect(spec).toContain('### `web.tap` (formerly `web.aiTap`)');
+    expect(spec).not.toMatch(/^(?:### `|\| )(?:mobile|web)\.ai[A-Z]/m);
     expect(spec).toContain('### `mobile.wait`');
   });
 
@@ -314,8 +356,7 @@ describe('createMidsceneNodes', () => {
       expect(webSnapshot).toHaveBeenCalledWith(result.runId, ['web-execution']);
       expect(mobileListeners.size).toBe(0);
       expect(webListeners.size).toBe(0);
-      if (fail)
-        expect(result.steps[0].error?.message).toContain('mobile.aiAct');
+      if (fail) expect(result.steps[0].error?.message).toContain('mobile.act');
     },
   );
 
@@ -329,7 +370,7 @@ describe('createMidsceneNodes', () => {
       frameCount: 4,
       startedAt: 100,
       endedAt: 900,
-      aiAssert: rs.fn(),
+      assert: rs.fn(),
     };
     const observer = {
       bufferedFrameCount: 1,
@@ -340,6 +381,7 @@ describe('createMidsceneNodes', () => {
     };
     const agent = {
       ...commonAgent(),
+      act: rs.fn(async () => undefined),
       startObserving: rs.fn(async () => observer),
       flushReport: rs.fn(async () => undefined),
     };
@@ -368,7 +410,7 @@ describe('createMidsceneNodes', () => {
       await rs.advanceTimersByTimeAsync(120);
       expect(observer.stop).toHaveBeenCalledOnce();
       expect(observer.dispose).toHaveBeenCalledOnce();
-      expect(observation.aiAssert).not.toHaveBeenCalled();
+      expect(observation.assert).not.toHaveBeenCalled();
       expect(agent.aiAssert).not.toHaveBeenCalled();
       release();
       const result = await running;
@@ -959,7 +1001,7 @@ describe('createMidsceneNodes', () => {
     expect(invalidOptions.steps[0].error).toMatchObject({
       code: 'NODE_INPUT_VALIDATION_ERROR',
       message: expect.stringContaining('input validation failed'),
-      details: { node: 'aiAssert' },
+      details: { node: 'assert' },
     });
 
     const missingMethod = await run(
@@ -969,7 +1011,7 @@ describe('createMidsceneNodes', () => {
     );
     expect(missingMethod.steps[0].error).toMatchObject({
       code: 'NODE_EXECUTION_ERROR',
-      message: expect.stringContaining('Agent with aiAct()'),
+      message: expect.stringContaining('Agent with act()'),
     });
   });
 

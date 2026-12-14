@@ -306,8 +306,8 @@ Midscene 对 Jev 的支持是实验性的。
 将相应模型职责配置为 Jev 后，各类任务的处理方式如下：
 
 - **定位**：由 Jev 执行元素定位。
-- **Insight**：`aiBoolean`、`aiAssert` 和 `aiWaitFor` 由 Jev 执行判断；`aiQuery`、`aiString`、`aiNumber` 和 `aiAsk` 由通用默认模型处理。
-- **任务规划**：`aiAct` 中，单击、双击、返回等简单动作由 Jev 规划；输入、滚动等复杂动作由默认模型规划。
+- **Insight**：`boolean`、`assert` 和 `waitFor` 由 Jev 执行判断；`query`、`string`、`number` 和 `ask` 由通用默认模型处理。
+- **任务规划**：`act` 中，单击、双击、返回等简单动作由 Jev 规划；输入、滚动等复杂动作由默认模型规划。
 
 上述模型选择依据任务所需的能力。Jev 请求失败时，不会自动切换至默认模型。
 
@@ -391,7 +391,7 @@ AutoGLM 提供了两个版本的模型，通过 `MIDSCENE_MODEL_FAMILY` 区分�
 请根据你的应用语言选择合适的版本。
 
 :::info
-AutoGLM 更适合移动端交互。`aiAssert` 和 `aiQuery` 等 API 需要理解页面。使用这些 API 时，请通过 `MIDSCENE_INSIGHT_MODEL_...` 环境变量配置独立的 Insight 模型。详情请参考[模型选择指南](./model-selection)。
+AutoGLM 更适合移动端交互。`assert` 和 `query` 等 API 需要理解页面。使用这些 API 时，请通过 `MIDSCENE_INSIGHT_MODEL_...` 环境变量配置独立的 Insight 模型。详情请参考[模型选择指南](./model-selection)。
 :::
 
 **了解更多关于智谱 AutoGLM**

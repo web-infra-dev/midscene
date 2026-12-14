@@ -4,6 +4,13 @@ import type { Cache } from '@midscene/core';
 import type { Agent as PageAgent } from '@midscene/core/agent';
 import { processCacheConfig } from '@midscene/core/utils';
 import {
+  AI_API_NAMES,
+  API_NAMES,
+  type AiApiName,
+  type ApiName,
+  apiName,
+} from '@midscene/shared/agent-tools/agent-context';
+import {
   DEFAULT_WAIT_FOR_NAVIGATION_TIMEOUT,
   DEFAULT_WAIT_FOR_NETWORK_IDLE_TIMEOUT,
 } from '@midscene/shared/constants';
@@ -208,24 +215,10 @@ export const PlaywrightAiFixture = (options?: PlaywrightAiFixtureOptions) => {
     testInfo: TestInfo;
     use: any;
     aiActionType:
+      | ApiName
       | 'ai'
-      | 'aiAct'
+      | AiApiName
       | 'aiAction'
-      | 'aiHover'
-      | 'aiInput'
-      | 'aiKeyboardPress'
-      | 'aiScroll'
-      | 'aiTap'
-      | 'aiRightClick'
-      | 'aiDoubleClick'
-      | 'aiQuery'
-      | 'aiAssert'
-      | 'aiWaitFor'
-      | 'aiLocate'
-      | 'aiNumber'
-      | 'aiString'
-      | 'aiBoolean'
-      | 'aiAsk'
       | 'runYaml'
       | 'setAIActionContext'
       | 'evaluateJavaScript'
@@ -240,9 +233,15 @@ export const PlaywrightAiFixture = (options?: PlaywrightAiFixtureOptions) => {
       waitForNetworkIdleTimeout,
     }) as PlaywrightAgent;
 
+    const stepName =
+      aiActionType === 'ai' || aiActionType === 'aiAction'
+        ? 'act'
+        : AI_API_NAMES.includes(aiActionType as AiApiName)
+          ? apiName(aiActionType as AiApiName)
+          : aiActionType;
     await use(async (taskPrompt: unknown, ...args: any[]) => {
       return new Promise((resolve, reject) => {
-        test.step(`ai-${aiActionType} - ${JSON.stringify(taskPrompt)}`, async () => {
+        test.step(`${stepName} - ${JSON.stringify(taskPrompt)}`, async () => {
           try {
             type AgentMethod = (...methodArgs: any[]) => Promise<any>;
             const result = await (agent[aiActionType] as AgentMethod).bind(
@@ -257,7 +256,22 @@ export const PlaywrightAiFixture = (options?: PlaywrightAiFixtureOptions) => {
     });
   }
 
+  const apiFixture =
+    (aiActionType: ApiName | AiApiName) =>
+    async (
+      { page }: { page: OriginPlaywrightPage },
+      use: any,
+      testInfo: TestInfo,
+    ) => {
+      await generateAiFunction({ page, testInfo, use, aiActionType });
+    };
+
+  const apiFixtures = Object.fromEntries(
+    [...API_NAMES, ...AI_API_NAMES].map((name) => [name, apiFixture(name)]),
+  ) as Record<ApiName | AiApiName, ReturnType<typeof apiFixture>>;
+
   return {
+    ...apiFixtures,
     _midsceneFinalizeReports: [
       // biome-ignore lint/correctness/noEmptyPattern: Playwright fixture callbacks must use object destructuring for the first parameter even when no fixtures are consumed.
       async ({}: Record<string, unknown>, use: any, testInfo: TestInfo) => {
@@ -341,20 +355,8 @@ export const PlaywrightAiFixture = (options?: PlaywrightAiFixtureOptions) => {
         aiActionType: 'ai',
       });
     },
-    aiAct: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiAct',
-      });
-    },
     /**
-     * @deprecated Use {@link PlaywrightAiFixture.aiAct} instead.
+     * @deprecated Use {@link PlaywrightAiFixture.act} instead.
      */
     aiAction: async (
       { page }: { page: OriginPlaywrightPage },
@@ -366,186 +368,6 @@ export const PlaywrightAiFixture = (options?: PlaywrightAiFixtureOptions) => {
         testInfo,
         use,
         aiActionType: 'aiAction',
-      });
-    },
-    aiTap: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiTap',
-      });
-    },
-    aiRightClick: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiRightClick',
-      });
-    },
-    aiDoubleClick: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiDoubleClick',
-      });
-    },
-    aiHover: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiHover',
-      });
-    },
-    aiInput: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiInput',
-      });
-    },
-    aiKeyboardPress: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiKeyboardPress',
-      });
-    },
-    aiScroll: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiScroll',
-      });
-    },
-    aiQuery: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiQuery',
-      });
-    },
-    aiAssert: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiAssert',
-      });
-    },
-    aiWaitFor: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiWaitFor',
-      });
-    },
-    aiLocate: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiLocate',
-      });
-    },
-    aiNumber: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiNumber',
-      });
-    },
-    aiString: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiString',
-      });
-    },
-    aiBoolean: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiBoolean',
-      });
-    },
-    aiAsk: async (
-      { page }: { page: OriginPlaywrightPage },
-      use: any,
-      testInfo: TestInfo,
-    ) => {
-      await generateAiFunction({
-        page,
-        testInfo,
-        use,
-        aiActionType: 'aiAsk',
       });
     },
     runYaml: async (
@@ -635,62 +457,18 @@ export const PlaywrightAiFixture = (options?: PlaywrightAiFixtureOptions) => {
   };
 };
 
-export type PlayWrightAiFixtureType = {
+export type PlayWrightAiFixtureType = Pick<PageAgent, ApiName | AiApiName> & {
   agentForPage: (
     page?: OriginPlaywrightPage,
     opts?: WebPageAgentOpt,
   ) => Promise<PageAgent<PlaywrightWebPage>>;
   ai: <T = any>(...args: Parameters<PageAgent['ai']>) => Promise<T>;
-  aiAct: (
-    ...args: Parameters<PageAgent['aiAct']>
-  ) => ReturnType<PageAgent['aiAct']>;
   /**
-   * @deprecated Use {@link PlayWrightAiFixtureType.aiAct} instead.
+   * @deprecated Use {@link PlayWrightAiFixtureType.act} instead.
    */
   aiAction: (
     ...args: Parameters<PageAgent['aiAction']>
   ) => ReturnType<PageAgent['aiAction']>;
-  aiTap: (
-    ...args: Parameters<PageAgent['aiTap']>
-  ) => ReturnType<PageAgent['aiTap']>;
-  aiRightClick: (
-    ...args: Parameters<PageAgent['aiRightClick']>
-  ) => ReturnType<PageAgent['aiRightClick']>;
-  aiDoubleClick: (
-    ...args: Parameters<PageAgent['aiDoubleClick']>
-  ) => ReturnType<PageAgent['aiDoubleClick']>;
-  aiHover: (
-    ...args: Parameters<PageAgent['aiHover']>
-  ) => ReturnType<PageAgent['aiHover']>;
-  aiInput: (
-    ...args: Parameters<PageAgent['aiInput']>
-  ) => ReturnType<PageAgent['aiInput']>;
-  aiKeyboardPress: (
-    ...args: Parameters<PageAgent['aiKeyboardPress']>
-  ) => ReturnType<PageAgent['aiKeyboardPress']>;
-  aiScroll: (
-    ...args: Parameters<PageAgent['aiScroll']>
-  ) => ReturnType<PageAgent['aiScroll']>;
-  aiQuery: <T = any>(...args: Parameters<PageAgent['aiQuery']>) => Promise<T>;
-  aiAssert: (
-    ...args: Parameters<PageAgent['aiAssert']>
-  ) => ReturnType<PageAgent['aiAssert']>;
-  aiWaitFor: (...args: Parameters<PageAgent['aiWaitFor']>) => Promise<void>;
-  aiLocate: (
-    ...args: Parameters<PageAgent['aiLocate']>
-  ) => ReturnType<PageAgent['aiLocate']>;
-  aiNumber: (
-    ...args: Parameters<PageAgent['aiNumber']>
-  ) => ReturnType<PageAgent['aiNumber']>;
-  aiString: (
-    ...args: Parameters<PageAgent['aiString']>
-  ) => ReturnType<PageAgent['aiString']>;
-  aiBoolean: (
-    ...args: Parameters<PageAgent['aiBoolean']>
-  ) => ReturnType<PageAgent['aiBoolean']>;
-  aiAsk: (
-    ...args: Parameters<PageAgent['aiAsk']>
-  ) => ReturnType<PageAgent['aiAsk']>;
   runYaml: (
     ...args: Parameters<PageAgent['runYaml']>
   ) => ReturnType<PageAgent['runYaml']>;

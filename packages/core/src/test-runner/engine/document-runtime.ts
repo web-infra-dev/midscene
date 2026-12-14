@@ -177,16 +177,17 @@ export function createDocumentRuntime<TContext = undefined>(
         phase,
         stepIndex,
       };
+      const node = nodes[phase][stepIndex];
       const stepInfo = {
         scope: 'document' as const,
-        node: step.node,
+        node: node.aliasFor ?? step.node,
         stepCount: document.lifecycle[phase].length,
         document: documentContext,
       };
       await options.onStepStart?.(stepInfo);
       const result = await executeStep(
         step,
-        nodes[phase][stepIndex],
+        node,
         { scope: 'document', document: documentContext },
         context,
         {

@@ -10,7 +10,7 @@ After configuring `.env`, run `{{VERIFY_MODEL_COMMAND}}` from the project direct
 
 Start your device server first using [Connect any UI](https://www.midscenejs.com/midscene-connect.html) (for example, `npx @midscene/connect serve ./your-device.mjs`). Set `MIDSCENE_CONNECT_URL` (defaults to `http://127.0.0.1:5820`) and, if authentication is enabled, `MIDSCENE_CONNECT_TOKEN` in `.env`.
 
-`cases/smoke.yaml` runs a minimal screen check with `aiAssert` and `aiAsk`. Replace or expand it with your own YAML test cases. Custom actions defined on the served device are available to `aiAct`, can be called directly via the built-in `action` Node (`action: { name, params }`), or can be wrapped with `defineNode` in `midscene.config.ts`.
+`cases/smoke.yaml` runs a minimal screen check with `assert` and `ask`. Replace or expand it with your own YAML test cases. Custom actions defined on the served device are available to `act`, can be called directly via the built-in `action` Node (`action: { name, params }`), or can be wrapped with `defineNode` in `midscene.config.ts`.
 
 Run tests with `{{TEST_COMMAND}}`. Read `midscene-node-spec.connect.md` for the available Nodes and their inputs.
 

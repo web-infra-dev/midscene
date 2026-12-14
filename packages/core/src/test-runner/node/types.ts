@@ -97,6 +97,8 @@ export interface DefineNodeOptions<
   TContext = unknown,
 > {
   name: string;
+  /** Canonical name for display. The original name still selects the implementation. */
+  aliasFor?: string;
   title?: string;
   description?: string;
   /** Object field populated by string shorthand. Omit or set false to disable it. */

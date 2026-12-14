@@ -37,7 +37,7 @@ new PlaywrightPageAgent(page: Page, options?: PlaywrightPageAgentOpt)
 const agent = new PlaywrightPageAgent(page, {
   forceSameTabNavigation: false,
 });
-await agent.aiAct('点击登录按钮');
+await agent.act('点击登录按钮');
 ```
 
 Agent 绑定传入的页面。默认 `forceSameTabNavigation: true`，会拦截 `window.open` 和 `target="_blank"` 链接，使其在当前页面打开。设为 `false` 后保留新标签页行为，但 Agent 不会自动切换到新页面。
@@ -139,11 +139,11 @@ const agent = await PlaywrightBrowserAgent.create(context, {
   autoFollowNewPage: false,
 });
 const newPage = await agent.waitForNewPage(
-  () => agent.aiTap('打开详情'),
+  () => agent.tap('打开详情'),
   { timeout: 10000 },
 );
 await agent.setActivePage(newPage);
-await agent.aiAssert('详情页面已打开');
+await agent.assert('详情页面已打开');
 ```
 
 ## 配置选项 {#web-options}
@@ -164,7 +164,7 @@ await agent.aiAssert('详情页面已打开');
 | `afterInvokeAction` | `(actionName: string, param: any) => Promise<void>` | 未设置 | 动作执行后的回调 |
 | `testRunner` | `PlaywrightTestRunnerOptions` | 未设置 | 为 Midscene Test 的 Playwright Nodes 提供 base URL、Cookie 和 storage state 等配置；不是 Playwright Test fixture 配置 |
 
-`inputStrategy: 'bulk'` 要求不设置 `keyboardTypeDelay` 或将其设为 `0`。需要延迟输入时使用 `'sequential'`。等待业务界面就绪时，使用 `aiWaitFor()` 或 Playwright 自身的等待 API。
+`inputStrategy: 'bulk'` 要求不设置 `keyboardTypeDelay` 或将其设为 `0`。需要延迟输入时使用 `'sequential'`。等待业务界面就绪时，使用 `waitFor()` 或 Playwright 自身的等待 API。
 
 ## 生命周期 {#lifecycle}
 
@@ -178,7 +178,7 @@ Playwright Device 的 `destroy()` 不关闭传入的 Page、BrowserContext 或 B
 
 ```typescript
 try {
-  await agent.aiAct('提交表单');
+  await agent.act('提交表单');
 } finally {
   await agent.destroy();
   // 按资源所有权，由调用方关闭 page、context 或 browser。

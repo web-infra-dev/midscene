@@ -43,7 +43,10 @@ export function buildTestRunReportPlan(
         id: `${document.documentId}:${owner}:${phase}:${stepIndex}`,
         phase,
         stepIndex,
-        node: step.node,
+        node: step.aliasFor ?? step.node,
+        ...(step.aliasFor && step.aliasFor !== step.node
+          ? { sourceNode: step.node }
+          : {}),
         ...(title ? { title: sanitizeReportText(title, 240) } : {}),
         input: sanitizeReportValue(input),
         inputMode: step.templateInput ? 'template' : 'resolved',

@@ -1,6 +1,9 @@
 import { ScriptPlayer } from '@/yaml/player';
 import { getLegacyYamlPlayerState } from '@/yaml/player-state';
-import { collectLegacyYamlDocument } from '@/yaml/test-runner-compat';
+import {
+  collectLegacyYamlDocument,
+  compileLegacyFlowItem,
+} from '@/yaml/test-runner-compat';
 import { legacyAgentTestRunnerNodeDefinitions } from '@/yaml/test-runner-nodes';
 import { parseYamlScript } from '@/yaml/utils';
 import { describe, expect, rstest as rs, test } from '@rstest/core';
@@ -246,6 +249,7 @@ describe('legacy YAML Test Runner compatibility', () => {
     expect(document.cases[0].definition.steps).toEqual([
       {
         node: 'aiTap',
+        aliasFor: 'tap',
         input: {
           prompt: 'Buy now',
           options: {},
@@ -254,6 +258,7 @@ describe('legacy YAML Test Runner compatibility', () => {
       },
       {
         node: 'aiWaitFor',
+        aliasFor: 'waitFor',
         input: {
           prompt: 'Order submitted',
           options: { timeout: 30_000, timeoutMs: 30_000 },
@@ -430,7 +435,7 @@ describe('legacy YAML Test Runner compatibility', () => {
     expect(
       getLegacyYamlPlayerState(player).executionResult?.cases[0].run?.steps[0],
     ).toMatchObject({
-      node: 'aiAct',
+      node: 'act',
       status: 'success',
       report: {
         traces: [
@@ -482,5 +487,16 @@ describe('legacy YAML Test Runner compatibility', () => {
     expect(taskStatus).toMatchObject({ currentStep: 0 });
     expect(player.result.value).toBe('task result');
     expect(player.reportFile).toBe('/tmp/play-task-report.html');
+  });
+
+  test('preserves sibling parameters when replaying a custom action', () => {
+    const flow = { Search: '', query: 'headphones', input: 'catalog' };
+    expect(compileLegacyFlowItem(flow, [{ name: 'Search' }])).toMatchObject({
+      node: 'action',
+      input: {
+        name: 'Search',
+        params: { query: 'headphones', input: 'catalog' },
+      },
+    });
   });
 });

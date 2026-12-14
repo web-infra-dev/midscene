@@ -84,11 +84,11 @@ function firstText(values: unknown[]): string {
 function planPrefix(event: CliAiActProgressPayload): string {
   const planIndex = numericValue(event.planIndex);
   if (!planIndex) {
-    return '[Midscene][aiAct]';
+    return '[Midscene][act]';
   }
 
   const planLimit = numericValue(event.planLimit);
-  return `[Midscene][aiAct][Plan ${Math.round(planIndex)}${
+  return `[Midscene][act][Plan ${Math.round(planIndex)}${
     planLimit ? `/${Math.round(planLimit)}` : ''
   }]`;
 }
@@ -273,8 +273,8 @@ export function buildAiActProgressEventLines(
         {
           key: `aiAct:start:${prompt}`,
           text: prompt
-            ? `[Midscene][aiAct] Start: ${prompt}`
-            : '[Midscene][aiAct] Start',
+            ? `[Midscene][act] Start: ${prompt}`
+            : '[Midscene][act] Start',
         },
       ];
     }
@@ -324,7 +324,7 @@ export function buildAiActProgressEventLines(
         ? [
             {
               key: eventKey(event, 'action_running'),
-              text: `[Midscene][aiAct][Action] Running: ${runningActionText(action)}`,
+              text: `[Midscene][act][Action] Running: ${runningActionText(action)}`,
             },
           ]
         : [];
@@ -333,7 +333,7 @@ export function buildAiActProgressEventLines(
         ? [
             {
               key: eventKey(event, 'action_done'),
-              text: `[Midscene][aiAct][Action] Done: ${action.name}${duration}`,
+              text: `[Midscene][act][Action] Done: ${action.name}${duration}`,
             },
           ]
         : [];
@@ -341,7 +341,7 @@ export function buildAiActProgressEventLines(
       return [
         {
           key: eventKey(event, 'action_failed'),
-          text: `[Midscene][aiAct][Action] Failed${
+          text: `[Midscene][act][Action] Failed${
             action ? `: ${action.name}` : ''
           }${duration}${error ? ` error=${error}` : ''}`,
         },
@@ -351,7 +351,7 @@ export function buildAiActProgressEventLines(
       return [
         {
           key: eventKey(event, 'complete'),
-          text: `[Midscene][aiAct] Complete${text ? `: ${text}` : ''}`,
+          text: `[Midscene][act] Complete${text ? `: ${text}` : ''}`,
         },
       ];
     }
@@ -359,7 +359,7 @@ export function buildAiActProgressEventLines(
       return [
         {
           key: eventKey(event, 'failed'),
-          text: `[Midscene][aiAct] Failed${error ? `: ${error}` : ''}`,
+          text: `[Midscene][act] Failed${error ? `: ${error}` : ''}`,
         },
       ];
     default:

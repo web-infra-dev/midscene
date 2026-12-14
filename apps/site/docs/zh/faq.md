@@ -80,12 +80,12 @@ AppleScript 使用另一套输入方式。它是否能被桌面客户端正确�
 
 ```typescript
 // 向当前获得焦点的元素发送 Control+S。
-await agent.aiKeyboardPress(undefined, {
+await agent.keyboardPress(undefined, {
   keyName: 'Control+S',
 });
 
 // 先定位终端窗口，再发送 Control+Shift+P。
-await agent.aiKeyboardPress('终端窗口', {
+await agent.keyboardPress('终端窗口', {
   keyName: 'Control+Shift+P',
 });
 ```
@@ -96,7 +96,7 @@ await agent.aiKeyboardPress('终端窗口', {
 
 ## 会有哪些信息发送到 AI 模型？
 
-Midscene 会发送页面截图到 AI 模型。在某些场景下，例如调用 `aiAsk` 或 `aiQuery` 时传入 `domIncluded: true`，页面的 DOM 信息也会被发送。
+Midscene 会发送页面截图到 AI 模型。在某些场景下，例如调用 `ask` 或 `query` 时传入 `domIncluded: true`，页面的 DOM 信息也会被发送。
 
 如果你担心数据隐私问题，请参阅 [数据隐私](./data-privacy)。
 
@@ -202,7 +202,7 @@ export MIDSCENE_RUN_DIR="/tmp/midscene_output"
 ## 如何提升运行效率？
 
 有几种方法可以提高运行效率：
-1. 使用即时操作接口，如 `agent.aiTap('Login Button')` 代替 `agent.ai('Click Login Button')`。
+1. 使用即时操作接口，如 `agent.tap('Login Button')` 代替 `agent.act('Click Login Button')`。
 2. 尽量使用较低的分辨率，降低输入 token 成本。
 3. 更换更快的模型服务。
 4. 使用缓存来加速调试过程。更多详情请参阅 [缓存](./caching)。
@@ -254,19 +254,19 @@ Midscene 的元素定位能力依赖于 AI 模型的视觉理解能力，所以�
 
 如果定位结果随机落在不相关的元素上，而且每次执行结果差异较大，通常说明模型无法理解图标按钮背后的语义。
 
-以 `aiTap('个人中心')` 为例，这是一个功能性描述，模型可能并不了解个人中心图标具体的样式；而 `aiTap('人形头像 icon')` 是一个视觉性的描述，模型可以根据其视觉特征完成元素定位。
+以 `tap('个人中心')` 为例，这是一个功能性描述，模型可能并不了解个人中心图标具体的样式；而 `tap('人形头像 icon')` 是一个视觉性的描述，模型可以根据其视觉特征完成元素定位。
 
 解决方法：优化提示词，结合视觉特征和位置信息来描述元素。
 
 ```typescript
 // ❌ 仅使用功能性描述
-await agent.aiTap('个人中心');
+await agent.tap('个人中心');
 
 // ✅ 使用视觉性描述
-await agent.aiTap('人形头像 icon');
+await agent.tap('人形头像 icon');
 
 // ✅ 结合视觉特征和位置信息
-await agent.aiTap('页面右上角的人形头像图标');
+await agent.tap('页面右上角的人形头像图标');
 ```
 
 ### 5. 开启 `deepLocate`
@@ -276,7 +276,7 @@ await agent.aiTap('页面右上角的人形头像图标');
 解决方法：开启 `deepLocate` 会对定位效果有明显提升。
 
 ```typescript
-await agent.aiTap('登录按钮', {
+await agent.tap('登录按钮', {
   deepLocate: true
 });
 ```
@@ -289,9 +289,9 @@ await agent.aiTap('登录按钮', {
 
 需要注意的是，这会消耗更多 token。
 
-## aiAct 中模型规划了错误的滚动和滑动方向 {#scroll-and-swipe-directions}
+## act 中模型规划了错误的滚动和滑动方向 {#scroll-and-swipe-directions}
 
-如果在 `aiAct()` 中遇到模型规划了错误的滚动或滑动方向，有可能是因为自然语言中的方向描述带有歧义。
+如果在 `act()` 中遇到模型规划了错误的滚动或滑动方向，有可能是因为自然语言中的方向描述带有歧义。
 
 以“向下滚动”为例，它可能表示下面几种情况：
 
