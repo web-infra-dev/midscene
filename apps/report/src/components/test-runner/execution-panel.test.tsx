@@ -19,6 +19,22 @@ const step = (
 });
 
 describe('execution panel', () => {
+  it('opens all groups on entry even when a main step is selected', () => {
+    const html = renderToStaticMarkup(
+      <RunnerExecutionPanel
+        groups={[
+          { label: 'Setup', steps: [step('open', 'beforeEach')] },
+          { label: 'Steps', steps: [step('aiAct')] },
+          { label: 'Teardown', steps: [step('close', 'afterEach')] },
+        ]}
+        selectedStepId="aiAct"
+        onSelect={() => {}}
+      />,
+    );
+    expect(html.match(/aria-expanded="true"/g)).toHaveLength(3);
+    expect(html).not.toContain('class="runner-detail-step-list" hidden');
+  });
+
   it('retains the full step name in a hover hint independently of recording indicators', () => {
     const name = 'demo.applyProjectOutcomeWithALongCustomNodeName';
     const html = renderToStaticMarkup(

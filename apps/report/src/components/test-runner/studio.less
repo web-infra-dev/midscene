@@ -1,6 +1,8 @@
 // Studio report shell. Agent embedding adaptations live in App.less.
 .test-runner-report {
   --runner-header-inset: 14px;
+  --runner-list-row-height: 40px;
+  --runner-chevron-width: 14px;
   font-family: var(--runner-font-sans);
   font-size: 13px;
   line-height: 1.5;
@@ -410,9 +412,10 @@
     background: none;
   }
   .runner-file-table {
-    --file-chevron-width: 14px;
     --file-row-gap: 8px;
-    --file-status-offset: calc(var(--file-chevron-width) + var(--file-row-gap));
+    --file-status-offset: calc(
+      var(--runner-chevron-width) + var(--file-row-gap)
+    );
     --file-title-offset: calc(
       var(--file-status-offset) + 16px + var(--file-row-gap)
     );
@@ -489,12 +492,12 @@
   }
   .runner-file-toggle:disabled {
     cursor: default;
-    .runner-file-chevron {
+    .runner-disclosure-chevron {
       visibility: hidden;
     }
   }
   .runner-file-row {
-    height: 40px;
+    height: var(--runner-list-row-height);
     gap: 8px;
   }
   .runner-file-row > th {
@@ -505,13 +508,14 @@
     flex: none;
   }
   .runner-file-toggle {
-    min-height: 40px;
-    height: 40px;
+    min-height: var(--runner-list-row-height);
+    height: var(--runner-list-row-height);
     gap: var(--file-row-gap);
     padding: 0;
     font-size: 13px;
   }
-  .runner-file-toggle:focus-visible {
+  .runner-file-toggle:focus-visible,
+  .runner-events-disclosure > summary:focus-visible {
     border-radius: 8px;
     outline-offset: -2px;
   }
@@ -538,7 +542,7 @@
     box-shadow: inset 0 -1px var(--runner-border);
   }
   .runner-file-case-row {
-    min-height: 40px;
+    min-height: var(--runner-list-row-height);
     padding-left: var(--file-status-offset);
   }
   .runner-file-case-row + .runner-file-case-row {
@@ -554,7 +558,7 @@
   .runner-case-open {
     display: flex;
     align-items: center;
-    min-height: 40px;
+    min-height: var(--runner-list-row-height);
     gap: var(--file-row-gap);
     padding: 0;
   }
@@ -674,12 +678,6 @@
     width: auto;
     padding: 3px 6px;
   }
-  .runner-case-browse > .runner-case-index {
-    background: var(--runner-control-bg);
-    border-radius: 12px;
-    padding: 0 7px;
-    font-size: 12px;
-  }
   .runner-case-browse svg {
     width: 12px;
   }
@@ -798,8 +796,8 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    height: 28px;
-    padding: 6px 10px 0;
+    height: 32px;
+    padding: 0 10px;
     background: none;
     border: 0;
     color: var(--runner-subtle);
@@ -817,8 +815,8 @@
     display: flex;
     gap: 10px;
     align-items: center;
-    min-height: 34px;
-    height: 34px;
+    min-height: var(--runner-list-row-height);
+    height: var(--runner-list-row-height);
     padding: 0 10px;
     border: 0;
     border-radius: 8px;
@@ -1225,19 +1223,20 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .runner-file-chevron {
+  .runner-disclosure-chevron {
     display: inline-block;
     flex: none;
-    width: var(--file-chevron-width);
+    width: var(--runner-chevron-width);
     height: 14px;
     background: none;
     color: var(--runner-subtle);
     transform: rotate(0);
   }
-  .runner-file-chevron.is-expanded {
+  [aria-expanded='true'] > .runner-disclosure-chevron,
+  details[open] > summary > .runner-disclosure-chevron {
     transform: rotate(90deg);
   }
-  .runner-file-chevron svg {
+  .runner-disclosure-chevron svg {
     width: 13px;
     height: 13px;
     display: block;
@@ -1323,9 +1322,6 @@
     display: flex;
     gap: 6px;
     align-items: center;
-  }
-  .runner-project-nav-copy .runner-recovery-warning {
-    font-size: 12px;
   }
   .runner-project-title > .runner-pass-ring {
     margin-right: -2px;
@@ -1618,11 +1614,6 @@
     gap: 8px;
     color: var(--runner-subtle);
   }
-  .runner-case-browse > .runner-case-index {
-    color: var(--runner-muted);
-    font-weight: 400;
-    line-height: 18px;
-  }
   .runner-case-browse > svg {
     width: 16px;
     height: 16px;
@@ -1763,7 +1754,7 @@
     padding-block: 5px;
     height: auto;
     min-height: 0;
-    align-items: start;
+    align-items: center;
   }
   .is-table .runner-detail-step-copy {
     display: contents;
@@ -1789,7 +1780,9 @@
   .is-table .runner-step-status {
     width: 14px;
     height: 14px;
-    margin-top: 2px;
+  }
+  .is-table .runner-detail-step-tail {
+    display: flex;
   }
   .is-table .runner-step-number,
   .runner-step-tokens,
@@ -1942,7 +1935,6 @@
     display: none;
   }
   .runner-filmstrip-frame.is-group-start {
-    border-left: 1px dashed var(--runner-border);
     margin-left: 4px;
   }
   .runner-filmstrip-frame:hover,
@@ -2089,7 +2081,6 @@
     min-width: 0;
     max-width: 340px;
   }
-  .runner-case-browse > .runner-case-index,
   .runner-case-browse > svg {
     flex: none;
   }
@@ -2384,28 +2375,18 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 36px;
-    padding: 0 14px;
+    height: var(--runner-list-row-height);
+    padding: 0 16px;
     list-style: none;
     cursor: pointer;
     font-family: var(--runner-font-sans);
     font-size: 13px;
     font-weight: 500;
-    color: var(--runner-muted);
+    color: var(--runner-text);
     user-select: none;
 
     &::-webkit-details-marker {
       display: none;
-    }
-    &::before {
-      content: '';
-      width: 6px;
-      height: 6px;
-      flex: none;
-      border-right: 1.5px solid currentColor;
-      border-bottom: 1.5px solid currentColor;
-      transform: rotate(-45deg);
-      transition: transform 0.15s ease;
     }
     &:hover {
       background: var(--runner-hover);
@@ -2419,11 +2400,7 @@
     font-variant-numeric: tabular-nums;
   }
   .runner-events-disclosure[open] > summary {
-    border-bottom: 1px solid var(--runner-border);
-    color: var(--runner-text);
-    &::before {
-      transform: rotate(45deg);
-    }
+    box-shadow: inset 0 -1px var(--runner-border);
   }
   .runner-events-disclosure .runner-events-empty {
     min-height: 0;

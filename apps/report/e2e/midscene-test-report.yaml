@@ -43,9 +43,7 @@ cases:
 
       # A recovered Case opens the final attempt; earlier failures remain accessible.
       - aiTap: the Checkout with retry Case
-      - aiHover: the warning icon immediately after the Checkout with retry title and case counter in the header
-      - aiAssert: The warning tooltip says passed after retry. The Case is Passed, Attempt 2 is selected and aiAct succeeded with recorded execution.
-      - aiHover: the aiAct Step heading above the recording
+      - aiAssert: The Case is Passed. The header shows a failed Attempt 1 and a selected, successful Attempt 2. The aiAct Step succeeded with recorded execution.
       - aiTap: Attempt 1 in the top header
       - aiAssert: Attempt 1 is selected. order.create failed with Inventory was not ready. Input contains sku demo-item and a redacted apiKey, while the Case result remains Passed.
       - aiHover: the token usage total and information icon in the top Case header

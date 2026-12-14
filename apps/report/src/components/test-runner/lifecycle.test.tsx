@@ -394,6 +394,7 @@ describe('report lifecycle failures', () => {
     expect(html).toContain('runner-detail-debug-workbench');
     expect(html).toContain('Database connection refused.');
     expect(html).not.toContain('runner-not-run-message');
+    expect(html).not.toContain('>not run</span>');
     expect(html.match(/Database connection refused\./g)).toHaveLength(1);
     expect(html).not.toContain('authored execution');
     expect(html).not.toContain('Test plan');

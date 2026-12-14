@@ -56,7 +56,9 @@ describe('case navigation', () => {
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toContain('title="checkout.yaml"');
     expect(html).toContain('title="blocked.yaml"');
-    expect(html).toContain('aria-label="Passed after retry"');
+    expect(html.match(/aria-label="Passed"/g)).toHaveLength(4);
+    expect(html).not.toContain('aria-label="Passed after retry"');
+    expect(html).not.toContain('runner-case-index');
     expect(html).toContain('aria-label="Failed"');
     expect(html).toContain('aria-label="Not run"');
     expect(html.indexOf('Web regression')).toBeLessThan(

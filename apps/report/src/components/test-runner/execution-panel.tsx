@@ -63,16 +63,7 @@ export function RunnerExecutionPanel({
     [groups],
   );
   const [closedGroups, setClosedGroups] = useState<Set<string>>(
-    () =>
-      new Set(
-        displayGroups
-          .filter(
-            (group) =>
-              group.label !== 'Steps' &&
-              !group.steps.some((step) => step.id === selectedStepId),
-          )
-          .map((group) => group.label),
-      ),
+    () => new Set(),
   );
   useEffect(() => {
     const selectedGroup = displayGroups.find((group) =>

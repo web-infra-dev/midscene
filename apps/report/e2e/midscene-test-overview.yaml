@@ -33,7 +33,7 @@ cases:
       - aiAssert: Only checkout.yaml and smoke/checkout.yaml remain in the Web regression File list. The run header still shows 4 of 6 Cases passed.
       - aiTap: the Smoke checkout Case
       - aiAssert: Smoke checkout is open with cart.verify selected.
-      - aiTap: the Smoke checkout title and case counter dropdown in the top header
+      - aiTap: the Smoke checkout title dropdown in the top header
       - aiAssert: The Case picker shows the Web regression and Mobile regression groups, and includes Checkout with retry and Blocked by document setup. Smoke checkout is marked as the current Case.
       # Focus and routing are browser integration contracts, not visual styling.
       - javascript:
@@ -56,10 +56,10 @@ cases:
                 throw new Error('Closing the Case picker must restore focus to its trigger');
               }
             })();
-      - aiTap: the Smoke checkout title and case counter dropdown in the top header
+      - aiTap: the Smoke checkout title dropdown in the top header
       - aiTap: Mobile checkout in the Mobile regression section
       - aiAssert: Mobile checkout is open and the Case picker is closed.
-      - aiTap: the Mobile checkout title and case counter dropdown in the top header
+      - aiTap: the Mobile checkout title dropdown in the top header
       - aiTap: Checkout with retry in the Web regression section
       - aiAssert: Checkout with retry is Passed, its successful Attempt 2 is selected and recorded evidence is available.
       - aiTap: the Overview back link

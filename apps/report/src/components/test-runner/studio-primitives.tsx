@@ -64,6 +64,14 @@ export function StudioIcon({
   );
 }
 
+export function DisclosureChevron() {
+  return (
+    <span className="runner-disclosure-chevron" aria-hidden="true">
+      <StudioIcon name="chevron" />
+    </span>
+  );
+}
+
 export function PassRing({
   passed,
   failed,

@@ -10,6 +10,7 @@ import { ErrorCards } from './error-card';
 import { IssueInformation } from './issue-information';
 import type { ReportIssue } from './issues';
 import { getStepDisplayName } from './model';
+import { DisclosureChevron } from './studio-primitives';
 import { ReportValue, formatDuration } from './view-primitives';
 
 export type RunnerInspectorTab = 'record' | 'io';
@@ -232,6 +233,10 @@ function StepDetails({
     events.length > 0 ||
     (step.status !== 'not-run' && Boolean(step.operations));
 
+  const startOffsetMs =
+    attemptStartedAt && step.startedAt
+      ? Date.parse(step.startedAt) - Date.parse(attemptStartedAt)
+      : undefined;
   const metaItems: Array<{ label: string; value: string }> = [
     { label: 'Phase', value: step.phase },
     ...(plannedStep?.timeoutMs !== undefined
@@ -248,11 +253,11 @@ function StepDetails({
           },
         ]
       : []),
-    ...(attemptStartedAt && step.startedAt
+    ...(startOffsetMs !== undefined && Number.isFinite(startOffsetMs)
       ? [
           {
             label: 'Started',
-            value: `+${((Date.parse(step.startedAt) - Date.parse(attemptStartedAt)) / 1000).toFixed(2)}s`,
+            value: `${startOffsetMs < 0 ? '-' : startOffsetMs > 0 ? '+' : ''}${formatDuration(Math.abs(startOffsetMs))}`,
           },
         ]
       : []),
@@ -341,6 +346,7 @@ function StepDetails({
           open={hasAbnormal ? true : undefined}
         >
           <summary>
+            <DisclosureChevron />
             <span>Execution events</span>
             <small>{events.length}</small>
           </summary>

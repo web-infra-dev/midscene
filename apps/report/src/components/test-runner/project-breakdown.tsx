@@ -18,7 +18,7 @@ import {
   isFileExpandable,
   projectDisplayName,
 } from './overview-model';
-import { PassRing, StudioIcon } from './studio-primitives';
+import { DisclosureChevron, PassRing } from './studio-primitives';
 import {
   type RunnerCaseDisplayMode,
   StepStatus,
@@ -189,12 +189,7 @@ function FileRows({
             }
             onClick={onToggle}
           >
-            <span
-              className={`runner-file-chevron${expanded ? ' is-expanded' : ''}`}
-              aria-hidden="true"
-            >
-              <StudioIcon name="chevron" />
-            </span>
+            <DisclosureChevron />
             <StepStatus
               status={
                 item.status === 'passed'

@@ -494,6 +494,7 @@ describe('Midscene Test hybrid report model', () => {
         onBack() {},
       }),
     );
+    expect(markup).not.toContain('aria-label="passed after retry"');
     expect(markup).toContain('title="3,550 tokens"');
     expect(markup).toContain('Case model token usage');
   });

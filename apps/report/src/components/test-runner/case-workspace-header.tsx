@@ -3,12 +3,11 @@ import { type ReactNode, cloneElement, isValidElement, useMemo } from 'react';
 import type { PlaywrightTasks } from '../../types';
 import {
   type RunnerCaseView,
-  caseRecoveredAfterFailure,
   flattenAttemptSteps,
   getCaseTokenSummary,
 } from './model';
 import { ReportHeader } from './report-header';
-import { RecoveryWarning, StatusBadge } from './status-badge';
+import { StatusBadge } from './status-badge';
 import { TokenUsageTooltip } from './token-usage';
 import { getRunTokenUsage } from './token-usage-model';
 import { CaseStatus } from './view-primitives';
@@ -55,7 +54,9 @@ export function CaseWorkspaceHeader({
         breadcrumbs={
           <div className="runner-case-heading-inline">
             <span className="runner-studio-slash">/</span>
-            <CaseStatus status={item.status} quiet />
+            {item.status !== 'not-run' ? (
+              <CaseStatus status={item.status} quiet />
+            ) : null}
             {standaloneRun?.status === 'failed' && item.status !== 'failed' ? (
               <StatusBadge label="Run failed" tone="failed" />
             ) : null}
@@ -68,7 +69,6 @@ export function CaseWorkspaceHeader({
                   } as { caseName: string })
                 : item.testCase.name}
             </h1>
-            {caseRecoveredAfterFailure(item) ? <RecoveryWarning /> : null}
           </div>
         }
       >
