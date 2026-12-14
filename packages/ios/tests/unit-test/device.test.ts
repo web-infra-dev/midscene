@@ -598,49 +598,8 @@ describe('IOSDevice', () => {
       }
     });
 
-    it('re-taps the located input once when keyboard is initially hidden and succeeds once keyboard appears', async () => {
-      let now = 0;
-      const nowSpy = rs.spyOn(Date, 'now').mockImplementation(() => now);
-      const sleepSpy = rs
-        .spyOn(CoreUtils, 'sleep')
-        .mockImplementation(async (ms) => {
-          now += ms;
-        });
-      const warnSpy = rs.spyOn(console, 'warn').mockImplementation(() => {});
-      try {
-        mockWdaClient.waitForInputFocus.mockRejectedValue(
-          new InputFocusUnavailableError('no focus'),
-        );
-        let tapCount = 0;
-        mockWdaClient.tap.mockImplementation(async () => {
-          tapCount += 1;
-        });
-        mockWdaClient.isKeyboardVisible.mockImplementation(async () => {
-          return tapCount >= 2;
-        });
-
-        await device.inputPrimitives.keyboard.typeText('new text', {
-          target: { center: [10, 20] },
-          replace: false,
-          autoDismissKeyboard: false,
-        });
-
-        expect(mockWdaClient.tap).toHaveBeenCalledTimes(2);
-        expect(mockWdaClient.tap).toHaveBeenNthCalledWith(1, 10, 20);
-        expect(mockWdaClient.tap).toHaveBeenNthCalledWith(2, 10, 20);
-        expect(warnSpy).not.toHaveBeenCalled();
-        expect(mockWdaClient.typeText).toHaveBeenCalledExactlyOnceWith(
-          'new text',
-        );
-      } finally {
-        warnSpy.mockRestore();
-        sleepSpy.mockRestore();
-        nowSpy.mockRestore();
-      }
-    });
-
     it.each([true, false])(
-      're-taps, warns, and proceeds when keyboard stays absent from WDA tree (replace=%s)',
+      'warns and proceeds without re-tapping when keyboard stays absent from WDA tree (replace=%s)',
       async (replace) => {
         let now = 0;
         const nowSpy = rs.spyOn(Date, 'now').mockImplementation(() => now);
@@ -662,7 +621,7 @@ describe('IOSDevice', () => {
             autoDismissKeyboard: false,
           });
 
-          expect(mockWdaClient.tap).toHaveBeenCalledTimes(2);
+          expect(mockWdaClient.tap).toHaveBeenCalledTimes(1);
           expect(
             mockWdaClient.isKeyboardVisible.mock.calls.length,
           ).toBeGreaterThan(2);
@@ -683,7 +642,7 @@ describe('IOSDevice', () => {
       },
     );
 
-    it('aborts without re-tapping if foreground app changed before keyboard fallback retry', async () => {
+    it('aborts without sending text if foreground app changed while keyboard is absent from WDA tree', async () => {
       let now = 0;
       const nowSpy = rs.spyOn(Date, 'now').mockImplementation(() => now);
       const sleepSpy = rs
@@ -715,72 +674,7 @@ describe('IOSDevice', () => {
       }
     });
 
-    it('aborts without sending text if foreground app changes after re-tap', async () => {
-      let now = 0;
-      const nowSpy = rs.spyOn(Date, 'now').mockImplementation(() => now);
-      const sleepSpy = rs
-        .spyOn(CoreUtils, 'sleep')
-        .mockImplementation(async (ms) => {
-          now += ms;
-        });
-      try {
-        mockWdaClient.waitForInputFocus.mockRejectedValue(
-          new InputFocusUnavailableError('no focus'),
-        );
-        mockWdaClient.isKeyboardVisible.mockResolvedValue(false);
-        mockWdaClient.executeRequest
-          .mockResolvedValueOnce({ value: { bundleId: 'test.app' } })
-          .mockResolvedValueOnce({ value: { bundleId: 'test.app' } })
-          .mockResolvedValueOnce({ value: { bundleId: 'other.app' } });
-
-        await expect(
-          device.inputPrimitives.keyboard.typeText('new text', {
-            target: { center: [10, 20] },
-            replace: false,
-            autoDismissKeyboard: false,
-          }),
-        ).rejects.toThrow('Foreground App changed during input');
-        expect(mockWdaClient.tap).toHaveBeenCalledTimes(2);
-        expect(mockWdaClient.typeText).not.toHaveBeenCalled();
-      } finally {
-        sleepSpy.mockRestore();
-        nowSpy.mockRestore();
-      }
-    });
-
-    it('propagates a re-tap failure without sending text', async () => {
-      let now = 0;
-      const nowSpy = rs.spyOn(Date, 'now').mockImplementation(() => now);
-      const sleepSpy = rs
-        .spyOn(CoreUtils, 'sleep')
-        .mockImplementation(async (ms) => {
-          now += ms;
-        });
-      try {
-        mockWdaClient.waitForInputFocus.mockRejectedValue(
-          new InputFocusUnavailableError('no focus'),
-        );
-        mockWdaClient.isKeyboardVisible.mockResolvedValue(false);
-        mockWdaClient.tap
-          .mockResolvedValueOnce(undefined)
-          .mockRejectedValueOnce(new Error('re-tap failed'));
-
-        await expect(
-          device.inputPrimitives.keyboard.typeText('new text', {
-            target: { center: [10, 20] },
-            replace: false,
-            autoDismissKeyboard: false,
-          }),
-        ).rejects.toThrow('re-tap failed');
-        expect(mockWdaClient.tap).toHaveBeenCalledTimes(2);
-        expect(mockWdaClient.typeText).not.toHaveBeenCalled();
-      } finally {
-        sleepSpy.mockRestore();
-        nowSpy.mockRestore();
-      }
-    });
-
-    it('re-taps, warns, and proceeds for clearInput when keyboard stays absent from WDA tree', async () => {
+    it('warns and proceeds without re-tapping for clearInput when keyboard stays absent from WDA tree', async () => {
       let now = 0;
       const nowSpy = rs.spyOn(Date, 'now').mockImplementation(() => now);
       const sleepSpy = rs
@@ -798,7 +692,7 @@ describe('IOSDevice', () => {
 
         await device.inputPrimitives.keyboard.clearInput({ center: [10, 20] });
 
-        expect(mockWdaClient.tap).toHaveBeenCalledTimes(2);
+        expect(mockWdaClient.tap).toHaveBeenCalledTimes(1);
         expect(warnSpy).toHaveBeenCalledWith(
           '[Midscene]',
           expect.stringContaining(

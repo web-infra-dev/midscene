@@ -57,8 +57,7 @@ const DEFAULT_WDA_MJPEG_PORT = 9100;
 // WDA sends every Backspace even after the field is empty. Cap the batch
 // at 50 to keep short-field clears fast when Select All is unavailable.
 const customInputBackspaceCount = 50;
-const keyboardVisibilityInitialWaitMs = 1000;
-const keyboardVisibilityRetryWaitMs = 800;
+const keyboardVisibilityWaitMs = 1000;
 const keyboardVisibilityPollIntervalMs = 150;
 const keyboardFollowUpMaxAgeMs = 30_000;
 const keyboardFollowUpKeys: ReadonlySet<string> = new Set([
@@ -676,33 +675,16 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
     });
   }
 
-  private async ensureKeyboardInputReady(
-    typingApp: string,
-    point: PointerPoint | undefined,
-  ): Promise<void> {
-    const checkKeyboard = (options?: { timeout?: number }) =>
-      this.wdaBackend.isKeyboardVisible(options);
-    let keyboardVisible = await waitForKeyboardVisible(
-      checkKeyboard,
-      keyboardVisibilityInitialWaitMs,
+  private async ensureKeyboardInputReady(typingApp: string): Promise<void> {
+    const keyboardVisible = await waitForKeyboardVisible(
+      (options) => this.wdaBackend.isKeyboardVisible(options),
+      keyboardVisibilityWaitMs,
       keyboardVisibilityPollIntervalMs,
     );
     await this.checkInputApp(typingApp, 'no text was sent');
-    if (!keyboardVisible && point) {
-      debugDevice(
-        `Keyboard not visible in WDA tree; re-tapping located input at (${point.x}, ${point.y}) to confirm focus`,
-      );
-      await this.tapPoint(point);
-      keyboardVisible = await waitForKeyboardVisible(
-        checkKeyboard,
-        keyboardVisibilityRetryWaitMs,
-        keyboardVisibilityPollIntervalMs,
-      );
-      await this.checkInputApp(typingApp, 'no text was sent');
-    }
     if (!keyboardVisible) {
       debugDeviceWarning(
-        `iOS keyboard was not detected in the WDA accessibility tree for "${typingApp}" after retrying input focus; proceeding with text input. If text is not entered, verify the target is editable.`,
+        `iOS keyboard was not detected in the WDA accessibility tree for "${typingApp}"; proceeding with text input. If text is not entered, verify the target is editable.`,
       );
     }
   }
@@ -729,7 +711,7 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
       }
     }
     assert(typingApp, 'Cannot confirm the foreground app for keyboard input');
-    await this.ensureKeyboardInputReady(typingApp, point);
+    await this.ensureKeyboardInputReady(typingApp);
     if (mode !== 'typeOnly') {
       assert(
         point,
