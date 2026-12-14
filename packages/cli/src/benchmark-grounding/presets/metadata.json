@@ -285,6 +285,25 @@
         "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
       }
     },
+    "gpt-6.3-astra": {
+      "displayFamily": "GPT",
+      "reference": {
+        "source": "OpenAI",
+        "url": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+        "observedAt": "2026-12-14T02:53:43.041Z",
+        "pricing": {
+          "inputPerToken": 8e-6,
+          "outputPerToken": 4e-5
+        },
+        "performance": {
+          "observedAt": "2026-12-14T02:53:43.041Z",
+          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=openai%2Fgpt-6.3-astra-20261211&variant=standard&reasoningEffort=low",
+          "timeToFirstTokenMs": 2190,
+          "outputTokensPerSecond": 38
+        },
+        "note": "OpenAI Standard uncached rates for prompts up to 272,000 tokens. OpenRouter P50 latency and throughput for the standard OpenAI endpoint (openai) at the lowest supported reasoning effort (low)."
+      }
+    },
     "gpt-6.2-astra": {
       "displayFamily": "GPT",
       "reference": {
