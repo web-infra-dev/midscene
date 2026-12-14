@@ -569,7 +569,9 @@ describe('IOSDevice', () => {
     });
 
     it('polls keyboard visibility during animation without re-tapping or warning', async () => {
-      const sleepSpy = rs.spyOn(CoreUtils, 'sleep').mockResolvedValue();
+      const sleepSpy = rs
+        .spyOn(CoreUtils, 'sleep')
+        .mockResolvedValue(undefined);
       const warnSpy = rs.spyOn(console, 'warn').mockImplementation(() => {});
       try {
         mockWdaClient.waitForInputFocus.mockRejectedValue(
