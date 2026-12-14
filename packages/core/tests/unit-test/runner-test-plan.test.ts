@@ -107,11 +107,14 @@ describe('independent test plan', () => {
 
   test('retains planned Case steps and links setup results when beforeAll fails without creating attempts', async () => {
     const original = document();
+    original.lifecycle.beforeAll[0].aliasFor = 'initialize';
+    original.cases[0].definition.steps[0].aliasFor = 'preview';
     const execution = await runWorkflowDocument(original, {
       retry: 3,
       resolveNode: () =>
         defineNode({
           name: 'setup',
+          aliasFor: 'initialize',
           execute() {
             throw new Error('wrong debugger title');
           },
@@ -153,11 +156,18 @@ describe('independent test plan', () => {
     );
     const report = dump.projects[0].documents[0];
     expect(report.plan?.retry).toEqual({ scope: 'case', count: 3 });
+    expect(report.beforeAll[0]).toMatchObject({
+      node: 'initialize',
+      sourceNode: 'setup',
+    });
+    expect(report.plan?.cases[1].steps[0]).not.toHaveProperty('sourceNode');
     expect(report.beforeAll[0].planStepId).toBe(report.plan?.beforeAll[0].id);
     expect(report.cases[0]).toMatchObject({
       status: 'not-run',
       attempts: [],
-      plan: { steps: [{ node: 'body', title: 'Preview map' }] },
+      plan: {
+        steps: [{ node: 'preview', sourceNode: 'body', title: 'Preview map' }],
+      },
     });
     expect(report.cases[1].attempts).toEqual([]);
   });

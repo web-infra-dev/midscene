@@ -169,6 +169,8 @@ export interface TestRunReportPlannedStep {
   phase: TestRunReportStepPhase;
   stepIndex: number;
   node: string;
+  /** Original YAML key when the reported Node name differs. */
+  sourceNode?: string;
   title?: string;
   input: TestRunReportValue;
   inputMode: 'template' | 'resolved';
@@ -205,6 +207,8 @@ interface TestRunReportStepBase {
   phase: TestRunReportStepPhase;
   stepIndex: number;
   node: string;
+  /** Original YAML key when the reported Node name differs. */
+  sourceNode?: string;
   title?: string;
   continuedAfterError: boolean;
   /** Time spent waiting for a cancelled operation before this Step started. */
