@@ -1598,6 +1598,7 @@ Stdout:
           await device.inputPrimitives.keyboard.typeText('abc');
 
           expect(mockAdb.shell.mock.calls).toEqual([
+            ['settings get secure default_input_method'],
             ["input text 'a'"],
             ["input text 'b'"],
             ["input text 'c'"],
@@ -1950,6 +1951,78 @@ Stdout:
       // 3d. IME strategy
       // ---------------------------------------------------------------
       describe('IME strategy', () => {
+        for (const ime of [
+          ' COM.TENCENT.WETYPE/.Ime ',
+          'com.tencent.qqpinyin/.Ime',
+          'com.sohu.inputmethod.sogou/.Ime',
+          'com.baidu.input_huawei/.Ime',
+          'com.iflytek.inputmethod.oppo/.Ime',
+        ]) {
+          it(`commits ASCII with keyboard open for ${ime}`, async () => {
+            mockAdb.shell.mockResolvedValue(ime);
+            const hide = rs.spyOn(device as any, 'hideKeyboardRaw');
+            await device.inputPrimitives.keyboard.typeText('python');
+            expect((device as any).execYadb).toHaveBeenCalledWith('python');
+            expect(mockAdb.shell).not.toHaveBeenCalledWith(
+              expect.stringContaining('input text'),
+            );
+            expect(hide).not.toHaveBeenCalled();
+          });
+        }
+
+        for (const ime of [
+          'com.google.android.inputmethod.latin/.Ime',
+          'com.android.inputmethod.latin/.Ime',
+          'com.example.keyboard/.Ime',
+          'com.baidu.inputxxx/.Ime',
+          '',
+        ]) {
+          it(`preserves native input for unknown or empty IME: ${ime}`, async () => {
+            mockAdb.shell.mockResolvedValue(ime);
+            await device.inputPrimitives.keyboard.typeText('python');
+            expect(mockAdb.shell).toHaveBeenCalledWith("input text 'python'");
+            expect((device as any).execYadb).not.toHaveBeenCalled();
+          });
+        }
+
+        it('falls back when IME detection fails', async () => {
+          mockAdb.shell.mockRejectedValueOnce(new Error('settings denied'));
+          await device.inputPrimitives.keyboard.typeText('python');
+          expect(mockAdb.shell).toHaveBeenCalledWith("input text 'python'");
+        });
+
+        it('preserves dismissal and action option precedence', async () => {
+          mockAdb.shell.mockResolvedValue('com.tencent.wetype/.Ime');
+          const hide = rs
+            .spyOn(device as any, 'hideKeyboardRaw')
+            .mockResolvedValue(undefined);
+          await device.inputPrimitives.keyboard.typeText('python', {
+            autoDismissKeyboard: true,
+          });
+          expect(mockAdb.shell).toHaveBeenCalledWith("input text 'python'");
+          expect(hide).toHaveBeenCalled();
+          expect((device as any).execYadb).not.toHaveBeenCalled();
+        });
+
+        it('allows action options to keep the keyboard open', async () => {
+          device.options.autoDismissKeyboard = true;
+          mockAdb.shell.mockResolvedValue('com.tencent.wetype/.Ime');
+          await device.inputPrimitives.keyboard.typeText('python', {
+            autoDismissKeyboard: false,
+          });
+          expect((device as any).execYadb).toHaveBeenCalledWith('python');
+        });
+
+        it('keeps native input on secondary displays', async () => {
+          device.options.displayId = 1;
+          mockAdb.shell.mockResolvedValue('com.tencent.wetype/.Ime');
+          await device.inputPrimitives.keyboard.typeText('python');
+          expect(mockAdb.shell).toHaveBeenCalledWith(
+            "input -d 1 text 'python'",
+          );
+          expect((device as any).execYadb).not.toHaveBeenCalled();
+        });
+
         it('always-yadb: pure ASCII also uses yadb', async () => {
           device.options = {
             imeStrategy: 'always-yadb',
@@ -2068,7 +2141,11 @@ Stdout:
           1,
           buildExpectedClearInputCommand(),
         );
-        expect(mockAdb.shell).toHaveBeenNthCalledWith(2, "input text '15'");
+        expect(mockAdb.shell).toHaveBeenNthCalledWith(
+          2,
+          'settings get secure default_input_method',
+        );
+        expect(mockAdb.shell).toHaveBeenNthCalledWith(3, "input text '15'");
       });
 
       it('should target the configured display for all clear keyevents', async () => {

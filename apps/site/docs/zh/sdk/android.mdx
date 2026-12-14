@@ -240,6 +240,8 @@ const device = new AndroidDevice('device-id', {
 
 如果报告中记录的输入参数无误，但输入框实际收到的是乱序字符、缺字或中文拼音候选词，通常是因为当前激活的系统输入法拦截并改写了输入内容（当纯 ASCII 文本走原生 `adb input text` 路径，且设备当前处于中文输入法或开启了自动纠错时容易触发）。
 
+在默认策略下，设置 `autoDismissKeyboard: false` 时，如果当前使用微信、QQ、搜狗、百度或讯飞输入法（包括可识别的 OEM 变体），Midscene 会自动通过 yadb 输入 ASCII 文本，避免文本停留在组词候选栏，同时保持键盘打开。此兜底仅适用于默认显示屏。未覆盖的输入法仍可手动设置 `imeStrategy: 'always-yadb'`。
+
 此时可通过 `imeStrategy: 'always-yadb'` 强制所有文本输入均走 yadb 通道：
 
 ```typescript

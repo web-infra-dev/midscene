@@ -244,6 +244,8 @@ When automatic dismissal is disabled, the keyboard remains on screen and may cov
 
 If the report shows the expected input string, but the app receives garbled characters, missing letters, or Chinese/pinyin candidates, the active Android input method is likely intercepting and rewriting the input. This commonly occurs when pure ASCII text is sent via the native `adb input text` path while a Chinese IME or predictive keyboard is active.
 
+With the default strategy and `autoDismissKeyboard: false`, Midscene automatically uses yadb for ASCII text when WeType, QQ, Sogou, Baidu, or iFlytek is active (including recognized OEM variants). This commits text instead of leaving it in the composition bar while keeping the keyboard open. This fallback applies only to the default display. For other IMEs, you can still set `imeStrategy: 'always-yadb'` manually.
+
 Set `imeStrategy` to `'always-yadb'` to route all text input through yadb:
 
 ```typescript
