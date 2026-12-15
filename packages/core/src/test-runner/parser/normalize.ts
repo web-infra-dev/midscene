@@ -1,7 +1,7 @@
 import { WorkflowParseError } from '../errors';
 import {
   getResolvedStepReferences,
-  isValidStepId,
+  isValidStepName,
   recordResolvedStepReferences,
 } from '../step-references';
 import type { NormalizedStep, NormalizedStepMeta } from './types';
@@ -15,12 +15,7 @@ export type ResolveNodeForNormalization = (
   name: string,
 ) => StringInputNodeDefinition | undefined;
 
-const supportedMetaKeys = new Set([
-  'timeout',
-  'continue-on-error',
-  'id',
-  'sensitive',
-]);
+const supportedMetaKeys = new Set(['timeout', 'continue-on-error', 'name']);
 
 function isMapping(value: unknown): value is Record<string, unknown> {
   return (
@@ -80,23 +75,14 @@ function normalizeMeta(value: unknown, index: number): NormalizedStepMeta {
     ...(timeout === undefined ? {} : { timeoutMs: timeout }),
     continueOnError: continueOnError ?? false,
   };
-  if (Object.hasOwn(value, 'id')) {
-    const { id } = value;
-    if (!isValidStepId(id))
+  if (Object.hasOwn(value, 'name')) {
+    const { name } = value;
+    if (!isValidStepName(name))
       throw new WorkflowParseError(
-        `${formatStep(index)} "$.id" must match /^[A-Za-z_][A-Za-z0-9_-]*$/ and cannot be "__proto__", "constructor", or "prototype".`,
+        `${formatStep(index)} "$.name" must match /^[A-Za-z_][A-Za-z0-9_-]*$/ and cannot be "__proto__", "constructor", or "prototype".`,
         { index },
       );
-    meta.id = id;
-  }
-  if (Object.hasOwn(value, 'sensitive')) {
-    const { sensitive } = value;
-    if (typeof sensitive !== 'boolean')
-      throw new WorkflowParseError(
-        `${formatStep(index)} "$.sensitive" must be a boolean.`,
-        { index },
-      );
-    meta.sensitive = sensitive;
+    meta.name = name;
   }
   return meta;
 }

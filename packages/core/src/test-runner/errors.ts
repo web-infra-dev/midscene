@@ -1,6 +1,5 @@
 import type { z } from 'zod/v4';
-import type { NodeResult } from './node/types';
-import { REDACTED, sanitizeReportError } from './reporting/sanitize';
+import { sanitizeReportError } from './reporting/sanitize';
 
 const workflowErrorKey = Symbol.for('@midscene/core/workflow-error');
 
@@ -34,10 +33,10 @@ export class WorkflowParseError extends WorkflowError {
 }
 
 export class StepOutputReferenceError extends WorkflowError {
-  constructor(id: string, reason: string) {
-    super(`Cannot read output of step "${id}": ${reason}.`, {
+  constructor(name: string, reason: string) {
+    super(`Cannot read output of step "${name}": ${reason}.`, {
       code: 'STEP_OUTPUT_REFERENCE',
-      details: { id },
+      details: { name },
     });
   }
 }
@@ -122,9 +121,7 @@ export class NodeExecutionError extends WorkflowError {
     readonly output?: import('./node/types').NodeResult,
   ) {
     const causeMessage =
-      cause instanceof Error
-        ? (errorProperty(cause, 'message') ?? 'Unknown error')
-        : String(cause ?? 'Unknown error');
+      cause instanceof Error ? cause.message : String(cause ?? 'Unknown error');
     super(`Node "${node}" failed: ${causeMessage}`, {
       code: 'NODE_EXECUTION_ERROR',
       details: { node },
@@ -192,20 +189,7 @@ export class FatalDeviceError extends WorkflowError {
   }
 }
 
-function errorProperty(value: unknown, key: PropertyKey): unknown {
-  try {
-    return typeof value === 'object' && value !== null
-      ? Reflect.get(value, key)
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function someError(
-  error: unknown,
-  matches: (error: unknown) => boolean,
-): boolean {
+export const isFatalDeviceError = (error: unknown): boolean => {
   const seen = new Set<object>();
   const pending: unknown[] = [error];
   while (pending.length && seen.size < 50) {
@@ -213,37 +197,25 @@ function someError(
     if (typeof current !== 'object' || current === null || seen.has(current))
       continue;
     seen.add(current);
-    if (matches(current)) return true;
-    const cause = errorProperty(current, 'cause');
-    if (cause !== undefined) pending.push(cause);
-    const errors = errorProperty(current, 'errors');
-    if (Array.isArray(errors)) {
-      const length = errorProperty(errors, 'length');
-      if (typeof length === 'number')
-        for (let i = 0; i < Math.min(length, 50); i++)
-          pending.push(errorProperty(errors, i));
-    }
-  }
-  return false;
-}
-
-export const hasErrorCode = (error: unknown, code: string): boolean =>
-  someError(error, (current) => errorProperty(current, 'code') === code);
-
-const fatalDeviceMessage =
-  /device offline|device not found|(?:adb|bdc|device) connection (?:was )?closed/i;
-
-export const isFatalDeviceError = (error: unknown): boolean =>
-  someError(error, (current) => {
     if (
       current instanceof FatalDeviceError ||
-      errorProperty(current, 'code') === 'FATAL_DEVICE_ERROR'
+      (current as { code?: unknown }).code === 'FATAL_DEVICE_ERROR'
     )
       return true;
-    const message =
-      current instanceof Error && errorProperty(current, 'message');
-    return typeof message === 'string' && fatalDeviceMessage.test(message);
-  });
+    if (
+      current instanceof Error &&
+      /device offline|device not found|(?:adb|bdc|device) connection (?:was )?closed/i.test(
+        current.message,
+      )
+    )
+      return true;
+    const nested = current as { cause?: unknown; errors?: unknown };
+    if (nested.cause !== undefined) pending.push(nested.cause);
+    if (Array.isArray(nested.errors))
+      pending.push(...nested.errors.slice(0, 50));
+  }
+  return false;
+};
 
 export class CaseExecutionError extends WorkflowError {
   readonly result: import('./engine/types').CaseRunResult;
@@ -302,37 +274,3 @@ export function isNodeExecutionError(
 /** A cancelled operation exhausted its recovery budget within its owning scope. */
 export const isResourceRecoveryError = (error: unknown): boolean =>
   isWorkflowError(error) && error.code === 'RESOURCE_RECOVERY_TIMEOUT';
-
-// Only diagnostics constructed by the Runner may retain their original text.
-const reportableStepErrors = new WeakMap<object, () => WorkflowError>();
-export function reportableStepError<T extends WorkflowError>(
-  create: () => T,
-): T {
-  const error = create();
-  reportableStepErrors.set(error, create);
-  return error;
-}
-
-export function redactSensitiveError(
-  node: string,
-  error: unknown,
-  redactedErrorOutput?: NodeResult,
-): WorkflowError {
-  const create =
-    typeof error === 'object' &&
-    error !== null &&
-    reportableStepErrors.get(error);
-  if (create) return create();
-  let cause: WorkflowError | undefined;
-  for (const code of ['RESOURCE_RECOVERY_TIMEOUT', 'PROJECT_RESOURCE_ERROR']) {
-    if (hasErrorCode(error, code))
-      cause = new WorkflowError(REDACTED, { code, cause });
-  }
-  if (
-    isFatalDeviceError(error) ||
-    (typeof error === 'string' && fatalDeviceMessage.test(error))
-  )
-    return new FatalDeviceError(REDACTED, cause);
-  if (cause && isResourceRecoveryError(cause)) return cause;
-  return new NodeExecutionError(node, cause ?? REDACTED, redactedErrorOutput);
-}

@@ -146,56 +146,6 @@ describe('test project main-process runner', () => {
     await rs.waitFor(() => expect(state.cleaned).toBe(true));
     await new Promise((resolve) => setImmediate(resolve));
   });
-  it('keeps sensitive Step inputs out of the plan, results and rendered reports', async () => {
-    const root = createProject();
-    const state = setRunnerState(join(root, 'results'));
-    writeFileSync(
-      join(root, 'midscene.config.ts'),
-      `
-      export default {
-        projects: [{ name: 'private', variables: { token: 'project-secret' } }],
-        nodes: [{ name: 'use', execute({ input }) {
-          globalThis.__testProjectRunnerState.events.push(input.token, input.prompt);
-        } }],
-      };
-    `,
-    );
-    writeWorkflow(
-      root,
-      'private.yaml',
-      `cases:
-  - name: private
-    steps:
-      - use:
-          token: \${token}
-          prompt: literal-secret
-          $: { sensitive: true }
-`,
-    );
-    const result = await runTestProject({
-      projectRoot: root,
-      resultDir: state.resultDir,
-    });
-    expect(result.status).toBe('success');
-    expect(state.events).toEqual(['project-secret', 'literal-secret']);
-    expect(result.projects[0].plans?.[0].cases[0].steps[0]).toMatchObject({
-      title: '[Redacted]',
-      input: {
-        value: { token: '[Redacted]', prompt: '[Redacted]' },
-        redactedPaths: ['$'],
-      },
-    });
-    for (const file of [
-      join(dirname(result.summaryPath), 'plan.json'),
-      result.markdownPath!,
-      result.reportPath!,
-    ])
-      expect(readFileSync(file, 'utf8')).not.toMatch(
-        /literal-secret|project-secret/,
-      );
-    expect(JSON.stringify(result)).not.toMatch(/literal-secret|project-secret/);
-  });
-
   it('persists the full safe plan before setup, including filtered cases and unresolved variables', async () => {
     const root = createProject();
     const resultDir = join(root, 'results');

@@ -1,6 +1,7 @@
 import { isResourceRecoveryError } from '../errors';
 import type { CollectedCase, CollectedWorkflowDocument } from '../parser/types';
 import { buildTestRunReportPlan } from '../reporting/test-plan';
+import { validateWorkflowStepReferences } from '../step-references';
 import {
   createDocumentRuntime,
   getDocumentStepOutputs,
@@ -51,6 +52,7 @@ export async function runWorkflowDocument<TContext = undefined>(
       'Workflow document retry must be a non-negative integer.',
     );
   }
+  validateWorkflowStepReferences(document);
   const runtime = createDocumentRuntime(document, {
     plan:
       options.plan ??

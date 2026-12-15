@@ -30,8 +30,8 @@ const location = {
 describe('workflow variables', () => {
   it('preserves exact and embedded step references verbatim alongside static variables', () => {
     const input = [
-      '${ steps.id.data[0] }',
-      '${{ REGION }}-${name}-${ steps.a.summary }',
+      '${ steps.first.data[0] }',
+      '${{ REGION }}-${name}-${ steps.a.data.value }',
     ];
     expect(
       resolveWorkflowVariables(input, {
@@ -39,7 +39,7 @@ describe('workflow variables', () => {
         variables: { name: 'web' },
         env: { REGION: 'cn' },
       }),
-    ).toEqual([input[0], 'cn-web-${ steps.a.summary }']);
+    ).toEqual([input[0], 'cn-web-${ steps.a.data.value }']);
     for (const invalid of ['${steps}', '${steps[0]}'])
       expect(() => resolveWorkflowVariables(invalid, { location })).toThrow(
         'Invalid step output reference',
@@ -59,20 +59,21 @@ describe('workflow variables', () => {
 
   it('evaluates only authored references in resolved mappings and string shorthand', async () => {
     const literal = '${steps.r.data}';
+    const config = Object.freeze([Object.freeze({ v: literal })]);
     const resolved = resolveWorkflowVariables(
       [
-        { producer: { $: { id: 'r' } } },
+        { producer: { $: { name: 'r' } } },
         { consumer: { v: '${p}', real: '${steps.r.data}' } },
         { consumer: '${p}' },
         { consumer: '${steps.r.data}' },
         { consumer: '${mapping}' },
-        { consumer: { nested: '${config}' } },
+        { consumer: { nested: '${config}', real: '${steps.r.data}' } },
       ],
       {
         variables: {
           p: literal,
           mapping: { v: literal },
-          config: Object.freeze([{ v: literal }]),
+          config,
         },
         location,
       },
@@ -96,8 +97,9 @@ describe('workflow variables', () => {
       { v: literal },
       { v: 12 },
       { v: literal },
-      { nested: [{ v: literal }] },
+      { nested: [{ v: literal }], real: 12 },
     ]);
+    expect((received.at(-1) as { nested: unknown }).nested).toBe(config);
   });
 
   it('preserves authored fields when a CommonJS config supplies inputs to an ESM runner', async () => {
@@ -144,7 +146,7 @@ describe('workflow variables', () => {
     });
     const run = await runner.run({
       steps: [
-        { read: { $: { id: 'r' } } },
+        { read: { $: { name: 'r' } } },
         { use: resolved },
         { use: { nested: resolved } },
       ],
@@ -158,6 +160,7 @@ describe('workflow variables', () => {
     expect(run.steps[1].output?.data).toEqual(expected);
     expect(run.steps[2].output?.data).toEqual({ nested: expected });
   });
+
   it('resolves recursively, preserves exact project value types, and keeps env strings', () => {
     const resolved = resolveWorkflowVariables(
       {

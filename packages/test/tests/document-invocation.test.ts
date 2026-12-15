@@ -1,13 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  FatalDeviceError,
-  WorkflowError,
-  defineNode,
-  isFatalDeviceError,
-  normalizeSteps,
-} from '@midscene/core/internal/test-runner';
+import { WorkflowError, defineNode } from '@midscene/core/internal/test-runner';
 import type {
   CollectedWorkflowDocument,
   WorkflowDocumentRunResult,
@@ -76,114 +70,6 @@ const invocationOptions = (runDir: string, retry = 3) => {
 };
 
 describe('resource failure policy', () => {
-  it.each(
-    (['producer', 'consumer', 'teardown'] as const).flatMap((origin) =>
-      (['project', 'device', 'both'] as const).flatMap((kind) =>
-        [false, true].map((wrapped) => ({ origin, kind, wrapped })),
-      ),
-    ),
-  )(
-    'stops retries, later Cases and files for a private $origin ($kind, wrapped $wrapped)',
-    async ({ origin, kind, wrapped }) => {
-      const runDir = mkdtempSync(join(tmpdir(), 'midscene-private-failure-'));
-      try {
-        const secret = 'private-scheduler-payload';
-        const shared = new WorkflowError(secret, {
-          code: 'PROJECT_RESOURCE_ERROR',
-          details: { secret },
-        });
-        const cause =
-          kind === 'project'
-            ? shared
-            : new FatalDeviceError(
-                secret,
-                kind === 'both' ? shared : undefined,
-              );
-        const fail = rs.fn(() => {
-          throw wrapped ? new Error(secret, { cause }) : cause;
-        });
-        const later = rs.fn();
-        const registry = new NodeRegistry([
-          defineNode({ name: 'read', execute: () => ({ data: secret }) }),
-          defineNode<{ v?: string }>({
-            name: 'fail',
-            execute({ input, onTeardown }) {
-              if (origin === 'consumer') expect(input.v).toBe(secret);
-              if (origin === 'teardown') onTeardown(fail);
-              else fail();
-            },
-          }),
-          defineNode({ name: 'later', execute: later }),
-        ]);
-        const first = collectedDocument('first');
-        const firstCase = first.cases[0];
-        const laterCase = {
-          ...firstCase,
-          caseId: 'later',
-          caseIndex: 1,
-          definition: { name: 'later', steps: normalizeSteps([{ later: {} }]) },
-        };
-        firstCase.definition.steps = normalizeSteps(
-          origin === 'consumer'
-            ? [
-                { read: { $: { id: 'r', sensitive: true } } },
-                { fail: { v: '${steps.r.data}' } },
-              ]
-            : [{ fail: { $: { id: 'r', sensitive: true } } }],
-        );
-        let projectFatal = false;
-        const options = {
-          ...invocationOptions(runDir, 2),
-          isolatedContext: kind === 'project' || kind === 'both',
-          isProjectResourceFailure: isSharedResourceFailure,
-          isProjectFatal: () => projectFatal,
-          markProjectFatal: () => {
-            projectFatal = true;
-          },
-        };
-        const invocation = {
-          document: { ...first, cases: [firstCase, laterCase] },
-          retry: { scope: 'case' as const, count: 2 },
-          reportEnabled: false,
-          bindings: { resolveNode: (name: string) => registry.require(name) },
-        };
-        await executeDocumentInvocation({ ...options, invocation });
-        await executeDocumentInvocation({
-          ...options,
-          invocation: {
-            ...invocation,
-            document: { ...first, documentId: 'next-file', cases: [laterCase] },
-          },
-        });
-        expect(fail).toHaveBeenCalledOnce();
-        expect(later).not.toHaveBeenCalled();
-        expect(projectFatal).toBe(true);
-        expect(options.sinks.documents).toHaveLength(1);
-        expect(options.sinks.cases.map((item) => item.status)).toEqual([
-          'failed',
-          'not-run',
-        ]);
-        const attempts = options.sinks.cases[0].attempts!;
-        expect(attempts).toHaveLength(1);
-        expect(attempts[0].retryDecision?.decision).toBe('stop');
-        const error =
-          origin === 'teardown'
-            ? attempts[0].teardownErrors?.[0]
-            : attempts[0].steps.at(-1)?.error;
-        expect(error?.message).toContain('[Redacted]');
-        expect(isSharedResourceFailure(error)).toBe(
-          kind === 'project' || kind === 'both',
-        );
-        expect(isFatalDeviceError(error)).toBe(
-          kind === 'device' || kind === 'both',
-        );
-        expect(JSON.stringify(options.sinks)).not.toContain(secret);
-      } finally {
-        rmSync(runDir, { recursive: true, force: true });
-      }
-    },
-  );
-
   it.each([
     { policy: true, notification: false },
     { policy: true, notification: true },

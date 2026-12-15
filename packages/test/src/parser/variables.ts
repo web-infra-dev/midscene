@@ -124,22 +124,18 @@ const resolveString = (
 ): JsonValue => {
   const exactProject = exactProjectExpression.exec(value);
   if (!embedded && exactProject)
-    return isStepReferenceBody(exactProject[1])
-      ? value
-      : projectVariable(exactProject[1], options);
+    return projectVariable(exactProject[1], options);
 
   return value.replace(
     interpolationExpression,
-    (match, environmentName: string | undefined, projectName: string) =>
+    (_match, environmentName: string | undefined, projectName: string) =>
       environmentName
         ? environmentVariable(environmentName, options)
-        : isStepReferenceBody(projectName)
-          ? match
-          : interpolationValue(
-              projectName,
-              projectVariable(projectName, options),
-              options,
-            ),
+        : interpolationValue(
+            projectName,
+            projectVariable(projectName, options),
+            options,
+          ),
   );
 };
 

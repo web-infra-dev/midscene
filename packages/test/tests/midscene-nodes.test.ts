@@ -130,7 +130,7 @@ describe('createMidsceneNodes', () => {
                 observe: {
                   act: 'submit',
                   assert: 'loading then success',
-                  $: { id: 'observation' },
+                  $: { name: 'observation' },
                 },
               },
             ],
@@ -143,6 +143,7 @@ describe('createMidsceneNodes', () => {
       expect(result.steps[0].output?.data).toStrictEqual({
         pass,
         thought: 'recorded sequence',
+        ...(pass ? {} : { message: undefined }),
         frameCount: 4,
         durationMs: 800,
       });
@@ -175,7 +176,7 @@ describe('createMidsceneNodes', () => {
       const run = await runCollectedCase(
         collected(
           normalizeSteps([
-            { aiLocate: { prompt: 'target', $: { id: 'location' } } },
+            { aiLocate: { prompt: 'target', $: { name: 'location' } } },
             { use: { x: '${steps.location.data.center[0]}' } },
           ]),
         ),
@@ -892,8 +893,8 @@ describe('createMidsceneNodes', () => {
       'aiAsk',
     ];
     const steps = normalizeSteps([
-      ...names.map((id) => ({ [id]: { prompt: 'Read', $: { id } } })),
-      { use: { values: names.map((id) => `\${steps.${id}.data.value}`) } },
+      ...names.map((name) => ({ [name]: { prompt: 'Read', $: { name } } })),
+      { use: { values: names.map((name) => `\${steps.${name}.data.value}`) } },
     ]);
     const run = await runCollectedCase(collected(steps), {
       resolveNode: registry.require.bind(registry),
@@ -1053,7 +1054,7 @@ describe('createMidsceneNodes', () => {
     });
   });
 
-  it('reports the short name when an alias rejects a sensitive scalar reference', async () => {
+  it('reports the short name when an alias rejects a scalar reference', async () => {
     const registry = new NodeRegistry(
       createMidsceneNodes({
         agentClass: testAgentClass,
@@ -1063,7 +1064,7 @@ describe('createMidsceneNodes', () => {
     const resolveNode = registry.require.bind(registry);
     const steps = normalizeSteps(
       [
-        { number: { prompt: 'Count', $: { id: 'count', sensitive: true } } },
+        { number: { prompt: 'Count', $: { name: 'count' } } },
         { aiAssert: '${steps.count.data.value}' },
       ],
       resolveNode,
@@ -1072,10 +1073,10 @@ describe('createMidsceneNodes', () => {
     const result = await runCollectedCase(collected(steps), { resolveNode });
     expect(result.steps[1]).toMatchObject({
       node: 'assert',
-      input: { prompt: '[Redacted]' },
+      input: { prompt: 0 },
       error: {
         code: 'NODE_INPUT_VALIDATION_ERROR',
-        details: { node: 'assert', redactedPaths: ['$.prompt'] },
+        details: { node: 'assert' },
       },
     });
   });

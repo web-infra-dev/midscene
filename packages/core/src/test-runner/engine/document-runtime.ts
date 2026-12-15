@@ -100,7 +100,6 @@ export function createDocumentRuntime<TContext = undefined>(
     import('./types').WorkflowReportSource
   >();
   const executionErrors: unknown[] = [];
-  let privateAbort = false;
   const hostErrors: WorkflowHostError[] = [];
   let acceptingSetupTeardowns = false;
 
@@ -127,7 +126,6 @@ export function createDocumentRuntime<TContext = undefined>(
       status:
         executionErrors.length > 0 ||
         hostErrors.length > 0 ||
-        privateAbort ||
         beforeAll.some((step) => step.status !== 'success') ||
         afterAll.some((step) => step.status !== 'success') ||
         cleanup.status === 'pending' ||
@@ -241,13 +239,6 @@ export function createDocumentRuntime<TContext = undefined>(
           source,
         );
       await options.onStepResult?.(stepInfo, result);
-      if (
-        executionSignal.aborted &&
-        (result.meta.sensitive || result.inputRedactedPaths?.length)
-      ) {
-        privateAbort = true;
-        break;
-      }
       if (result.status !== 'success' && !result.continuedAfterError) break;
     }
   };

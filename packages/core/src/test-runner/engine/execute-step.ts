@@ -6,8 +6,6 @@ import {
   WorkflowError,
   isNodeExecutionError,
   normalizeNodeExecutionError,
-  redactSensitiveError,
-  reportableStepError,
 } from '../errors';
 import type {
   NodeDefinition,
@@ -16,27 +14,20 @@ import type {
   NodeResult,
 } from '../node/types';
 import type { NormalizedStep } from '../parser/types';
-import { REDACTED, sanitizeReportValue } from '../reporting/sanitize';
 import {
   type StepOutputStore,
   type StoredStepOutput,
   snapshotStepData,
 } from '../step-outputs';
-import {
-  collectStepReferenceFields,
-  redactStepInput,
-  resolveStepInput,
-} from '../step-references';
+import { resolveStepInput } from '../step-references';
 import {
   isResourceAdmissionError,
   linkResourceSignal,
   observeResourceOperations,
   recordOperation,
-  redactResourceOperationErrors,
   setResourceOperationIdentity,
   trackResourceOperation,
 } from './resource-operations';
-import { reportPathsFromTeardown } from './scope-teardown';
 import type {
   NodeCaseContext,
   NodeDocumentContext,
@@ -48,23 +39,36 @@ import type {
 
 export const REPORT_SNAPSHOT_TIMEOUT_MS = 5000;
 
-// Only a named Step needs to read data. Keep ordinary output opaque until publication.
-function validateNodeOutput(output: unknown, node: string): string | undefined {
-  if (output === undefined) return undefined;
+function validateNodeOutput<TData>(
+  output: unknown,
+  node: string,
+): NodeResult<TData> | undefined {
+  if (output === undefined) {
+    return undefined;
+  }
+
   if (typeof output !== 'object' || output === null || Array.isArray(output)) {
     throw new NodeExecutionError(
       node,
       new TypeError('Node output must be an object or undefined.'),
     );
   }
-  const summary = 'summary' in output ? output.summary : undefined;
-  if (summary !== undefined && typeof summary !== 'string') {
+
+  if (
+    'summary' in output &&
+    output.summary !== undefined &&
+    typeof output.summary !== 'string'
+  ) {
     throw new NodeExecutionError(
       node,
       new TypeError('Node output summary must be a string.'),
     );
   }
-  return summary;
+
+  // Node data is an API value. JSON serialization belongs to the publisher;
+  // serialization failure must not turn completed actions into retryable work.
+
+  return output as NodeResult<TData>;
 }
 
 function createStepResultBase(
@@ -92,7 +96,6 @@ async function executeNode<TOutputData>(
   phase: NodeExecutionPhase,
   stepIndex: number,
   options: {
-    isPrivateStep: boolean;
     stepOutputs?: StepOutputStore;
     parentSignal?: AbortSignal;
     defaultTimeoutMs?: number;
@@ -101,11 +104,8 @@ async function executeNode<TOutputData>(
   },
 ): Promise<StepRunResult<TOutputData>> {
   const startedAt = new Date();
-  const stepId = step.meta.id;
-  const isSensitive = Boolean(step.meta.sensitive);
-  const { isPrivateStep } = options;
+  const stepName = step.meta.name;
   const abortController = new AbortController();
-  if (isPrivateStep) redactResourceOperationErrors(abortController.signal);
   const parentSignal = options.parentSignal;
   linkResourceSignal(abortController.signal, parentSignal);
   setResourceOperationIdentity(abortController.signal, options.identity);
@@ -161,10 +161,7 @@ async function executeNode<TOutputData>(
               reject(abortController.signal.reason);
               return;
             }
-            const { node } = step;
-            const timeoutError = reportableStepError(
-              () => new StepTimeoutError(timeoutMs, node),
-            );
+            const timeoutError = new StepTimeoutError(timeoutMs, step.node);
             abortController.abort(timeoutError);
             reject(timeoutError);
           }, timeoutMs);
@@ -175,70 +172,41 @@ async function executeNode<TOutputData>(
     ...(timeoutExecution === undefined ? [] : [timeoutExecution]),
   ]);
 
-  const prepareOutput = (
-    raw: unknown,
-    status: 'success' | 'failed',
-  ): Pick<StepRunResult<TOutputData>, 'output' | 'outputRedactedPaths'> => {
-    const summary = validateNodeOutput(raw, step.node);
-    let output = raw as NodeResult<TOutputData> | undefined;
-    const failed = status === 'failed';
-    const redact = failed ? isPrivateStep : isSensitive;
-    if (stepId !== undefined && !(failed && redact)) {
-      let data = output?.data;
-      if (data !== undefined) {
-        try {
-          data = snapshotStepData(step.node, data) as TOutputData;
-        } catch (error) {
-          if (!failed) throw error;
-          data = sanitizeReportValue(data).value as TOutputData;
-        }
-      }
-      if (!failed)
-        options.stepOutputs?.set(
-          stepId,
-          Object.freeze({
-            id: stepId,
-            node: step.node,
-            status,
-            sensitive: isSensitive,
-            summary,
-            data,
-          }),
-        );
+  try {
+    let output = validateNodeOutput<TOutputData>(
+      await settledExecution,
+      step.node,
+    );
+    if (stepName !== undefined) {
+      const data = output?.data;
+      const frozenData =
+        data === undefined
+          ? undefined
+          : (snapshotStepData(step.node, data) as TOutputData);
       if (output)
         output = {
-          ...(summary !== undefined && { summary }),
-          ...(data !== undefined && { data }),
+          ...output,
+          ...(frozenData === undefined ? {} : { data: frozenData }),
         };
+      options.stepOutputs?.set(
+        stepName,
+        Object.freeze({
+          name: stepName,
+          node: step.node,
+          status: 'success',
+          data: frozenData,
+        }),
+      );
     }
-    if (!output) return {};
-    if (!redact) return { output };
-    const hasData = 'data' in output;
-    return {
-      output: {
-        ...(summary !== undefined && { summary: REDACTED }),
-        ...(hasData && { data: REDACTED as TOutputData }),
-      },
-      ...(summary !== undefined || hasData
-        ? { outputRedactedPaths: ['$'] }
-        : {}),
-    };
-  };
-
-  try {
-    const reported = prepareOutput(await settledExecution, 'success');
     returnedStatus = 'success';
     return {
       ...createStepResultBase(step, startedAt, phase, stepIndex),
       status: 'success',
       continuedAfterError: false,
-      ...reported,
+      ...(output === undefined ? {} : { output }),
     };
   } catch (error) {
     if (isResourceAdmissionError(error)) {
-      const admission = isPrivateStep
-        ? new WorkflowError(REDACTED, { code: error.code })
-        : error;
       returnedStatus = 'not-run';
       return {
         node: step.node,
@@ -247,39 +215,33 @@ async function executeNode<TOutputData>(
         input: step.input,
         meta: step.meta,
         status: 'not-run',
-        notRunReason: admission.message,
+        notRunReason: error.message,
         ...(error.blockedBy ? { blockedBy: error.blockedBy } : {}),
         continuedAfterError: step.meta.continueOnError,
-        error: admission,
+        error,
       };
     }
-    if (stepId !== undefined) {
+    if (stepName !== undefined) {
       options.stepOutputs?.set(
-        stepId,
-        Object.freeze({
-          id: stepId,
-          node: step.node,
-          status: 'failed',
-          sensitive: isSensitive,
-        }),
+        stepName,
+        Object.freeze({ name: stepName, node: step.node, status: 'failed' }),
       );
     }
+    let output: NodeResult<TOutputData> | undefined;
     let failure = error;
-    let reported: ReturnType<typeof prepareOutput> = {};
-    try {
-      if (isNodeExecutionError(error))
-        reported = prepareOutput(error.output, 'failed');
-    } catch (validationError) {
-      if (stepId === undefined && !isPrivateStep) failure = validationError;
+    if (isNodeExecutionError(error) && error.output !== undefined) {
+      try {
+        output = validateNodeOutput<TOutputData>(error.output, step.node);
+      } catch (validationError) {
+        failure = validationError;
+      }
     }
     return {
       ...createStepResultBase(step, startedAt, phase, stepIndex),
       status: 'failed',
       continuedAfterError: step.meta.continueOnError,
-      error: isPrivateStep
-        ? redactSensitiveError(step.node, error, reported.output)
-        : normalizeNodeExecutionError(failure, step.node),
-      ...reported,
+      error: normalizeNodeExecutionError(failure, step.node),
+      ...(output === undefined ? {} : { output }),
     };
   } finally {
     observation.runnerReturned(returnedStatus);
@@ -299,7 +261,7 @@ type StepExecutionTarget =
 
 function createNodeReportCollector(node: string): {
   collector: NodeReportCollector;
-  close(isPrivateStep: boolean): Promise<NonNullable<StepRunResult['report']>>;
+  close(): Promise<NonNullable<StepRunResult['report']>>;
 } {
   const traces = new Map<string, NodeReportTrace>();
   const captures: Array<Parameters<NodeReportCollector['onSnapshot']>[0]> = [];
@@ -351,7 +313,7 @@ function createNodeReportCollector(node: string): {
         traces.set(`${normalized.type}:${normalized.executionId}`, normalized);
       },
     }),
-    async close(isPrivateStep): Promise<NonNullable<StepRunResult['report']>> {
+    async close(): Promise<NonNullable<StepRunResult['report']>> {
       accepting = false;
       const closedTraces = Object.freeze([...traces.values()]);
       if (!captures.length) return Object.freeze({ traces: closedTraces });
@@ -412,8 +374,6 @@ function createNodeReportCollector(node: string): {
               }),
             };
           } catch (error) {
-            if (isPrivateStep)
-              return { error: redactSensitiveError(node, error) };
             return {
               error:
                 error instanceof WorkflowError
@@ -445,27 +405,17 @@ function createNodeReportCollector(node: string): {
 async function parseNodeInput<TInput, TData, TContext>(
   node: NodeDefinition<TInput, TData, TContext>,
   input: Record<string, unknown>,
-  inputRedactedPaths?: readonly string[],
 ): Promise<TInput> {
   if (!node.inputSchema) {
     return input as TInput;
   }
 
-  const name = node.aliasFor ?? node.name;
   const parsed = await node.inputSchema.safeParseAsync(input);
   if (!parsed.success) {
-    // Zod refinements can quote values in both issue paths and messages.
-    if (inputRedactedPaths) {
-      const redactedPaths = Object.freeze([...inputRedactedPaths]);
-      throw reportableStepError(
-        () =>
-          new NodeInputValidationError(
-            `Node "${name}" input validation failed with sensitive input at ${redactedPaths.join(', ')}.`,
-            { node: name, redactedPaths },
-          ),
-      );
-    }
-    throw NodeInputValidationError.fromZod(name, parsed.error);
+    throw NodeInputValidationError.fromZod(
+      node.aliasFor ?? node.name,
+      parsed.error,
+    );
   }
   return parsed.data as TInput;
 }
@@ -480,9 +430,9 @@ export async function executeStep<
   target: StepExecutionTarget,
   context: TContext,
   execution: {
+    signal?: AbortSignal;
     stepOutputs?: StepOutputStore;
     documentStepOutputs?: ReadonlyMap<string, StoredStepOutput>;
-    signal?: AbortSignal;
     defaultTimeoutMs?: number;
     onTeardown?(node: string, teardown: NodeScopeTeardown): void;
   } = {},
@@ -498,47 +448,19 @@ export async function executeStep<
   const scopeId =
     target.scope === 'case' ? target.case.runId : target.document.documentRunId;
   let result: StepRunResult<TOutputData> | undefined;
-  const lookup = (id: string) =>
-    execution.stepOutputs?.get(id) ?? execution.documentStepOutputs?.get(id);
-  const isSensitive = Boolean(step.meta.sensitive);
-  let isPrivateStep = isSensitive;
-  let fields = step.stepReferences;
-  try {
-    fields ??= collectStepReferenceFields(step.input);
-    if (step.meta.id !== undefined || isSensitive || fields.length) {
-      step = {
-        ...step,
-        stepReferences: fields,
-        meta: Object.freeze({
-          ...step.meta,
-          ...(step.meta.sourceLocation && {
-            sourceLocation: Object.freeze({ ...step.meta.sourceLocation }),
-          }),
-        }),
-      };
-      isPrivateStep ||= fields.some(({ parts }) =>
-        parts.some(
-          (part) => typeof part !== 'string' && lookup(part.id)?.sensitive,
-        ),
-      );
-    }
-  } catch {
-    // A directly submitted input with unreadable references has unknown sensitivity.
-    isPrivateStep = true;
-  }
-  let resolved: ReturnType<typeof resolveStepInput> | undefined;
+  let resolvedInput = step.input;
 
   try {
     result = await executeNode<TOutputData>(
       step,
       async (signal) => {
-        if (isPrivateStep || fields?.length)
-          resolved = resolveStepInput(step, lookup);
-        const input = await parseNodeInput(
-          node,
-          resolved?.resolvedInput ?? step.input,
-          isPrivateStep ? (resolved?.inputRedactedPaths ?? ['$']) : undefined,
+        resolvedInput = resolveStepInput(
+          step,
+          (name) =>
+            execution.stepOutputs?.get(name) ??
+            execution.documentStepOutputs?.get(name),
         );
+        const input = await parseNodeInput(node, resolvedInput);
         signal.throwIfAborted();
         const common = {
           input,
@@ -555,25 +477,7 @@ export async function executeStep<
                 ),
               );
             }
-            execution.onTeardown(
-              step.node,
-              isPrivateStep && typeof teardown === 'function'
-                ? async () => {
-                    try {
-                      const released = await teardown();
-                      if (released === undefined) return;
-                      return {
-                        reportPaths: reportPathsFromTeardown(released),
-                        reportSources: structuredClone([
-                          ...(released.reportSources ?? []),
-                        ]),
-                      };
-                    } catch (error) {
-                      throw redactSensitiveError(step.node, error);
-                    }
-                  }
-                : teardown,
-            );
+            execution.onTeardown(step.node, teardown);
           },
         };
         return target.scope === 'case'
@@ -587,7 +491,6 @@ export async function executeStep<
       phase,
       stepIndex,
       {
-        isPrivateStep,
         parentSignal: execution.signal,
         stepOutputs: execution.stepOutputs,
         defaultTimeoutMs: execution.defaultTimeoutMs,
@@ -600,7 +503,7 @@ export async function executeStep<
       },
     );
   } finally {
-    const report = await reportCollector.close(isPrivateStep);
+    const report = await reportCollector.close();
     if (result)
       result = {
         ...result,
@@ -625,17 +528,6 @@ export async function executeStep<
       new Error('Step execution completed without a result.'),
     );
   }
-  const reported =
-    resolved ??
-    (isSensitive
-      ? redactStepInput(step.input)
-      : isPrivateStep
-        ? { reportInput: REDACTED, inputRedactedPaths: ['$'] }
-        : undefined);
-  if (reported) {
-    result.input = reported.reportInput;
-    if (reported.inputRedactedPaths?.length)
-      result.inputRedactedPaths = reported.inputRedactedPaths;
-  }
+  if (resolvedInput !== step.input) result.input = resolvedInput;
   return result;
 }

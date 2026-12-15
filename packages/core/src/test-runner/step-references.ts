@@ -1,22 +1,12 @@
-import {
-  StepOutputReferenceError,
-  WorkflowParseError,
-  reportableStepError,
-} from './errors';
+import { StepOutputReferenceError, WorkflowParseError } from './errors';
 import type { CollectedWorkflowDocument, NormalizedStep } from './parser/types';
-import {
-  REDACTED,
-  objectPath,
-  sanitizeReportValue,
-} from './reporting/sanitize';
 import type { StoredStepOutput } from './step-outputs';
 
 type Segment = string | number;
 
 interface StepReference {
   expression: string;
-  id: string;
-  root: 'data' | 'summary';
+  name: string;
   segments: Segment[];
 }
 
@@ -55,11 +45,11 @@ export function getResolvedStepReferences(
   return resolvedStepReferences.get(target);
 }
 
-export function isValidStepId(id: unknown): id is string {
+export function isValidStepName(name: unknown): name is string {
   return (
-    typeof id === 'string' &&
-    /^[A-Za-z_][A-Za-z0-9_-]*$/.test(id) &&
-    !forbidden.has(id)
+    typeof name === 'string' &&
+    /^[A-Za-z_][A-Za-z0-9_-]*$/.test(name) &&
+    !forbidden.has(name)
   );
 }
 
@@ -72,34 +62,32 @@ export function isStepReferenceBody(body: string): boolean {
 
 /** Tokenize authored spans only. Literal text and substituted values are never evaluated. */
 export function parseStepReferenceTemplate(text: string): Template | undefined {
-  const start = /\$\{\s*steps(?=\.|\[|\s*(?:\}|$))/g;
+  const start = /\$\{\s*steps(?=\s*(?:\??\.|\[|\}|$))/g;
   let parts: Template | undefined;
   let offset = 0;
   for (let match = start.exec(text); match; match = start.exec(text)) {
     const end = text.indexOf('}', start.lastIndex);
     const invalid = () =>
       new WorkflowParseError(
-        `Invalid step output reference at offset ${match.index}. Expected steps.<id>.data or steps.<id>.summary, with property names or non-negative array indices under data.`,
+        `Invalid step output reference at offset ${match.index}. Expected steps.<name>.data, with optional property names or non-negative array indices.`,
       );
     if (end === -1) throw invalid();
     const body = text.slice(match.index + 2, end).trim();
-    const root = /^steps\.([A-Za-z_][\w-]*)\.(data|summary)/.exec(body);
-    if (!root || !isValidStepId(root[1])) throw invalid();
+    const root = /^steps\.([^.]+)\.data/.exec(body);
+    if (!root || !isValidStepName(root[1])) throw invalid();
     const segments: Segment[] = [];
     const segment = /\.([A-Za-z_$][\w$]*)|\[(\d+)\]/y;
     segment.lastIndex = root[0].length;
     while (segment.lastIndex < body.length) {
       const next = segment.exec(body);
-      if (!next || root[2] === 'summary' || forbidden.has(next[1]))
-        throw invalid();
+      if (!next || forbidden.has(next[1])) throw invalid();
       segments.push(next[1] ?? Number(next[2]));
     }
     parts ??= [];
     if (offset < match.index) parts.push(text.slice(offset, match.index));
     parts.push({
       expression: text.slice(match.index, end + 1),
-      id: root[1],
-      root: root[2] as StepReference['root'],
+      name: root[1],
       segments,
     });
     offset = end + 1;
@@ -164,22 +152,22 @@ export function validateCaseStepReferences(
     const location = `${options.scope ?? 'steps'}[${index}]`;
     for (const { parts } of referenceFields(step)) {
       for (const part of parts) {
-        if (typeof part !== 'string' && !visible.has(part.id)) {
+        if (typeof part !== 'string' && !visible.has(part.name)) {
           throw new WorkflowParseError(
-            `${location} references step "${part.id}", which is not visible here. Only earlier steps in this scope are available.`,
+            `${location} references step "${part.name}", which is not visible here. Only earlier steps in this scope are available.`,
           );
         }
       }
     }
-    const id = step.meta.id;
-    if (id !== undefined) {
-      if (!isValidStepId(id))
-        throw new WorkflowParseError(`Invalid step id at ${location}.`);
-      if (visible.has(id))
+    const name = step.meta.name;
+    if (name !== undefined) {
+      if (!isValidStepName(name))
+        throw new WorkflowParseError(`Invalid step name at ${location}.`);
+      if (visible.has(name))
         throw new WorkflowParseError(
-          `Duplicate step id "${id}" at ${location}.`,
+          `Duplicate step name "${name}" at ${location}.`,
         );
-      visible.add(id);
+      visible.add(name);
     }
   }
   return visible;
@@ -209,16 +197,16 @@ export function validateWorkflowStepReferences(
 }
 
 function readReference(
-  { id, root, segments }: StepReference,
+  { name, segments }: StepReference,
   output?: StoredStepOutput,
 ) {
   const fail = (reason: string): never => {
-    throw reportableStepError(() => new StepOutputReferenceError(id, reason));
+    throw new StepOutputReferenceError(name, reason);
   };
   if (!output) return fail('the step has not executed');
   if (output.status === 'failed') return fail('the step failed');
-  let value = output[root];
-  if (value === undefined) return fail(`output.${root} is undefined`);
+  let value = output.data;
+  if (value === undefined) return fail('output.data is undefined');
   for (const key of segments) {
     if (typeof key === 'number') {
       if (!Array.isArray(value))
@@ -236,122 +224,35 @@ function readReference(
     if (value === undefined)
       return fail('the referenced property is undefined');
   }
-  return { value, sensitive: output.sensitive };
-}
-
-function cloneInput<T>(
-  value: T,
-  forReport = false,
-  seen = new WeakMap<object, object>(),
-): T {
-  if (typeof value !== 'object' || value === null) {
-    if (forReport && (typeof value === 'function' || typeof value === 'bigint'))
-      return sanitizeReportValue(value).value as T;
-    return value;
-  }
-  if (
-    !forReport &&
-    getResolvedStepReferences(value) === null &&
-    Object.isFrozen(value)
-  )
-    return value;
-  const array = Array.isArray(value);
-  const proto = Object.getPrototypeOf(value);
-  if (!array && proto !== Object.prototype && proto !== null) {
-    if (!forReport) return value;
-    return sanitizeReportValue(value).value as T;
-  }
-  const existing = seen.get(value);
-  if (existing)
-    return (forReport ? '[Unsupported circular value]' : existing) as T;
-  const copy = array ? new Array(value.length) : Object.create(proto);
-  seen.set(value, copy);
-  for (const key of Reflect.ownKeys(value)) {
-    if (!Object.prototype.propertyIsEnumerable.call(value, key)) continue;
-    Object.defineProperty(copy, key, {
-      value: cloneInput(Reflect.get(value, key), forReport, seen),
-      enumerable: true,
-      configurable: true,
-      writable: true,
-    });
-  }
-  if (forReport) seen.delete(value);
-  return copy as T;
-}
-
-function setField(
-  copy: Record<string, unknown>,
-  path: Segment[],
-  value: unknown,
-) {
-  for (const key of path.slice(0, -1))
-    copy = copy[key] as Record<string, unknown>;
-  copy[path[path.length - 1]] = value;
-}
-
-export function redactStepInput(input: Record<string, unknown>) {
-  const keys = Reflect.ownKeys(input).filter((key) =>
-    Object.prototype.propertyIsEnumerable.call(input, key),
-  );
-  return {
-    reportInput: Object.fromEntries(keys.map((key) => [key, REDACTED])),
-    ...(keys.length ? { inputRedactedPaths: ['$'] } : {}),
-  };
+  return value;
 }
 
 export function resolveStepInput(
   step: NormalizedStep,
-  lookup: (id: string) => StoredStepOutput | undefined,
-) {
+  lookup: (name: string) => StoredStepOutput | undefined,
+): Record<string, unknown> {
   const fields = referenceFields(step);
-  if (!fields.length && !step.meta.sensitive)
-    return { resolvedInput: step.input, reportInput: step.input };
-  const resolvedInput = cloneInput(step.input);
-  const reportInput = step.meta.sensitive
-    ? undefined
-    : cloneInput(resolvedInput, true);
-  const inputRedactedPaths: string[] = [];
+  if (fields.length === 0) return step.input;
+
+  const input = { ...step.input };
   for (const { path, parts } of fields) {
-    let sensitive = false;
-    const resolved: unknown[] = [];
-    const reported: unknown[] = [];
-    for (const part of parts) {
-      if (typeof part === 'string') {
-        resolved.push(part);
-        reported.push(part);
-      } else {
-        const ref = readReference(part, lookup(part.id));
-        const value =
-          parts.length === 1
-            ? ref.value
-            : typeof ref.value === 'object'
-              ? JSON.stringify(ref.value)
-              : String(ref.value);
-        sensitive ||= ref.sensitive;
-        resolved.push(value);
-        reported.push(ref.sensitive ? REDACTED : value);
-      }
+    const resolved = parts.map((part) => {
+      if (typeof part === 'string') return part;
+      const value = readReference(part, lookup(part.name));
+      if (parts.length === 1) return value;
+      return typeof value === 'object' ? JSON.stringify(value) : String(value);
+    });
+    // Copy each shared prefix once so retries still see the authored input.
+    let source = step.input;
+    let target = input;
+    for (const key of path.slice(0, -1)) {
+      source = source[key] as Record<string, unknown>;
+      if (target[key] === source)
+        target[key] = Array.isArray(source) ? source.slice() : { ...source };
+      target = target[key] as Record<string, unknown>;
     }
-    setField(
-      resolvedInput,
-      path,
-      parts.length === 1 ? resolved[0] : resolved.join(''),
-    );
-    if (!reportInput) continue;
-    setField(
-      reportInput,
-      path,
-      parts.length === 1 ? cloneInput(reported[0], true) : reported.join(''),
-    );
-    if (sensitive)
-      inputRedactedPaths.push(
-        path.reduce<string>(
-          (p, key) =>
-            typeof key === 'number' ? `${p}[${key}]` : objectPath(p, key),
-          '$',
-        ),
-      );
+    target[path[path.length - 1]] =
+      resolved.length === 1 ? resolved[0] : resolved.join('');
   }
-  if (!reportInput) return { resolvedInput, ...redactStepInput(step.input) };
-  return { resolvedInput, reportInput, inputRedactedPaths };
+  return input;
 }

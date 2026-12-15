@@ -20,6 +20,7 @@ import {
   type NormalizedStepMeta,
   type RunCollectedCaseOptions,
   type RunWorkflowDocumentOptions,
+  type StepMetaInput,
   type StepRunResult,
   type WorkflowDocumentRuntime,
   type WorkflowDocumentSource,
@@ -65,6 +66,11 @@ type Absent<T, K extends PropertyKey> = Extract<keyof T, K> extends never
   ? true
   : false;
 type NativeBoundary = [
+  Assert<StepMetaInput['name'] extends string | undefined ? true : false>,
+  Assert<NormalizedStepMeta['name'] extends string | undefined ? true : false>,
+  Assert<
+    NodeExecutionContext['$']['name'] extends string | undefined ? true : false
+  >,
   Assert<
     NonNullable<StepRunResult<number>['output']>['data'] extends
       | number

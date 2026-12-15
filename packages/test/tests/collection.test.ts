@@ -43,21 +43,21 @@ describe('workflow document collection', () => {
     execute() {},
   });
 
-  const refStep = (id?: string, value?: string) => ({
-    'test.record': { ...(id ? { $: { id } } : {}), value },
+  const refStep = (name?: string, value?: string) => ({
+    'test.record': { ...(name ? { $: { name } } : {}), value },
   });
   const collect = (workflow: object) =>
     collectWorkflowDocument(createDocument(JSON.stringify(workflow)), {
       resolveNode: () => node,
     });
 
-  it('validates each lifecycle phase against the IDs visible in execution order', () => {
+  it('validates each lifecycle phase against the names visible in execution order', () => {
     const phaseSteps = {
       beforeAll: [
         refStep('shared'),
         refStep('alsoShared', '${steps.shared.data}'),
       ],
-      beforeEach: [refStep('setup', '${steps.alsoShared.summary}')],
+      beforeEach: [refStep('setup', '${steps.alsoShared.data}')],
       cases: [1, 2].map((i) => ({
         name: `case ${i}`,
         steps: [refStep('body', '${steps.setup.data}')],
@@ -85,8 +85,8 @@ describe('workflow document collection', () => {
       { afterEach: [refStep('cleanup'), refStep('cleanup')] },
       { afterAll: [refStep('shared')] },
       { afterAll: [refStep('a'), refStep('a')] },
-      ...['setup', 'body', 'cleanup'].map((id) => ({
-        afterAll: [refStep(undefined, `\${steps.${id}.data}`)],
+      ...['setup', 'body', 'cleanup'].map((name) => ({
+        afterAll: [refStep(undefined, `\${steps.${name}.data}`)],
       })),
     ])
       expect(() => collect({ ...phaseSteps, ...invalid })).toThrow(
@@ -106,11 +106,13 @@ describe('workflow document collection', () => {
     }
     expect(() =>
       collect({ ...phaseSteps, afterEach: [refStep('body')] }),
-    ).toThrow('Duplicate step id');
+    ).toThrow('Duplicate step name');
   });
 
   it('resolves only authored step references in mixed static and runtime templates', async () => {
     const marker = '${steps.noSuchStep.data}';
+    const template =
+      '${{ TOKEN }}:${project}:${ steps.source.data.text }:${steps.source.data.status}';
     const source = createDocument(
       JSON.stringify({
         cases: [
@@ -120,8 +122,7 @@ describe('workflow document collection', () => {
               refStep('source'),
               {
                 'test.record': {
-                  value:
-                    '${{ TOKEN }}:${project}:${ steps.source.data }:${steps.source.summary}',
+                  value: template,
                   nested: '${object}',
                   static: '${{ TOKEN }}',
                 },
@@ -140,8 +141,17 @@ describe('workflow document collection', () => {
       resolveNode: () =>
         defineNode({
           name: node.name,
-          execute: () => ({ data: marker, summary: 'done' }),
+          execute: () => ({ data: { text: marker, status: 'done' } }),
         }),
+    });
+    expect(document.cases[0].definition.steps[1].templateInput?.value).toBe(
+      template,
+    );
+    expect(execution.document.plan?.cases[0].steps[1]).toMatchObject({
+      inputMode: 'template',
+      input: {
+        value: { value: template, nested: '${object}', static: '${{ TOKEN }}' },
+      },
     });
     expect(execution.cases[0].run?.steps[1].input).toEqual({
       value: `${marker}:0:${marker}:done`,
@@ -194,10 +204,10 @@ describe('workflow document collection', () => {
           refStep(undefined, 'finish'),
         ],
       })),
-      afterEach: [refStep(undefined, '${steps.body.summary}')],
+      afterEach: [refStep(undefined, '${steps.body.data.scope}')],
       afterAll: [
         refStep('body', '${steps.shared.data}'),
-        refStep(undefined, '${steps.body.summary}'),
+        refStep(undefined, '${steps.body.data.scope}'),
       ],
     });
     const execution = await runWorkflowDocument(document, {
@@ -215,8 +225,10 @@ describe('workflow document collection', () => {
             )
               throw new Error('retry fixture');
             return {
-              data: value ?? 'shared',
-              summary: ctx.scope === 'case' ? ctx.case.name : 'document',
+              data:
+                ctx.$.name === 'body'
+                  ? { scope: ctx.scope === 'case' ? ctx.case.name : 'document' }
+                  : (value ?? 'shared'),
             };
           },
         }),

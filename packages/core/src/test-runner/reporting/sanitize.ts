@@ -9,9 +9,8 @@ const MAX_ARRAY_ITEMS = 50;
 const MAX_OBJECT_KEYS = 50;
 const MAX_SERIALIZED_BYTES = 64 * 1024;
 const TRUNCATED_VALUE = '[Truncated: display value exceeded 64 KiB]';
-export const REDACTED = '[Redacted]';
 
-export const objectPath = (parent: string, key: string): string =>
+const objectPath = (parent: string, key: string): string =>
   /^[A-Za-z_$][\w$]*$/.test(key)
     ? `${parent}.${key}`
     : `${parent}[${JSON.stringify(key)}]`;
@@ -29,10 +28,7 @@ export function sanitizeReportText(
 }
 
 /** Convert arbitrary Node input/output to a bounded, JSON-safe display value. */
-export function sanitizeReportValue(
-  value: unknown,
-  redactedPaths?: readonly string[],
-): TestRunReportValue {
+export function sanitizeReportValue(value: unknown): TestRunReportValue {
   const truncatedPaths = new Set<string>();
   const ancestors = new WeakSet<object>();
   let remainingBytes = MAX_SERIALIZED_BYTES;
@@ -141,39 +137,17 @@ export function sanitizeReportValue(
   };
 
   const sanitized = visit(value, '$', 0);
-  const result: TestRunReportValue = {
-    value: sanitized,
-    ...(truncatedPaths.size > 0 ? { truncatedPaths: [...truncatedPaths] } : {}),
-  };
-  if (!redactedPaths?.length) {
-    const serialized = JSON.stringify(sanitized);
-    if (
-      serialized === undefined ||
-      stringByteLength(serialized) > MAX_SERIALIZED_BYTES
-    ) {
-      return { value: TRUNCATED_VALUE, truncatedPaths: ['$'] };
-    }
-    return result;
+  const serialized = JSON.stringify(sanitized);
+  if (
+    serialized === undefined ||
+    stringByteLength(serialized) > MAX_SERIALIZED_BYTES
+  ) {
+    return { value: TRUNCATED_VALUE, truncatedPaths: ['$'] };
   }
 
-  const collapse = (path: string): string => {
-    for (let i = 1; i < path.length; i++) {
-      if (path[i] !== '.' && path[i] !== '[') continue;
-      const parent = path.slice(0, i);
-      if (truncatedPaths.has(parent)) return parent;
-    }
-    return path;
-  };
-  result.redactedPaths = [...new Set(redactedPaths.map(collapse))];
-  if (stringByteLength(JSON.stringify(result)) <= MAX_SERIALIZED_BYTES)
-    return result;
-  result.redactedPaths = ['$'];
-  if (stringByteLength(JSON.stringify(result)) <= MAX_SERIALIZED_BYTES)
-    return result;
   return {
-    value: TRUNCATED_VALUE,
-    truncatedPaths: ['$'],
-    redactedPaths: ['$'],
+    value: sanitized,
+    ...(truncatedPaths.size > 0 ? { truncatedPaths: [...truncatedPaths] } : {}),
   };
 }
 
@@ -304,17 +278,7 @@ export function sanitizeReportError(error: unknown): TestRunReportError {
     ancestors.delete(current);
     return result;
   };
-  let result: TestRunReportError;
-  try {
-    result = visit(error, 0);
-  } catch {
-    // A throwing diagnostic getter must not reject the operation observer.
-    return {
-      format: 'midscene-error',
-      name: 'Error',
-      message: '[Unsupported: unreadable error]',
-    };
-  }
+  const result = visit(error, 0);
   if (stringByteLength(JSON.stringify(result)) <= MAX_SERIALIZED_BYTES)
     return result;
   return {

@@ -22,7 +22,6 @@ import type {
 } from '../engine/types';
 import { sumTestRunReportMetrics } from './metrics';
 import {
-  REDACTED,
   sanitizeReportError,
   sanitizeReportText,
   sanitizeReportValue,
@@ -78,15 +77,10 @@ const buildStep = (
       ? { sourceNode: plan.sourceNode }
       : {}),
   };
-  const privateTitle =
-    step.inputRedactedPaths?.length && step.meta.sensitive
-      ? REDACTED
-      : undefined;
   if (step.status === 'not-run')
     return {
       id: stepId,
       ...(plan ? { planStepId: plan.id, title: plan.title } : {}),
-      ...(privateTitle && { title: privateTitle }),
       phase: step.phase,
       stepIndex: step.stepIndex,
       ...node,
@@ -97,7 +91,7 @@ const buildStep = (
       ...(step.waitForPreviousOperationMs
         ? { waitForPreviousOperationMs: step.waitForPreviousOperationMs }
         : {}),
-      input: sanitizeReportValue(step.input, step.inputRedactedPaths),
+      input: sanitizeReportValue(step.input),
       ...(step.error ? { error: sanitizeReportError(step.error) } : {}),
       ...(step.operations
         ? {
@@ -237,11 +231,7 @@ const buildStep = (
 
   const input = step.input as Record<string, unknown> | undefined;
   const candidateTitle =
-    privateTitle ??
-    input?.prompt ??
-    input?.script ??
-    input?.scenario ??
-    input?.title;
+    input?.prompt ?? input?.script ?? input?.scenario ?? input?.title;
   const prompt =
     typeof candidateTitle === 'string'
       ? candidateTitle
@@ -274,7 +264,7 @@ const buildStep = (
           },
         }
       : {}),
-    input: sanitizeReportValue(step.input, step.inputRedactedPaths),
+    input: sanitizeReportValue(step.input),
     ...(step.output
       ? {
           output: {
@@ -283,12 +273,7 @@ const buildStep = (
               : { summary: sanitizeReportText(step.output.summary) }),
             ...(step.output.data === undefined
               ? {}
-              : {
-                  data: sanitizeReportValue(
-                    step.output.data,
-                    step.outputRedactedPaths,
-                  ),
-                }),
+              : { data: sanitizeReportValue(step.output.data) }),
           },
         }
       : {}),

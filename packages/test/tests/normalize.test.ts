@@ -62,8 +62,7 @@ describe('step normalization', () => {
           $: {
             timeout: 20_000,
             'continue-on-error': true,
-            id: '_order-1',
-            sensitive: false,
+            name: '_order-1',
           },
           method: 'POST',
         },
@@ -74,8 +73,7 @@ describe('step normalization', () => {
       meta: {
         timeoutMs: 20_000,
         continueOnError: true,
-        id: '_order-1',
-        sensitive: false,
+        name: '_order-1',
       },
     });
   });
@@ -97,22 +95,14 @@ describe('step normalization', () => {
     '${var}',
     '${steps.x.data}',
     undefined,
-  ])('rejects invalid step id %j', (id) => {
-    expect(() => normalizeStep({ node: { $: { id } } })).toThrow('$.id');
+  ])('rejects invalid step name %j', (name) => {
+    expect(() => normalizeStep({ node: { $: { name } } })).toThrow('$.name');
   });
-  it.each([null, 'true', 0, '${var}', '${steps.x.data}', undefined])(
-    'rejects invalid step sensitivity %j',
-    (sensitive) => {
-      expect(() => normalizeStep({ node: { $: { sensitive } } })).toThrow(
-        '$.sensitive',
-      );
-    },
-  );
 
   it.each(['__proto__', 'constructor', 'prototype'])(
-    'rejects reserved step id %s at declaration',
-    (id) => {
-      expect(() => normalizeSteps([{ node: { $: { id } } }])).toThrow(
+    'rejects reserved step name %s at declaration',
+    (name) => {
+      expect(() => normalizeSteps([{ node: { $: { name } } }])).toThrow(
         WorkflowParseError,
       );
     },

@@ -6,7 +6,7 @@ import type {
   TestRunReportOperationReference,
 } from '../../test-run-report';
 import { WorkflowError } from '../errors';
-import { REDACTED, sanitizeReportError } from '../reporting/sanitize';
+import { sanitizeReportError } from '../reporting/sanitize';
 
 interface OperationIdentity {
   scopeId: string;
@@ -47,7 +47,6 @@ interface ResourceHandle {
 }
 
 interface ResourceState {
-  sensitiveSignals?: WeakSet<AbortSignal>;
   resources: WeakMap<object, ResourceHandle>;
   scopes: WeakMap<AbortSignal, ResourceScope>;
   parents: WeakMap<AbortSignal, AbortSignal>;
@@ -70,11 +69,6 @@ host[stateKey] ??= {
 };
 const { resources, scopes, parents, cleanupOwners, identities, listeners } =
   host[stateKey];
-host[stateKey].sensitiveSignals ??= new WeakSet();
-const { sensitiveSignals } = host[stateKey];
-export function redactResourceOperationErrors(signal: AbortSignal): void {
-  sensitiveSignals.add(signal);
-}
 const resourceHandle = (resource: object): ResourceHandle => {
   let handle = resources.get(resource);
   if (!handle) {
@@ -287,12 +281,8 @@ export function recordOperation(
   const abort = () =>
     emit({
       kind: 'cancel-requested',
-      error: reportError(signal.reason),
+      error: sanitizeReportError(signal.reason),
     });
-  const reportError = (error: unknown) =>
-    sanitizeReportError(
-      owners.some((owner) => sensitiveSignals.has(owner)) ? REDACTED : error,
-    );
   emit({ kind: 'started' });
   if (signal.aborted) abort();
   else signal.addEventListener('abort', abort, { once: true });
@@ -306,7 +296,7 @@ export function recordOperation(
     emit({
       kind: 'settled',
       status,
-      ...(status !== 'success' ? { error: reportError(error) } : {}),
+      ...(status !== 'success' ? { error: sanitizeReportError(error) } : {}),
     });
   };
   void operation.then(
@@ -532,13 +522,7 @@ export async function recoverCancelledScopeResources(
               blockingOperations,
               blockedByStepId,
             },
-            cause: pending.some(({ signal }) =>
-              [...ownerSignals(signal)].some((owner) =>
-                sensitiveSignals.has(owner),
-              ),
-            )
-              ? REDACTED
-              : pending[0]?.signal.reason,
+            cause: pending[0]?.signal.reason,
           },
         ),
       );

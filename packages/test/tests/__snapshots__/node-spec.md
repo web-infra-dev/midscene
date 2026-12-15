@@ -44,18 +44,16 @@ cases:
       - node.name:
           prompt: Describe the task.
           $:
-            id: first
+            name: first
             timeout: 30000
             continue-on-error: false
 ```
 
 A Node may map a string step value to one declared input field. Each Node section states whether it supports this shorthand and names the target field.
 
-Give a Step a `$.id` to read its output in a later Step using `${steps.<id>.data}` or `${steps.<id>.summary}`. Use property names and array indices to select nested data, for example `${steps.first.data.items[0].name}`. A reference occupying a whole field preserves the value's type. Within text, objects and arrays are inserted as JSON.
+Set `$.name` on a Step to read its output in a later Step with `${steps.<name>.data}`. Use dot notation and array indices for nested values, as in `${steps.first.data.items[0].name}`. A whole-field reference preserves the value's type. In text, objects and arrays are inserted as JSON.
 
-Named data must be JSON-serializable and fit within 1 MiB. For `boolean`, `number`, `string`, and `ask`, read the result with `${steps.<id>.data.value}`.
-
-In Test Runner results and reports, `$.sensitive: true` redacts the Step's own input and output, references to that output in downstream inputs, and Runner errors from these Steps. Nodes still receive the actual values. Mark a downstream Step sensitive too if its own output contains sensitive data. Agent visual reports, including screenshots and execution dumps, and raw model debug logs can still contain the original values.
+A named Step's `data` must be JSON-serializable and fit within 1 MiB of UTF-8. For `boolean`, `number`, `string`, and `ask`, use `${steps.<name>.data.value}`.
 
 A failed Case does not stop later Cases by default. `test.bail` controls early stopping across the run.
 

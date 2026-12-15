@@ -23,11 +23,9 @@ export class CaseRunner<TContext = undefined> {
   async run(input: CaseInput): Promise<CaseRunResult> {
     const steps = normalizeSteps(input.steps, (name) =>
       this.registry.get(name),
-    ).map((step) => ({
-      ...step,
-      stepReferences:
-        step.stepReferences ?? collectStepReferenceFields(step.input),
-    }));
+    );
+    for (const step of steps)
+      step.stepReferences = collectStepReferenceFields(step.input);
     const collectedCase: CollectedCase = {
       caseId: 'standalone-case',
       projectId: 'standalone-project',

@@ -30,13 +30,14 @@ describe('renderNodeSpec', () => {
       expect(output).toContain(`"type": "${type}"`);
       if (name !== 'assert') expect(output).toContain('"value": {');
     }
-    for (const name of ['query', 'locate', 'javascript', 'act']) {
+    for (const name of ['query', 'locate', 'javascript', 'action']) {
       const description = nodes.find(
         (node) => node.name === name,
       )!.outputDescription;
       expect(byName(name)).toContain(`#### Output\n\n${description}`);
     }
-    expect(byName('tap')).not.toContain('#### Output');
+    for (const name of ['tap', 'act'])
+      expect(byName(name)).not.toContain('#### Output');
   });
   it.each([
     ['zebra', 'aiAsk', 'aiAssert', 'aaa', 'aiAct', 'aiTap'],
@@ -148,11 +149,10 @@ describe('renderNodeSpec', () => {
     expect(first.markdown).toContain('\n#### Input Schema\n');
     expect(first.markdown.match(/^#### Output$/gm)).toHaveLength(1);
     expect(first.markdown).toContain('The customer result and match count.');
-    expect(first.markdown).toContain('${steps.<id>.summary}');
-    expect(first.markdown).toContain('${steps.<id>.data}');
-    expect(first.markdown).toContain('${steps.<id>.data.value}');
-    expect(first.markdown).toContain('$.id');
-    expect(first.markdown).toContain('$.sensitive');
+    expect(first.markdown).toContain('${steps.<name>.data}');
+    expect(first.markdown).toContain('${steps.<name>.data.value}');
+    expect(first.markdown).toContain('$.name');
+    expect(first.markdown).toContain('${steps.first.data.items[0].name}');
     expect(first.markdown).not.toMatch(/^## `/m);
     expect(first.markdown).not.toMatch(/^### Input Schema$/m);
     expect(first.markdown).toContain('**Title:** Alpha node');

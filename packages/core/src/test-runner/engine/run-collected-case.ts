@@ -94,7 +94,6 @@ export async function executeCollectedCase<TContext>(
     });
   };
 
-  let privateAbort = false;
   const runPhase = async (
     phase: CaseNodePhase,
     results: StepRunResult[],
@@ -146,13 +145,6 @@ export async function executeCollectedCase<TContext>(
           source,
         );
       await options.onStepResult?.(stepInfo, result);
-      if (
-        signal.aborted &&
-        (result.meta.sensitive || result.inputRedactedPaths?.length)
-      ) {
-        privateAbort = true;
-        break;
-      }
       if (result.status !== 'success' && !result.continuedAfterError) break;
     }
   };
@@ -160,10 +152,7 @@ export async function executeCollectedCase<TContext>(
   const executionErrors: unknown[] = [];
   try {
     await runPhase('beforeEach', beforeEach);
-    if (
-      !privateAbort &&
-      !beforeEach.some((step) => step.status !== 'success')
-    ) {
+    if (!beforeEach.some((step) => step.status !== 'success')) {
       await runPhase('steps', steps);
     }
   } catch (error) {
@@ -261,7 +250,6 @@ export async function executeCollectedCase<TContext>(
     caseIndex: collectedCase.caseIndex,
     status:
       executionErrors.length > 0 ||
-      privateAbort ||
       beforeEach.some((step) => step.status !== 'success') ||
       steps.some((step) => step.status !== 'success') ||
       afterEach.some((step) => step.status !== 'success') ||

@@ -115,10 +115,14 @@ describe('node definitions and registry', () => {
       z.unknown(),
       z.object({}),
     ]) {
-      expect(
-        defineNode({ ...node, outputSchema, outputDescription: 'Result data' })
-          .outputSchema,
-      ).toBe(outputSchema);
+      const documented = defineNode({
+        ...node,
+        outputSchema,
+        outputDescription: 'Result data',
+      });
+      const registered = new NodeRegistry([documented]).require(node.name);
+      expect(registered.outputSchema).toBe(outputSchema);
+      expect(registered.outputDescription).toBe('Result data');
     }
   });
 });

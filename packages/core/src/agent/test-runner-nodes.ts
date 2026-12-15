@@ -556,7 +556,6 @@ const valueResult = (
 
 const aiActNode = defineCommonAgentNode({
   method: 'aiAct',
-  outputDescription: 'Text summary in output.summary (no output.data).',
   description: 'Perform a natural-language task with a Midscene UI Agent.',
   stringInputKey: 'prompt',
   inputSchema: aiActInputSchema,
@@ -800,6 +799,7 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
   defineAgentActionNode({
     method: 'callActionInActionSpace',
     name: 'action',
+    outputDescription: 'Return value of the action, if any.',
     description:
       'Call a platform or custom action. Its ActionSpace schema validates params when the action executes.',
     inputSchema: actionInputSchema,

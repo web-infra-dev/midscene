@@ -54,8 +54,6 @@ interface StepRunResultBase<TOutputData = unknown> {
   stepIndex: number;
   node: string;
   input: unknown;
-  inputRedactedPaths?: readonly string[];
-  outputRedactedPaths?: readonly string[];
   meta: NormalizedStepMeta;
   continuedAfterError: boolean;
   /** Time spent waiting for a cancelled operation before this Step started. */

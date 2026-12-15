@@ -1,11 +1,9 @@
 import { NodeExecutionError } from './errors';
 
 export interface StoredStepOutput {
-  readonly id: string;
+  readonly name: string;
   readonly node: string;
   readonly status: 'success' | 'failed';
-  readonly sensitive: boolean;
-  readonly summary?: string;
   readonly data?: unknown;
 }
 
