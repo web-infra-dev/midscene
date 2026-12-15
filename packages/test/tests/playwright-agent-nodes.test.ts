@@ -1,7 +1,10 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type * as PlaywrightAgents from '@midscene/web/playwright/agent';
 import { describe, expect, it } from '@rstest/core';
-import { NodeRegistry } from '../src';
+import { NodeRegistry, collectWorkflowDocument } from '../src';
 import { runCollectedCase } from '../src/engine/run-collected-case';
 import { createMidsceneNodes } from '../src/midscene';
 import { createMockMidsceneAgent } from './mock-midscene-agent';
@@ -124,3 +127,75 @@ expect(await page.title()).toBe(label)`,
     stack: expect.stringContaining('at playwright (midscene-playwright.ts:3:'),
   });
 });
+
+it.each(['js', 'ts'])(
+  'runs the same .%s module inline and relative to its YAML file',
+  async (extension) => {
+    const { page } = createPage();
+    const registry = new NodeRegistry(
+      createMidsceneNodes({
+        agentClass: PlaywrightAgent,
+        getAgent: () => ({
+          ...createMockMidsceneAgent(),
+          interface: { underlyingPage: page },
+        }),
+      }),
+    );
+    const resolveNode = registry.require.bind(registry);
+    const directory = mkdtempSync(
+      fileURLToPath(new URL('./pw-script-', import.meta.url)),
+    );
+    try {
+      const absolutePath = join(directory, 'flow.yaml');
+      const script = [
+        "import { definePlaywrightScript } from '@midscene/web/playwright/test';",
+        "import { title } from './helper';",
+        'export default definePlaywrightScript(async ({ page, expect }) => {',
+        '  expect(await page.title()).toBe(title);',
+        '  return title;',
+        '});',
+      ].join('\n');
+      writeFileSync(
+        join(directory, 'helper.ts'),
+        "export const title: string = 'Example';",
+      );
+      writeFileSync(join(directory, `check.${extension}`), script);
+      writeFileSync(
+        absolutePath,
+        `cases:
+  - name: check
+    steps:
+      - playwright:
+          file: ./check.${extension}
+      - playwright: |
+          ${script.replaceAll('\n', '\n          ')}
+`,
+      );
+      const document = collectWorkflowDocument(
+        { projectId: 'project', sourcePath: 'cases/flow.yaml', absolutePath },
+        { resolveNode },
+      );
+      const run = () =>
+        runCollectedCase(document.cases[0], {
+          resolveNode,
+          context: undefined,
+        });
+      const result = await run();
+      expect(result.steps.map((step) => step.output?.data)).toEqual([
+        'Example',
+        'Example',
+      ]);
+      writeFileSync(
+        join(directory, `check.${extension}`),
+        script.replace('toBe(title)', 'toBe("Wrong")'),
+      );
+      const failed = await run();
+      expect(failed.steps[0].error?.cause).toMatchObject({
+        message: expect.stringContaining(`check.${extension}:4:`),
+        stack: expect.stringContaining(`check.${extension}:4:`),
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);

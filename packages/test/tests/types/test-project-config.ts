@@ -49,6 +49,7 @@ import {
 } from '@midscene/web/playwright/agent';
 import {
   clearCookiesInputSchema,
+  definePlaywrightScript,
   gotoUrlInputSchema,
   setCookiesInputSchema,
   setViewportSizeInputSchema,
@@ -500,3 +501,18 @@ defineTestProject({
     maxConcurrency: 2,
   },
 });
+
+const typedScript = definePlaywrightScript(
+  async ({ page, context, expect, signal }) => {
+    signal.throwIfAborted();
+    expect(page.context()).toBe(context);
+    const button = page.getByRole('button');
+    await expect(button).toHaveText('Saved');
+    // @ts-expect-error Playwright Page must not fall back to any.
+    page.getByRol('button');
+    // @ts-expect-error Locator matchers must be checked too.
+    await expect(button).toHaveTex('Saved');
+    return page.title();
+  },
+);
+void typedScript;

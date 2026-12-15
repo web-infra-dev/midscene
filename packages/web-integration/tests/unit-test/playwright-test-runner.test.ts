@@ -123,6 +123,13 @@ describe('playwright script Node', () => {
   it('accepts a script block and rejects empty or unknown inputs', () => {
     expect(node.stringInputKey).toBe('script');
     expect(node.inputSchema).toBe(playwrightInputSchema);
+    for (const input of [
+      {},
+      { file: 'check.yaml' },
+      { script: 'return 1', file: 'check.js' },
+    ]) {
+      expect(playwrightInputSchema.safeParse(input).success).toBe(false);
+    }
     expect(playwrightInputSchema.safeParse({ script: '  ' }).success).toBe(
       false,
     );
@@ -164,5 +171,17 @@ describe('playwright script Node', () => {
         AbortSignal.abort(new Error('cancelled')),
       ),
     ).rejects.toThrow('cancelled');
+  });
+
+  it('distinguishes inline modules from code containing module-like text', async () => {
+    await expect(
+      run('return `line one\nexport default`'),
+    ).resolves.toMatchObject({ data: 'line one\nexport default' });
+    await expect(
+      run('const value = 2; export default () => value'),
+    ).resolves.toMatchObject({ data: 2 });
+    await expect(run('export default 42')).rejects.toThrow(
+      'Expected a default export',
+    );
   });
 });

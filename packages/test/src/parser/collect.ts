@@ -113,6 +113,7 @@ export function collectWorkflowDocument(
     caseIndex?: number,
   ) => ({
     ...step,
+    sourceFile: source.absolutePath,
     meta: {
       ...step.meta,
       sourceLocation: snapshot.locate(

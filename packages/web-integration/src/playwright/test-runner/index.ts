@@ -19,4 +19,10 @@ export type {
   PlaywrightNodeContext,
 } from './types';
 export { playwrightAgentTestRunnerNodeDefinitions } from './agent-nodes';
-export { playwrightInputSchema, type PlaywrightNodeInput } from './script';
+export {
+  definePlaywrightScript,
+  playwrightInputSchema,
+  type PlaywrightNodeInput,
+  type PlaywrightScriptContext,
+  type PlaywrightScript,
+} from './script';

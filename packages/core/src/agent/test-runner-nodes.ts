@@ -19,6 +19,8 @@ export interface AgentTestRunnerNodeResult<TData = unknown> {
 }
 
 export interface AgentTestRunnerNodeExecutionContext {
+  /** Absolute path of the workflow that defined this step, when file-backed. */
+  sourceFile?: string;
   signal: AbortSignal;
   /** The registered spelling used by a built-in Node alias. */
   nodeName?: string;

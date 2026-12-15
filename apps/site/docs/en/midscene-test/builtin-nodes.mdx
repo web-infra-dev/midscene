@@ -79,7 +79,7 @@ Web project templates run on Playwright or Puppeteer and provide browser session
 | Node | String shorthand | Description | Key parameters |
 | --- | --- | --- | --- |
 | `gotoUrl` | `url` | Navigates the current page to an absolute URL or a path relative to `baseURL`. | `url` (target URL), `waitUntil` (`domcontentloaded`, `load`, `networkidle`, `commit`), `timeoutMs` (defaults to 60000) |
-| `playwright` | `script` | Runs actions and assertions on the current page with a Playwright Agent. | `script` (JavaScript or TypeScript) |
+| `playwright` | `script` | Runs actions and assertions on the current page with a Playwright Agent. | Either `script` (inline code) or `file` (script path) |
 | `setViewportSize` | No | Sets the viewport dimensions of the current browser window. | `width` (CSS pixels), `height` (CSS pixels) |
 | `setCookies` | No | Loads cookies into the current browser context from an environment variable, profile, or storage-state file without leaking sensitive values into logs. | `cookiesEnv` (env var name), `profile`, `storageStatePath` (file path) |
 | `clearCookies` | No | Clears cookies from the browser context, optionally matching specific name, domain, or path filters. | `name`, `domain`, `path`; pass `{}` to clear all cookies |
@@ -118,9 +118,40 @@ cases:
 
 `javascript` runs inside the web page. `playwright` runs in Node.js with the current `page`, its browser `context`, `expect` from `playwright/test`, and the cancellation `signal`. **Run only trusted YAML** because scripts have the permissions of the test process.
 
-Write an async function body without imports or a `test()` wrapper. TypeScript is transpiled without type checking. Use `await` for actions and async assertions such as `toHaveText`, which retries while the page updates. Use `return` to provide serializable step data.
+For inline scripts, write an async function body without imports or a `test()` wrapper. TypeScript is transpiled without type checking. Use `await` for actions and async assertions such as `toHaveText`, which retries while the page updates. Use `return` to provide serializable step data.
 
-On failure, the CLI identifies the YAML step. A location such as `midscene-playwright.ts:4:38` refers to line 4, column 38 of the script block. Run `pnpm exec midscene-test --reporter verbose` to see the call log and stack trace.
+#### Write scripts in separate files
+
+For editor completion and type checking, use `file` to reference a `.js` or `.ts` file relative to the YAML file. Specify exactly one of `script` and `file`.
+
+```yaml
+# cases/profile.yaml
+cases:
+  - name: Save profile
+    steps:
+      - gotoUrl: https://example.com/profile
+      - playwright:
+          file: ../scripts/save-profile.ts
+```
+
+```ts
+// scripts/save-profile.ts
+import { definePlaywrightScript } from '@midscene/web/playwright/test'
+
+export default definePlaywrightScript(async ({ page, expect }) => {
+  await page.getByLabel('Name').fill('Alex')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('status')).toHaveText('Saved')
+})
+```
+
+`definePlaywrightScript` infers the callback parameters from Playwright's `Page`, `BrowserContext`, and `expect`, plus the standard `AbortSignal`. These types stay local to the callback. The same code also works in a `.js` file.
+
+Both forms accept the complete module above or a short async function body. Relative imports resolve from the script directory, or from the YAML directory for inline code. External files bypass YAML variable substitution. Midscene Test calls the script directly, so omit Playwright Test's `test()` wrapper.
+
+Run `pnpm exec tsc --noEmit` in the Web template to check scripts in `cases/` and `scripts/`. In existing projects, add your script directories to `include` in `tsconfig.json`. Enable `allowJs` and `checkJs` to check JavaScript too.
+
+On failure, the CLI identifies the YAML step. External script errors point to the original file, line, and column. For inline code, a location such as `midscene-playwright.ts:4:38` refers to line 4, column 38 of the script block. Run `pnpm exec midscene-test --reporter verbose` to see the call log and stack trace.
 
 ---
 
