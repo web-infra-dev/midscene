@@ -1,6 +1,6 @@
 {
   "evaluationId": "1795427046466",
-  "metricsSha256": "a5adc5b7aa66c75ffa82b00a5f62806aba8e7efe1682d1a8573c1a287a5f4173",
+  "metricsSha256": "d2906f80c8315bf6f71c72122db9ef32ea4f8f0caf778909e77d1548486e7020",
   "models": [
     {
       "model": "deepseek-v4.1-flash",
@@ -187,27 +187,11 @@
             },
             {
               "pixels": 921600,
-              "tokens": 1072
-            },
-            {
-              "pixels": 925024,
-              "tokens": 1072
-            },
-            {
-              "pixels": 1000500,
-              "tokens": 1096
-            },
-            {
-              "pixels": 1201216,
-              "tokens": 1235
-            },
-            {
-              "pixels": 1296000,
-              "tokens": 1277.3333333333333
+              "tokens": 1367.7058823529412
             },
             {
               "pixels": 1440000,
-              "tokens": 1366
+              "tokens": 1367.7058823529412
             },
             {
               "pixels": 1572792,
@@ -219,19 +203,19 @@
             },
             {
               "pixels": 1573538,
-              "tokens": 1456.3548387096773
+              "tokens": 1457.625
             },
             {
-              "pixels": 5715360,
-              "tokens": 1456.3548387096773
+              "pixels": 2073600,
+              "tokens": 1457.625
             },
             {
-              "pixels": 6545664,
-              "tokens": 1456.38
+              "pixels": 2105520,
+              "tokens": 1566.5060240963855
             },
             {
               "pixels": 26365500,
-              "tokens": 1456.38
+              "tokens": 1566.5060240963855
             }
           ]
         },
@@ -239,6 +223,22 @@
           "points": [
             {
               "pixels": 838755,
+              "tokens": 20.51063829787234
+            },
+            {
+              "pixels": 3686400,
+              "tokens": 20.51063829787234
+            },
+            {
+              "pixels": 4090880,
+              "tokens": 21.25
+            },
+            {
+              "pixels": 8294400,
+              "tokens": 21.25
+            },
+            {
+              "pixels": 15360000,
               "tokens": 22
             },
             {
@@ -249,8 +249,8 @@
         }
       },
       "pricing": {
-        "inputPerToken": 3.6e-8,
-        "outputPerToken": 5e-7
+        "inputPerToken": 1.8e-8,
+        "outputPerToken": 4.5e-7
       }
     },
     "gemini-3.5-flash": {
