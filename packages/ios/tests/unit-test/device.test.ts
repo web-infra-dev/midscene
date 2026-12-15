@@ -806,6 +806,30 @@ describe('IOSDevice', () => {
       expect(text).toBe('old new');
       expect(mockWdaClient.clearActiveElement).not.toHaveBeenCalled();
     });
+
+    it.each([
+      { text: '  hello  world  ', options: {} },
+      {
+        text: ' ',
+        options: { target: { center: [10, 20] }, inputStrategy: 'bulk' },
+      },
+    ] as const)(
+      'preserves whitespace when appending "$text"',
+      async ({ text, options }) => {
+        await device.inputPrimitives.keyboard.typeText(text, {
+          ...options,
+          replace: false,
+          autoDismissKeyboard: false,
+          skipDefaultWait: true,
+        });
+
+        expect(mockWdaClient.typeRawKeys).toHaveBeenCalledExactlyOnceWith([
+          text,
+        ]);
+        expect(mockWdaClient.typeText).not.toHaveBeenCalled();
+        expect(mockWdaClient.clearActiveElement).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('Constructor', () => {
