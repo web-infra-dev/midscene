@@ -30,7 +30,7 @@ Midscene 不绑定厂商，支持豆包 Seed、千问 Qwen、DeepSeek、Gemini�
 
 | 模型 | 每 $1 界面定位次数 | 约合完整测试（按 10 步/次） |
 | --- | --- | --- |
-| `deepseek-v4.1-flash` | ≈ 20,164 | ≈ 2,016 次 |
+| `deepseek-v4.1-flash` | ≈ 29,543 | ≈ 2,954 次 |
 | `gpt-6-luna` | ≈ 4,901 | ≈ 490 次 |
 | `seed-2.0-mini` | ≈ 4,640 | ≈ 464 次 |
 | `qwen3.8-flash` | ≈ 4,141 | ≈ 414 次 |
