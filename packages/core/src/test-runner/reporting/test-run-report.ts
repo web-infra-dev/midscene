@@ -22,6 +22,7 @@ import type {
 } from '../engine/types';
 import { sumTestRunReportMetrics } from './metrics';
 import {
+  REDACTED,
   sanitizeReportError,
   sanitizeReportText,
   sanitizeReportValue,
@@ -29,6 +30,8 @@ import {
 import type { RunReportCaseInput, RunReportInput } from './types';
 
 const exactMidsceneDetailNodes = new Set([
+  'act',
+  'assert',
   'aiAct',
   'aiAssert',
   'recordToReport',
@@ -69,13 +72,24 @@ const buildStep = (
   plan?: TestRunReportPlannedStep,
 ): TestRunReportStep => {
   const stepId = `${executionId}:${step.phase}:${step.stepIndex}`;
+  const node = {
+    node: step.node,
+    ...(plan?.sourceNode && plan.node === step.node
+      ? { sourceNode: plan.sourceNode }
+      : {}),
+  };
+  const privateTitle =
+    step.inputRedactedPaths?.length && step.meta.sensitive
+      ? REDACTED
+      : undefined;
   if (step.status === 'not-run')
     return {
       id: stepId,
       ...(plan ? { planStepId: plan.id, title: plan.title } : {}),
+      ...(privateTitle && { title: privateTitle }),
       phase: step.phase,
       stepIndex: step.stepIndex,
-      node: step.node,
+      ...node,
       status: 'not-run',
       notRunReason: sanitizeReportText(step.notRunReason),
       ...(step.blockedBy ? { blockedBy: step.blockedBy } : {}),
@@ -223,7 +237,11 @@ const buildStep = (
 
   const input = step.input as Record<string, unknown> | undefined;
   const candidateTitle =
-    input?.prompt ?? input?.script ?? input?.scenario ?? input?.title;
+    privateTitle ??
+    input?.prompt ??
+    input?.script ??
+    input?.scenario ??
+    input?.title;
   const prompt =
     typeof candidateTitle === 'string'
       ? candidateTitle
@@ -238,7 +256,7 @@ const buildStep = (
     ...(plan ? { planStepId: plan.id } : {}),
     phase: step.phase,
     stepIndex: step.stepIndex,
-    node: step.node,
+    ...node,
     ...(prompt ? { title: sanitizeReportText(prompt, 240) } : {}),
     status: step.status,
     continuedAfterError: step.continuedAfterError,

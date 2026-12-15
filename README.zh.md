@@ -30,13 +30,13 @@ Midscene 不绑定厂商，支持豆包 Seed、千问 Qwen、DeepSeek、Gemini�
 
 | 模型 | 每 $1 界面定位次数 | 约合完整测试（按 10 步/次） |
 | --- | --- | --- |
-| `deepseek-v4.1-flash` | ≈ 20,164 | ≈ 2,016 次 |
+| `deepseek-v4.1-flash` | ≈ 29,543 | ≈ 2,954 次 |
 | `gpt-6-luna` | ≈ 4,901 | ≈ 490 次 |
 | `seed-2.0-mini` | ≈ 4,640 | ≈ 464 次 |
 | `qwen3.8-flash` | ≈ 4,141 | ≈ 414 次 |
 | `gemini-3.8-flash` | ≈ 729 | ≈ 72 次 |
 
-根据截图像素数与公开参考单价估算。查看 37 个主流模型的[完整对比评测报告](https://www.midscenejs.com/zh/model-comparison)，了解真实 E2E 场景下的准确率、速度与成本。
+根据截图像素数与公开参考单价估算。查看 38 个主流模型的[完整对比评测报告](https://www.midscenejs.com/zh/model-comparison)，了解真实 E2E 场景下的准确率、速度与成本。
 
 ## 多种集成方式，适配你的工程
 
@@ -51,9 +51,9 @@ beforeEach:
 cases:
   - name: 筛选 100 美元以下的耳机
     steps:
-      - aiAct: 搜索耳机，然后将结果筛选为价格低于 100 美元
-      - aiWaitFor: 筛选后的搜索结果已显示
-      - aiAssert: 搜索结果中有商品，且每件商品价格都低于 100 美元
+      - act: 搜索耳机，然后将结果筛选为价格低于 100 美元
+      - waitFor: 筛选后的搜索结果已显示
+      - assert: 搜索结果中有商品，且每件商品价格都低于 100 美元
 ```
 
 **JavaScript（Playwright / Rstest / Vitest）**
@@ -63,9 +63,9 @@ import { PlaywrightAgent } from '@midscene/web/playwright';
 
 const agent = new PlaywrightAgent(page);
 
-await agent.aiAct('搜索耳机，然后将结果筛选为价格低于 100 美元');
-await agent.aiWaitFor('筛选后的搜索结果已显示');
-await agent.aiAssert('搜索结果中有商品，且每件商品价格都低于 100 美元');
+await agent.act('搜索耳机，然后将结果筛选为价格低于 100 美元');
+await agent.waitFor('筛选后的搜索结果已显示');
+await agent.assert('搜索结果中有商品，且每件商品价格都低于 100 美元');
 ```
 
 ### 核心 API
@@ -74,9 +74,11 @@ await agent.aiAssert('搜索结果中有商品，且每件商品价格都低于 
 
 | 类别 | API | 适用场景 |
 | --- | --- | --- |
-| 自主规划执行 | `aiAct` | 多步流程，自动处理滚动、分支或突发弹窗 |
-| 单步精确交互 | `aiTap`、`aiInput`、`aiHover`、`aiScroll`、`aiKeyboardPress` | 明确的单步动作，更快、更省 Token、更确定 |
-| 只读校验与提取 | `aiAssert`、`aiQuery`、`aiWaitFor`、`aiBoolean`、`aiString`、`aiNumber` | 视觉断言与结构化数据提取，不触发操作 |
+| 自主规划执行 | `act` | 多步流程，自动处理滚动、分支或突发弹窗 |
+| 单步精确交互 | `tap`、`input`、`hover`、`scroll`、`keyboardPress` | 明确的单步动作，更快、更省 Token、更确定 |
+| 只读校验与提取 | `assert`、`query`、`waitFor`、`boolean`、`string`、`number` | 视觉断言与结构化数据提取，不触发操作 |
+
+Agent SDK 和 Midscene Test（`cases/steps`）推荐使用 `act`、`query`、`assert` 等短名。原有的 `aiAct`、`aiQuery`、`aiAssert` 等名称仍然可用，参数和返回值保持不变。
 
 ### 一套 API，覆盖不同平台
 

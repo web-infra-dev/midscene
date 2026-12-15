@@ -12,26 +12,31 @@ describe('renderNodeSpec', () => {
     );
     const spec = renderNodeSpec(nodes);
     expect(spec.warnings).toEqual([]);
-    const byName = (name: string) =>
-      spec.markdown.split(`### \`${name}\`\n`)[1].split('\n### `')[0];
-    for (const [name, type] of Object.entries({
-      aiString: 'string',
-      aiAsk: 'string',
-      aiNumber: 'number',
-      aiBoolean: 'boolean',
-      aiAssert: 'object',
-    })) {
-      expect(byName(name).split('#### Output')[1]).toContain(
-        `"type": "${type}"`,
-      );
+    for (const alias of nodes.filter((node) => node.aliasFor)) {
+      const canonical = nodes.find((node) => node.name === alias.aliasFor)!;
+      expect(alias.outputSchema).toBe(canonical.outputSchema);
+      expect(alias.outputDescription).toBe(canonical.outputDescription);
     }
-    for (const name of ['aiQuery', 'aiLocate', 'javascript', 'aiAct']) {
+    const byName = (name: string) =>
+      spec.markdown.split(`### \`${name}\``)[1].split('\n### `')[0];
+    for (const [name, type] of Object.entries({
+      string: 'string',
+      ask: 'string',
+      number: 'number',
+      boolean: 'boolean',
+      assert: 'object',
+    })) {
+      const output = byName(name).split('#### Output')[1];
+      expect(output).toContain(`"type": "${type}"`);
+      if (name !== 'assert') expect(output).toContain('"value": {');
+    }
+    for (const name of ['query', 'locate', 'javascript', 'act']) {
       const description = nodes.find(
         (node) => node.name === name,
       )!.outputDescription;
       expect(byName(name)).toContain(`#### Output\n\n${description}`);
     }
-    expect(byName('aiTap')).not.toContain('#### Output');
+    expect(byName('tap')).not.toContain('#### Output');
   });
   it.each([
     ['zebra', 'aiAsk', 'aiAssert', 'aaa', 'aiAct', 'aiTap'],
@@ -89,6 +94,11 @@ describe('renderNodeSpec', () => {
       }),
       execute() {},
     });
+    const alias = defineNode({
+      ...alpha,
+      name: 'alpha.aiNode',
+      aliasFor: alpha.name,
+    });
     const beta = defineNode({
       name: 'beta.node',
       description: 'Runs the beta action.',
@@ -109,8 +119,8 @@ describe('renderNodeSpec', () => {
         },
       ],
     };
-    const first = renderNodeSpec([beta, alpha], location);
-    const second = renderNodeSpec([alpha, beta], location);
+    const first = renderNodeSpec([beta, alias, alpha], location);
+    const second = renderNodeSpec([alpha, beta, alias], location);
 
     expect(first).toEqual(second);
     await expect(first.markdown).toMatchFileSnapshot(
@@ -140,6 +150,7 @@ describe('renderNodeSpec', () => {
     expect(first.markdown).toContain('The customer result and match count.');
     expect(first.markdown).toContain('${steps.<id>.summary}');
     expect(first.markdown).toContain('${steps.<id>.data}');
+    expect(first.markdown).toContain('${steps.<id>.data.value}');
     expect(first.markdown).toContain('$.id');
     expect(first.markdown).toContain('$.sensitive');
     expect(first.markdown).not.toMatch(/^## `/m);

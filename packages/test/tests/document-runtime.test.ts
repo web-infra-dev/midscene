@@ -148,11 +148,44 @@ describe('workflow document runtime', () => {
     },
   );
 
-  it('gives nodes a frozen copy of the source location', async () => {
+  it('keeps ordinary output and input identity without reading data or retrying', async () => {
+    const data = rs.fn(() => {
+      throw new Error('lazy data');
+    });
+    const output = {
+      get data() {
+        return data();
+      },
+      extra: 42,
+      summary: undefined,
+    };
+    const execute = rs.fn(() => output);
+    const [step] = normalizeSteps([{ read: { nested: ['ordinary'] } }]);
+    const document = collectedDocument();
+    document.cases[0].definition.steps = [step];
+    const run = await runWorkflowDocument(document, {
+      retry: 1,
+      resolveNode: () => defineNode({ name: 'read', execute }),
+    });
+    const result = run.cases[0].run!.steps[0];
+    expect(run.cases[0].attempts).toHaveLength(1);
+    expect(result.status).toBe('success');
+    expect(result.output).toBe(output);
+    expect(result.input).toBe(step.input);
+    expect(result.meta).toBe(step.meta);
+    expect(Object.isFrozen(result.meta)).toBe(false);
+    expect(execute).toHaveBeenCalledOnce();
+    expect(data).not.toHaveBeenCalled();
+  });
+
+  it('gives named nodes a frozen copy of the source location', async () => {
     const sourceLocation = { line: 3, column: 7 };
     const document = collectedDocument({
       beforeAll: [
-        { ...step('read'), meta: { continueOnError: false, sourceLocation } },
+        {
+          ...step('read'),
+          meta: { id: 'r', continueOnError: false, sourceLocation },
+        },
       ],
     });
     const run = await runWorkflowDocument(document, {

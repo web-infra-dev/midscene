@@ -140,41 +140,40 @@ export function sanitizeReportValue(
     return output;
   };
 
-  let sanitized: unknown;
-  try {
-    sanitized = visit(value, '$', 0);
-  } catch {
-    // Proxies and getters can throw while we are displaying a failed Node's output.
-    sanitized = '[Unsupported: unreadable value]';
-    truncatedPaths.clear();
-    truncatedPaths.add('$');
-  }
+  const sanitized = visit(value, '$', 0);
   const result: TestRunReportValue = {
     value: sanitized,
     ...(truncatedPaths.size > 0 ? { truncatedPaths: [...truncatedPaths] } : {}),
   };
-  if (redactedPaths?.length) {
-    const collapse = (path: string): string => {
-      for (let i = 1; i < path.length; i++) {
-        if (path[i] !== '.' && path[i] !== '[') continue;
-        const parent = path.slice(0, i);
-        if (truncatedPaths.has(parent)) return parent;
-      }
-      return path;
-    };
-    result.redactedPaths = [...new Set(redactedPaths.map(collapse))];
+  if (!redactedPaths?.length) {
+    const serialized = JSON.stringify(sanitized);
+    if (
+      serialized === undefined ||
+      stringByteLength(serialized) > MAX_SERIALIZED_BYTES
+    ) {
+      return { value: TRUNCATED_VALUE, truncatedPaths: ['$'] };
+    }
+    return result;
   }
+
+  const collapse = (path: string): string => {
+    for (let i = 1; i < path.length; i++) {
+      if (path[i] !== '.' && path[i] !== '[') continue;
+      const parent = path.slice(0, i);
+      if (truncatedPaths.has(parent)) return parent;
+    }
+    return path;
+  };
+  result.redactedPaths = [...new Set(redactedPaths.map(collapse))];
   if (stringByteLength(JSON.stringify(result)) <= MAX_SERIALIZED_BYTES)
     return result;
-  if (result.redactedPaths) {
-    result.redactedPaths = ['$'];
-    if (stringByteLength(JSON.stringify(result)) <= MAX_SERIALIZED_BYTES)
-      return result;
-  }
+  result.redactedPaths = ['$'];
+  if (stringByteLength(JSON.stringify(result)) <= MAX_SERIALIZED_BYTES)
+    return result;
   return {
     value: TRUNCATED_VALUE,
     truncatedPaths: ['$'],
-    ...(result.redactedPaths && { redactedPaths: ['$'] }),
+    redactedPaths: ['$'],
   };
 }
 
@@ -309,6 +308,7 @@ export function sanitizeReportError(error: unknown): TestRunReportError {
   try {
     result = visit(error, 0);
   } catch {
+    // A throwing diagnostic getter must not reject the operation observer.
     return {
       format: 'midscene-error',
       name: 'Error',

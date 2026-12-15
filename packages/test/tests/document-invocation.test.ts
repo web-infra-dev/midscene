@@ -5,7 +5,6 @@ import {
   FatalDeviceError,
   WorkflowError,
   defineNode,
-  hasResourceRecoveryError,
   isFatalDeviceError,
   normalizeSteps,
 } from '@midscene/core/internal/test-runner';
@@ -79,7 +78,7 @@ const invocationOptions = (runDir: string, retry = 3) => {
 describe('resource failure policy', () => {
   it.each(
     (['producer', 'consumer', 'teardown'] as const).flatMap((origin) =>
-      (['project', 'device', 'both', 'recovery'] as const).flatMap((kind) =>
+      (['project', 'device', 'both'] as const).flatMap((kind) =>
         [false, true].map((wrapped) => ({ origin, kind, wrapped })),
       ),
     ),
@@ -94,14 +93,12 @@ describe('resource failure policy', () => {
           details: { secret },
         });
         const cause =
-          kind === 'recovery'
-            ? new WorkflowError(secret, { code: 'RESOURCE_RECOVERY_TIMEOUT' })
-            : kind === 'project'
-              ? shared
-              : new FatalDeviceError(
-                  secret,
-                  kind === 'both' ? shared : undefined,
-                );
+          kind === 'project'
+            ? shared
+            : new FatalDeviceError(
+                secret,
+                kind === 'both' ? shared : undefined,
+              );
         const fail = rs.fn(() => {
           throw wrapped ? new Error(secret, { cause }) : cause;
         });
@@ -180,52 +177,7 @@ describe('resource failure policy', () => {
         expect(isFatalDeviceError(error)).toBe(
           kind === 'device' || kind === 'both',
         );
-        expect(hasResourceRecoveryError(error)).toBe(kind === 'recovery');
         expect(JSON.stringify(options.sinks)).not.toContain(secret);
-      } finally {
-        rmSync(runDir, { recursive: true, force: true });
-      }
-    },
-  );
-
-  it.each([false, true])(
-    'stops document retries after private beforeAll recovery failure (isolated=%s)',
-    async (isolatedContext) => {
-      const runDir = mkdtempSync(join(tmpdir(), 'midscene-recovery-'));
-      try {
-        const document = collectedDocument('blocked');
-        document.lifecycle.beforeAll = normalizeSteps([
-          { fail: { $: { sensitive: true } } },
-        ]);
-        const fail = rs.fn(() => {
-          throw new WorkflowError('private recovery', {
-            code: 'RESOURCE_RECOVERY_TIMEOUT',
-          });
-        });
-        const options = invocationOptions(runDir);
-        const markProjectFatal = rs.fn();
-        await executeDocumentInvocation({
-          ...options,
-          isolatedContext,
-          markProjectFatal,
-          invocation: {
-            document,
-            retry: { scope: 'document', count: 2 },
-            reportEnabled: false,
-            bindings: {
-              resolveNode: () => defineNode({ name: 'fail', execute: fail }),
-            },
-          },
-        });
-        expect(fail).toHaveBeenCalledOnce();
-        expect(markProjectFatal.mock.calls).toHaveLength(
-          isolatedContext ? 0 : 1,
-        );
-        expect(options.sinks.documents[0].retryDecision?.reason).toBe(
-          'fatal-error',
-        );
-        expect(options.sinks.cases[0].status).toBe('not-run');
-        expect(JSON.stringify(options.sinks)).not.toContain('private recovery');
       } finally {
         rmSync(runDir, { recursive: true, force: true });
       }
@@ -595,39 +547,6 @@ describe('persisted retry decisions', () => {
         retryDecision: { decision: 'stop', reason: 'infrastructure-error' },
       });
       expect(sinks.cases[0].run?.steps[0].status).toBe('success');
-    } finally {
-      rmSync(runDir, { recursive: true, force: true });
-    }
-  });
-  it('propagates a publication failure even when it also contains a recovery timeout', async () => {
-    const runDir = mkdtempSync(join(tmpdir(), 'midscene-publication-'));
-    const failure = new AggregateError(
-      [
-        new WorkflowError('resource recovery timed out', {
-          code: 'RESOURCE_RECOVERY_TIMEOUT',
-        }),
-        new Error('result disk unavailable'),
-      ],
-      'document publication failed',
-    );
-    try {
-      await expect(
-        executeDocumentInvocation({
-          ...invocationOptions(runDir),
-          invocation: {
-            document: collectedDocument('published case'),
-            retry: { scope: 'document', count: 1 },
-            reportEnabled: false,
-            bindings: {
-              resolveNode: () =>
-                defineNode({ name: 'javascript', execute() {} }),
-            },
-          },
-          onDocumentResult: async () => {
-            throw failure;
-          },
-        }),
-      ).rejects.toMatchObject({ errors: [failure] });
     } finally {
       rmSync(runDir, { recursive: true, force: true });
     }

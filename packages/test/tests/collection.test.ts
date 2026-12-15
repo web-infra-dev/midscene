@@ -150,6 +150,38 @@ describe('workflow document collection', () => {
     });
   });
 
+  it('passes the original frozen Project array through ordinary retries', async () => {
+    const config = Object.freeze(['first']);
+    const source = createDocument(
+      JSON.stringify({
+        cases: [{ name: 'retry', steps: [refStep(undefined, '${config}')] }],
+      }),
+    );
+    const document = collectWorkflowDocument(source, {
+      resolveNode: () => node,
+      variables: { config },
+    });
+    const inputs: string[][] = [];
+    const { cases } = await runWorkflowDocument(document, {
+      retry: 1,
+      resolveNode: () =>
+        defineNode<{ value: string[] }>({
+          name: node.name,
+          execute({ input }) {
+            inputs.push(input.value);
+            if (inputs.length === 1) input.value.push('mutation');
+          },
+        }),
+    });
+    expect(cases[0].attempts?.map((run) => run.status)).toEqual([
+      'failed',
+      'success',
+    ]);
+    expect(inputs).toHaveLength(2);
+    for (const value of inputs) expect(value).toBe(config);
+    expect(inputs[1]).toEqual(['first']);
+  });
+
   it('keeps document outputs through retries and isolates case attempts and teardown', async () => {
     const document = collect({
       beforeAll: [refStep('shared'), refStep('second', '${steps.shared.data}')],

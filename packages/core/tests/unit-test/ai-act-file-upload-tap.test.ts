@@ -216,7 +216,7 @@ describe('aiAct file chooser registration', () => {
     const cwdSpy = rs.spyOn(process, 'cwd').mockReturnValue(__dirname);
     try {
       await expect(agent.aiAct('Upload a file')).rejects.toThrow(
-        /requires aiAct option fileChooserAllowedDir/,
+        /requires act option fileChooserAllowedDir/,
       );
       expect(registerFileChooserListener).not.toHaveBeenCalled();
 

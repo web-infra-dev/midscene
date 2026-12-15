@@ -7,6 +7,7 @@ import {
 import type { NormalizedStep, NormalizedStepMeta } from './types';
 
 interface StringInputNodeDefinition {
+  aliasFor?: string;
   stringInputKey?: string | false;
 }
 
@@ -127,14 +128,17 @@ export function normalizeStep(
     );
   }
 
+  const resolvedNode = resolveNode?.(node);
+  const alias = resolvedNode?.aliasFor
+    ? { aliasFor: resolvedNode.aliasFor }
+    : {};
   if (typeof rawValue === 'string') {
-    const resolvedNode = resolveNode?.(node);
     const stringInputKey = resolvedNode
       ? resolvedNode.stringInputKey
       : 'prompt';
     if (stringInputKey === false || stringInputKey === undefined) {
       throw new WorkflowParseError(
-        `${formatStep(index)} node "${node}" does not accept string shorthand.`,
+        `${formatStep(index)} node "${resolvedNode?.aliasFor ?? node}" does not accept string shorthand.`,
         { index, node },
       );
     }
@@ -144,6 +148,7 @@ export function normalizeStep(
       recordResolvedStepReferences(input, new Map([[stringInputKey, record]]));
     return {
       node,
+      ...alias,
       input,
       meta: { continueOnError: false },
     };
@@ -158,10 +163,11 @@ export function normalizeStep(
 
   const { $: rawMeta, ...input } = rawValue;
   const fields = getResolvedStepReferences(rawValue);
-  if (fields) recordResolvedStepReferences(input, fields);
+  if (fields !== undefined) recordResolvedStepReferences(input, fields);
 
   return {
     node,
+    ...alias,
     input,
     meta: normalizeMeta(rawMeta, index),
   };

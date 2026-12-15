@@ -27,7 +27,7 @@ import SetupEnv from './common/setup-env.mdx';
 // car-screen.mjs
 export default {
   name: 'Car Screen',
-  description: 'In-car touchscreen driven by a robot arm', // 会加入 aiAct 上下文
+  description: 'In-car touchscreen driven by a robot arm', // 会加入 act 上下文
   pointerType: 'touch', // 提供 swipe 时必填：'touch' | 'mouse'
   options: {
     type: 'object',
@@ -121,13 +121,13 @@ const agent = await agentOverConnectProtocol({
   // agentOptions: { ... }, // 通用 Agent 配置
 });
 
-await agent.aiAct('打开音乐 App，搜索“周杰伦”');
-await agent.aiAssert('搜索结果已显示');
+await agent.act('打开音乐 App，搜索“周杰伦”');
+await agent.assert('搜索结果已显示');
 ```
 
 - `url` 默认读取 `MIDSCENE_CONNECT_URL`，未设置时回退到 `http://127.0.0.1:5820`。
 - `token` 默认读取 `MIDSCENE_CONNECT_TOKEN`。
-- 如果设备定义了 `description` 且 `agentOptions` 未配置 `aiAct` 上下文，`description` 会自动加入 `aiContexts.aiAct`。
+- 如果设备定义了 `description` 且 `agentOptions` 未配置 `act` 上下文，`description` 会自动加入 `aiContexts.act`。
 
 ### CLI 与 Playground
 
@@ -186,7 +186,7 @@ export default defineTestProject({
 
 ### 实时预览
 
-实时预览用于向 **Playground** 或自定义监控页面输出流畅的实时画面；如果不实现预览，Playground 会退化为定时轮询 `screenshot()`。AI 推理（`aiAct`、`aiAssert` 等）依然调用 `screenshot()` 获取单帧截图，不会消费预览流。
+实时预览用于向 **Playground** 或自定义监控页面输出流畅的实时画面；如果不实现预览，Playground 会退化为定时轮询 `screenshot()`。AI 推理（`act`、`assert` 等）依然调用 `screenshot()` 获取单帧截图，不会消费预览流。
 
 `connect()` 返回的连接可以实现 `preview(signal)`，以异步迭代器逐帧返回 JPEG `Buffer`。信号中止时应停止生成帧并释放相机订阅，包括等待下一帧的过程。生产端队列应有容量限制，每帧不能超过 16 MiB。
 

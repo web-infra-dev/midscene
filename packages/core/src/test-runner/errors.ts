@@ -210,10 +210,10 @@ function someError(
   const pending: unknown[] = [error];
   while (pending.length && seen.size < 50) {
     const current = pending.pop();
-    if (matches(current)) return true;
     if (typeof current !== 'object' || current === null || seen.has(current))
       continue;
     seen.add(current);
+    if (matches(current)) return true;
     const cause = errorProperty(current, 'cause');
     if (cause !== undefined) pending.push(cause);
     const errors = errorProperty(current, 'errors');
@@ -230,6 +230,9 @@ function someError(
 export const hasErrorCode = (error: unknown, code: string): boolean =>
   someError(error, (current) => errorProperty(current, 'code') === code);
 
+const fatalDeviceMessage =
+  /device offline|device not found|(?:adb|bdc|device) connection (?:was )?closed/i;
+
 export const isFatalDeviceError = (error: unknown): boolean =>
   someError(error, (current) => {
     if (
@@ -238,13 +241,8 @@ export const isFatalDeviceError = (error: unknown): boolean =>
     )
       return true;
     const message =
-      typeof current === 'string' ? current : errorProperty(current, 'message');
-    return (
-      typeof message === 'string' &&
-      /device offline|device not found|(?:adb|bdc|device) connection (?:was )?closed/i.test(
-        message,
-      )
-    );
+      current instanceof Error && errorProperty(current, 'message');
+    return typeof message === 'string' && fatalDeviceMessage.test(message);
   });
 
 export class CaseExecutionError extends WorkflowError {
@@ -301,16 +299,9 @@ export function isNodeExecutionError(
   );
 }
 
-const resourceRecoveryCode = 'RESOURCE_RECOVERY_TIMEOUT';
-
-/** Only the scope's own timeout can be consumed as an orchestration failure. */
+/** A cancelled operation exhausted its recovery budget within its owning scope. */
 export const isResourceRecoveryError = (error: unknown): boolean =>
-  isWorkflowError(error) &&
-  errorProperty(error, 'code') === resourceRecoveryCode;
-
-/** Steps and teardown hooks may wrap a timeout that must stop resource reuse. */
-export const hasResourceRecoveryError = (error: unknown): boolean =>
-  hasErrorCode(error, resourceRecoveryCode);
+  isWorkflowError(error) && error.code === 'RESOURCE_RECOVERY_TIMEOUT';
 
 // Only diagnostics constructed by the Runner may retain their original text.
 const reportableStepErrors = new WeakMap<object, () => WorkflowError>();
@@ -332,17 +323,16 @@ export function redactSensitiveError(
     error !== null &&
     reportableStepErrors.get(error);
   if (create) return create();
-  const fatalDevice = isFatalDeviceError(error);
-  if (hasErrorCode(error, 'PROJECT_RESOURCE_ERROR')) {
-    const cause = new WorkflowError(REDACTED, {
-      code: 'PROJECT_RESOURCE_ERROR',
-    });
-    return fatalDevice
-      ? new FatalDeviceError(REDACTED, cause)
-      : new NodeExecutionError(node, cause, redactedErrorOutput);
+  let cause: WorkflowError | undefined;
+  for (const code of ['RESOURCE_RECOVERY_TIMEOUT', 'PROJECT_RESOURCE_ERROR']) {
+    if (hasErrorCode(error, code))
+      cause = new WorkflowError(REDACTED, { code, cause });
   }
-  if (fatalDevice) return new FatalDeviceError(REDACTED);
-  if (hasResourceRecoveryError(error))
-    return new WorkflowError(REDACTED, { code: resourceRecoveryCode });
-  return new NodeExecutionError(node, REDACTED, redactedErrorOutput);
+  if (
+    isFatalDeviceError(error) ||
+    (typeof error === 'string' && fatalDeviceMessage.test(error))
+  )
+    return new FatalDeviceError(REDACTED, cause);
+  if (cause && isResourceRecoveryError(cause)) return cause;
+  return new NodeExecutionError(node, cause ?? REDACTED, redactedErrorOutput);
 }

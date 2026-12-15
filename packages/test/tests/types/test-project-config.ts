@@ -20,6 +20,7 @@ import {
   type NormalizedStepMeta,
   type RunCollectedCaseOptions,
   type RunWorkflowDocumentOptions,
+  type StepRunResult,
   type WorkflowDocumentRuntime,
   type WorkflowDocumentSource,
   type createCaseId,
@@ -64,6 +65,13 @@ type Absent<T, K extends PropertyKey> = Extract<keyof T, K> extends never
   ? true
   : false;
 type NativeBoundary = [
+  Assert<
+    NonNullable<StepRunResult<number>['output']>['data'] extends
+      | number
+      | undefined
+      ? true
+      : false
+  >,
   Assert<Absent<TestProjectDefinition, 'legacy' | 'documentSetup'>>,
   Assert<Absent<LoadedTestProject, 'legacy' | 'hasExplicitTestTimeout'>>,
   Assert<

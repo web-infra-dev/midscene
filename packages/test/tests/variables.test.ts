@@ -66,8 +66,16 @@ describe('workflow variables', () => {
         { consumer: '${p}' },
         { consumer: '${steps.r.data}' },
         { consumer: '${mapping}' },
+        { consumer: { nested: '${config}' } },
       ],
-      { variables: { p: literal, mapping: { v: literal } }, location },
+      {
+        variables: {
+          p: literal,
+          mapping: { v: literal },
+          config: Object.freeze([{ v: literal }]),
+        },
+        location,
+      },
     );
     const received: unknown[] = [];
     const runner = createCaseRunner({
@@ -88,6 +96,7 @@ describe('workflow variables', () => {
       { v: literal },
       { v: 12 },
       { v: literal },
+      { nested: [{ v: literal }] },
     ]);
   });
 

@@ -160,7 +160,10 @@ describe('Midscene Test report manifest', () => {
     const observed: unknown[] = [];
     const source = defineNode({
       name: 'source',
-      execute: () => ({ data: { token: secret }, summary }),
+      execute({ input }) {
+        observed.push(input);
+        return { data: { token: secret }, summary };
+      },
     });
     const consume = defineNode({
       name: 'consume',
@@ -215,7 +218,13 @@ describe('Midscene Test report manifest', () => {
     }).run({
       steps: [
         { source: { $: { id: 'account', sensitive: true } } },
-        { source: { $: { sensitive: true } } },
+        {
+          source: {
+            token: secret,
+            prompt: 'read ${steps.account.data.token}',
+            $: { sensitive: true },
+          },
+        },
         {
           consume: {
             value: '${steps.account.data}',
@@ -245,15 +254,34 @@ describe('Midscene Test report manifest', () => {
         },
         { token: { $: { id: 'r', sensitive: true } } },
         { mutate: { v: '${steps.r.data}', prompt: { prompt: 'initial' } } },
+        {
+          invalid: {
+            value: secret,
+            $: { sensitive: true, 'continue-on-error': true },
+          },
+        },
       ],
     });
     expect(observed).toEqual([
+      {},
+      { token: secret, prompt: `read ${secret}` },
       {
         value: { token: secret },
         options: { context: `read ${secret} then ${summary}.` },
         labels: [summary],
       },
     ]);
+    expect(run.steps[0].input).toEqual({});
+    expect(run.steps[0]).not.toHaveProperty('inputRedactedPaths');
+    const ownInput = { token: '[Redacted]', prompt: '[Redacted]' };
+    expect(run.steps[1]).toMatchObject({
+      input: ownInput,
+      inputRedactedPaths: ['$'],
+    });
+    expect(run.steps[8].error).toMatchObject({
+      code: 'NODE_INPUT_VALIDATION_ERROR',
+      details: { node: 'invalid', redactedPaths: ['$'] },
+    });
     const safeOutput = { summary: '[Redacted]', data: '[Redacted]' };
     for (const i of [0, 1, 4])
       expect(run.steps[i]).toMatchObject({
@@ -282,6 +310,11 @@ describe('Midscene Test report manifest', () => {
       summary: '[Redacted]',
       data: { value: '[Redacted]', redactedPaths: ['$'] },
     });
+    expect(reported[1]).toMatchObject({
+      title: '[Redacted]',
+      input: { value: ownInput, redactedPaths: ['$'] },
+    });
+    expect(reported[8].title).toBe('[Redacted]');
     expect(reported[2].input).toEqual({ value: input, redactedPaths: paths });
     const mutationInput = { v: '[Redacted]', prompt: { prompt: 'initial' } };
     expect(run.steps[7]).toMatchObject({
@@ -421,6 +454,13 @@ describe('Midscene Test report manifest', () => {
       sources: [],
     });
     expect(JSON.stringify(dump)).not.toContain('secret-getter');
+  });
+
+  it('applies the ordinary 64 KiB budget to the display value alone', () => {
+    const value = [...Array(32).fill('x'.repeat(2000)), 'x'.repeat(1431)];
+    expect(Buffer.byteLength(JSON.stringify(value))).toBe(65_531);
+    expect(sanitizeReportValue(value)).toEqual({ value });
+    expect(sanitizeReportValue(value, [])).toEqual({ value });
   });
 
   it('collapses redacted descendants of truncated arrays within the full display budget', () => {

@@ -24,7 +24,7 @@ import type {
 } from './model';
 import { getStepDisplayName, isStepTimeout } from './model';
 import { StatusBadge } from './status-badge';
-import { formatDuration } from './view-primitives';
+import { StepStatus, formatDuration } from './view-primitives';
 
 export function RunnerEvidenceInspector({
   item,
@@ -143,25 +143,21 @@ export function RunnerEvidenceInspector({
             #{stepNumber ?? step.stepIndex + 1}
           </span>
           <h2>{step.node}</h2>
-          <StatusBadge
-            label={
-              isStepTimeout(step)
-                ? 'Timeout'
-                : step.status === 'not-run'
-                  ? 'Not run'
-                  : step.status === 'success'
-                    ? 'Passed'
+          {step.status === 'success' ? (
+            <StepStatus status={step.status} successLabel="Success" />
+          ) : (
+            <StatusBadge
+              label={
+                isStepTimeout(step)
+                  ? 'Timeout'
+                  : step.status === 'not-run'
+                    ? 'Not run'
                     : 'Failed'
-            }
-            tone={
-              step.status === 'success'
-                ? 'success'
-                : step.status === 'failed'
-                  ? 'failed'
-                  : 'neutral'
-            }
-            quiet
-          />
+              }
+              tone={step.status === 'failed' ? 'failed' : 'neutral'}
+              quiet
+            />
+          )}
           <span className="runner-step-metrics">
             {formatDuration(
               step.status === 'not-run' ? undefined : step.durationMs,

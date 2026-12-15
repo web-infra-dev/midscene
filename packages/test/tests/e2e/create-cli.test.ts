@@ -380,11 +380,11 @@ describe('generated project integration', () => {
           if (url !== 'https://todomvc.com/examples/react/dist/#/') throw new Error('Unexpected URL: ' + url);
           log('open');
         },
-        async aiWaitFor() { log('ready'); },
-        async aiAct(prompt) {
+        async waitFor() { log('ready'); },
+        async act(prompt) {
           log(prompt.startsWith('Open a browser') ? 'open' : 'body');
         },
-        async aiAssert(prompt, message) {
+        async assert(prompt, message) {
           if (!prompt.includes('The list is unfiltered')) { log('body-assert'); return { pass: true }; }
           log('initial-state');
           if (${JSON.stringify(state)} === 'model-error') throw new Error('model backend unavailable');
@@ -738,7 +738,7 @@ describe('generated project integration', () => {
         join(cwd, `midscene-node-spec.${platform}.md`),
         'utf8',
       );
-      expect(markdown).toContain('## `aiAssert`');
+      expect(markdown).toContain('### `assert` (formerly `aiAssert`)');
       if (platform !== 'connect') {
         expect(markdown).toContain('## `todo.setup`');
       }
@@ -746,7 +746,7 @@ describe('generated project integration', () => {
         platform === 'web'
           ? '## `gotoUrl`'
           : platform === 'computer' || platform === 'connect'
-            ? '## `aiAsk`'
+            ? '## `ask`'
             : '## `launch`',
       );
       const manifest = JSON.parse(

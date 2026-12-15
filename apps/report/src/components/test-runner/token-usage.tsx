@@ -80,12 +80,13 @@ export function TokenUsageTooltip({
   details?: TestRunReportAgentDetail[];
   scope: 'case' | 'run';
   children: ReactNode;
-}): JSX.Element {
+}): JSX.Element | null {
   const [open, setOpen] = useState(false);
   const models = useMemo(
     () => (open ? getRecordedModelUsage(reports, details) : []),
     [open, reports, details],
   );
+  if (usage.status !== 'unknown' && usage.totalTokens === 0) return null;
   return (
     <span>
       <Tooltip

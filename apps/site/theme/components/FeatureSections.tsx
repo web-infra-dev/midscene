@@ -183,7 +183,7 @@ export function AgentModels({
       variant="models"
       hideHeading={hideHeading}
     >
-      <GroundingModelShowcase />
+      <GroundingModelShowcase showChatGptApiCredit />
     </FeatureSection>
   );
 }

@@ -99,7 +99,7 @@ export function AgentVisionDemo() {
           {/* Verify pass pill for Phase 2 */}
           <div className="vision-demo__verify-pill" aria-hidden="true">
             <Check size={11} strokeWidth={2.4} />
-            <span>aiAssert · passed</span>
+            <span>assert · passed</span>
           </div>
         </div>
       </div>

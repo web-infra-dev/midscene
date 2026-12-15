@@ -100,6 +100,7 @@ export function createDocumentRuntime<TContext = undefined>(
     import('./types').WorkflowReportSource
   >();
   const executionErrors: unknown[] = [];
+  let privateAbort = false;
   const hostErrors: WorkflowHostError[] = [];
   let acceptingSetupTeardowns = false;
 
@@ -126,8 +127,9 @@ export function createDocumentRuntime<TContext = undefined>(
       status:
         executionErrors.length > 0 ||
         hostErrors.length > 0 ||
-        (beforeAll.length > 0 && phaseResults.beforeAll.status !== 'success') ||
-        (afterAll.length > 0 && phaseResults.afterAll.status !== 'success') ||
+        privateAbort ||
+        beforeAll.some((step) => step.status !== 'success') ||
+        afterAll.some((step) => step.status !== 'success') ||
         cleanup.status === 'pending' ||
         cleanup.status === 'failed' ||
         pendingOperations.length > 0 ||
@@ -192,16 +194,17 @@ export function createDocumentRuntime<TContext = undefined>(
         phase,
         stepIndex,
       };
+      const node = nodes[phase][stepIndex];
       const stepInfo = {
         scope: 'document' as const,
-        node: step.node,
+        node: node.aliasFor ?? step.node,
         stepCount: document.lifecycle[phase].length,
         document: documentContext,
       };
       await options.onStepStart?.(stepInfo);
       const result = await executeStep(
         step,
-        nodes[phase][stepIndex],
+        node,
         { scope: 'document', document: documentContext },
         context,
         {
@@ -239,10 +242,13 @@ export function createDocumentRuntime<TContext = undefined>(
         );
       await options.onStepResult?.(stepInfo, result);
       if (
-        executionSignal.aborted ||
-        (result.status !== 'success' && !result.continuedAfterError)
-      )
+        executionSignal.aborted &&
+        (result.meta.sensitive || result.inputRedactedPaths?.length)
+      ) {
+        privateAbort = true;
         break;
+      }
+      if (result.status !== 'success' && !result.continuedAfterError) break;
     }
   };
 

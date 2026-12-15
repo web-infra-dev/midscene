@@ -16,7 +16,7 @@ This table lists all available Nodes. See [Node Details](#node-details) below fo
 
 | Node | Description |
 | --- | --- |
-| alpha.node | Runs the alpha action. |
+| alpha.node (formerly `alpha.aiNode`) | Runs the alpha action. |
 | beta.node | Runs the beta action. |
 
 ## Where to use these Nodes
@@ -53,13 +53,15 @@ A Node may map a string step value to one declared input field. Each Node sectio
 
 Give a Step a `$.id` to read its output in a later Step using `${steps.<id>.data}` or `${steps.<id>.summary}`. Use property names and array indices to select nested data, for example `${steps.first.data.items[0].name}`. A reference occupying a whole field preserves the value's type. Within text, objects and arrays are inserted as JSON.
 
-Named data must be JSON-serializable and fit within 1 MiB. In Test Runner results and reports, `$.sensitive: true` redacts the Step's output, downstream references to it in reported inputs, and Runner errors from these Steps. Mark a later Step sensitive too if its own output contains sensitive data. Agent visual reports (screenshots and execution dumps) and raw model debug logs can still contain the original values.
+Named data must be JSON-serializable and fit within 1 MiB. For `boolean`, `number`, `string`, and `ask`, read the result with `${steps.<id>.data.value}`.
+
+In Test Runner results and reports, `$.sensitive: true` redacts the Step's own input and output, references to that output in downstream inputs, and Runner errors from these Steps. Nodes still receive the actual values. Mark a downstream Step sensitive too if its own output contains sensitive data. Agent visual reports, including screenshots and execution dumps, and raw model debug logs can still contain the original values.
 
 A failed Case does not stop later Cases by default. `test.bail` controls early stopping across the run.
 
 ## Node Details
 
-### `alpha.node`
+### `alpha.node` (formerly `alpha.aiNode`)
 
 **Title:** Alpha node
 

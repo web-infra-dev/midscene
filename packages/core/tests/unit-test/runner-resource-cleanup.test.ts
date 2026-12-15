@@ -11,6 +11,7 @@ import {
   getResourceCleanupSnapshot,
   linkResourceSignal,
   recoverCancelledScopeResources,
+  redactResourceOperationErrors,
   retainResourceForScope,
   runWorkflowDocument,
   trackResourceOperation,
@@ -99,7 +100,7 @@ describe('continuation after a resource operation times out', () => {
     },
   );
 
-  test('bounds recovery and preserves the original timeout and resource quarantine', async () => {
+  const checkRecovery = async (sensitive: boolean) => {
     rs.useFakeTimers();
     const resource = {};
     const action = deferred();
@@ -114,6 +115,7 @@ describe('continuation after a resource operation times out', () => {
     });
     const collected = document.cases[0];
     collected.definition.steps[0].meta = {
+      sensitive,
       timeoutMs: 20,
       continueOnError: true,
     };
@@ -128,6 +130,10 @@ describe('continuation after a resource operation times out', () => {
           return;
         }
         ctx.onTeardown(cleanup);
+        if (sensitive)
+          ctx.signal.addEventListener('abort', () => {
+            ctx.signal.reason.cause = 'private-recovery-cause';
+          });
         await trackResourceOperation(resource, action.promise, ctx.signal);
       },
     });
@@ -144,6 +150,10 @@ describe('continuation after a resource operation times out', () => {
     expect(run.steps).toHaveLength(1);
     expect(run.steps[0].error?.code).toBe('STEP_TIMEOUT');
     expect(run.executionErrors?.[0].code).toBe('RESOURCE_RECOVERY_TIMEOUT');
+    if (sensitive) {
+      expect(run.executionErrors?.[0].cause).toBe('[Redacted]');
+      expect(JSON.stringify(run)).not.toContain('private-recovery-cause');
+    } else expect(run.executionErrors?.[0].cause).toBe(run.steps[0].error);
     expect(run.executionErrors?.[0]).toMatchObject({
       details: {
         graceMs: 30_000,
@@ -172,6 +182,35 @@ describe('continuation after a resource operation times out', () => {
     expect(cleanup).toHaveBeenCalledOnce();
     expect(() => assertResourceAvailable(resource, true)).not.toThrow();
     expect(JSON.stringify(result)).toBe(snapshot);
+  };
+  test.each([false, true])(
+    'bounds recovery and preserves resource quarantine (sensitive=%s)',
+    checkRecovery,
+  );
+
+  test('redacts recovery reasons when any pending operation has a private owner', async () => {
+    const scope = createResourceScope();
+    const action = deferred();
+    const privateOwner = new AbortController();
+    linkResourceSignal(privateOwner.signal, scope.signal);
+    redactResourceOperationErrors(privateOwner.signal);
+    for (const owner of [scope.signal, privateOwner.signal]) {
+      const operation = new AbortController();
+      linkResourceSignal(operation.signal, owner);
+      trackResourceOperation({}, action.promise, operation.signal);
+      operation.abort(new Error('private-recovery-cause'));
+    }
+    try {
+      await expect(
+        recoverCancelledScopeResources(scope.signal, 20),
+      ).rejects.toMatchObject({
+        code: 'RESOURCE_RECOVERY_TIMEOUT',
+        cause: '[Redacted]',
+      });
+    } finally {
+      action.resolve();
+      scope.dispose();
+    }
   });
 
   test('interrupts recovery promptly without releasing the resource', async () => {

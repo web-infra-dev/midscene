@@ -14,7 +14,7 @@ export const MAX_STEP_OUTPUT_BYTES = 1024 * 1024;
 
 const encoder = new TextEncoder();
 const invalid = new TypeError(
-  'Named step output.data must be JSON-serializable, with finite numbers and no undefined properties.',
+  'Named step output.data must be JSON-serializable with finite numbers.',
 );
 const tooLarge = new RangeError(
   `Named step output.data exceeds the 1 MiB (${MAX_STEP_OUTPUT_BYTES} bytes) limit.`,
@@ -55,14 +55,16 @@ export function snapshotStepData(node: string, data: unknown): unknown {
     ancestors.add(value);
     const keys = Reflect.ownKeys(value);
     if (array && keys.length !== value.length + 1) throw invalid;
-    const entries = array ? value.length : keys.length;
-    charge(2 + Math.max(0, entries - 1)); // Brackets and commas.
+    charge(2); // Brackets.
+    let entries = 0;
     const result: unknown[] | Record<string, unknown> = array ? [] : {};
     for (const key of keys) {
       if (array && key === 'length') continue;
       if (typeof key !== 'string') throw invalid;
       const property = Object.getOwnPropertyDescriptor(value, key)!;
       if (!property.enumerable || !('value' in property)) throw invalid;
+      if (!array && property.value === undefined) continue;
+      if (entries++ > 0) charge(1); // Comma.
       if (Array.isArray(result)) {
         if (key !== String(result.length)) throw invalid;
         result.push(copy(property.value));

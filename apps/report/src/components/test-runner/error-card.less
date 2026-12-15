@@ -44,6 +44,33 @@
     }
   }
 
+  .runner-detail-case-header > .runner-error-cards {
+    margin: 10px var(--runner-header-inset);
+  }
+
+  .runner-error-summary {
+    width: 100%;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    padding: 9px 14px;
+    text-align: left;
+    color: var(--issue-color);
+    cursor: pointer;
+    &:hover {
+      border-color: var(--issue-color);
+    }
+    .runner-error-preview {
+      color: var(--runner-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    strong {
+      margin-right: 12px;
+      color: var(--issue-color);
+      font-weight: 600;
+    }
+  }
+
   .runner-error-icon {
     display: block;
     width: 16px;

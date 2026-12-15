@@ -120,7 +120,7 @@ export function TestReportReplay() {
             <span className="report-replay__step-idx">3</span>
             <Check size={12} strokeWidth={2.4} className="report-replay__ok" />
             <span className="report-replay__step-name">
-              <strong>aiAct</strong> {t('reportReplayActShort')}
+              <strong>act</strong> {t('reportReplayActShort')}
             </span>
             <span className="report-replay__step-time">3.8s</span>
           </div>
@@ -128,7 +128,7 @@ export function TestReportReplay() {
             <span className="report-replay__step-idx">4</span>
             <Check size={12} strokeWidth={2.4} className="report-replay__ok" />
             <span className="report-replay__step-name">
-              <strong>aiWaitFor</strong> {t('reportReplayWaitShort')}
+              <strong>waitFor</strong> {t('reportReplayWaitShort')}
             </span>
             <span className="report-replay__step-time">1.4s</span>
           </div>
@@ -136,7 +136,7 @@ export function TestReportReplay() {
             <span className="report-replay__step-idx">5</span>
             <Check size={12} strokeWidth={2.4} className="report-replay__ok" />
             <span className="report-replay__step-name">
-              <strong>aiAssert</strong> {t('reportReplayAssertShort')}
+              <strong>assert</strong> {t('reportReplayAssertShort')}
             </span>
             <span className="report-replay__step-time">2.1s</span>
           </div>
@@ -155,7 +155,7 @@ export function TestReportReplay() {
           <div className="report-replay__exec-head">
             <div className="report-replay__exec-title">
               <span>#3</span>
-              <strong>aiAct</strong>
+              <strong>act</strong>
               <span className="report-replay__status">
                 <Check size={10} strokeWidth={2.5} />
                 Passed

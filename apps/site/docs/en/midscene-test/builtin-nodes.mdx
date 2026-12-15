@@ -1,5 +1,7 @@
 # Built-in Nodes across platforms
 
+Use short names such as `act`, `query`, and `assert` in the Agent SDK and Midscene Test (`cases/steps`). Existing names such as `aiAct`, `aiQuery`, and `aiAssert` still work with the same arguments and results.
+
 Midscene Test refers to each callable capability in YAML test cases and lifecycle hooks as a **Node**.
 
 When you register an official Agent in `midscene.config.ts` using `createMidsceneNodes({ agentClass, getAgent })`, the framework injects general AI capabilities and official built-in Nodes for the respective platform. This guide catalogs available built-in Nodes, their input structures, and common usage patterns across platforms.
@@ -16,8 +18,8 @@ YAML cases support two calling styles:
    ```yaml
    steps:
      - gotoUrl: https://bing.com
-     - aiAct: Search for Midscene and open the official website
-     - aiAssert: The page title contains Midscene
+     - act: Search for Midscene and open the official website
+     - assert: The page title contains Midscene
    ```
 2. **Object mapping**: When providing multiple fields or optional configuration, supply key-value pairs; for Nodes without parameters, pass `{}`:
    ```yaml
@@ -40,29 +42,29 @@ In typical test authoring, the most essential and recommended Nodes are:
 
 | Node | String shorthand | Description | Key parameters |
 | --- | --- | --- | --- |
-| `aiAct` | `prompt` | Plans and executes composite actions from natural-language intent. | `prompt` (action goal; supports reference images), `options` (such as `deepThink`) |
-| `aiAssert` | `prompt` | Asserts that the current interface satisfies expected conditions; fails the step and halts the case if unmet. | `prompt` (assertion condition), `message` (custom failure message), `options` |
-| `aiWaitFor` | `prompt` | Polls until a natural-language condition is satisfied; throws on timeout. | `prompt` (wait condition), `options` (`timeoutMs`, `checkIntervalMs`) |
+| `act` | `prompt` | Plans and executes composite actions from natural-language intent. | `prompt` (action goal; supports reference images), `options` (such as `deepThink`) |
+| `assert` | `prompt` | Asserts that the current interface satisfies expected conditions; fails the step and halts the case if unmet. | `prompt` (assertion condition), `message` (custom failure message), `options` |
+| `waitFor` | `prompt` | Polls until a natural-language condition is satisfied; throws on timeout. | `prompt` (wait condition), `options` (`timeoutMs`, `checkIntervalMs`) |
 
 ```yaml filename=Example: Core AI workflow
 cases:
   - name: Search for products and verify results
     steps:
-      - aiAct: Type "mug" into the search box and tap search
-      - aiWaitFor: The search results list finishes loading
-      - aiAssert: The results list displays at least one mug
+      - act: Type "mug" into the search box and tap search
+      - waitFor: The search results list finishes loading
+      - assert: The results list displays at least one mug
 ```
 
 ### Other atomic actions and advanced Nodes
 
-Other atomic interaction methods available on the GUI Agent SDK (such as `aiTap`, `aiHover`, `aiInput`, `aiKeyboardPress`, `aiScroll`, `aiDragAndDrop`, etc.) can also be called directly as Nodes in YAML.
+Other atomic interaction methods available on the GUI Agent SDK (such as `tap`, `hover`, `input`, `keyboardPress`, `scroll`, `dragAndDrop`, etc.) can also be called directly as Nodes in YAML.
 
 However, **for test case robustness, avoid overly fine-grained step-by-step orchestration in YAML**:
 - Breaking a flow down into many granular clicks, focus changes, and swipes makes YAML files brittle and verbose, increasing maintenance cost when the UI layout evolves;
-- Prefer `aiAct` to describe the user's business intent (for example, "Type mug into the search box and tap search"), allowing the visual model to plan the underlying actions adaptively.
+- Prefer `act` to describe the user's business intent (for example, "Type mug into the search box and tap search"), allowing the visual model to plan the underlying actions adaptively.
 
 The runtime also injects several auxiliary and advanced capabilities:
-- **Data extraction and queries**: `aiQuery` (structured data extraction), `aiBoolean` / `aiString` / `aiNumber` / `aiAsk` (interface content extraction and Q&A).
+- **Data extraction and queries**: `query` (structured data extraction), `boolean` / `string` / `number` / `ask` (interface content extraction and Q&A).
 - **Context guidance and reporting**: `setAIContext` (injects domain guidance or modal dismissal rules for subsequent AI steps), `recordToReport` (appends custom notes or snapshots to reports).
 - **Waiting and execution**: `wait` (framework-level cancellable wait with `{ duration, unit }`), `sleep` (Agent-level wait), `javascript` (evaluates scripts).
 
@@ -92,8 +94,8 @@ beforeEach:
 cases:
   - name: Add a todo item
     steps:
-      - aiAct: Type "Buy milk" into the input box and press enter
-      - aiAssert: '"Buy milk" appears in the list'
+      - act: Type "Buy milk" into the input box and press enter
+      - assert: '"Buy milk" appears in the list'
 ```
 
 ---
@@ -123,10 +125,10 @@ beforeEach:
 cases:
   - name: View product details and return
     steps:
-      - aiAct: Tap the first recommended product on the home screen
-      - aiAssert: Product details page is open with a Buy Now button
+      - act: Tap the first recommended product on the home screen
+      - assert: Product details page is open with a Buy Now button
       - back: {}
-      - aiAssert: Returned to the shop home screen
+      - assert: Returned to the shop home screen
 ```
 
 ### iOS (`@midscene/ios`)
@@ -146,7 +148,7 @@ beforeEach:
 cases:
   - name: Open Settings and return to Home
     steps:
-      - aiAssert: Settings root list is visible
+      - assert: Settings root list is visible
       - home: {}
 ```
 
@@ -168,12 +170,12 @@ beforeEach:
 cases:
   - name: Create a new note
     steps:
-      - aiTap: New note button in the lower right corner
-      - aiInput:
+      - tap: New note button in the lower right corner
+      - input:
           prompt: Note body input field
           value: Prepare test fixtures
       - back: {}
-      - aiAssert: '"Prepare test fixtures" appears in the notes list'
+      - assert: '"Prepare test fixtures" appears in the notes list'
 ```
 
 ---
@@ -182,8 +184,8 @@ cases:
 
 Desktop automation (macOS, Windows, Linux) leverages the full suite of [universal Nodes](#universal-nodes):
 
-- Use `aiAct`, `aiTap`, `aiDoubleClick`, and `aiRightClick` to inspect and interact with native application windows, system menus, and modal dialogs.
-- Use `aiKeyboardPress` to issue keyboard shortcuts (such as focus switching or save shortcuts).
+- Use `act`, `tap`, `doubleClick`, and `rightClick` to inspect and interact with native application windows, system menus, and modal dialogs.
+- Use `keyboardPress` to issue keyboard shortcuts (such as focus switching or save shortcuts).
 - For complex system-level setup or platform utilities, implement [custom Nodes](./extend) to call native shell scripts or system commands.
 
 ---

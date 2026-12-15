@@ -289,7 +289,7 @@ Midscene 会自动为 OpenAI-compatible HTTP 模型请求添加以下 Header：
 | Header | 值 | 用途 |
 | --- | --- | --- |
 | `x-midscene-version` | 当前 `@midscene/core` 版本 | 标识发起请求的 Midscene 版本 |
-| `x-midscene-execution-id` | 当前 execution ID | 关联同一个 execution ID 下的全部模型请求及其重试，例如一次 `aiAct` 调用 |
+| `x-midscene-execution-id` | 当前 execution ID | 关联同一个 execution ID 下的全部模型请求及其重试，例如一次 `act` 调用 |
 
 不属于报告 execution 的调用（例如连接检查）会使用带 `unscoped-` 前缀的生成 execution ID。这两个 Header 会被默认发送，如果 `MIDSCENE_*_INIT_CONFIG_JSON` 中自定义了同名 Header，则会被 Midscene 覆盖。
 

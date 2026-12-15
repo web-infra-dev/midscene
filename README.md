@@ -30,13 +30,13 @@ Midscene is model-agnostic — bring Doubao Seed, Qwen, DeepSeek, Gemini, GPT, K
 
 | Model | UI grounding steps / $1 | Est. test runs / $1 (10 steps/run) |
 | --- | --- | --- |
-| `deepseek-v4.1-flash` | ≈ 20,164 | ≈ 2,016 |
+| `deepseek-v4.1-flash` | ≈ 29,543 | ≈ 2,954 |
 | `gpt-6-luna` | ≈ 4,901 | ≈ 490 |
 | `seed-2.0-mini` | ≈ 4,640 | ≈ 464 |
 | `qwen3.8-flash` | ≈ 4,141 | ≈ 414 |
 | `gemini-3.8-flash` | ≈ 729 | ≈ 72 |
 
-Estimated from screenshot pixel count and published reference prices. See the full 37-model [model comparison report](https://www.midscenejs.com/model-comparison) for accuracy, speed, and cost across real E2E cases.
+Estimated from screenshot pixel count and published reference prices. See the full 38-model [model comparison report](https://www.midscenejs.com/model-comparison) for accuracy, speed, and cost across real E2E cases.
 
 ## Integrate with your workflow
 
@@ -51,9 +51,9 @@ beforeEach:
 cases:
   - name: Find headphones under $100
     steps:
-      - aiAct: Search for headphones and filter the results to prices under $100
-      - aiWaitFor: The filtered search results are visible
-      - aiAssert: There are products in the search results, and each costs less than $100
+      - act: Search for headphones and filter the results to prices under $100
+      - waitFor: The filtered search results are visible
+      - assert: There are products in the search results, and each costs less than $100
 ```
 
 **JavaScript (Playwright / Rstest / Vitest)**
@@ -63,9 +63,9 @@ import { PlaywrightAgent } from '@midscene/web/playwright';
 
 const agent = new PlaywrightAgent(page);
 
-await agent.aiAct('Search for headphones and filter the results to prices under $100');
-await agent.aiWaitFor('The filtered search results are visible');
-await agent.aiAssert('There are products in the search results, and each costs less than $100');
+await agent.act('Search for headphones and filter the results to prices under $100');
+await agent.waitFor('The filtered search results are visible');
+await agent.assert('There are products in the search results, and each costs less than $100');
 ```
 
 ### Core APIs
@@ -74,9 +74,11 @@ Mix three levels of control in the same test ([API reference](https://www.midsce
 
 | Category | APIs | Use case |
 | --- | --- | --- |
-| Autonomous goal | `aiAct` | Multi-step flows with scrolling, branches, or popups |
-| Precise single action | `aiTap`, `aiInput`, `aiHover`, `aiScroll`, `aiKeyboardPress` | Single fixed action — faster, lower cost, more predictable |
-| Read-only insight | `aiAssert`, `aiQuery`, `aiWaitFor`, `aiBoolean`, `aiString`, `aiNumber` | Visual assertions and structured data extraction |
+| Autonomous goal | `act` | Multi-step flows with scrolling, branches, or popups |
+| Precise single action | `tap`, `input`, `hover`, `scroll`, `keyboardPress` | Single fixed action — faster, lower cost, more predictable |
+| Read-only insight | `assert`, `query`, `waitFor`, `boolean`, `string`, `number` | Visual assertions and structured data extraction |
+
+Use short names such as `act`, `query`, and `assert` in the Agent SDK and Midscene Test (`cases/steps`). Existing names such as `aiAct`, `aiQuery`, and `aiAssert` still work with the same arguments and results.
 
 ### One API, across platforms
 

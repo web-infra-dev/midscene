@@ -156,11 +156,10 @@ export const resolveWorkflowVariables = (
   const visit = (
     current: unknown,
     path: (string | number)[],
-    authored = true,
     parentStrings?: Map<string, ResolvedStepString>,
   ): unknown => {
     let parts: ResolvedStepString['parts'];
-    if (authored && typeof current === 'string') {
+    if (typeof current === 'string') {
       assertSupportedEnvReferences(current, options);
       const template = parseStepReferenceTemplate(current);
       if (template) {
@@ -174,14 +173,16 @@ export const resolveWorkflowVariables = (
           .map((part) => (typeof part === 'string' ? part : part.expression))
           .join('');
       } else current = resolveString(current, options);
-      authored = false;
+      if (typeof current === 'string')
+        parentStrings?.set(String(path.at(-1)), { raw: current, parts });
+      else if (typeof current === 'object' && current !== null)
+        recordResolvedStepReferences(current, null);
+      return current;
     }
-    if (typeof current === 'string')
-      parentStrings?.set(String(path.at(-1)), { raw: current, parts });
     if (typeof current === 'object' && current !== null) {
       const strings = new Map<string, ResolvedStepString>();
       const visitChild = (child: unknown, key: string | number) =>
-        visit(child, [...path, key], authored, strings);
+        visit(child, [...path, key], strings);
       const resolved = Array.isArray(current)
         ? current.map(visitChild)
         : Object.fromEntries(

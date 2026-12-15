@@ -7,14 +7,14 @@ import {
 } from '../theme/components/grounding-budget';
 
 // Raw Economy for DeepSeek V4.1 Flash in the published Grounding Benchmark.
-const publishedEconomy = 16_093.25850182707;
+const publishedEconomy = 27_183.079946253612;
 
 describe('Grounding budget estimates', () => {
   it('estimates coverage for one dollar at ten locates per test', () => {
     expect(GROUNDING_LOCATES_PER_TEST).toBe(10);
     expect(estimateGroundingBudget(publishedEconomy)).toEqual({
-      locates: 16_093,
-      tests: 1_609,
+      locates: 27_183,
+      tests: 2_718,
     });
   });
 
@@ -91,6 +91,17 @@ describe('Grounding estimates for a screenshot resolution', () => {
       inputTokens: 40,
       outputTokens: 11,
     });
+  });
+
+  it('applies the full API credit before rounding locates and tests', () => {
+    expect(estimateGroundingAtResolution([30, 10], metrics)).toMatchObject({
+      budget: { locates: 17, tests: 1 },
+    });
+    expect(estimateGroundingAtResolution([30, 10], metrics, 100)).toMatchObject(
+      {
+        budget: { locates: 1_754, tests: 175 },
+      },
+    );
   });
 
   it('prices fractional token estimates before rounding the available steps', () => {

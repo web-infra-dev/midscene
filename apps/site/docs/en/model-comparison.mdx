@@ -15,7 +15,7 @@ This page focuses on comparing models' **UI grounding** performance—how accura
 
 ## Accuracy and performance
 
-> This round of testing was conducted from November 23 to December 4, 2026, using 200 test cases and covering 37 models. <GroundingBenchmarkReportLink><strong>View the full report.</strong></GroundingBenchmarkReportLink>
+> This round of testing was conducted from November 23 to December 15, 2026, using 200 test cases and covering 38 models. <GroundingBenchmarkReportLink><strong>View the full report.</strong></GroundingBenchmarkReportLink>
 
 The chart below compares models across two dimensions: Accuracy and Performance. To factor in pricing as well, check the cost estimator below or open the <GroundingBenchmarkReportLink><strong>full report</strong></GroundingBenchmarkReportLink>.
 
@@ -142,14 +142,14 @@ pnpm dlx @midscene/cli model benchmark-grounding run --models '<YOUR_MODEL>'
 After running the full test set, run the following command to combine the existing results from the official report and your local report into a new comparison report.
 
 ```sh wrapCode
-pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-ed0510ba450a1ca057afe261d4ff257ce1d92f8b9258784a286576e9d37ddd2c.html' '<local-report-path>' --output ./comparison-report
+pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-9244df0a809230f13dc6957388a405966225e124c80bd711231a32e496c4ec0c.html' '<local-report-path>' --output ./comparison-report
 ```
 
 ## More
 
 **Test methodology**
 
-The benchmark calls Midscene's [`aiLocate()` API](./reference/#agentailocate) (the underlying grounding capability behind `aiTap()`, `aiInput()`, and other interaction APIs) on fixed screenshots, checking whether the returned bounding box center falls within the ground truth region (or whether the model reports no match on refusal cases); the evaluation code and public test set are open-sourced at [packages/benchmark-grounding](https://github.com/web-infra-dev/midscene/tree/main/packages/benchmark-grounding) for inspection and reuse.
+The benchmark calls Midscene's [`locate()` API](./reference/#agentailocate) (the underlying grounding capability behind `tap()`, `input()`, and other interaction APIs) on fixed screenshots, checking whether the returned bounding box center falls within the ground truth region (or whether the model reports no match on refusal cases); the evaluation code and public test set are open-sourced at [packages/benchmark-grounding](https://github.com/web-infra-dev/midscene/tree/main/packages/benchmark-grounding) for inspection and reuse.
 
 **Open-source licenses**
 

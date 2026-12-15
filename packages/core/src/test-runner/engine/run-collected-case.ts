@@ -94,6 +94,7 @@ export async function executeCollectedCase<TContext>(
     });
   };
 
+  let privateAbort = false;
   const runPhase = async (
     phase: CaseNodePhase,
     results: StepRunResult[],
@@ -115,16 +116,17 @@ export async function executeCollectedCase<TContext>(
         phase,
         stepIndex,
       };
+      const node = nodes[phase][stepIndex];
       const stepInfo = {
         scope: 'case' as const,
-        node: step.node,
+        node: node.aliasFor ?? step.node,
         stepCount: phases[phase].length,
         case: caseContext,
       };
       await options.onStepStart?.(stepInfo);
       const result = await executeStep(
         step,
-        nodes[phase][stepIndex],
+        node,
         { scope: 'case', case: caseContext },
         options.context as TContext,
         {
@@ -145,10 +147,13 @@ export async function executeCollectedCase<TContext>(
         );
       await options.onStepResult?.(stepInfo, result);
       if (
-        signal.aborted ||
-        (result.status !== 'success' && !result.continuedAfterError)
-      )
+        signal.aborted &&
+        (result.meta.sensitive || result.inputRedactedPaths?.length)
+      ) {
+        privateAbort = true;
         break;
+      }
+      if (result.status !== 'success' && !result.continuedAfterError) break;
     }
   };
 
@@ -156,7 +161,7 @@ export async function executeCollectedCase<TContext>(
   try {
     await runPhase('beforeEach', beforeEach);
     if (
-      (!beforeEach.length || !scopeSignal.aborted) &&
+      !privateAbort &&
       !beforeEach.some((step) => step.status !== 'success')
     ) {
       await runPhase('steps', steps);
@@ -256,9 +261,10 @@ export async function executeCollectedCase<TContext>(
     caseIndex: collectedCase.caseIndex,
     status:
       executionErrors.length > 0 ||
-      Object.values(phaseResults).some(
-        (phase) => phase.status === 'failed' || phase.status === 'not-run',
-      ) ||
+      privateAbort ||
+      beforeEach.some((step) => step.status !== 'success') ||
+      steps.some((step) => step.status !== 'success') ||
+      afterEach.some((step) => step.status !== 'success') ||
       cleanupSnapshot.status === 'pending' ||
       cleanupSnapshot.status === 'failed' ||
       pendingOperations.length > 0 ||

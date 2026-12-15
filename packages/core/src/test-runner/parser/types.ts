@@ -48,6 +48,8 @@ export interface CaseDefinition<TStep = StepInput> {
 
 export interface NormalizedStep {
   node: string;
+  /** Canonical name for display. The original name still selects the implementation. */
+  aliasFor?: string;
   input: Record<string, unknown>;
   /** Author input before variable resolution, retained only for the safe plan snapshot. */
   templateInput?: Record<string, unknown>;

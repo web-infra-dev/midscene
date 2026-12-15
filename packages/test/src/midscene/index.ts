@@ -302,6 +302,7 @@ export const createAgentTestRunnerNodes = <TContext>(
   return definitions.map((definition) =>
     defineNode({
       name: definition.name,
+      ...(definition.aliasFor && { aliasFor: definition.aliasFor }),
       ...(definition.title === undefined ? {} : { title: definition.title }),
       ...(definition.description === undefined
         ? {}
@@ -319,7 +320,7 @@ export const createAgentTestRunnerNodes = <TContext>(
           definition.execute(agent, ctx.input, { signal: ctx.signal });
         if (typeof agent !== 'object' || agent === null) return call();
         return runAgentCall(
-          definition.name,
+          definition.aliasFor ?? definition.name,
           ctx,
           agent as MidsceneUIAgent,
           call,
@@ -416,6 +417,9 @@ export function createMidsceneNodes<TContext>(
       : definitions.map((definition) => ({
           ...definition,
           name: nodeName(definition.name),
+          ...(definition.aliasFor && {
+            aliasFor: nodeName(definition.aliasFor),
+          }),
         }));
 
   return [
@@ -439,3 +443,37 @@ export function createMidsceneNodes<TContext>(
     }),
   ];
 }
+
+export {
+  actOptionsInputSchema,
+  actInputSchema,
+  assertOptionsInputSchema,
+  assertInputSchema,
+  tapInputSchema,
+  inputInputSchema,
+  keyboardPressInputSchema,
+  scrollInputSchema,
+  pinchInputSchema,
+  longPressInputSchema,
+  dragAndDropInputSchema,
+  queryInputSchema,
+  waitForOptionsInputSchema,
+  waitForInputSchema,
+} from '@midscene/core/agent/test';
+export type {
+  WaitForNodeOptions,
+  ActNodeOptions,
+  ActNodeInput,
+  AssertNodeOptions,
+  AssertNodeInput,
+  TapNodeOptions,
+  TapNodeInput,
+  InputNodeInput,
+  KeyboardPressNodeInput,
+  ScrollNodeInput,
+  PinchNodeInput,
+  LongPressNodeInput,
+  DragAndDropNodeInput,
+  QueryNodeInput,
+  WaitForNodeInput,
+} from '@midscene/core/agent/test';

@@ -38,14 +38,23 @@ export function ReportHeader({
           </span>
           <b>Midscene.js</b>
         </a>
-        <span className="runner-studio-slash">/</span>
         {onBack ? (
-          <button type="button" className="runner-back-button" onClick={onBack}>
-            Overview
-          </button>
-        ) : (
-          <span>Overview</span>
-        )}
+          <>
+            <span className="runner-studio-slash">/</span>
+            <button
+              type="button"
+              className="runner-back-button"
+              onClick={onBack}
+            >
+              Overview
+            </button>
+          </>
+        ) : !breadcrumbs ? (
+          <>
+            <span className="runner-studio-slash">/</span>
+            <span>Overview</span>
+          </>
+        ) : null}
         {breadcrumbs}
       </div>
       {children}

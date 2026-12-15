@@ -31,7 +31,7 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   executionRetryLink: '失败时如何执行',
   executionAttempt1: '第 1 次尝试',
   executionAttempt2: '第 2 次尝试',
-  executionAttemptTimeout: 'aiAssert 超时（120 秒）',
+  executionAttemptTimeout: 'assert 超时（120 秒）',
   executionAttemptPassed: '全部步骤通过',
   executionRetryAfterCleanup: '清理完成后重试',
   executionConcurrencyHref: '/midscene-test/execution#并发与资源隔离',
@@ -138,7 +138,7 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   visionFeaturePlanTitle: '自主规划',
   visionFeaturePlanDesc:
     '像用户一样看屏幕，遇到多步流程、滚动或临时弹窗时自主决定下一步并灵活适配。',
-  visionFeaturePlanTag: 'aiAct · 自主规划',
+  visionFeaturePlanTag: 'act · 自主规划',
   visionFeatureActTitle: '视觉定位操作',
   visionFeatureActDesc:
     '不依赖 DOM 或 Selector，直接定位屏幕上的精确坐标 (x, y) 执行操作，覆盖横幅图片与 Canvas。',
@@ -146,7 +146,7 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   visionFeatureVerifyTitle: '根据视觉断言',
   visionFeatureVerifyDesc:
     '按用户肉眼实际看到的画面做校验——检查内容、颜色、布局与状态，而不只是节点是否存在。',
-  visionFeatureVerifyTag: 'aiAssert · 所见即所验',
+  visionFeatureVerifyTag: 'assert · 所见即所验',
   visionCompareTabVisual: '视觉内容',
   visionCompareTabPopup: '弹窗遮挡',
   visionCompareTabCanvas: 'Canvas / 无障碍树不完善',
@@ -266,6 +266,11 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   groundingShowcasePlatform: '平台',
   groundingShowcaseResolution: '界面截图分辨率',
   groundingShowcaseLocates: '次界面定位 / $1',
+  groundingShowcaseApiCreditLabel: '{amount} API 赠额',
+  groundingShowcaseApiCreditLocates: '次界面定位 / {amount} API 赠额',
+  groundingShowcaseApiCreditNote:
+    '符合条件的 ChatGPT Pro 100 订阅用户可领取每月额度。调用时请使用已绑定 API 组织的项目 API Key。首次额度按账期剩余时间折算。',
+  groundingShowcaseApiCreditGuide: '领取 API 额度',
   groundingShowcaseTests: '约合完整测试',
   groundingShowcaseTestUnit: '次',
   groundingShowcaseTestAssumption: '（按 {steps} 步/次估算）',
@@ -284,8 +289,7 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   frameworkNodeTag: '业务',
   frameworkLegendLabel: '步骤类型',
   frameworkAiTitle: '交互操作',
-  frameworkAiDesc:
-    'aiAct、aiAssert 等接口读取界面截图，按自然语言指令操作和断言。',
+  frameworkAiDesc: 'act、assert 等接口读取界面截图，按自然语言指令操作和断言。',
   frameworkNodeTitle: '业务操作',
   frameworkNodeDesc:
     '在自定义 Node 中用 TypeScript 准备测试数据、校验接口并清理资源。',
@@ -364,7 +368,7 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   // Feature Cards
   featureRichAPIs: '丰富的 API',
   featureRichAPIsDesc:
-    '既能自动规划完整流程，也提供 aiTap、aiAssert 等原子 API，用于精确测试。',
+    '既能自动规划完整流程，也提供 tap、assert 等原子 API，用于精确测试。',
   featureSkills: 'Skills',
   featureSkillsDesc:
     '开箱即用的 Skills 让 AI 编程 Agent 通过 Midscene CLI 测试你的 UI。',
@@ -406,7 +410,7 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
     '只分析当前截图，返回断言结果或提取结构化数据，不触发界面操作。',
   instructionInsightExample: '订单确认横幅显示状态为“已支付”',
   instructionMoreNote:
-    '更多交互方法（aiHover、aiKeyboardPress 等）、domIncluded 与 deepThink / deepLocate 选项见文档。',
+    '更多交互方法（hover、keyboardPress 等）、domIncluded 与 deepThink / deepLocate 选项见文档。',
   instructionApiLink: '查看完整 API 参考',
 
   // Who is Using

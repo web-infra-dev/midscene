@@ -46,10 +46,10 @@ Midscene supports only a subset of Gherkin. This subset is designed around a sin
 
 ### Step mapping
 
-- `Given`: calls `aiAct`, and prepares the precondition.
-- `When`: calls `aiAct`, and performs the user action.
-- `Then`: calls `aiAssert`, and verifies the page result.
-- `And`, `But`: reuse the previous primary keyword. For example, an `And` after `Then` also calls `aiAssert`.
+- `Given`: calls `act`, and prepares the precondition.
+- `When`: calls `act`, and performs the user action.
+- `Then`: calls `assert`, and verifies the page result.
+- `And`, `But`: reuse the previous primary keyword. For example, an `And` after `Then` also calls `assert`.
 
 Keyword matching is case-insensitive. Therefore, `AND`, `and`, and `And` are all recognized.
 
@@ -67,7 +67,7 @@ Then the todo list should contain "Buy milk"
 
 ### Notes
 
-Midscene splits each Gherkin step into an independent `aiAct` or `aiAssert` call. Each step should be complete, and should clearly describe the target, the action, and the expected result.
+Midscene splits each Gherkin step into an independent `act` or `assert` call. Each step should be complete, and should clearly describe the target, the action, and the expected result.
 
 Do not depend on omitted information or vague references from previous steps. For example, do not write only "click it" or "check the result". Instead, write the target to click and the result to check.
 
@@ -166,10 +166,10 @@ tasks:
             And the todo count should be 1
 ```
 
-During YAML execution, Midscene runs the scenario step by step. `Given` and `When` steps call `aiAct`, while `Then` and the following `And` step call `aiAssert`.
+During YAML execution, Midscene runs the scenario step by step. `Given` and `When` steps call `act`, while `Then` and the following `And` step call `assert`.
 
 ## Remarks
 
-`runGherkinScenario` disables cache inside the scenario. This means that after `Given` and `When` are mapped to `aiAct`, they do not use the `aiAct` planning cache.
+`runGherkinScenario` disables cache inside the scenario. This means that after `Given` and `When` are mapped to `act`, they do not use the `act` planning cache.
 
 This makes each Gherkin step interpreted from the current page state, and avoids incorrect behavior caused by reusing stale steps.

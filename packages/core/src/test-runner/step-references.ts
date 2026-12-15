@@ -31,7 +31,8 @@ export interface ResolvedStepString {
   parts?: Template;
 }
 
-type ResolvedStrings = ReadonlyMap<string, ResolvedStepString>;
+// null marks a whole Project value whose contents are literal, even after normalization.
+type ResolvedStrings = ReadonlyMap<string, ResolvedStepString> | null;
 const forbidden = new Set(['__proto__', 'constructor', 'prototype']);
 // A CommonJS config can resolve a workflow for an ESM CaseRunner (or vice versa).
 const referencesKey = Symbol.for('@midscene/core/resolved-step-references');
@@ -132,8 +133,9 @@ export function collectStepReferenceFields(
       const array = Array.isArray(value);
       const proto = Object.getPrototypeOf(value);
       if (!array && proto !== null && proto !== Object.prototype) return;
-      ancestors.add(value);
       const records = getResolvedStepReferences(value);
+      if (records === null) return;
+      ancestors.add(value);
       for (const key of Object.keys(value)) {
         const property = Object.getOwnPropertyDescriptor(value, key)!;
         if ('value' in property)
@@ -247,6 +249,12 @@ function cloneInput<T>(
       return sanitizeReportValue(value).value as T;
     return value;
   }
+  if (
+    !forReport &&
+    getResolvedStepReferences(value) === null &&
+    Object.isFrozen(value)
+  )
+    return value;
   const array = Array.isArray(value);
   const proto = Object.getPrototypeOf(value);
   if (!array && proto !== Object.prototype && proto !== null) {
@@ -281,6 +289,16 @@ function setField(
   copy[path[path.length - 1]] = value;
 }
 
+export function redactStepInput(input: Record<string, unknown>) {
+  const keys = Reflect.ownKeys(input).filter((key) =>
+    Object.prototype.propertyIsEnumerable.call(input, key),
+  );
+  return {
+    reportInput: Object.fromEntries(keys.map((key) => [key, REDACTED])),
+    ...(keys.length ? { inputRedactedPaths: ['$'] } : {}),
+  };
+}
+
 export function resolveStepInput(
   step: NormalizedStep,
   lookup: (id: string) => StoredStepOutput | undefined,
@@ -289,7 +307,9 @@ export function resolveStepInput(
   if (!fields.length && !step.meta.sensitive)
     return { resolvedInput: step.input, reportInput: step.input };
   const resolvedInput = cloneInput(step.input);
-  const reportInput = cloneInput(resolvedInput, true);
+  const reportInput = step.meta.sensitive
+    ? undefined
+    : cloneInput(resolvedInput, true);
   const inputRedactedPaths: string[] = [];
   for (const { path, parts } of fields) {
     let sensitive = false;
@@ -317,6 +337,7 @@ export function resolveStepInput(
       path,
       parts.length === 1 ? resolved[0] : resolved.join(''),
     );
+    if (!reportInput) continue;
     setField(
       reportInput,
       path,
@@ -331,5 +352,6 @@ export function resolveStepInput(
         ),
       );
   }
+  if (!reportInput) return { resolvedInput, ...redactStepInput(step.input) };
   return { resolvedInput, reportInput, inputRedactedPaths };
 }

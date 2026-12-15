@@ -64,7 +64,7 @@ interface StepRunResultBase<TOutputData = unknown> {
     capturedAt: string;
     events: readonly TestRunReportOperationEvent[];
   };
-  output?: NodeResult<TOutputData | '[Redacted]'>;
+  output?: NodeResult<TOutputData>;
   error?: WorkflowError;
   report?: {
     traces: readonly NodeReportTrace[];

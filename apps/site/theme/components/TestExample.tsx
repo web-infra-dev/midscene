@@ -21,9 +21,9 @@ export function TestExample({
 cases:
   - name: ${name}
     steps:
-      - aiAct: ${act}
-      - aiWaitFor: ${wait}
-      - aiAssert: ${assert}`;
+      - act: ${act}
+      - waitFor: ${wait}
+      - assert: ${assert}`;
   const javascript = (
     runner: 'rstest' | 'vitest',
   ) => `import { test } from '${runner === 'rstest' ? '@rstest/core' : 'vitest'}';
@@ -32,9 +32,9 @@ import { PlaywrightAgent } from '@midscene/web/playwright';
 // ${t('exampleSetupOmitted')}
 test(${name}, async () => {
   const agent = new PlaywrightAgent(page);
-  await agent.aiAct(${act});
-  await agent.aiWaitFor(${wait});
-  await agent.aiAssert(${assert});
+  await agent.act(${act});
+  await agent.waitFor(${wait});
+  await agent.assert(${assert});
 }, 180_000);`;
 
   const tabs: Array<{

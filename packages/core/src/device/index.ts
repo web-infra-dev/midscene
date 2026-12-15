@@ -427,7 +427,7 @@ export const registerFileChooserAcceptParamSchema = z.object({
   files: z
     .union([z.string(), z.array(z.string())])
     .describe(
-      "File path(s) within the current aiAct call's fileChooserAllowedDir to use whenever a later action triggers a file chooser. fileChooserAllowedDir must be provided for this action. This setting replaces any previously registered file path(s).",
+      "File path(s) within the current act call's fileChooserAllowedDir to use whenever a later action triggers a file chooser. fileChooserAllowedDir must be provided for this action. This setting replaces any previously registered file path(s).",
     ),
 });
 export type RegisterFileChooserAcceptParam = {
@@ -443,7 +443,7 @@ export const defineActionRegisterFileChooserAccept = (
   >({
     name: 'RegisterFileChooserAccept',
     description:
-      'Configure files for file chooser dialogs triggered by later actions in this aiAct',
+      'Configure files for file chooser dialogs triggered by later actions in this act call',
     interfaceAlias: 'registerFileChooserAccept',
     paramSchema: registerFileChooserAcceptParamSchema,
     sample: {

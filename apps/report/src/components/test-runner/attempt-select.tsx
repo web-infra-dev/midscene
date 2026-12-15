@@ -5,6 +5,8 @@ import type { RunnerCaseView } from './model';
 import { StudioIcon } from './studio-primitives';
 import { StepStatus, formatDuration } from './view-primitives';
 
+export const maxInlineAttempts = 3;
+
 interface AttemptOption {
   value: number;
   label: string;
@@ -94,7 +96,7 @@ export function AttemptSelect({
 
   if (!options.length) return null;
 
-  if (options.length > 3) {
+  if (options.length > maxInlineAttempts) {
     const activeIndex = Math.max(
       0,
       options.findIndex((option) => option.selected),

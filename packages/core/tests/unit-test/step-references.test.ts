@@ -17,6 +17,7 @@ import {
   redactSensitiveError,
   reportableStepError,
   resolveStepInput,
+  snapshotStepData,
   trackResourceOperation,
   validateCaseStepReferences,
 } from '@/test-runner';
@@ -178,7 +179,7 @@ describe('step references', () => {
       execute({ $ }) {
         expect(Reflect.set($, 'sensitive', false)).toBe(false);
         expect(Reflect.set($, 'id', 'changed')).toBe(false);
-        return { data: 'private-metadata-value' };
+        return { data: { value: 'private-metadata-value' } };
       },
     });
     const consume = rs.fn();
@@ -187,7 +188,7 @@ describe('step references', () => {
     }).run({
       steps: [
         { read: { $: { id: 'r', sensitive: true } } },
-        { use: { value: '${steps.r.data}' } },
+        { use: { value: '${steps.r.data.value}' } },
       ],
     });
     expect(consume).toHaveBeenCalledWith(
@@ -214,8 +215,8 @@ describe('step references', () => {
     );
     (resolvedInput as typeof input).rows[0].value = 'private';
     expect(reportInput).toEqual({
-      rows: [{ value: 'initial' }],
-      handle: handle.toISOString(),
+      rows: REDACTED,
+      handle: REDACTED,
     });
     expect(input.rows[0].value).toBe('initial');
     expect(resolvedInput.handle).toBe(handle);
@@ -288,7 +289,7 @@ describe('step references', () => {
       expect(execute).not.toHaveBeenCalled();
       expect(run.steps[1]).toMatchObject({
         status: 'failed',
-        input: REDACTED,
+        input: sensitive ? { nested: REDACTED } : REDACTED,
         inputRedactedPaths: ['$'],
       });
       expect(JSON.stringify(run)).not.toContain(secret);
@@ -334,6 +335,31 @@ describe('step references', () => {
       expect(JSON.stringify(run.steps[1])).not.toContain(secret);
     },
   );
+
+  it('ignores device messages on ordinary plain objects and nested strings', () => {
+    const cause = { message: 'Device not found' };
+    expect(isFatalDeviceError(new Error('ordinary', { cause }))).toBe(false);
+    expect(isFatalDeviceError(new AggregateError(['device offline']))).toBe(
+      false,
+    );
+  });
+
+  it('retains every control code when redacting a combined failure', () => {
+    const error = new AggregateError([
+      new FatalDeviceError('secret'),
+      new WorkflowError('secret', { code: 'PROJECT_RESOURCE_ERROR' }),
+      new WorkflowError('secret', { code: 'RESOURCE_RECOVERY_TIMEOUT' }),
+    ]);
+    const reported = redactSensitiveError('fail', error);
+    expect(isFatalDeviceError(reported)).toBe(true);
+    for (const code of [
+      'FATAL_DEVICE_ERROR',
+      'PROJECT_RESOURCE_ERROR',
+      'RESOURCE_RECOVERY_TIMEOUT',
+    ])
+      expect(hasErrorCode(reported, code)).toBe(true);
+    expect(JSON.stringify(reported)).not.toContain('secret');
+  });
 
   it('preserves fatal device string rejections on private steps', async () => {
     const reason = 'device offline: private-device-id';
@@ -434,9 +460,13 @@ describe('step references', () => {
     }
   });
 
-  it('rebuilds a private resource admission error with the original scheduling facts', async () => {
+  it('redacts a private admission failure while keeping its blocker', async () => {
     const failure = new ResourceAdmissionError('RESOURCE_OPERATION_PENDING', [
-      { operationId: 'op', identity: { scopeId: 'scope', stepId: 'blocker' } },
+      {
+        signal: new AbortController().signal,
+        operationId: 'op',
+        identity: { scopeId: 'scope', stepId: 'blocker' },
+      },
     ]);
     const run = await createCaseRunner({
       nodes: [
@@ -454,9 +484,8 @@ describe('step references', () => {
     expect(run.steps[0]).toMatchObject({
       status: 'not-run',
       blockedBy: 'blocker',
-      error: { code: failure.code, details: failure.details },
+      error: { code: failure.code, message: REDACTED },
     });
-    expect(run.steps[0].error).toBeInstanceOf(ResourceAdmissionError);
     expect(run.steps[0].error).not.toBe(failure);
     expect(JSON.stringify(run)).not.toContain('private-admission');
   });
@@ -654,7 +683,6 @@ describe('step references', () => {
       new Date(),
       new Map(),
       circular,
-      { bad: undefined },
       [undefined],
       Array(2),
       { [Symbol()]: 1 },
@@ -689,14 +717,18 @@ describe('step references', () => {
   });
 
   it('counts the exact serialized UTF-8 size including quotes and punctuation', async () => {
-    const data = { items: [''] };
+    expect(() => snapshotStepData('read', undefined)).toThrow(
+      'JSON-serializable',
+    );
+    const data = { optional: undefined, items: [''], other: undefined };
     const overhead = JSON.stringify(data).length;
     const bytes = MAX_STEP_OUTPUT_BYTES - overhead;
     data.items[0] = 'é'.repeat(Math.floor(bytes / 2)) + 'a'.repeat(bytes % 2);
     const runner = createCaseRunner({ nodes: [producer(data)] });
     const run = () =>
       runner.run({ steps: [{ read: { $: { id: 'payload' } } }] });
-    expect((await run()).status).toBe('success');
+    const result = await run();
+    expect(result.steps[0].output?.data).toStrictEqual({ items: data.items });
     data.items[0] += 'x';
     await expect(run()).rejects.toThrow(/1 MiB.*Project context.*file path/);
   });

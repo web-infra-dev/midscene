@@ -48,6 +48,7 @@ function estimateTokens(pixels: number, { points }: IsotonicTokenFit) {
 export function estimateGroundingAtResolution(
   [width, height]: ScreenshotResolution,
   metrics?: ScreenshotTokenMetrics,
+  budgetDollars = 1,
 ) {
   if (!metrics) return null;
 
@@ -62,7 +63,7 @@ export function estimateGroundingAtResolution(
   const budget =
     pricing?.inputPerToken === 0 && pricing.outputPerToken === 0
       ? ('free' as const)
-      : estimateGroundingBudget(cost === null ? null : 1 / cost);
+      : estimateGroundingBudget(cost === null ? null : budgetDollars / cost);
 
   return { inputTokens, outputTokens, budget };
 }

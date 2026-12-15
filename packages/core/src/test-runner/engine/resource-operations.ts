@@ -6,7 +6,7 @@ import type {
   TestRunReportOperationReference,
 } from '../../test-run-report';
 import { WorkflowError } from '../errors';
-import { sanitizeReportError } from '../reporting/sanitize';
+import { REDACTED, sanitizeReportError } from '../reporting/sanitize';
 
 interface OperationIdentity {
   scopeId: string;
@@ -291,9 +291,7 @@ export function recordOperation(
     });
   const reportError = (error: unknown) =>
     sanitizeReportError(
-      owners.some((owner) => sensitiveSignals.has(owner))
-        ? '[Redacted]'
-        : error,
+      owners.some((owner) => sensitiveSignals.has(owner)) ? REDACTED : error,
     );
   emit({ kind: 'started' });
   if (signal.aborted) abort();
@@ -334,18 +332,7 @@ export function recordOperation(
 export class ResourceAdmissionError extends WorkflowError {
   readonly blockedBy?: string;
   readonly [admissionErrorKey] = true;
-  readonly #copy: () => ResourceAdmissionError;
-  constructor(
-    code: string,
-    blockers: readonly (
-      | ResourceOperation
-      | Pick<ResourceOperation, 'operationId' | 'identity'>
-    )[],
-  ) {
-    const references = blockers.map(({ operationId, identity }) => ({
-      operationId,
-      identity: identity && { ...identity },
-    }));
+  constructor(code: string, blockers: readonly ResourceOperation[]) {
     super(
       'The Agent is occupied by an unfinished operation or pending cleanup; this action was not started.',
       {
@@ -361,11 +348,6 @@ export class ResourceAdmissionError extends WorkflowError {
     this.blockedBy = blockers.find(
       (blocker) => blocker.identity?.stepId,
     )?.identity?.stepId;
-    this.#copy = () => new ResourceAdmissionError(code, references);
-  }
-
-  redacted(): ResourceAdmissionError {
-    return this.#copy();
   }
 }
 
@@ -550,7 +532,13 @@ export async function recoverCancelledScopeResources(
               blockingOperations,
               blockedByStepId,
             },
-            cause: pending[0]?.signal.reason,
+            cause: pending.some(({ signal }) =>
+              [...ownerSignals(signal)].some((owner) =>
+                sensitiveSignals.has(owner),
+              ),
+            )
+              ? REDACTED
+              : pending[0]?.signal.reason,
           },
         ),
       );

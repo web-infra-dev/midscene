@@ -15,7 +15,7 @@ import {
 
 ## 准确率与性能
 
-> 本轮测试于 2026 年 11 月 23 日至 12 月 4 日执行，使用 200 道测试题，覆盖 37 个模型。<GroundingBenchmarkReportLink><strong>查看完整报告。</strong></GroundingBenchmarkReportLink>
+> 本轮测试于 2026 年 11 月 23 日至 12 月 15 日执行，使用 200 道测试题，覆盖 38 个模型。<GroundingBenchmarkReportLink><strong>查看完整报告。</strong></GroundingBenchmarkReportLink>
 
 下图展示了各模型在 Accuracy（准确率）与 Performance（性能）两个维度上的二维对比；如果你想进一步参照价格维度，可以查看下方的成本估算或点开<GroundingBenchmarkReportLink><strong>完整报告</strong></GroundingBenchmarkReportLink>。
 
@@ -142,14 +142,14 @@ pnpm dlx @midscene/cli model benchmark-grounding run --models '<YOUR_MODEL>'
 全量测试完成后，运行以下命令，将官方报告和自测报告中的现有结果合并为一份新的对比报告。
 
 ```sh wrapCode
-pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-ed0510ba450a1ca057afe261d4ff257ce1d92f8b9258784a286576e9d37ddd2c.html' '<本地报告路径>' --output ./comparison-report
+pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-9244df0a809230f13dc6957388a405966225e124c80bd711231a32e496c4ec0c.html' '<本地报告路径>' --output ./comparison-report
 ```
 
 ## 更多
 
 **测试原理**
 
-本评测基于固定页面截图直接调用 Midscene 的 [`aiLocate()` API](./reference/#agentailocate)（`aiTap()`、`aiInput()` 等交互能力的底层定位接口），通过校验返回定位框中心点是否落在 ground truth 区域（拒识题需正确报告无匹配元素）来评估定位表现；完整评测代码与公开题集均托管在 [packages/benchmark-grounding](https://github.com/web-infra-dev/midscene/tree/main/packages/benchmark-grounding)，可按需查阅或复用。
+本评测基于固定页面截图直接调用 Midscene 的 [`locate()` API](./reference/#agentailocate)（`tap()`、`input()` 等交互能力的底层定位接口），通过校验返回定位框中心点是否落在 ground truth 区域（拒识题需正确报告无匹配元素）来评估定位表现；完整评测代码与公开题集均托管在 [packages/benchmark-grounding](https://github.com/web-infra-dev/midscene/tree/main/packages/benchmark-grounding)，可按需查阅或复用。
 
 **开源许可**
 
