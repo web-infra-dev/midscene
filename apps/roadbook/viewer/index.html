@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title><!-- STORY_TITLE --> · Midscene 路书</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, sans-serif;
+        color: #263238;
+        background: #f5f6f8;
+      }
+      body {
+        margin: 0;
+        padding-top: 64px;
+        padding-left: 248px;
+        line-height: 1.65;
+      }
+      .site-header {
+        position: fixed;
+        inset: 0 0 auto;
+        height: 64px;
+        box-sizing: border-box;
+        display: grid;
+        grid-template-columns: 248px minmax(0, 1fr) 248px;
+        align-items: center;
+        padding: 0 24px;
+        background: #f5f6f8;
+        z-index: 30;
+      }
+      body.toc-closed {
+        padding-left: 0;
+      }
+      .page {
+        max-width: 1200px;
+        margin: 20px auto;
+        padding: 0 24px 48px;
+      }
+      .toc {
+        position: fixed;
+        inset: 64px auto 0 0;
+        width: 248px;
+        box-sizing: border-box;
+        background: #f5f6f8;
+        border-right: 1px solid #dfe4eb;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+      }
+      .toc-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 16px 16px;
+        color: #687582;
+        font-size: 13px;
+      }
+      .toc button,
+      #toc-open {
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+        border: 0;
+        background: transparent;
+        color: #526171;
+        padding: 5px 10px;
+      }
+      #toc-open {
+        position: fixed;
+        top: 50%;
+        left: 0;
+        transform: translateY(-50%);
+        writing-mode: vertical-rl;
+        letter-spacing: 0.12em;
+        padding: 12px 7px;
+        border: 1px solid #dfe4eb;
+        border-left: 0;
+        border-radius: 0 6px 6px 0;
+        background: #edf1f5;
+        z-index: 21;
+      }
+      .toc button:hover,
+      #toc-open:hover {
+        background: #e7ecf2;
+      }
+      .toc nav {
+        overflow-y: auto;
+        padding: 0 12px 20px;
+      }
+      .toc a {
+        display: block;
+        padding: 10px 12px;
+        margin-bottom: 2px;
+        border-left: 2px solid transparent;
+        color: #526171;
+        text-decoration: none;
+        font-size: 13px;
+      }
+      .toc a:hover {
+        background: #edf0f4;
+      }
+      .toc a[aria-current='location'] {
+        border-left-color: #2563eb;
+        color: #1d4ed8;
+      }
+      .toc-step {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 3px;
+      }
+      .toc-description {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      article {
+        scroll-margin-top: 80px;
+      }
+      @media (max-width: 1099px) {
+        body {
+          padding-left: 0;
+        }
+        .toc {
+          box-shadow: 8px 0 32px #26323826;
+          max-width: calc(100vw - 32px);
+        }
+      }
+      .page-title {
+        font-size: 20px;
+        margin: 0;
+        text-align: center;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .page-brand {
+        margin: 0;
+        white-space: nowrap;
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        color: #687582;
+      }
+      .task-details {
+        padding: 18px 20px;
+        background: #eaf0f6;
+      }
+      .task-details h2 {
+        margin: 0 0 8px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #526171;
+        letter-spacing: 0.04em;
+      }
+      .story-times {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        margin: 0 0 12px;
+        font-size: 12px;
+        line-height: 1.6;
+        color: #687582;
+      }
+      .story-times time {
+        white-space: nowrap;
+      }
+      .task-details .task {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.8;
+        color: #263b4b;
+      }
+      h2 {
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: #172b3a;
+        margin: 0 0 20px;
+      }
+      h3 {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: #526171;
+        margin: 26px 0 10px;
+      }
+      .step-heading {
+        display: flex;
+        align-items: baseline;
+        gap: 5px;
+        margin-bottom: 18px;
+      }
+      .step-word {
+        font-size: 20px;
+        font-weight: 650;
+        color: #172b3a;
+      }
+      .step-number {
+        font-size: 20px;
+        line-height: inherit;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: #2563eb;
+      }
+      .step-description {
+        margin-bottom: 24px;
+        padding: 14px 16px;
+        background: #eef4fb;
+      }
+      .step-description h3 {
+        margin: 0 0 6px;
+        color: #476482;
+      }
+      .step-description p {
+        font-size: 16px;
+        line-height: 1.8;
+        margin: 0;
+        color: #263b4b;
+        overflow-wrap: anywhere;
+      }
+      .step-action {
+        margin-top: 26px;
+        padding-top: 18px;
+        border-top: 1px solid #edf0f3;
+      }
+      .step-action h3 {
+        margin: 0 0 10px;
+      }
+      .task {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      article {
+        background: white;
+        border: 1px solid #e0e4e9;
+        border-radius: 12px;
+        padding: 24px;
+        margin-top: 28px;
+      }
+      .shots {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+      figure {
+        margin: 0;
+        min-width: 0;
+      }
+      figcaption {
+        margin-bottom: 12px;
+        font-size: 14px;
+        line-height: 1.4;
+        font-weight: 500;
+        color: #687582;
+      }
+      .screenshot {
+        position: relative;
+        border-radius: 3px;
+        overflow: hidden;
+        background: white;
+        /* 外描边不占布局空间，保证红框的百分比坐标与图片保持一致。 */
+        box-shadow: 0 0 0 1px #cbd5e1;
+      }
+      .screenshot img {
+        width: 100%;
+        display: block;
+      }
+      .screenshot[role='button'] {
+        cursor: zoom-in;
+      }
+      .screenshot[role='button']:focus-visible {
+        outline: 3px solid #2563eb;
+        outline-offset: 4px;
+      }
+      body.preview-open {
+        overflow: hidden;
+      }
+      #image-preview {
+        width: min(1600px, calc(100vw - 48px));
+        max-width: none;
+        max-height: calc(100dvh - 32px);
+        box-sizing: border-box;
+        padding: 16px;
+        border: 0;
+        border-radius: 12px;
+        color: inherit;
+        background: white;
+      }
+      #image-preview::backdrop {
+        background: #101820cc;
+      }
+      .preview-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 12px;
+      }
+      #preview-close {
+        flex-shrink: 0;
+        font: inherit;
+        cursor: pointer;
+        border: 1px solid #dce2e8;
+        border-radius: 6px;
+        padding: 5px 10px;
+        background: white;
+        color: #526171;
+      }
+      #preview-content .screenshot {
+        width: 100%;
+        max-width: calc((100dvh - 140px) * var(--image-ratio));
+        margin: 0 auto;
+      }
+      .point {
+        position: absolute;
+        width: 6px;
+        height: 6px;
+        background: #f5222d;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+      }
+      pre {
+        margin: 0;
+        padding: 14px 16px;
+        border-radius: 6px;
+        background: #f5f6f8;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-size: 14px;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+      .action-details {
+        display: grid;
+        grid-template-columns: 100px minmax(0, 1fr);
+        overflow: hidden;
+      }
+      .action-name {
+        display: flex;
+        align-items: flex-start;
+        padding: 10px 16px 10px 0;
+      }
+      .action-name code {
+        padding: 2px 8px;
+        border: 1px solid #dce4ed;
+        border-radius: 4px;
+        background: #f1f5f9;
+        color: #526171;
+        font-size: 14px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+        min-width: 0;
+      }
+      .action-params {
+        margin: 0;
+        min-width: 0;
+        border-top: 1px solid #e7ecf1;
+        border-bottom: 1px solid #e7ecf1;
+      }
+      .action-param {
+        display: grid;
+        grid-template-columns: 76px minmax(0, 1fr);
+        gap: 16px;
+        padding: 12px 16px;
+        border-bottom: 1px solid #e7ecf1;
+      }
+      .action-param dt {
+        color: #526171;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .action-param dt code {
+        display: block;
+        font-size: 14px;
+        font-weight: 500;
+        color: #526171;
+      }
+      .action-param:last-child {
+        border-bottom: 0;
+      }
+      .action-param dd {
+        min-width: 0;
+        margin: 0;
+      }
+      .action-param dd code {
+        display: block;
+        font-size: 14px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .action-param dd code + code {
+        margin-top: 8px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .tabs {
+        justify-self: end;
+        display: flex;
+        flex-shrink: 0;
+        gap: 4px;
+        background: #f5f6f8;
+      }
+      .tabs button {
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        background: transparent;
+        color: #687582;
+        cursor: pointer;
+      }
+      .tabs button[aria-selected='true'] {
+        border-bottom-color: #2563eb;
+        color: #1d4ed8;
+        font-weight: 600;
+      }
+      #json-panel {
+        margin-top: 28px;
+        padding: 24px;
+        background: white;
+        border: 1px solid #e0e4e9;
+        border-radius: 12px;
+      }
+      #json-view {
+        font:
+          13px/1.7 ui-monospace,
+          SFMono-Regular,
+          Consolas,
+          monospace;
+        overflow-wrap: anywhere;
+      }
+      #json-view > div {
+        background: transparent;
+        line-height: inherit;
+      }
+      .story-json-string {
+        color: #20704a;
+      }
+      .story-json-string button {
+        color: #2563eb;
+        font: inherit;
+        text-align: left;
+        overflow-wrap: anywhere;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        text-decoration: underline;
+        cursor: pointer;
+      }
+      @media (max-width: 700px) {
+        body {
+          padding-top: 88px;
+        }
+        .site-header {
+          padding: 0 14px;
+          height: 88px;
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-template-rows: 48px 40px;
+        }
+        .page-title {
+          grid-column: 1 / -1;
+          grid-row: 2;
+          font-size: 18px;
+        }
+        .tabs {
+          grid-column: 2;
+          grid-row: 1;
+        }
+        .toc {
+          top: 88px;
+        }
+        article {
+          scroll-margin-top: 104px;
+        }
+        .tabs button {
+          padding: 8px 7px;
+          font-size: 12px;
+        }
+        .page {
+          margin-top: 16px;
+          padding: 0 14px 32px;
+        }
+        article {
+          padding: 16px;
+        }
+        .shots {
+          grid-template-columns: 1fr;
+        }
+        .action-param {
+          grid-template-columns: 1fr;
+          gap: 6px;
+          padding: 10px 12px;
+        }
+        .action-details {
+          grid-template-columns: 72px minmax(0, 1fr);
+        }
+        .action-name {
+          padding: 8px 10px 8px 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <p class="page-brand">Midscene 路书</p>
+      <h1 class="page-title"><!-- STORY_TITLE --></h1>
+      <nav class="tabs" role="tablist" aria-label="路书查看方式">
+        <button
+          id="human-tab"
+          role="tab"
+          aria-selected="true"
+          aria-controls="steps"
+          type="button"
+        >
+          人类阅读
+        </button>
+        <button
+          id="json-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="json-panel"
+          tabindex="-1"
+          type="button"
+        >
+          Agent / JSON
+        </button>
+      </nav>
+    </header>
+    <button
+      id="toc-open"
+      type="button"
+      aria-controls="toc"
+      aria-expanded="true"
+      hidden
+    >
+      ☰ 目录
+    </button>
+    <aside id="toc" class="toc" aria-label="路书目录">
+      <div class="toc-header">
+        <strong>路书目录</strong>
+        <button
+          id="toc-close"
+          type="button"
+          aria-controls="toc"
+          aria-expanded="true"
+        >
+          收起
+        </button>
+      </div>
+      <nav id="toc-links" aria-label="步骤导航"></nav>
+    </aside>
+    <div class="page">
+      <header>
+        <p class="story-times" aria-label="路书时间">
+          <time id="story-created-at"></time>
+          <time id="story-updated-at"></time>
+        </p>
+        <section class="task-details" aria-labelledby="task-title">
+          <h2 id="task-title">任务详情</h2>
+          <p class="task" id="task"></p>
+        </section>
+      </header>
+
+      <main id="steps" role="tabpanel" aria-labelledby="human-tab"></main>
+      <section
+        id="json-panel"
+        role="tabpanel"
+        aria-labelledby="json-tab"
+        hidden
+      >
+        <div id="json-view"></div>
+      </section>
+    </div>
+    <dialog id="image-preview" aria-labelledby="preview-title">
+      <div class="preview-toolbar">
+        <strong id="preview-title"></strong>
+        <button id="preview-close" type="button" autofocus>关闭 · ESC</button>
+      </div>
+      <div id="preview-content"></div>
+    </dialog>
+    <!-- STORY_DATA -->
+    <!-- STORY_JSON_VIEW -->
+    <script>
+      const story = JSON.parse(
+        document.getElementById('story-data').textContent,
+      );
+      if (story.schemaVersion !== 1 || !Array.isArray(story.steps)) {
+        throw new Error('不支持的路书数据格式');
+      }
+      if (
+        !story.meta ||
+        typeof story.meta.title !== 'string' ||
+        !story.meta.title.trim()
+      ) {
+        throw new Error('路书缺少有效的 meta.title');
+      }
+      document.title = `${story.meta.title} · Midscene 路书`;
+      document.querySelector('.page-title').textContent = story.meta.title;
+      const timeFormatter = new Intl.DateTimeFormat('zh-CN', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+        timeZoneName: 'shortOffset',
+      });
+      for (const [field, id, label] of [
+        ['createdAt', 'story-created-at', '创建时间'],
+        ['updatedAt', 'story-updated-at', '更新时间'],
+      ]) {
+        const value = story.meta[field];
+        if (field === 'updatedAt' && !value) {
+          document.getElementById(id).remove();
+          continue;
+        }
+        const date = new Date(value);
+        if (typeof value !== 'string' || !Number.isFinite(date.getTime())) {
+          throw new Error(`路书缺少有效的 meta.${field}`);
+        }
+        const node = document.getElementById(id);
+        node.dateTime = value;
+        node.textContent = `${label}：${timeFormatter.format(date)}`;
+      }
+
+      if (story.meta.platform) {
+        document.querySelector('.story-times').append(element('span', '', story.meta.platform));
+      }
+
+      function element(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) {
+          node.className = className;
+        }
+        if (text !== undefined) {
+          node.textContent = text;
+        }
+        return node;
+      }
+
+      const imagePreview = document.getElementById('image-preview');
+      const previewContent = document.getElementById('preview-content');
+      function openImagePreview(container, image, title) {
+        const enlarged = container.cloneNode(true);
+        enlarged.removeAttribute('role');
+        enlarged.removeAttribute('tabindex');
+        enlarged.removeAttribute('aria-label');
+        enlarged.removeAttribute('aria-haspopup');
+        enlarged.removeAttribute('title');
+        enlarged.style.setProperty('--image-ratio', image.width / image.height);
+        previewContent.replaceChildren(enlarged);
+        document.getElementById('preview-title').textContent = title;
+        document.body.classList.add('preview-open');
+        imagePreview.showModal();
+      }
+      document
+        .getElementById('preview-close')
+        .addEventListener('click', () => imagePreview.close());
+      imagePreview.addEventListener('click', (event) => {
+        const bounds = imagePreview.getBoundingClientRect();
+        if (
+          event.target === imagePreview &&
+          (event.clientX < bounds.left ||
+            event.clientX > bounds.right ||
+            event.clientY < bounds.top ||
+            event.clientY > bounds.bottom)
+        ) {
+          imagePreview.close();
+        }
+      });
+      imagePreview.addEventListener('close', () => {
+        document.body.classList.remove('preview-open');
+        previewContent.replaceChildren();
+      });
+
+      function actionDetails(step) {
+        const details = element('div', 'action-details');
+        const name = element('div', 'action-name');
+        name.append(element('code', '', step.action.type));
+        details.append(name);
+        const parameters = element('dl', 'action-params');
+        for (const [field, value] of Object.entries(step.action.param || {})) {
+          const row = element('div', 'action-param');
+          const term = element('dt');
+          term.append(element('code', '', field));
+          const definition = element('dd');
+          definition.append(
+            element('code', '', typeof value === 'string' ? value : JSON.stringify(value)),
+          );
+          row.append(term, definition);
+          parameters.append(row);
+        }
+        details.append(parameters);
+        return details;
+      }
+
+      function addPoint(container, [x, y], image) {
+        const point = element('span', 'point');
+        point.style.left = `${(x / image.width) * 100}%`;
+        point.style.top = `${(y / image.height) * 100}%`;
+        container.append(point);
+      }
+
+      function screenshot(step, phase) {
+        const snapshot = step[phase];
+        const image = story.screenshots[snapshot.screenshotRef];
+        if (!image) {
+          throw new Error(`缺少截图资源：${snapshot.screenshotRef}`);
+        }
+        const figure = element('figure');
+        figure.append(
+          element('figcaption', '', phase === 'before' ? '执行前' : '执行后'),
+        );
+        const container = element('div', 'screenshot');
+        const picture = element('img');
+        picture.src = image.dataUrl;
+        picture.alt = `第 ${step.id} 步${phase === 'before' ? '执行前' : '执行后'}`;
+        container.setAttribute('role', 'button');
+        container.tabIndex = 0;
+        container.setAttribute('aria-haspopup', 'dialog');
+        container.setAttribute('aria-label', `放大查看${picture.alt}截图`);
+        container.title = '点击放大查看';
+        container.addEventListener('click', () =>
+          openImagePreview(container, image, picture.alt),
+        );
+        container.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openImagePreview(container, image, picture.alt);
+          }
+        });
+        container.append(picture);
+        // 操作点和标注属于执行前截图，不沿用到执行后的新画面。
+        if (phase === 'before') {
+          for (const field of ['locate', 'from', 'to', 'start', 'end']) {
+            const value = step.action.param?.[field];
+            if (Array.isArray(value) && value.length === 2 && value.every(Number.isFinite)) {
+              addPoint(container, value, image);
+            }
+          }
+        }
+        figure.append(container);
+        return figure;
+      }
+
+      document.getElementById('task').textContent = story.task.prompt;
+      const content = document.createDocumentFragment();
+      for (const step of story.steps) {
+        const card = element('article');
+        card.id = `step-${step.id}`;
+        const heading = element('h2', 'step-heading');
+        heading.setAttribute('aria-label', `第 ${step.id} 步`);
+        heading.append(
+          element('span', 'step-word', '第'),
+          element('span', 'step-number', String(step.id)),
+          element('span', 'step-word', '步'),
+        );
+        card.append(heading);
+        if (step.desc) {
+          const description = element('section', 'step-description');
+          description.append(
+            element('h3', '', '步骤描述'),
+            element('p', '', step.desc),
+          );
+          card.append(description);
+        }
+        const shots = element('div', 'shots');
+        shots.append(screenshot(step, 'before'), screenshot(step, 'after'));
+        card.append(shots);
+        const action = element('section', 'step-action');
+        action.append(element('h3', '', '动作'), actionDetails(step));
+        card.append(action);
+        content.append(card);
+      }
+      document.getElementById('steps').append(content);
+
+      const toc = document.getElementById('toc');
+      const tocOpen = document.getElementById('toc-open');
+      const tocClose = document.getElementById('toc-close');
+      const narrowScreen = window.matchMedia('(max-width: 1099px)');
+      function setTocOpen(open) {
+        toc.hidden = !open;
+        tocOpen.hidden = open;
+        document.body.classList.toggle('toc-closed', !open);
+        tocOpen.setAttribute('aria-expanded', String(open));
+        tocClose.setAttribute('aria-expanded', String(open));
+      }
+      setTocOpen(!narrowScreen.matches);
+      tocOpen.addEventListener('click', () => {
+        setTocOpen(true);
+        tocClose.focus();
+      });
+      tocClose.addEventListener('click', () => {
+        setTocOpen(false);
+        tocOpen.focus();
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !imagePreview.open && !toc.hidden) {
+          setTocOpen(false);
+          tocOpen.focus();
+        }
+      });
+      narrowScreen.addEventListener('change', () =>
+        setTocOpen(!narrowScreen.matches),
+      );
+      const tocLinks = story.steps.map((step) => {
+        const link = element('a');
+        link.href = `#step-${step.id}`;
+        link.append(element('span', 'toc-step', `第 ${step.id} 步`));
+        if (step.desc) {
+          link.title = step.desc;
+          link.append(element('span', 'toc-description', step.desc));
+        }
+        link.addEventListener('click', (event) => {
+          event.preventDefault();
+          selectTab(document.getElementById('human-tab'));
+          if (narrowScreen.matches) {
+            setTocOpen(false);
+          }
+          document.getElementById(`step-${step.id}`).scrollIntoView({
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)')
+              .matches
+              ? 'instant'
+              : 'smooth',
+            block: 'start',
+          });
+        });
+        document.getElementById('toc-links').append(link);
+        return link;
+      });
+      function updateCurrentStep() {
+        if (document.getElementById('steps').hidden) {
+          return;
+        }
+        const reached = story.steps.filter(
+          (step) =>
+            document.getElementById(`step-${step.id}`).getBoundingClientRect()
+              .top <= 140,
+        );
+        const current = reached.at(-1) || story.steps[0];
+        for (const [index, link] of tocLinks.entries()) {
+          if (story.steps[index] === current) {
+            link.setAttribute('aria-current', 'location');
+          } else {
+            link.removeAttribute('aria-current');
+          }
+        }
+      }
+      window.addEventListener('scroll', updateCurrentStep, { passive: true });
+      updateCurrentStep();
+
+      const tabs = [...document.querySelectorAll('[role="tab"]')];
+      function selectTab(selected) {
+        for (const tab of tabs) {
+          const active = tab === selected;
+          tab.setAttribute('aria-selected', String(active));
+          tab.tabIndex = active ? 0 : -1;
+          document.getElementById(tab.getAttribute('aria-controls')).hidden =
+            !active;
+        }
+        const viewer = document.getElementById('json-view');
+        if (selected.id === 'json-tab' && !viewer.dataset.mounted) {
+          window.renderStoryJsonView(viewer, story, (image, title) => {
+            const container = element('div', 'screenshot');
+            const picture = element('img');
+            picture.src = image.dataUrl;
+            picture.alt = title;
+            container.append(picture);
+            openImagePreview(container, image, title);
+          });
+          viewer.dataset.mounted = 'true';
+        }
+        updateCurrentStep();
+      }
+      for (const [index, tab] of tabs.entries()) {
+        tab.addEventListener('click', () => selectTab(tab));
+        tab.addEventListener('keydown', (event) => {
+          const next =
+            event.key === 'Home'
+              ? tabs[0]
+              : event.key === 'End'
+                ? tabs.at(-1)
+                : event.key === 'ArrowRight'
+                  ? tabs[(index + 1) % tabs.length]
+                  : event.key === 'ArrowLeft'
+                    ? tabs[(index + tabs.length - 1) % tabs.length]
+                    : null;
+          if (next) {
+            event.preventDefault();
+            selectTab(next);
+            next.focus();
+          }
+        });
+      }
+    </script>
+  </body>
+</html>

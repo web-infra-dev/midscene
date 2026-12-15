@@ -1,0 +1,42 @@
+# Midscene 路书查看器
+
+本工程负责路书页面、样式、JSON 调试视图、截图预览，以及 HTML 模板构建。它是私有工作区应用，不作为运行时包发布。
+
+在仓库根目录执行 `pnpm exec nx build @midscene/roadbook`，生成 `apps/roadbook/dist/template.html`。构建结束会同步更新 Core 的独立 CJS / ESM 模板模块，仅修改页面时无需重编译整个 Core；执行 `pnpm exec nx build @midscene/core` 时，Nx 会先构建本应用。使用者得到可离线打开的单文件 HTML，不需要额外服务或部署。
+
+修改展示时编辑 `viewer/index.html` 和 `viewer/json-view.mjs`。协议、校验、HTML 数据封装和重放位于 `packages/core/src/agent/`。
+
+Core 构建后也会从现有 HTML 同步模板。两个模板模块由本应用声明为 Nx 输出，Core 的缓存排除它们；Report 采用相同的模块封装与校验规则。可执行 `pnpm --filter @midscene/core sync-roadbook-template` 单独修复模板，或执行 `node scripts/validate-core-roadbook-template.mjs` 核对构建一致性。已启动的 Node 进程仍使用其已加载的模块，更新后需重启进程。
+
+## 生成和重放路书
+
+构建 Core 并配置 Midscene 模型后，在仓库根目录运行实验性生成器。
+
+```sh
+node apps/roadbook/scripts/generate-roadbook.mjs <report.html> [executionId]
+```
+
+请使用可信的本地报告。如果报告包含多次 aiAct 执行，先省略 ID 运行命令即可查看可选 ID。生成器复用实际操作点、动作和截图，将原始指令、动作日志、定位描述和参数（含输入原值）一次发送给模型，生成步骤描述。路书写入报告同目录下的 `<report>.story.html`，不会覆盖已有文件。建议重放前审核步骤描述。
+
+通过环境变量或 Agent 构造参数 `modelConfig` 配置 Replay。两种方式使用相同的键。传入 `modelConfig` 后，该 Agent 只读取这个对象。如果允许 AI 接管，请在同一对象中提供常规 aiAct 配置。
+
+| 配置项 | 说明 |
+| --- | --- |
+| `MIDSCENE_REPLAY_MODEL_NAME` | 必填，Echo 部署的模型名 |
+| `MIDSCENE_REPLAY_MODEL_BASE_URL` | 必填，服务地址，SDK 会追加 `/chat/completions` |
+| `MIDSCENE_REPLAY_MODEL_FAMILY` | 默认且仅支持 `echo` |
+| `MIDSCENE_REPLAY_MODEL_API_KEY` | 服务要求鉴权时填写 |
+| `MIDSCENE_REPLAY_MODEL_TIMEOUT` | 单次请求超时，默认 60000 毫秒，0 关闭超时 |
+| `MIDSCENE_REPLAY_MODEL_RETRY_COUNT` | 默认重试一次，0 禁用重试 |
+| `MIDSCENE_REPLAY_MODEL_RETRY_INTERVAL` | 重试间隔，默认 2000 毫秒 |
+
+使用 Puppeteer 或 Playwright Agent 打开起始页面，传入路书的绝对路径。
+
+```ts
+await agent.replay(absoluteRoadbookPath, {
+  fallbackStrategy: 'path-first',
+  maxFallbacks: 2,
+});
+```
+
+默认的 `path-first` 策略让 AI 完成中断的步骤，从下一步恢复路书重放。`goal-first` 策略让 AI 接管剩余任务。省略 `maxFallbacks` 表示不限接管次数，设为 `0` 表示一旦需要接管就报错。
