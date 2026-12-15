@@ -18,13 +18,13 @@ node apps/roadbook/scripts/generate-roadbook.mjs <report.html> [executionId]
 
 请使用可信的本地报告。如果报告包含多次 aiAct 执行，先省略 ID 运行命令即可查看可选 ID。生成器复用实际操作点、动作和截图，将原始指令、动作日志、定位描述和参数（含输入原值）一次发送给模型，生成步骤描述。路书写入报告同目录下的 `<report>.story.html`，不会覆盖已有文件。建议重放前审核步骤描述。
 
-通过环境变量或 Agent 构造参数 `modelConfig` 配置 Replay。两种方式使用相同的键。传入 `modelConfig` 后，该 Agent 只读取这个对象。如果允许 AI 接管，请在同一对象中提供常规 aiAct 配置。
+即使设置了 `maxFallbacks: 0`，也需要同时配置默认模型和独立的 Replay 模型。可以使用环境变量，也可以将两者一起传入 Agent 的 `modelConfig`。传入后，该 Agent 只读取这个对象。Replay 不会使用默认模型进行路书匹配。
 
 | 配置项 | 说明 |
 | --- | --- |
 | `MIDSCENE_REPLAY_MODEL_NAME` | 必填，Echo 部署的模型名 |
 | `MIDSCENE_REPLAY_MODEL_BASE_URL` | 必填，服务地址，SDK 会追加 `/chat/completions` |
-| `MIDSCENE_REPLAY_MODEL_FAMILY` | 默认且仅支持 `echo` |
+| `MIDSCENE_REPLAY_MODEL_FAMILY` | 必填，设置为 `echo` |
 | `MIDSCENE_REPLAY_MODEL_API_KEY` | 服务要求鉴权时填写 |
 | `MIDSCENE_REPLAY_MODEL_TIMEOUT` | 单次请求超时，默认 60000 毫秒，0 关闭超时 |
 | `MIDSCENE_REPLAY_MODEL_RETRY_COUNT` | 默认重试一次，0 禁用重试 |

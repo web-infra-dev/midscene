@@ -18,13 +18,13 @@ node apps/roadbook/scripts/generate-roadbook.mjs <report.html> [executionId]
 
 Use a trusted local report. If it contains multiple aiAct executions, run the command without an ID to list the choices. The generator reuses the recorded targets, actions and screenshots. It sends the original instruction, action logs, target descriptions and parameters (including input values) to the model in one request for step descriptions. Review the resulting `<report>.story.html` next to the report before replaying. Existing files are never overwritten.
 
-Configure Replay through environment variables or the Agent constructor's `modelConfig` using the same keys. When supplied, `modelConfig` isolates the Agent from global model settings. Include the usual aiAct settings in the same object to enable AI fallback.
+Replay requires both a default model and a dedicated Replay model, even with `maxFallbacks: 0`. Configure both through environment variables or in the same Agent `modelConfig` object. When supplied, `modelConfig` isolates the Agent from global model settings. Replay never uses the default model for matching.
 
 | Setting | Description |
 | --- | --- |
 | `MIDSCENE_REPLAY_MODEL_NAME` | Required Echo deployment name |
 | `MIDSCENE_REPLAY_MODEL_BASE_URL` | Required service base URL. The SDK appends `/chat/completions`. |
-| `MIDSCENE_REPLAY_MODEL_FAMILY` | Defaults to `echo`, the only supported family |
+| `MIDSCENE_REPLAY_MODEL_FAMILY` | Required. Set to `echo`. |
 | `MIDSCENE_REPLAY_MODEL_API_KEY` | Required if the service uses authentication |
 | `MIDSCENE_REPLAY_MODEL_TIMEOUT` | Per-request timeout in milliseconds. Defaults to 60000. Set to 0 to disable. |
 | `MIDSCENE_REPLAY_MODEL_RETRY_COUNT` | Defaults to one retry. Set to 0 to disable. |
