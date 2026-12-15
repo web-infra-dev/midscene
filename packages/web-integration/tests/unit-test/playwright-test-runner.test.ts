@@ -9,6 +9,7 @@ import { PlaywrightPageAgent } from '../../src/playwright/page-agent';
 import {
   gotoUrlInputSchema,
   playwrightAgentTestRunnerNodeDefinitions,
+  playwrightInputSchema,
 } from '../../src/playwright/test-runner';
 
 describe('Playwright test runner entry', () => {
@@ -22,6 +23,7 @@ describe('Playwright test runner entry', () => {
           'aiAct',
           'aiTap',
           'gotoUrl',
+          'playwright',
           'setCookies',
           'clearCookies',
           'setViewportSize',
@@ -34,7 +36,13 @@ describe('Playwright test runner entry', () => {
   it('exports platform definitions without initializing a browser', () => {
     expect(
       playwrightAgentTestRunnerNodeDefinitions.map(({ name }) => name),
-    ).toEqual(['gotoUrl', 'setCookies', 'clearCookies', 'setViewportSize']);
+    ).toEqual([
+      'gotoUrl',
+      'setCookies',
+      'clearCookies',
+      'setViewportSize',
+      'playwright',
+    ]);
     expect(
       gotoUrlInputSchema.parse({ url: 'https://example.com' }).waitUntil,
     ).toBe('domcontentloaded');
@@ -98,5 +106,63 @@ describe('Playwright test runner entry', () => {
         { signal: new AbortController().signal },
       ),
     ).rejects.toThrow('Playwright does not support');
+  });
+});
+
+describe('playwright script Node', () => {
+  const node = playwrightAgentTestRunnerNodeDefinitions.find(
+    ({ name }) => name === 'playwright',
+  )!;
+  const run = async (script: string, signal = new AbortController().signal) =>
+    node.execute(
+      { interface: { underlyingPage: { context: () => ({}) } } },
+      { script },
+      { signal },
+    );
+
+  it('accepts a script block and rejects empty or unknown inputs', () => {
+    expect(node.stringInputKey).toBe('script');
+    expect(node.inputSchema).toBe(playwrightInputSchema);
+    expect(playwrightInputSchema.safeParse({ script: '  ' }).success).toBe(
+      false,
+    );
+    expect(
+      playwrightInputSchema.safeParse({ script: 'return 1', typo: 1 }).success,
+    ).toBe(false);
+  });
+
+  it('points syntax errors to the original block', async () => {
+    await expect(run('type X = number;\nconst x: = 1')).rejects.toThrow(
+      'midscene-playwright.ts:2:10\n| const x: = 1',
+    );
+  });
+
+  it('maps nested async frames after TypeScript transformation', async () => {
+    await expect(
+      run(
+        [
+          'type X = number;',
+          'async function check(x: X) {',
+          '  await Promise.resolve();',
+          '  throw new Error("failed");',
+          '}',
+          'await check(1);',
+        ].join('\n'),
+      ),
+    ).rejects.toMatchObject({
+      message: expect.stringContaining('throw new Error("failed")'),
+      stack: expect.stringMatching(
+        /midscene-playwright\.ts:4:9[\s\S]*midscene-playwright\.ts:6:/,
+      ),
+    });
+  });
+
+  it('stops before executing an aborted script', async () => {
+    await expect(
+      run(
+        'throw new Error("unexpected")',
+        AbortSignal.abort(new Error('cancelled')),
+      ),
+    ).rejects.toThrow('cancelled');
   });
 });

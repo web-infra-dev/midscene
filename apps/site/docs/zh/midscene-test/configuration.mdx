@@ -279,7 +279,7 @@ namespace 只改变 Node 名称。运行时仍由 `getAgent` 或 `agentProvider.
 
 ### Playwright
 
-通过 `createMidsceneNodes({ agentClass: PlaywrightAgent, getAgent })` 会自动注册 Web 专属的 `gotoUrl`、`setCookies`、`clearCookies` 和 `setViewportSize` 四个 Node。使用前需在项目中安装同级依赖 `playwright`：
+通过 `createMidsceneNodes({ agentClass: PlaywrightAgent, getAgent })` 会自动注册 Web 专属的 `gotoUrl`、`setCookies`、`clearCookies`、`setViewportSize` 和 [`playwright`](./builtin-nodes#playwright) 五个 Node。使用前需在项目中安装同级依赖 `playwright`：
 
 ```bash
 pnpm add -D playwright

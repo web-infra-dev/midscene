@@ -34,6 +34,8 @@ export interface AgentTestRunnerNodeDefinition<
   aliasFor?: string;
   title?: string;
   description?: string;
+  /** Set to false for driver-only Nodes that produce no Agent executions. */
+  captureExecutions?: boolean;
   /** Node input field populated by YAML string shorthand; omit to disable. */
   stringInputKey?: string | false;
   inputSchema: z.ZodObject;

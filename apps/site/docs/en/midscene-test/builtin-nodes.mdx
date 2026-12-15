@@ -79,6 +79,7 @@ Web project templates run on Playwright or Puppeteer and provide browser session
 | Node | String shorthand | Description | Key parameters |
 | --- | --- | --- | --- |
 | `gotoUrl` | `url` | Navigates the current page to an absolute URL or a path relative to `baseURL`. | `url` (target URL), `waitUntil` (`domcontentloaded`, `load`, `networkidle`, `commit`), `timeoutMs` (defaults to 60000) |
+| `playwright` | `script` | Runs actions and assertions on the current page with a Playwright Agent. | `script` (JavaScript or TypeScript) |
 | `setViewportSize` | No | Sets the viewport dimensions of the current browser window. | `width` (CSS pixels), `height` (CSS pixels) |
 | `setCookies` | No | Loads cookies into the current browser context from an environment variable, profile, or storage-state file without leaking sensitive values into logs. | `cookiesEnv` (env var name), `profile`, `storageStatePath` (file path) |
 | `clearCookies` | No | Clears cookies from the browser context, optionally matching specific name, domain, or path filters. | `name`, `domain`, `path`; pass `{}` to clear all cookies |
@@ -97,6 +98,29 @@ cases:
       - act: Type "Buy milk" into the input box and press enter
       - assert: '"Buy milk" appears in the list'
 ```
+
+### Playwright actions and assertions {#playwright}
+
+When labels or roles are stable, use `playwright` to run actions and assertions without calling a model. Subsequent AI steps continue on the same page.
+
+```yaml
+cases:
+  - name: Save profile
+    steps:
+      - gotoUrl: https://example.com/profile
+      - playwright: |
+          const name: string = 'Alex'
+          await page.getByLabel('Name').fill(name)
+          await page.getByRole('button', { name: 'Save' }).click()
+          await expect(page.getByRole('status')).toHaveText('Saved')
+      - assert: The new name Alex appears beside the avatar
+```
+
+`javascript` runs inside the web page. `playwright` runs in Node.js with the current `page`, its browser `context`, `expect` from `playwright/test`, and the cancellation `signal`. **Run only trusted YAML** because scripts have the permissions of the test process.
+
+Write an async function body without imports or a `test()` wrapper. TypeScript is transpiled without type checking. Use `await` for actions and async assertions such as `toHaveText`, which retries while the page updates. Use `return` to provide serializable step data.
+
+On failure, the CLI identifies the YAML step. A location such as `midscene-playwright.ts:4:38` refers to line 4, column 38 of the script block. Run `pnpm exec midscene-test --reporter verbose` to see the call log and stack trace.
 
 ---
 

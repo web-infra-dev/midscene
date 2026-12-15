@@ -79,6 +79,7 @@ Web 平台模板基于 Playwright 或 Puppeteer 实现，在通用能力基础�
 | Node | 字符串简写 | 描述 | 主要参数 |
 | --- | --- | --- | --- |
 | `gotoUrl` | `url` | 控制当前浏览器页面跳转至目标 URL，支持绝对地址或基于 `baseURL` 的相对路径。 | `url`（目标地址）、`waitUntil`（`domcontentloaded`、`load`、`networkidle`、`commit`）、`timeoutMs`（超时毫秒，默认 60000） |
+| `playwright` | `script` | 在当前页面执行 Playwright 操作和断言，仅限 Playwright Agent。 | `script`（JavaScript 或 TypeScript） |
 | `setViewportSize` | 否 | 设置当前浏览器窗口视口的分辨率大小。 | `width`（视口宽度，CSS 像素）、`height`（视口高度，CSS 像素） |
 | `setCookies` | 否 | 将 Cookie 注入当前浏览器上下文。值可来源于环境变量、配置 Profile 或存储文件，敏感内容不落地至用例文本与日志。 | `cookiesEnv`（环境变量名）、`profile`、`storageStatePath`（文件路径） |
 | `clearCookies` | 否 | 清除当前浏览器上下文的 Cookie。可按条件部分清除，也可全部清空。 | `name`（匹配 Cookie 名称）、`domain`（匹配域名）、`path`（匹配路径）；清空所有 Cookie 传入 `{}` |
@@ -97,6 +98,29 @@ cases:
       - act: 在输入框输入“购买牛奶”，按下回车
       - assert: 列表中出现“购买牛奶”
 ```
+
+### 用 Playwright 操作和断言 {#playwright}
+
+如果页面的标签或角色稳定，可以用 `playwright` 完成操作和断言，跳过这些步骤的模型调用。后续 AI 步骤继续使用同一个页面。
+
+```yaml
+cases:
+  - name: Save profile
+    steps:
+      - gotoUrl: https://example.com/profile
+      - playwright: |
+          const name: string = 'Alex'
+          await page.getByLabel('Name').fill(name)
+          await page.getByRole('button', { name: 'Save' }).click()
+          await expect(page.getByRole('status')).toHaveText('Saved')
+      - assert: 头像旁显示了新名字 Alex
+```
+
+`javascript` 在网页内执行。`playwright` 在 Node.js 进程中执行，能访问当前的 `page`、浏览器上下文 `context`、来自 `playwright/test` 的 `expect` 和取消信号 `signal`。**只运行可信的 YAML**，脚本拥有测试进程的权限。
+
+直接写异步函数体，无需导入或包裹 `test()`。TypeScript 会自动转译，不做类型检查。记得对操作和异步断言使用 `await`，例如 `toHaveText` 会等待页面更新。可以用 `return` 返回可序列化的步骤数据。
+
+断言失败时，CLI 会标出 YAML 步骤的位置。`midscene-playwright.ts:4:38` 表示脚本块的第 4 行、第 38 列。用 `pnpm exec midscene-test --reporter verbose` 查看调用日志和堆栈。
 
 ---
 

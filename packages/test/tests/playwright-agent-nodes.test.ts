@@ -4,6 +4,7 @@ import { describe, expect, it } from '@rstest/core';
 import { NodeRegistry } from '../src';
 import { runCollectedCase } from '../src/engine/run-collected-case';
 import { createMidsceneNodes } from '../src/midscene';
+import { createMockMidsceneAgent } from './mock-midscene-agent';
 import { collected, createPage, step } from './playwright-node-helpers';
 
 const { PlaywrightAgent, PlaywrightBrowserAgent } = createRequire(
@@ -80,4 +81,46 @@ describe('Playwright Agent Node registration', () => {
       expect(next.browserContext.clearCookies).toHaveBeenCalled();
     });
   }
+});
+
+it('runs TypeScript and preserves Playwright assertion failures in the Step', async () => {
+  const { page } = createPage();
+  const registry = new NodeRegistry(
+    createMidsceneNodes({
+      agentClass: PlaywrightAgent,
+      getAgent: () => ({
+        ...createMockMidsceneAgent(),
+        interface: { underlyingPage: page },
+        addDumpUpdateListener() {
+          throw new Error(
+            'Driver-only steps should not subscribe to Agent traces',
+          );
+        },
+      }),
+    }),
+  );
+  const result = await runCollectedCase(
+    collected([
+      step('playwright', {
+        script: `const title: string = await page.title()
+expect(context).toBe(page.context())
+expect(signal.aborted).toBe(false)
+return title`,
+      }),
+      step('playwright', {
+        script: `type Label = string
+const label: Label = 'Wrong'
+expect(await page.title()).toBe(label)`,
+      }),
+    ]),
+    { resolveNode: registry.require.bind(registry), context: undefined },
+  );
+  expect(result.steps[0].output?.data).toBe('Example');
+  expect(result.steps[1].status).toBe('failed');
+  expect(result.steps[1].error?.cause).toMatchObject({
+    message: expect.stringMatching(
+      /midscene-playwright\.ts:3:[\s\S]*Wrong[\s\S]*Example/,
+    ),
+    stack: expect.stringContaining('at playwright (midscene-playwright.ts:3:'),
+  });
 });
