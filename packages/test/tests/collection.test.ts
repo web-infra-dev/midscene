@@ -53,31 +53,28 @@ describe('workflow document collection', () => {
 
   it('validates each lifecycle phase against the names visible in execution order', () => {
     const phaseSteps = {
-      beforeAll: [
-        refStep('shared'),
-        refStep('alsoShared', '${steps.shared.data}'),
-      ],
-      beforeEach: [refStep('setup', '${steps.alsoShared.data}')],
+      beforeAll: [refStep('shared'), refStep('alsoShared', '${steps.shared}')],
+      beforeEach: [refStep('setup', '${steps.alsoShared}')],
       cases: [1, 2].map((i) => ({
         name: `case ${i}`,
-        steps: [refStep('body', '${steps.setup.data}')],
+        steps: [refStep('body', '${steps.setup}')],
       })),
       afterEach: [
-        refStep('cleanup', '${steps.body.data}'),
-        refStep(undefined, '${steps.cleanup.data}'),
+        refStep('cleanup', '${steps.body}'),
+        refStep(undefined, '${steps.cleanup}'),
       ],
       afterAll: [
-        refStep('body', '${steps.shared.data}'),
-        refStep(undefined, '${steps.body.data}'),
+        refStep('body', '${steps.shared}'),
+        refStep(undefined, '${steps.body}'),
       ],
     };
     expect(collect(phaseSteps).cases).toHaveLength(2);
     for (const invalid of [
       { beforeAll: [refStep('shared'), refStep('shared')] },
-      { beforeAll: [refStep('shared', '${steps.setup.data}')] },
+      { beforeAll: [refStep('shared', '${steps.setup}')] },
       { beforeEach: [refStep('shared')] },
       { beforeEach: [refStep('setup'), refStep('setup')] },
-      { beforeEach: [refStep('setup', '${steps.body.data}')] },
+      { beforeEach: [refStep('setup', '${steps.body}')] },
       { cases: [{ name: 'one', steps: [refStep('setup')] }] },
       { cases: [{ name: 'one', steps: [refStep('shared')] }] },
       { afterEach: [refStep('setup')] },
@@ -86,7 +83,7 @@ describe('workflow document collection', () => {
       { afterAll: [refStep('shared')] },
       { afterAll: [refStep('a'), refStep('a')] },
       ...['setup', 'body', 'cleanup'].map((name) => ({
-        afterAll: [refStep(undefined, `\${steps.${name}.data}`)],
+        afterAll: [refStep(undefined, `\${steps.${name}}`)],
       })),
     ])
       expect(() => collect({ ...phaseSteps, ...invalid })).toThrow(
@@ -95,7 +92,7 @@ describe('workflow document collection', () => {
     for (const second of [
       refStep('other'),
       refStep('cleanup'),
-      refStep('body', '${steps.body.data}'),
+      refStep('body', '${steps.body}'),
     ]) {
       expect(() =>
         collect({
@@ -110,9 +107,9 @@ describe('workflow document collection', () => {
   });
 
   it('resolves only authored step references in mixed static and runtime templates', async () => {
-    const marker = '${steps.noSuchStep.data}';
+    const marker = '${steps.noSuchStep}';
     const template =
-      '${{ TOKEN }}:${project}:${ steps.source.data.text }:${steps.source.data.status}';
+      '${{ TOKEN }}:${project}:${steps.source.text}:${steps.source.status}';
     const source = createDocument(
       JSON.stringify({
         cases: [
@@ -194,20 +191,20 @@ describe('workflow document collection', () => {
 
   it('keeps document outputs through retries and isolates case attempts and teardown', async () => {
     const document = collect({
-      beforeAll: [refStep('shared'), refStep('second', '${steps.shared.data}')],
-      beforeEach: [refStep('setup', '${steps.second.data}')],
+      beforeAll: [refStep('shared'), refStep('second', '${steps.shared}')],
+      beforeEach: [refStep('setup', '${steps.second}')],
       cases: ['retry', 'next'].map((name) => ({
         name,
         steps: [
           refStep(undefined, 'gate'),
-          refStep('body', '${steps.setup.data}'),
+          refStep('body', '${steps.setup}'),
           refStep(undefined, 'finish'),
         ],
       })),
-      afterEach: [refStep(undefined, '${steps.body.data.scope}')],
+      afterEach: [refStep(undefined, '${steps.body.scope}')],
       afterAll: [
-        refStep('body', '${steps.shared.data}'),
-        refStep(undefined, '${steps.body.data.scope}'),
+        refStep('body', '${steps.shared}'),
+        refStep(undefined, '${steps.body.scope}'),
       ],
     });
     const execution = await runWorkflowDocument(document, {

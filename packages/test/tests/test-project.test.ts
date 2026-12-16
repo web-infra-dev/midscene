@@ -687,7 +687,7 @@ describe('test project config', () => {
       }]`,
       'projects[0].variables.bad must be JSON-compatible',
     ],
-    ...['steps', 'steps.first.data', 'steps[0]', 'steps['].map((name) => [
+    ...['steps', 'steps.first', 'steps[0]', 'steps['].map((name) => [
       'reserved variable',
       `projects: [{ name: 'web', variables: { '${name}': 1 } }]`,
       'reserved steps namespace',

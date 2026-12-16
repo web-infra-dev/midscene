@@ -33,25 +33,29 @@ describe('step references', () => {
 
   it.each([
     '${steps}',
-    '${steps.foo}',
-    '${steps.foo.other}',
-    '${steps[0].data}',
-    '${steps.1bad.data}',
-    '${steps.foo.summary}',
-    '${steps?.foo.data}',
-    '${steps.foo.data[-1]}',
-    '${steps.foo.data[1.1]}',
-    '${steps.foo.data["a"]}',
-    '${steps.foo.data[0}',
-    '${steps.foo.data[ ]}',
-    '${steps.foo.data..x}',
-    '${steps.foo.data + 1}',
-    '${steps.foo.data()}',
-    '${steps.foo.data',
-    '${steps.foo.data.__proto__}',
-    '${steps.foo.data.constructor.name}',
-    '${steps.foo.data[0].prototype}',
-    '${steps.constructor.data}',
+    '${steps[0]}',
+    '${steps.1bad}',
+    '${steps?.a}',
+    '${steps + 1}',
+    '${steps.a[-1]}',
+    '${steps.a[1.1]}',
+    '${steps.a["a"]}',
+    '${steps.a[0}',
+    '${steps.a[ ]}',
+    '${steps.a.}',
+    '${steps.a..x}',
+    '${ steps.a}',
+    '${steps.a }',
+    '${steps.a .x}',
+    '${steps.a + 1}',
+    '${steps.a()}',
+    '${steps.a',
+    '${steps.a.__proto__}',
+    '${steps.a.constructor.name}',
+    '${steps.a[0].prototype}',
+    '${steps.__proto__}',
+    '${steps.constructor}',
+    '${steps.prototype}',
   ])(
     'rejects malformed or unsafe paths before executing: %s',
     async (value) => {
@@ -62,7 +66,7 @@ describe('step references', () => {
       await expect(
         runner.run({
           steps: [
-            { read: { $: { name: 'foo' } } },
+            { read: { $: { name: 'a' } } },
             { read: { nested: [value] } },
           ],
         }),
@@ -73,7 +77,7 @@ describe('step references', () => {
 
   it('gives the SDK the same forward visibility and uniqueness checks as collection', () => {
     const read = { read: { $: { name: 'one' } } };
-    const use = { read: { value: '${steps.one.data}' } };
+    const use = { read: { value: '${steps.one}' } };
     expect(() =>
       validateCaseStepReferences(normalizeSteps([use, read])),
     ).toThrow('not visible');
@@ -87,8 +91,31 @@ describe('step references', () => {
     ).toThrow('not visible');
   });
 
+  it.each([
+    ['scalar', 42, '${steps.scalar}', 42],
+    ['list', ['first'], '${steps.list[0]}', 'first'],
+    ['resp', { data: { id: 7 } }, '${steps.resp.data.id}', 7],
+    [
+      'first',
+      { items: [{ name: 'Ada' }] },
+      '${steps.first.items[0].name}',
+      'Ada',
+    ],
+  ] as const)(
+    'reads %s directly from output.data',
+    async (name, data, value, expected) => {
+      const runner = createCaseRunner({
+        nodes: [producer(data), defineNode({ name: 'use', execute() {} })],
+      });
+      const result = await runner.run({
+        steps: [{ read: { $: { name } } }, { use: { value } }],
+      });
+      expect(result.steps[1].input).toEqual({ value: expected });
+    },
+  );
+
   it('passes JSON types through Zod and formats embedded values once', async () => {
-    const text = '${steps.source.data.n} ${{TOKEN}} ${projectVar}';
+    const text = '${steps.source.n} ${{TOKEN}} ${projectVar}';
     const data = {
       n: 0,
       enabled: false,
@@ -118,12 +145,12 @@ describe('step references', () => {
         { read: { $: { name: 'source' } } },
         {
           use: {
-            n: '${ steps.source.data.n }',
-            enabled: '${steps.source.data.enabled}',
-            empty: '${steps.source.data.empty}',
-            rows: '${steps.source.data.rows}',
-            entire: '${steps.source.data}',
-            text: 'v=${steps.source.data.rows[0].$label}|${steps.source.data.rows}|${steps.source.data.empty}|${steps.source.data.enabled}|${steps.source.data.n}',
+            n: '${steps.source.n}',
+            enabled: '${steps.source.enabled}',
+            empty: '${steps.source.empty}',
+            rows: '${steps.source.rows}',
+            entire: '${steps.source}',
+            text: 'v=${steps.source.rows[0].$label}|${steps.source.rows}|${steps.source.empty}|${steps.source.enabled}|${steps.source.n}',
           },
         },
       ],
@@ -165,7 +192,7 @@ describe('step references', () => {
       steps: [
         { read: { $: { name: 'snapshot' } } },
         { change: {} },
-        { inspect: { value: '${steps.snapshot.data}' } },
+        { inspect: { value: '${steps.snapshot}' } },
       ],
     });
     expect(result.steps[0].output?.summary).toBe('read rows');
@@ -184,7 +211,7 @@ describe('step references', () => {
       {
         use: {
           options,
-          rows: [{ value: '${steps.one.data}' }, 'v=${steps.one.data}'],
+          rows: [{ value: '${steps.one}' }, 'v=${steps.one}'],
         },
       },
     ]);
@@ -201,8 +228,8 @@ describe('step references', () => {
     expect(resolved.rows).toEqual([{ value: 1 }, 'v=1']);
     expect(lookup).toHaveBeenCalledTimes(2);
     expect(step.input.rows).toEqual([
-      { value: '${steps.one.data}' },
-      'v=${steps.one.data}',
+      { value: '${steps.one}' },
+      'v=${steps.one}',
     ]);
   });
 
@@ -242,7 +269,7 @@ describe('step references', () => {
           { read: { $: { name: 'one', 'continue-on-error': true } } },
           {
             read: {
-              value: '${steps.one.data}',
+              value: '${steps.one}',
               $: { 'continue-on-error': true },
             },
           },
@@ -255,45 +282,54 @@ describe('step references', () => {
   );
 
   it.each([
-    ['data', undefined],
-    ['data.absent', {}],
-    ['data.child', null],
-    ['data.length', 'value'],
-    ['data[0]', { '0': 'value' }],
-    ['data[1]', ['value']],
-    ['data.toString', {}],
-    ['data[0].name', [1]],
+    ['${steps.a}', { summary: 'ok' }, 'output.data is undefined'],
+    ['${steps.a.absent}', { data: {} }, 'cannot read own property "absent"'],
+    ['${steps.a.child}', { data: null }, 'cannot read own property "child"'],
+    [
+      '${steps.a.length}',
+      { data: 'value' },
+      'cannot read own property "length"',
+    ],
+    [
+      '${steps.a[0]}',
+      { data: { '0': 'value' } },
+      'an array index requires an array',
+    ],
+    ['${steps.a[1]}', { data: ['value'] }, 'array index 1 is out of bounds'],
+    [
+      '${steps.a.toString}',
+      { data: {} },
+      'cannot read own property "toString"',
+    ],
+    ['${steps.a[0].name}', { data: [1] }, 'cannot read own property "name"'],
   ] as const)(
     'fails before invoking the consumer when %s is unavailable',
-    async (path, data) => {
+    async (value, output, reason) => {
       const execute = rs.fn();
       const runner = createCaseRunner({
-        nodes: [producer(data), defineNode({ name: 'use', execute })],
+        nodes: [
+          defineNode({ name: 'read', execute: () => output }),
+          defineNode({ name: 'use', execute }),
+        ],
       });
       const result = await runner.run({
         steps: [
-          { read: { $: { name: 'source' } } },
-          {
-            use: {
-              value: `\${steps.source.${path}}`,
-              $: { 'continue-on-error': true },
-            },
-          },
+          { read: { $: { name: 'a' } } },
+          { use: { value, $: { 'continue-on-error': true } } },
         ],
       });
       expect(result.steps[1].error).toBeInstanceOf(StepOutputReferenceError);
       expect(result.steps[1].error).toMatchObject({
         code: 'STEP_OUTPUT_REFERENCE',
-        details: { name: 'source' },
+        details: { name: 'a' },
+        message: expect.stringContaining(reason),
       });
       expect(execute).not.toHaveBeenCalled();
     },
   );
 
   it('rejects skipped, failed and undefined stored values', () => {
-    const [step] = normalizeSteps([
-      { use: { value: '${steps.one.data.child}' } },
-    ]);
+    const [step] = normalizeSteps([{ use: { value: '${steps.one.child}' } }]);
     const record = {
       name: 'one',
       node: 'read',
@@ -338,7 +374,7 @@ describe('step references', () => {
           { read: { $: { name: 'bad', 'continue-on-error': true } } },
           {
             use: {
-              value: '${steps.bad.data}',
+              value: '${steps.bad}',
               $: { 'continue-on-error': true },
             },
           },
@@ -401,7 +437,7 @@ describe('step references', () => {
           steps: [
             { read: { value, $: { name: '_same-1' } } },
             { wait: {} },
-            { use: { value: '${steps._same-1.data}' } },
+            { use: { value: '${steps._same-1}' } },
           ],
         }),
       ),

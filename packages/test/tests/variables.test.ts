@@ -30,8 +30,8 @@ const location = {
 describe('workflow variables', () => {
   it('preserves exact and embedded step references verbatim alongside static variables', () => {
     const input = [
-      '${ steps.first.data[0] }',
-      '${{ REGION }}-${name}-${ steps.a.data.value }',
+      '${steps.first[0]}',
+      '${{ REGION }}-${name}-${steps.a.value}',
     ];
     expect(
       resolveWorkflowVariables(input, {
@@ -39,10 +39,12 @@ describe('workflow variables', () => {
         variables: { name: 'web' },
         env: { REGION: 'cn' },
       }),
-    ).toEqual([input[0], 'cn-web-${ steps.a.data.value }']);
+    ).toEqual([input[0], 'cn-web-${steps.a.value}']);
     for (const invalid of ['${steps}', '${steps[0]}'])
-      expect(() => resolveWorkflowVariables(invalid, { location })).toThrow(
-        'Invalid step output reference',
+      expect(() =>
+        resolveWorkflowVariables(`prefix ${invalid}`, { location }),
+      ).toThrow(
+        'Invalid step output reference at offset 7. Expected steps.<name>, optionally followed by property names or non-negative array indices.',
       );
     for (const key of ['steps', 'steps.foo', 'steps[0]', 'steps[']) {
       expect(() =>
@@ -58,16 +60,16 @@ describe('workflow variables', () => {
   });
 
   it('evaluates only authored references in resolved mappings and string shorthand', async () => {
-    const literal = '${steps.r.data}';
+    const literal = '${steps.r}';
     const config = Object.freeze([Object.freeze({ v: literal })]);
     const resolved = resolveWorkflowVariables(
       [
         { producer: { $: { name: 'r' } } },
-        { consumer: { v: '${p}', real: '${steps.r.data}' } },
+        { consumer: { v: '${p}', real: '${steps.r}' } },
         { consumer: '${p}' },
-        { consumer: '${steps.r.data}' },
+        { consumer: '${steps.r}' },
         { consumer: '${mapping}' },
-        { consumer: { nested: '${config}', real: '${steps.r.data}' } },
+        { consumer: { nested: '${config}', real: '${steps.r}' } },
       ],
       {
         variables: {
@@ -107,7 +109,7 @@ describe('workflow variables', () => {
       '@midscene/test',
     ) as typeof import('@midscene/test');
     const esm = await import('@midscene/test');
-    const literal = '${steps.r.data}';
+    const literal = '${steps.r}';
     const steps = cjs.resolveWorkflowVariables([{ consumer: '${p}' }], {
       variables: { p: literal },
       location,
@@ -125,7 +127,7 @@ describe('workflow variables', () => {
   });
 
   it('uses current strings and preserves variable literals inside rewrapped subtrees', async () => {
-    const expression = '${steps.r.data}';
+    const expression = '${steps.r.value}';
     const input = {
       v: expression,
       added: '${p}',
@@ -137,10 +139,10 @@ describe('workflow variables', () => {
       location,
     }) as typeof input;
     resolved.v = 'plain text';
-    resolved.added = 'value=${steps.r.data}';
+    resolved.added = 'value=${steps.r.value}';
     const runner = createCaseRunner({
       nodes: [
-        defineNode({ name: 'read', execute: () => ({ data: 12 }) }),
+        defineNode({ name: 'read', execute: () => ({ data: { value: 12 } }) }),
         defineNode({ name: 'use', execute: ({ input }) => ({ data: input }) }),
       ],
     });

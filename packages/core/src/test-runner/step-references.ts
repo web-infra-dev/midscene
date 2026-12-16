@@ -62,18 +62,18 @@ export function isStepReferenceBody(body: string): boolean {
 
 /** Tokenize authored spans only. Literal text and substituted values are never evaluated. */
 export function parseStepReferenceTemplate(text: string): Template | undefined {
-  const start = /\$\{\s*steps(?=\s*(?:\??\.|\[|\}|$))/g;
+  const start = /\$\{\s*steps(?![\w$-])/g;
   let parts: Template | undefined;
   let offset = 0;
   for (let match = start.exec(text); match; match = start.exec(text)) {
     const end = text.indexOf('}', start.lastIndex);
     const invalid = () =>
       new WorkflowParseError(
-        `Invalid step output reference at offset ${match.index}. Expected steps.<name>.data, with optional property names or non-negative array indices.`,
+        `Invalid step output reference at offset ${match.index}. Expected steps.<name>, optionally followed by property names or non-negative array indices.`,
       );
     if (end === -1) throw invalid();
-    const body = text.slice(match.index + 2, end).trim();
-    const root = /^steps\.([^.]+)\.data/.exec(body);
+    const body = text.slice(match.index + 2, end);
+    const root = /^steps\.([A-Za-z_][\w-]*)/.exec(body);
     if (!root || !isValidStepName(root[1])) throw invalid();
     const segments: Segment[] = [];
     const segment = /\.([A-Za-z_$][\w$]*)|\[(\d+)\]/y;

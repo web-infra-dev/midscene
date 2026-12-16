@@ -177,7 +177,7 @@ describe('createMidsceneNodes', () => {
         collected(
           normalizeSteps([
             { aiLocate: { prompt: 'target', $: { name: 'location' } } },
-            { use: { x: '${steps.location.data.center[0]}' } },
+            { use: { x: '${steps.location.center[0]}' } },
           ]),
         ),
         { resolveNode: registry.require.bind(registry) },
@@ -873,7 +873,16 @@ describe('createMidsceneNodes', () => {
     );
   });
 
-  it('reads data.value for all insight names and legacy aliases', async () => {
+  it.each([
+    ['boolean', false],
+    ['number', 0],
+    ['string', ''],
+    ['ask', ''],
+    ['aiBoolean', false],
+    ['aiNumber', 0],
+    ['aiString', ''],
+    ['aiAsk', ''],
+  ] as const)('reads ${steps.email.value} from %s', async (name, expected) => {
     const agent = commonAgent();
     const registry = new NodeRegistry([
       ...createMidsceneNodes({
@@ -882,27 +891,15 @@ describe('createMidsceneNodes', () => {
       }),
       defineNode({ name: 'use', execute: ({ input }) => ({ data: input }) }),
     ]);
-    const names = [
-      'boolean',
-      'number',
-      'string',
-      'ask',
-      'aiBoolean',
-      'aiNumber',
-      'aiString',
-      'aiAsk',
-    ];
     const steps = normalizeSteps([
-      ...names.map((name) => ({ [name]: { prompt: 'Read', $: { name } } })),
-      { use: { values: names.map((name) => `\${steps.${name}.data.value}`) } },
+      { [name]: { prompt: 'Read', $: { name: 'email' } } },
+      { use: { value: '${steps.email.value}' } },
     ]);
     const run = await runCollectedCase(collected(steps), {
       resolveNode: registry.require.bind(registry),
     });
     expect(run.status).toBe('success');
-    expect(run.steps.at(-1)?.output?.data).toEqual({
-      values: [false, 0, '', '', false, 0, '', ''],
-    });
+    expect(run.steps[1].output?.data).toEqual({ value: expected });
   });
 
   it('forwards common Agent method options and preserves insight values', async () => {
@@ -1065,7 +1062,7 @@ describe('createMidsceneNodes', () => {
     const steps = normalizeSteps(
       [
         { number: { prompt: 'Count', $: { name: 'count' } } },
-        { aiAssert: '${steps.count.data.value}' },
+        { aiAssert: '${steps.count.value}' },
       ],
       resolveNode,
     );
