@@ -1,5 +1,5 @@
 import { getModelRuntime } from '@/ai-model/models';
-import { callAI } from '@/ai-model/service-caller/index';
+import { callGenerativeAI } from '@/ai-model/service-caller/index';
 import { prepareUserPrompt } from '@/ai-model/shared/multimodal-prompt';
 import { AiLocateElement } from '@/ai-model/workflows/grounding';
 import { standardPlan } from '@/ai-model/workflows/planning';
@@ -16,7 +16,7 @@ import * as serviceCallerActual from '@/ai-model/service-caller/index' with {
 
 rs.mock('@/ai-model/service-caller/index', () => ({
   ...serviceCallerActual,
-  callAI: rs.fn(),
+  callGenerativeAI: rs.fn(),
 }));
 
 const runDoubaoPlan = async (userInstruction: string, options: PlanOptions) =>
@@ -37,8 +37,8 @@ describe('doubao standard planning', () => {
     rs.clearAllMocks();
   });
 
-  it('parses a Seed action locator and normalizes its point to a pixel bbox', async () => {
-    rs.mocked(callAI).mockResolvedValueOnce({
+  it('parses a Seed action locator and normalizes its point to a pixel center', async () => {
+    rs.mocked(callGenerativeAI).mockResolvedValueOnce({
       content: `<planning>Tap the Submit button</planning>
 <log>Tap the Submit button</log>
 <seed:tool_call><function name="Tap"><parameter name="locate" string="true"><prompt>the Submit button</prompt><point>500 600</point></parameter></function></seed:tool_call>`,
@@ -46,7 +46,7 @@ describe('doubao standard planning', () => {
     });
 
     const result = await runDoubaoPlan('tap the Submit button', {
-      context: createFakeContext(),
+      uiContext: createFakeContext(),
       actionSpace: mockActionSpace,
       modelRuntime: getModelRuntime(modelConfig),
       conversationHistory: new ConversationHistory(),
@@ -60,8 +60,7 @@ describe('doubao standard planning', () => {
         param: {
           locate: {
             prompt: 'the Submit button',
-            point: '<point>500 600</point>',
-            locatedPixelBbox: [940, 637, 979, 658],
+            locatedPixelResult: { center: [960, 648] },
           },
         },
       },
@@ -69,7 +68,7 @@ describe('doubao standard planning', () => {
   });
 
   it('uses independent locate after planning returns only a locator prompt', async () => {
-    rs.mocked(callAI)
+    rs.mocked(callGenerativeAI)
       .mockResolvedValueOnce({
         content: `<planning>Tap the Submit button</planning>
 <log>Tap the Submit button</log>
@@ -83,7 +82,7 @@ describe('doubao standard planning', () => {
       });
 
     const planningResult = await runDoubaoPlan('tap the Submit button', {
-      context: createFakeContext(),
+      uiContext: createFakeContext(),
       actionSpace: mockActionSpace,
       modelRuntime: getModelRuntime(modelConfig),
       conversationHistory: new ConversationHistory(),
@@ -105,7 +104,7 @@ describe('doubao standard planning', () => {
     });
 
     const locateResult = await AiLocateElement({
-      context: createFakeContext(),
+      uiContext: createFakeContext(),
       targetElementDescription: plannedAction.param.locate.prompt,
       modelRuntime: getModelRuntime({
         ...modelConfig,
@@ -114,20 +113,20 @@ describe('doubao standard planning', () => {
       }),
     });
 
-    expect(callAI).toHaveBeenCalledTimes(2);
-    expect(locateResult.rect).toBeDefined();
+    expect(callGenerativeAI).toHaveBeenCalledTimes(2);
+    expect(locateResult.parseResult.element?.center).toEqual([960, 648]);
     expect(locateResult.parseResult.errors).toEqual([]);
   });
 
   it('stops planning when the response completes without an action', async () => {
-    rs.mocked(callAI).mockResolvedValueOnce({
+    rs.mocked(callGenerativeAI).mockResolvedValueOnce({
       content: `<planning>The task is complete</planning>
 <complete success="true">Done</complete>`,
       isStreamed: false,
     });
 
     const result = await runDoubaoPlan('finish the task', {
-      context: createFakeContext(),
+      uiContext: createFakeContext(),
       actionSpace: mockActionSpace,
       modelRuntime: getModelRuntime(modelConfig),
       conversationHistory: new ConversationHistory(),
@@ -142,7 +141,7 @@ describe('doubao standard planning', () => {
   });
 
   it('updates sub-goal history in deepThink planning', async () => {
-    rs.mocked(callAI).mockResolvedValueOnce({
+    rs.mocked(callGenerativeAI).mockResolvedValueOnce({
       content: `<planning>I should tap the Submit button first</planning>
 <update-plan-content>
   <sub-goal index="1" status="pending">Tap the Submit button</sub-goal>
@@ -155,7 +154,7 @@ describe('doubao standard planning', () => {
     const conversationHistory = new ConversationHistory();
 
     const result = await runDoubaoPlan('submit the form', {
-      context: createFakeContext(),
+      uiContext: createFakeContext(),
       actionSpace: mockActionSpace,
       modelRuntime: getModelRuntime(modelConfig),
       conversationHistory,
@@ -183,7 +182,10 @@ describe('doubao standard planning', () => {
       '- Tap the Submit button',
     );
 
-    const [messages] = rs.mocked(callAI).mock.calls[0];
-    expect(messages[0].content).toContain('<update-plan-content>');
+    const [messages] = rs.mocked(callGenerativeAI).mock.calls[0];
+    expect(messages[0]).toMatchObject({
+      role: 'system',
+      content: expect.stringContaining('<update-plan-content>'),
+    });
   });
 });

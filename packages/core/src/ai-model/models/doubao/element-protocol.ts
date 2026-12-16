@@ -1,5 +1,6 @@
 import type { StandardLocateProtocol } from '../../model-adapter/locate-protocol';
 import type { LocateResultPromptSpec } from '../../shared/model-locate-result';
+import { DOUBAO_TARGET_NOT_FOUND } from './constants';
 import { parseDoubaoLocateOutput } from './locate-output-parser';
 import {
   assertPointLocatePromptSpec,
@@ -21,7 +22,8 @@ const buildElementResponseInstructions = (
 - You have access to the following functions:
 ${JSON.stringify(clickFunctionDefinition)}
 
-- To call a function, use the following structure without any suffix:
+- If the requested element is absent or not visible, return only ${DOUBAO_TARGET_NOT_FOUND}. Do not guess coordinates or click a different element.
+- If the requested element is visible, use the following structure without any suffix:
 
 ${clickToolCallExample}
 
