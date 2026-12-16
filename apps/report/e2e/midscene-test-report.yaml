@@ -22,7 +22,7 @@ cases:
 
       # Browser history navigates between overview and Case.
       - aiTap: the Verify cart summary Case
-      - aiAssert: Verify cart summary is open with cart.verify selected and 0 token in its header. It has only Attempt 1.
+      - aiAssert: Verify cart summary is open with cart.verify selected. Only Attempt 1 is shown. The Case header shows no token count.
       - javascript:
           script: |
             new Promise((resolve, reject) => {
