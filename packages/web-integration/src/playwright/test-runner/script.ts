@@ -3,10 +3,13 @@ import { SourceMap, createRequire } from 'node:module';
 import { basename, dirname, resolve } from 'node:path';
 import { compileFunction } from 'node:vm';
 import type { AgentTestRunnerNodeDefinition } from '@midscene/core/agent';
+import { getDebug } from '@midscene/shared/logger';
 import type { BuildFailure } from 'esbuild';
 import type { BrowserContext, Page } from 'playwright';
 import { z } from 'zod/v4';
 import { requirePlaywrightAgent, throwIfAborted } from './utils';
+
+const warn = getDebug('playwright:script', { console: true });
 
 export interface PlaywrightScriptContext {
   page: Page;
@@ -158,7 +161,6 @@ function scriptError(
 export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> =
   {
     name: 'playwright',
-    captureExecutions: false,
     title: 'Run a Playwright script',
     description:
       'Run trusted Playwright actions and assertions. Supply exactly one of script or file.',
@@ -166,13 +168,16 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
     inputSchema: playwrightInputSchema,
     async execute(agent, input, { signal, sourceFile }) {
       throwIfAborted(signal, 'playwright');
-      const page = requirePlaywrightAgent(agent).interface.underlyingPage;
-      const [compiled, { expect }] = await Promise.all([
-        compile(input, sourceFile),
-        import('playwright/test'),
-      ]);
-      throwIfAborted(signal, 'playwright');
+      const driver = requirePlaywrightAgent(agent);
+      const page = driver.interface.underlyingPage;
+      let compiled: Awaited<ReturnType<typeof compile>> | undefined;
       try {
+        const [source, { expect }] = await Promise.all([
+          compile(input, sourceFile),
+          import('playwright/test'),
+        ]);
+        compiled = source;
+        throwIfAborted(signal, 'playwright');
         // Same trust boundary as project configuration. This is not a sandbox.
         const load = compileFunction(
           compiled.code,
@@ -202,7 +207,22 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
         return { summary: 'Ran Playwright script', data };
       } catch (error) {
         throwIfAborted(signal, 'playwright');
+        if (!compiled) throw error;
         throw scriptError(error, compiled);
+      } finally {
+        // Record inside the Step while the Test Runner's trace listener is active.
+        if (
+          !signal.aborted &&
+          'recordToReport' in driver &&
+          typeof driver.recordToReport === 'function'
+        ) {
+          try {
+            await driver.recordToReport('Playwright');
+          } catch {
+            // A closed page must not replace the script result or mapped error.
+            warn('Unable to capture the Playwright step screenshot.');
+          }
+        }
       }
     },
   };

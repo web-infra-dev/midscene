@@ -120,6 +120,8 @@ cases:
 
 For inline scripts, write an async function body without imports or a `test()` wrapper. TypeScript is transpiled without type checking. Use `await` for actions and async assertions such as `toHaveText`, which retries while the page updates. Use `return` to provide serializable step data.
 
+For both `script` and `file`, the `playwright` Node automatically captures the current page when the script finishes and attaches the screenshot to that step in the report. It also attempts to capture the page on failure. If the page has closed, the missing screenshot does not change the script result.
+
 #### Write scripts in separate files
 
 For editor completion and type checking, use `file` to reference a `.js` or `.ts` file relative to the YAML file. Specify exactly one of `script` and `file`.

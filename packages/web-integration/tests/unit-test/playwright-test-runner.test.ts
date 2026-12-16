@@ -113,9 +113,15 @@ describe('playwright script Node', () => {
   const node = playwrightAgentTestRunnerNodeDefinitions.find(
     ({ name }) => name === 'playwright',
   )!;
+  let captures = 0;
   const run = async (script: string, signal = new AbortController().signal) =>
     node.execute(
-      { interface: { underlyingPage: { context: () => ({}) } } },
+      {
+        interface: { underlyingPage: { context: () => ({}) } },
+        async recordToReport() {
+          captures++;
+        },
+      },
       { script },
       { signal },
     );
@@ -164,13 +170,33 @@ describe('playwright script Node', () => {
     });
   });
 
+  it('preserves script results and errors when the page cannot be captured', async () => {
+    const execute = (script: string) =>
+      node.execute(
+        {
+          interface: { underlyingPage: { context: () => ({}) } },
+          async recordToReport() {
+            throw new Error('Page closed');
+          },
+        },
+        { script },
+        { signal: new AbortController().signal },
+      );
+    await expect(execute('return 42')).resolves.toMatchObject({ data: 42 });
+    await expect(execute('throw new Error("script failure")')).rejects.toThrow(
+      'script failure',
+    );
+  });
+
   it('stops before executing an aborted script', async () => {
+    const before = captures;
     await expect(
       run(
         'throw new Error("unexpected")',
         AbortSignal.abort(new Error('cancelled')),
       ),
     ).rejects.toThrow('cancelled');
+    expect(captures).toBe(before);
   });
 
   it('distinguishes inline modules from code containing module-like text', async () => {

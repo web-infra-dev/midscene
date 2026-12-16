@@ -190,6 +190,7 @@ cases:
 
     expect(document.cases[0].definition.steps[0]).toEqual({
       node: 'inspect',
+      sourceFile: absolutePath,
       input: { count: 2, nested: { value: 'secret' } },
       templateInput: { count: '${count}', nested: { value: '${{TOKEN}}' } },
       meta: {

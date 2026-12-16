@@ -325,7 +325,6 @@ export const createAgentTestRunnerNodes = <TContext>(
           ctx,
           agent as MidsceneUIAgent,
           call,
-          definition.captureExecutions,
         );
       },
     }),

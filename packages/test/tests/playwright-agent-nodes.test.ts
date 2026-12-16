@@ -6,7 +6,7 @@ import type * as PlaywrightAgents from '@midscene/web/playwright/agent';
 import { describe, expect, it } from '@rstest/core';
 import { NodeRegistry, collectWorkflowDocument } from '../src';
 import { runCollectedCase } from '../src/engine/run-collected-case';
-import { createMidsceneNodes } from '../src/midscene';
+import { type MidsceneUIAgent, createMidsceneNodes } from '../src/midscene';
 import { createMockMidsceneAgent } from './mock-midscene-agent';
 import { collected, createPage, step } from './playwright-node-helpers';
 
@@ -88,19 +88,25 @@ describe('Playwright Agent Node registration', () => {
 
 it('runs TypeScript and preserves Playwright assertion failures in the Step', async () => {
   const { page } = createPage();
+  type Listener = Parameters<
+    NonNullable<MidsceneUIAgent['addDumpUpdateListener']>
+  >[0];
+  const listeners = new Set<Listener>();
+  let screenshots = 0;
+  const agent = {
+    ...createMockMidsceneAgent(),
+    interface: { underlyingPage: page },
+    addDumpUpdateListener(listener: Listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    async recordToReport() {
+      const id = `screenshot-${++screenshots}`;
+      for (const listener of listeners) listener('', { id });
+    },
+  };
   const registry = new NodeRegistry(
-    createMidsceneNodes({
-      agentClass: PlaywrightAgent,
-      getAgent: () => ({
-        ...createMockMidsceneAgent(),
-        interface: { underlyingPage: page },
-        addDumpUpdateListener() {
-          throw new Error(
-            'Driver-only steps should not subscribe to Agent traces',
-          );
-        },
-      }),
-    }),
+    createMidsceneNodes({ agentClass: PlaywrightAgent, getAgent: () => agent }),
   );
   const result = await runCollectedCase(
     collected([
@@ -118,6 +124,12 @@ expect(await page.title()).toBe(label)`,
     ]),
     { resolveNode: registry.require.bind(registry), context: undefined },
   );
+  expect(screenshots).toBe(2);
+  expect(listeners.size).toBe(0);
+  expect(result.steps.map((step) => step.report?.traces)).toEqual([
+    [{ type: 'midscene-execution', executionId: 'screenshot-1' }],
+    [{ type: 'midscene-execution', executionId: 'screenshot-2' }],
+  ]);
   expect(result.steps[0].output?.data).toBe('Example');
   expect(result.steps[1].status).toBe('failed');
   expect(result.steps[1].error?.cause).toMatchObject({
@@ -132,11 +144,13 @@ it.each(['js', 'ts'])(
   'runs the same .%s module inline and relative to its YAML file',
   async (extension) => {
     const { page } = createPage();
+    const agent = createMockMidsceneAgent();
+    agent.recordToReport.mockResolvedValue(undefined);
     const registry = new NodeRegistry(
       createMidsceneNodes({
         agentClass: PlaywrightAgent,
         getAgent: () => ({
-          ...createMockMidsceneAgent(),
+          ...agent,
           interface: { underlyingPage: page },
         }),
       }),
@@ -181,6 +195,7 @@ it.each(['js', 'ts'])(
           context: undefined,
         });
       const result = await run();
+      expect(agent.recordToReport).toHaveBeenCalledTimes(2);
       expect(result.steps.map((step) => step.output?.data)).toEqual([
         'Example',
         'Example',
