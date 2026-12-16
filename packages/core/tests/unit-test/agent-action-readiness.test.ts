@@ -14,7 +14,7 @@ import { commonContextParser } from '@/agent/utils';
 import { standardPlan } from '@/ai-model/workflows/planning';
 import { defineActionKeyboardPress, defineActionTap } from '@/device';
 import { ScreenshotItem } from '@/screenshot-item';
-import type { ActionReadyContext, DeviceAction } from '@/types';
+import type { ActionReadyContext, DeviceAction, ServiceDump } from '@/types';
 import { uuid } from '@midscene/shared/utils';
 
 const screenshot =
@@ -254,6 +254,49 @@ describe('Agent action readiness', () => {
     );
     expect(waitForActionReady).not.toHaveBeenCalled();
   });
+
+  it.each(['default', 'custom'])(
+    'keeps waitFor polling independent of %s action waits and hooks',
+    async (mode) => {
+      rs.useFakeTimers();
+      const ready = rs.fn(async () => {});
+      const { agent, device, extract } = setup({
+        waitAfterAction: 300,
+        waitForActionReady: mode === 'custom' ? ready : undefined,
+      });
+      extract.mockResolvedValueOnce({
+        data: { StatementIsTruthy: false },
+        dump: { taskInfo: {} } as ServiceDump,
+      });
+      const pending = agent.waitFor('page is ready', {
+        timeoutMs: 1000,
+        checkIntervalMs: 100,
+      });
+      await rs.advanceTimersByTimeAsync(99);
+      expect(extract).toHaveBeenCalledTimes(1);
+      await rs.advanceTimersByTimeAsync(1);
+      expect(extract).toHaveBeenCalledTimes(2);
+      await pending;
+      expect(ready).not.toHaveBeenCalled();
+      expect(device.defaultActionWait).not.toHaveBeenCalled();
+      expect(device.beforeInvokeAction).not.toHaveBeenCalled();
+      expect(device.afterInvokeAction).not.toHaveBeenCalled();
+      expect(
+        agent.dump.executions[0].tasks.map((task) => task.subType),
+      ).toEqual(['WaitFor', 'Sleep', 'WaitFor']);
+      // An explicit Sleep action still follows the normal lifecycle.
+      const sleep = agent.callActionInActionSpace('Sleep', { timeMs: 10 });
+      await rs.runAllTimersAsync();
+      await sleep;
+      expect(device.beforeInvokeAction).toHaveBeenCalledOnce();
+      expect(device.afterInvokeAction).toHaveBeenCalledOnce();
+      expect(ready).toHaveBeenCalledTimes(mode === 'custom' ? 1 : 0);
+      expect(device.defaultActionWait).toHaveBeenCalledTimes(
+        mode === 'default' ? 1 : 0,
+      );
+      await agent.destroy();
+    },
+  );
 
   function planTwoActions(shouldContinuePlanning = false) {
     rs.mocked(standardPlan).mockResolvedValue({
