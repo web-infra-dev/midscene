@@ -151,6 +151,8 @@ export default definePlaywrightScript(async ({ page, expect }) => {
 
 Both forms accept the complete module above or a short async function body. Relative imports resolve from the script directory, or from the YAML directory for inline code. External files bypass YAML variable substitution. Midscene Test calls the script directly, so omit Playwright Test's `test()` wrapper.
 
+Midscene uses built-in settings to convert scripts to JavaScript compatible with your current version of Node.js. You don't need to configure `tsconfig.json` to run scripts. Node.js must be able to load any imported modules directly with `require()`.
+
 Run `pnpm exec tsc --noEmit` in the Web template to check scripts in `cases/` and `scripts/`. In existing projects, add your script directories to `include` in `tsconfig.json`. Enable `allowJs` and `checkJs` to check JavaScript too.
 
 On failure, the CLI identifies the YAML step. External script errors point to the original file, line, and column. For inline code, a location such as `midscene-playwright.ts:4:38` refers to line 4, column 38 of the script block. Run `pnpm exec midscene-test --reporter verbose` to see the call log and stack trace.

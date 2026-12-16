@@ -4,7 +4,7 @@ import { basename, dirname, resolve } from 'node:path';
 import { compileFunction } from 'node:vm';
 import type { AgentTestRunnerNodeDefinition } from '@midscene/core/agent';
 import { getDebug } from '@midscene/shared/logger';
-import type { BuildFailure } from 'esbuild';
+import type { TransformFailure } from 'esbuild';
 import type { BrowserContext, Page } from 'playwright';
 import { z } from 'zod/v4';
 import { requirePlaywrightAgent, throwIfAborted } from './utils';
@@ -63,55 +63,50 @@ async function compile(input: PlaywrightNodeInput, sourceFile?: string) {
   const base = sourceFile ? dirname(sourceFile) : process.cwd();
   const path = resolve(base, input.file ?? inlineName);
   const script = input.file ? await readFile(path, 'utf8') : input.script;
-  if (!script?.trim()) throw new Error(`Empty Playwright script: ${path}`);
-  const directory = dirname(path);
+  if (!script?.trim()) {
+    throw new Error(`Empty Playwright script: ${path}`);
+  }
   const name = basename(path);
-  const { build } = await import('esbuild');
+  const { transform } = await import('esbuild');
   // Let the parser distinguish a function body from a module. A string or
   // comment containing "export default" must not change the execution mode.
   const body = `export default async function playwright({ page, context, expect, signal }) {\n${script}\n}`;
-  const displayPath = (file: string) =>
-    !input.file && file === name ? inlineName : resolve(directory, file);
-  const bundle = (contents: string) =>
-    build({
-      stdin: {
-        contents,
+  const displayPath = input.file ? path : inlineName;
+  // Only transpile the entry script. Node resolves imports via createRequire.
+  const transpile = async (contents: string, offset: number) => {
+    try {
+      const { code, map } = await transform(contents, {
         sourcefile: name,
-        resolveDir: directory,
         loader: name.toLowerCase().endsWith('.js') ? 'js' : 'ts',
-      },
-      absWorkingDir: directory,
-      platform: 'node',
-      target: 'node20',
-      format: 'cjs',
-      bundle: true,
-      packages: 'external',
-      sourcemap: 'external',
-      outfile: 'midscene-playwright.cjs',
-      write: false,
-      logLevel: 'silent',
-    });
-  let offset = 1;
-  try {
-    const { outputFiles } = await bundle(body).catch((error: BuildFailure) => {
-      if (!/\b(import|export)\b/.test(script)) throw error;
-      offset = 0;
-      return bundle(script);
-    });
-    const code = outputFiles.find((file) => file.path.endsWith('.cjs'))?.text;
-    const map = outputFiles.find((file) => file.path.endsWith('.map'))?.text;
-    if (!code || !map)
-      throw new Error(`Missing Playwright script output for ${path}`);
-    return { code, map, path, name, offset, displayPath };
-  } catch (cause) {
-    const diagnostic = (cause as BuildFailure).errors?.[0];
-    if (!diagnostic?.location) throw cause;
-    const { file, line, column, lineText } = diagnostic.location;
-    const originalLine = Math.max(1, line - (file === name ? offset : 0));
-    throw new SyntaxError(
-      `${diagnostic.text}\n${frame(displayPath(file), lineText, originalLine, column + 1)}`,
-    );
-  }
+        target: 'node20',
+        platform: 'node',
+        format: 'cjs',
+        tsconfigRaw: {},
+        sourcemap: 'external',
+        logLevel: 'silent',
+      });
+      return { code, map, path, offset, displayPath };
+    } catch (cause) {
+      const diagnostic = (cause as TransformFailure).errors?.[0];
+      if (!diagnostic?.location) {
+        throw cause;
+      }
+      const { line, column, lineText } = diagnostic.location;
+      const originalLine = Math.max(1, line - offset);
+      throw new SyntaxError(
+        `${diagnostic.text}\n${frame(displayPath, lineText, originalLine, column + 1)}`,
+      );
+    }
+  };
+  return transpile(body, 1).catch((error) => {
+    if (
+      !(error instanceof SyntaxError) ||
+      !/\b(import|export)\b/.test(script)
+    ) {
+      throw error;
+    }
+    return transpile(script, 0);
+  });
 }
 
 function scriptError(
@@ -120,20 +115,18 @@ function scriptError(
 ) {
   const error = cause instanceof Error ? cause : new Error(String(cause));
   const sourceMap = new SourceMap(JSON.parse(compiled.map));
-  const { sources, sourcesContent } = sourceMap.payload;
+  const source = sourceMap.payload.sourcesContent[0];
   let location: string | undefined;
   const stack = error.stack?.replace(
     /midscene-playwright\.cjs:(\d+):(\d+)/g,
     (match, line, column) => {
       const entry = sourceMap.findEntry(Number(line) - 1, Number(column) - 1);
-      if (!('originalLine' in entry)) return match;
-      const file = entry.originalSource;
-      const source = sourcesContent[sources.indexOf(file)];
-      if (source === undefined) return match;
-      const row =
-        entry.originalLine + 1 - (file === compiled.name ? compiled.offset : 0);
+      if (!('originalLine' in entry) || source === undefined) {
+        return match;
+      }
+      const row = entry.originalLine + 1 - compiled.offset;
       const col = entry.originalColumn + 1;
-      const path = compiled.displayPath(file);
+      const path = compiled.displayPath;
       location ??= frame(
         path,
         source.split(/\r?\n/)[entry.originalLine] ?? '',
@@ -144,7 +137,7 @@ function scriptError(
     },
   );
   const failure = new Error(
-    `Playwright script failed at ${location ?? compiled.displayPath(compiled.name)}\n${error.message}`,
+    `Playwright script failed at ${location ?? compiled.displayPath}\n${error.message}`,
     { cause: error.cause },
   );
   failure.name = error.name;

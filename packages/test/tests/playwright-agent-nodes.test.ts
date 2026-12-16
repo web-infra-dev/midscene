@@ -161,17 +161,19 @@ it.each(['js', 'ts'])(
     );
     try {
       const absolutePath = join(directory, 'flow.yaml');
+      // Entry scripts must run even if the project's TS configuration is broken.
+      writeFileSync(join(directory, 'tsconfig.json'), '{ invalid json');
       const script = [
         "import { definePlaywrightScript } from '@midscene/web/playwright/test';",
-        "import { title } from './helper';",
+        "import { title } from './helper.cjs';",
         'export default definePlaywrightScript(async ({ page, expect }) => {',
         '  expect(await page.title()).toBe(title);',
         '  return title;',
         '});',
       ].join('\n');
       writeFileSync(
-        join(directory, 'helper.ts'),
-        "export const title: string = 'Example';",
+        join(directory, 'helper.cjs'),
+        "exports.title = 'Example';",
       );
       writeFileSync(join(directory, `check.${extension}`), script);
       writeFileSync(

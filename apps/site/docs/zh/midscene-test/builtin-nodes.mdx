@@ -151,6 +151,8 @@ export default definePlaywrightScript(async ({ page, expect }) => {
 
 两种写法都接受上面的完整模块或简单的异步函数体。相对导入从脚本所在目录解析，内联时从 YAML 所在目录解析。独立文件中的代码不经过 YAML 变量替换。脚本由 Midscene Test 调用，无需声明 Playwright Test 的 `test()` 用例。
 
+Midscene 使用内置配置将脚本转换为当前 Node.js 版本可运行的 JavaScript。运行脚本无需在项目中配置 `tsconfig.json`。导入的模块须能由当前 Node.js 的 `require()` 直接加载。
+
 在 Web 模板中，运行 `pnpm exec tsc --noEmit` 可以检查 `cases/` 和 `scripts/` 下的脚本。已有项目要将脚本目录加入 `tsconfig.json` 的 `include`，检查 JavaScript 时还需开启 `allowJs` 和 `checkJs`。
 
 断言失败时，CLI 会标出 YAML 步骤的位置。外联脚本的错误指向源文件及行列号。内联脚本中的 `midscene-playwright.ts:4:38` 表示脚本块的第 4 行、第 38 列。用 `pnpm exec midscene-test --reporter verbose` 查看调用日志和堆栈。
