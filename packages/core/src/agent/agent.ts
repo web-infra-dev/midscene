@@ -58,7 +58,6 @@ import {
   hasActiveYamlExecution,
   runInYamlExecutionContext,
 } from '../yaml/execution-session';
-
 import {
   ScriptPlayer,
   buildDetailedLocateParam,
@@ -104,6 +103,7 @@ import { MetricsCollector, type MidsceneUsageMetrics } from './metrics';
 import { AgentProgressBus } from './progress';
 import { buildPlanningCacheKey } from './prompt-context';
 import { normalizeRecordToReportScreenshot } from './record-to-report';
+import { runRoadbookReplay } from './roadbook-replay';
 import {
   type RunGherkinScenarioOptions,
   runGherkinScenario,
@@ -170,6 +170,14 @@ export type ActOptions = {
    * disables inherited user context for this call.
    */
   context?: string;
+};
+
+/** Options for executing a roadbook from the current page. */
+export type ReplayOptions = Pick<AiActOptions, 'abortSignal' | 'context'> & {
+  /** Recover just the current step (default), or finish the task with AI. */
+  fallbackStrategy?: 'path-first' | 'goal-first';
+  /** Maximum AI handoffs across this replay. Omit for unlimited, use 0 for strict replay. */
+  maxFallbacks?: number;
 };
 
 type AiActInternalOptions = AiActOptions & {
@@ -1332,6 +1340,43 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     opt?: ActOptions,
   ): Promise<string | undefined> {
     return this.withReportOperation(() => this.executeAiAct(taskPrompt, opt));
+  }
+
+  /** Execute a roadbook from the current page without navigating or resetting it. */
+  async replay(
+    roadbookPath: string,
+    options: ReplayOptions = {},
+  ): Promise<void> {
+    const { fallbackStrategy = 'path-first', maxFallbacks } = options;
+    if (fallbackStrategy !== 'path-first' && fallbackStrategy !== 'goal-first')
+      throw new Error(
+        'Invalid fallbackStrategy: expected path-first or goal-first',
+      );
+    if (
+      maxFallbacks !== undefined &&
+      (!Number.isSafeInteger(maxFallbacks) || maxFallbacks < 0)
+    )
+      throw new Error('maxFallbacks must be a non-negative integer');
+    const replayModel = this.modelConfigManager.getModelConfig('replay');
+    if (replayModel.modelFamily !== 'echo') {
+      throw new Error('Replay requires MIDSCENE_REPLAY_MODEL_FAMILY=echo');
+    }
+    if (replayModel.authMode && replayModel.authMode !== 'api-key')
+      throw new Error('Echo only supports API key authentication');
+    await this.withReportOperation(() =>
+      runRoadbookReplay(roadbookPath, options, {
+        device: this.interface,
+        actionSpace: this.fullActionSpace,
+        taskExecutor: this.taskExecutor,
+        replayModel,
+        getPlanningModel: () =>
+          this.resolveModelRuntime('planning', 'planning'),
+        getLocateModel: () => this.resolveModelRuntime('locate', 'locate'),
+        getUserContext: () => this.resolveUserContext('aiAct', options.context),
+        getReplanningCycleLimit: (planning) =>
+          this.resolveReplanningCycleLimit(planning),
+      }),
+    );
   }
 
   private async executeAiAct(

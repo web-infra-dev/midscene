@@ -8,8 +8,8 @@ import {
 export const roadbookTemplateMagicString = 'REPLACE_ME_WITH_ROADBOOK_HTML';
 export const roadbookTemplateMaxBytes = htmlTemplateMaxBytes;
 export const roadbookTemplateModulePaths = {
-  cjs: 'lib/roadbook-html-template.js',
-  esm: 'es/roadbook-html-template.mjs',
+  cjs: 'lib/roadbook/html-template.js',
+  esm: 'es/roadbook/html-template.mjs',
 };
 export function validateRoadbookHtml(html) {
   validateHtmlDocument(html, {

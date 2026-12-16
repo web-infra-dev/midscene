@@ -160,8 +160,8 @@
           "{projectRoot}/dist/**/*.*",
           "!{projectRoot}/dist/lib/report-html-template.js",
           "!{projectRoot}/dist/es/report-html-template.mjs",
-          "!{projectRoot}/dist/lib/roadbook-html-template.js",
-          "!{projectRoot}/dist/es/roadbook-html-template.mjs"
+          "!{projectRoot}/dist/lib/roadbook/html-template.js",
+          "!{projectRoot}/dist/es/roadbook/html-template.mjs"
         ]
       }
     }

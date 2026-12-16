@@ -26,8 +26,8 @@
         ],
         "outputs": [
           "{projectRoot}/dist",
-          "{workspaceRoot}/packages/core/dist/lib/roadbook-html-template.js",
-          "{workspaceRoot}/packages/core/dist/es/roadbook-html-template.mjs"
+          "{workspaceRoot}/packages/core/dist/lib/roadbook/html-template.js",
+          "{workspaceRoot}/packages/core/dist/es/roadbook/html-template.mjs"
         ]
       }
     }

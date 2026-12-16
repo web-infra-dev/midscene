@@ -2,25 +2,22 @@ import { readFile } from 'node:fs/promises';
 import { imageInfoOfBase64 } from '@midscene/shared/img';
 import { z } from 'zod';
 import {
-  getRoadbookHtmlTemplate,
-  renderRoadbookHtml,
-} from './agent/roadbook-html';
+  type RecordedAction,
+  generateStepDescriptions,
+} from '../ai-model/workflows/roadbook-generation';
+import { readReportActionDump } from '../dump/report-artifact-reader';
+import {
+  normalizeScreenshotRef,
+  resolveImageSource,
+} from '../dump/screenshot-store';
+import { deriveTaskStatus } from '../dump/task-status';
+import type { ExecutionTask } from '../types';
+import { getRoadbookHtmlTemplate, renderRoadbookHtml } from './html';
 import {
   type Roadbook,
   type RoadbookSnapshot,
   assertRoadbookPoint,
-} from './agent/roadbook-schema';
-import {
-  type RecordedAction,
-  generateStepDescriptions,
-} from './ai-model/workflows/roadbook-generation';
-import { readReportActionDump } from './dump/report-artifact-reader';
-import {
-  normalizeScreenshotRef,
-  resolveImageSource,
-} from './dump/screenshot-store';
-import { deriveTaskStatus } from './dump/task-status';
-import type { ExecutionTask } from './types';
+} from './schema';
 
 function isPlan(task: ExecutionTask) {
   return task.type === 'Planning' && task.subType === 'Plan';

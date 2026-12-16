@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Midscene Roadbook v1",
+  "type": "object",
+  "required": ["schemaVersion", "meta", "task", "steps", "screenshots"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "meta": {
+      "type": "object",
+      "required": ["title", "createdAt"],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "路书名称，用于页面标题和浏览器 title，不参与任务匹配。"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "路书首次生成时间，采用带时区的 ISO 8601 / RFC 3339 格式；后续编辑保持不变。"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "路书最后一次保存修改的时间，首次生成时与 createdAt 相同；查看、读取和重放不更新。不得早于 createdAt，时间顺序由语义校验检查。"
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "description": "路书元信息；标题和时间均不参与任务匹配。"
+    },
+    "task": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "用户完整的原始任务；首版不单独设计任务输入参数化。"
+        }
+      },
+      "required": ["prompt"],
+      "additionalProperties": false
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/step"
+      },
+      "description": "执行顺序以数组为准。ID 唯一性及编号规则由语义校验检查。"
+    },
+    "screenshots": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/screenshot"
+      },
+      "description": "资源 ID 到内嵌截图的映射；相同图片可以共用 ID。"
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "desc": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "action": {
+          "$ref": "#/$defs/action"
+        },
+        "before": {
+          "$ref": "#/$defs/snapshot"
+        },
+        "after": {
+          "$ref": "#/$defs/snapshot"
+        }
+      },
+      "required": ["id", "desc", "action", "before", "after"],
+      "additionalProperties": false
+    },
+    "action": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "兼容 Midscene PlanningAction.type，必须属于运行时 ActionSpace；不在静态 Schema 中枚举动作。"
+        },
+        "param": {
+          "type": "object",
+          "description": "定位参数使用执行前截图像素坐标 [x, y]，其他参数为实际动作参数。"
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false,
+      "description": "沿用 Midscene 动作的 type / param 核心结构；不是把含历史标注的攻略对象直接传给动作执行器。"
+    },
+    "screenshot": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "dataUrl": {
+          "type": "string",
+          "pattern": "^data:image/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$",
+          "description": "原始截图，不包含标记。"
+        }
+      },
+      "required": ["width", "height", "dataUrl"],
+      "additionalProperties": false
+    },
+    "snapshot": {
+      "type": "object",
+      "properties": {
+        "screenshotRef": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "description": "引用根级 screenshots 中的历史参考图。"
+        },
+        "capturedAt": {
+          "type": "number"
+        }
+      },
+      "required": ["screenshotRef"],
+      "additionalProperties": false
+    }
+  }
+}
