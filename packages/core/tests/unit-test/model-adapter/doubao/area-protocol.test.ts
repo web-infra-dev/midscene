@@ -6,6 +6,8 @@ const locatePromptSpec = createLocateResultPromptSpec({
   shape: 'point',
   order: 'xy',
   normalizedBy: 1000,
+  normalizationBasis: 'image-size',
+  rounding: 'round',
 });
 const parseSearchAreaResponse = (content: string) =>
   doubaoSearchAreaProtocol.parseRawResponse(content, locatePromptSpec);

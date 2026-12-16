@@ -1,5 +1,5 @@
 import { getModelRuntime } from '@/ai-model/models';
-import { callAI } from '@/ai-model/service-caller/index';
+import { callGenerativeAI } from '@/ai-model/service-caller/index';
 import {
   AiLocateElement,
   AiLocateSection,
@@ -14,7 +14,7 @@ import * as serviceCallerActual from '@/ai-model/service-caller/index' with {
 
 rs.mock('@/ai-model/service-caller/index', () => ({
   ...serviceCallerActual,
-  callAI: rs.fn(),
+  callGenerativeAI: rs.fn(),
 }));
 
 describe('doubao standard locate', () => {
@@ -30,7 +30,7 @@ describe('doubao standard locate', () => {
 
   beforeEach(() => {
     rs.clearAllMocks();
-    rs.mocked(callAI).mockResolvedValue({
+    rs.mocked(callGenerativeAI).mockResolvedValue({
       content:
         '<seed:tool_call><function name="click"><parameter name="point" string="true"><point>500 500</point></parameter></function></seed:tool_call>',
       reasoning_content: 'Found the target',
@@ -40,12 +40,12 @@ describe('doubao standard locate', () => {
 
   it('sends the locate message and parses the click point', async () => {
     const result = await AiLocateElement({
-      context: createFakeContext(),
+      uiContext: createFakeContext(),
       targetElementDescription: 'the Submit button',
       modelRuntime: getModelRuntime(modelConfig),
     });
 
-    const [messages, , callOptions] = rs.mocked(callAI).mock.calls[0];
+    const [messages, , callOptions] = rs.mocked(callGenerativeAI).mock.calls[0];
     expect(messages[0]).toMatchObject({
       role: 'system',
       content: expect.stringMatching(/"name"\s*:\s*"click"/),
@@ -54,8 +54,8 @@ describe('doubao standard locate', () => {
       role: 'user',
       content: [
         {
-          type: 'image_url',
-          image_url: expect.any(Object),
+          type: 'image',
+          url: expect.any(String),
         },
         {
           type: 'text',
@@ -68,14 +68,36 @@ describe('doubao standard locate', () => {
     expect(callOptions).toMatchObject({
       expectedJsonObjectResponse: false,
     });
-    expect(result.rect).toBeDefined();
+    expect(result.parseResult.element?.center).toEqual([960, 540]);
     expect(result.parseResult.errors).toEqual([]);
     expect(result.rawResponse).toContain('<point>500 500</point>');
     expect(result.reasoning_content).toBe('Found the target');
   });
 
+  it('reports a missing popup button without guessing a click point', async () => {
+    rs.mocked(callGenerativeAI).mockResolvedValueOnce({
+      content: ' <not_found/>\n',
+      isStreamed: false,
+    });
+
+    const result = await AiLocateElement({
+      uiContext: createFakeContext(),
+      targetElementDescription:
+        'the close button in the optional promotion popup',
+      modelRuntime: getModelRuntime(modelConfig),
+    });
+
+    expect(rs.mocked(callGenerativeAI).mock.calls[0][0][0]).toMatchObject({
+      role: 'system',
+      content: expect.stringContaining('<not_found/>'),
+    });
+    expect(result.parseResult.outcome).toBe('not-found');
+    expect(result.parseResult.element).toBeUndefined();
+    expect(callGenerativeAI).toHaveBeenCalledTimes(1);
+  });
+
   it('uses ordered click tool calls to build a deepLocate search area', async () => {
-    rs.mocked(callAI).mockResolvedValue({
+    rs.mocked(callGenerativeAI).mockResolvedValue({
       content:
         '<seed:tool_call><function name="click"><parameter name="role" string="true">target</parameter><parameter name="point" string="true"><point>320 460</point></parameter></function></seed:tool_call>' +
         '<seed:tool_call><function name="click"><parameter name="role" string="true">reference</parameter><parameter name="point" string="true"><point>510 460</point></parameter></function></seed:tool_call>',
@@ -84,12 +106,12 @@ describe('doubao standard locate', () => {
     });
 
     const result = await AiLocateSection({
-      context: createFakeContext(),
+      uiContext: createFakeContext(),
       sectionDescription: 'the edit icon in the row containing Apollo',
       modelRuntime: getModelRuntime(modelConfig),
     });
 
-    const [messages, , callOptions] = rs.mocked(callAI).mock.calls[0];
+    const [messages, , callOptions] = rs.mocked(callGenerativeAI).mock.calls[0];
     expect(messages[0]).toMatchObject({
       role: 'system',
       content: expect.stringContaining(
@@ -100,8 +122,8 @@ describe('doubao standard locate', () => {
       role: 'user',
       content: [
         {
-          type: 'image_url',
-          image_url: expect.any(Object),
+          type: 'image',
+          url: expect.any(String),
         },
         {
           type: 'text',

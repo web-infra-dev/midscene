@@ -1,5 +1,5 @@
 import { getModelRuntime } from '@/ai-model/models';
-import { callAI } from '@/ai-model/service-caller/index';
+import { callGenerativeAI } from '@/ai-model/service-caller/index';
 import { AiExtractElementInfo } from '@/ai-model/workflows/insight';
 import type { IModelConfig } from '@midscene/shared/env';
 import { beforeEach, describe, expect, it, rs } from '@rstest/core';
@@ -11,8 +11,7 @@ import * as serviceCallerActual from '@/ai-model/service-caller/index' with {
 
 rs.mock('@/ai-model/service-caller/index', () => ({
   ...serviceCallerActual,
-  AIResponseParseError: class AIResponseParseError extends Error {},
-  callAI: rs.fn(),
+  callGenerativeAI: rs.fn(),
 }));
 
 describe('doubao insight', () => {
@@ -31,19 +30,21 @@ describe('doubao insight', () => {
   });
 
   it('uses the Seed protocol for the shared Insight workflow', async () => {
-    rs.mocked(callAI).mockResolvedValue({
+    rs.mocked(callGenerativeAI).mockResolvedValue({
       content:
         '<observation>The success toast is visible.</observation><seed:tool_call><function name="extract_data"><parameter name="data" string="true">{"StatementIsTruthy":true}</parameter></function></seed:tool_call>',
-      usage: undefined,
-      reasoning_content: undefined,
-    } as any);
+      isStreamed: false,
+    });
 
     const result = await AiExtractElementInfo<{
       StatementIsTruthy: boolean;
     }>({
-      context: createFakeContext(),
-      dataQuery: {
-        StatementIsTruthy: 'Boolean, whether the success toast is visible',
+      uiContext: createFakeContext(),
+      type: 'Query',
+      input: {
+        demand: {
+          StatementIsTruthy: 'Boolean, whether the success toast is visible',
+        },
       },
       modelRuntime: getModelRuntime(modelConfig),
     });
@@ -53,16 +54,20 @@ describe('doubao insight', () => {
       data: { StatementIsTruthy: true },
     });
 
-    const [messages] = rs.mocked(callAI).mock.calls[0];
-    expect(messages[0].content).toContain('"name":"extract_data"');
-    expect(messages[1].content).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ type: 'image_url' }),
+    const [messages] = rs.mocked(callGenerativeAI).mock.calls[0];
+    expect(messages[0]).toMatchObject({
+      role: 'system',
+      content: expect.stringContaining('"name":"extract_data"'),
+    });
+    expect(messages[1]).toMatchObject({
+      role: 'user',
+      content: expect.arrayContaining([
+        expect.objectContaining({ type: 'image' }),
         expect.objectContaining({
           type: 'text',
           text: expect.stringContaining('<DATA_DEMAND>'),
         }),
       ]),
-    );
+    });
   });
 });
