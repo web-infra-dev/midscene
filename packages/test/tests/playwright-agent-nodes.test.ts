@@ -92,7 +92,7 @@ it('runs TypeScript and preserves Playwright assertion failures in the Step', as
     NonNullable<MidsceneUIAgent['addDumpUpdateListener']>
   >[0];
   const listeners = new Set<Listener>();
-  let screenshots = 0;
+  const screenshots: string[] = [];
   const agent = {
     ...createMockMidsceneAgent(),
     interface: { underlyingPage: page },
@@ -100,8 +100,9 @@ it('runs TypeScript and preserves Playwright assertion failures in the Step', as
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    async recordToReport() {
-      const id = `screenshot-${++screenshots}`;
+    async recordToReport(title: string) {
+      screenshots.push(title);
+      const id = `screenshot-${screenshots.length}`;
       for (const listener of listeners) listener('', { id });
     },
   };
@@ -111,12 +112,14 @@ it('runs TypeScript and preserves Playwright assertion failures in the Step', as
   const result = await runCollectedCase(
     collected([
       step('playwright', {
+        intent: 'Read the page title',
         script: `const title: string = await page.title()
 expect(context).toBe(page.context())
 expect(signal.aborted).toBe(false)
 return title`,
       }),
       step('playwright', {
+        intent: 'Check the page title',
         script: `type Label = string
 const label: Label = 'Wrong'
 expect(await page.title()).toBe(label)`,
@@ -124,7 +127,8 @@ expect(await page.title()).toBe(label)`,
     ]),
     { resolveNode: registry.require.bind(registry), context: undefined },
   );
-  expect(screenshots).toBe(2);
+  expect(screenshots).toEqual(['Read the page title', 'Check the page title']);
+  expect(result.steps[0].output?.summary).toBe('Read the page title');
   expect(listeners.size).toBe(0);
   expect(result.steps.map((step) => step.report?.traces)).toEqual([
     [{ type: 'midscene-execution', executionId: 'screenshot-1' }],
@@ -182,6 +186,7 @@ it.each(['js', 'ts'])(
   - name: check
     steps:
       - playwright:
+          intent: Verify the example page
           file: ./check.${extension}
       - playwright: |
           ${script.replaceAll('\n', '\n          ')}
@@ -198,6 +203,15 @@ it.each(['js', 'ts'])(
         });
       const result = await run();
       expect(agent.recordToReport).toHaveBeenCalledTimes(2);
+      expect(agent.recordToReport).toHaveBeenNthCalledWith(
+        1,
+        'Verify the example page',
+      );
+      expect(agent.recordToReport).toHaveBeenNthCalledWith(2, 'Playwright');
+      expect(result.steps.map((step) => step.output?.summary)).toEqual([
+        'Verify the example page',
+        'Ran Playwright script',
+      ]);
       expect(result.steps.map((step) => step.output?.data)).toEqual([
         'Example',
         'Example',

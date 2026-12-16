@@ -29,6 +29,14 @@ export function definePlaywrightScript<T>(
 
 export const playwrightInputSchema = z
   .strictObject({
+    intent: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'What this step should accomplish. Shown in the report and screenshot title.',
+      ),
     script: z
       .string()
       .regex(/\S/)
@@ -197,7 +205,7 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
           signal,
         });
         throwIfAborted(signal, 'playwright');
-        return { summary: 'Ran Playwright script', data };
+        return { summary: input.intent ?? 'Ran Playwright script', data };
       } catch (error) {
         throwIfAborted(signal, 'playwright');
         if (!compiled) throw error;
@@ -210,7 +218,7 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
           typeof driver.recordToReport === 'function'
         ) {
           try {
-            await driver.recordToReport('Playwright');
+            await driver.recordToReport(input.intent ?? 'Playwright');
           } catch {
             // A closed page must not replace the script result or mapped error.
             warn('Unable to capture the Playwright step screenshot.');

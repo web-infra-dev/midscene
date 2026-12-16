@@ -132,6 +132,9 @@ describe('playwright script Node', () => {
     for (const input of [
       {},
       { file: 'check.yaml' },
+      { intent: 'Check the title' },
+      { intent: '  ', file: 'check.ts' },
+      { intent: 123, script: 'return 1' },
       { script: 'return 1', file: 'check.js' },
     ]) {
       expect(playwrightInputSchema.safeParse(input).success).toBe(false);
@@ -142,6 +145,17 @@ describe('playwright script Node', () => {
     expect(
       playwrightInputSchema.safeParse({ script: 'return 1', typo: 1 }).success,
     ).toBe(false);
+  });
+
+  it('accepts a nonempty intent with either script form', () => {
+    for (const input of [{ file: 'sign-in.ts' }, { script: 'return 42' }]) {
+      expect(
+        playwrightInputSchema.parse({ ...input, intent: '  Sign in  ' }),
+      ).toEqual({
+        ...input,
+        intent: 'Sign in',
+      });
+    }
   });
 
   it('points syntax errors to the original block', async () => {
