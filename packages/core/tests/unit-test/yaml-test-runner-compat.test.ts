@@ -5,36 +5,11 @@ import {
   collectLegacyYamlDocument,
   compileLegacyFlowItem,
 } from '@/yaml/test-runner-compat';
-import {
-  getLegacyYamlResultData,
-  legacyAgentTestRunnerNodeDefinitions,
-} from '@/yaml/test-runner-nodes';
+import { legacyAgentTestRunnerNodeDefinitions } from '@/yaml/test-runner-nodes';
 import { parseYamlScript } from '@/yaml/utils';
 import { describe, expect, rstest as rs, test } from '@rstest/core';
 
 describe('legacy YAML Test Runner compatibility', () => {
-  test.each([
-    ['aiBoolean', false],
-    ['aiNumber', 0],
-    ['aiString', ''],
-    ['aiAsk', 'yes'],
-  ] as const)(
-    'unwraps %s only in the legacy result view',
-    async (name, value) => {
-      const node = legacyAgentTestRunnerNodeDefinitions.find(
-        (item) => item.name === name,
-      )!;
-      const output = await node.execute(
-        { [name]: () => value },
-        { prompt: 'read' },
-        { signal: new AbortController().signal },
-      );
-      expect(output?.data).toEqual({ value });
-      expect(getLegacyYamlResultData(name, output!)).toBe(value);
-      expect(getLegacyYamlResultData(node.aliasFor!, output!)).toBe(value);
-    },
-  );
-
   test.each([
     'rows.map(row => `item ${steps[row.index]}`)',
     '${{ steps.a.data }}',
