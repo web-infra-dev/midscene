@@ -24,6 +24,7 @@
 
 ## 注意事项
 
+- 使用 `HEADLESS=false` 时，Chromium 根据显示器的像素比截图，视口大小仍由 YAML 控制。截图发给模型前会缩回视口的 CSS 像素尺寸。
 - 提高 `test.maxConcurrentFiles` 可并发运行文件，文件内用例仍顺序执行。
 - 重试不重跑上述三个阶段；`beforeEach` 负责重置业务状态。
 - 文件结束后先销毁 Agent、关闭 BrowserContext；所有文件清理完再关闭 Browser。后端账号和数据需自行隔离。

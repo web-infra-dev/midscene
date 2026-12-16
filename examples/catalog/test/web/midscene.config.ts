@@ -9,22 +9,27 @@ import { createMidsceneNodes } from '@midscene/test/midscene';
 import { PlaywrightAgent } from '@midscene/web/playwright/agent';
 import { config as loadEnv } from 'dotenv';
 import { type Browser, type Page, chromium } from 'playwright';
+import { resolveDeviceScaleFactor } from './display-scale';
 import { createTodoNodes } from './nodes/todo';
 
 loadEnv({ path: fileURLToPath(new URL('.env', import.meta.url)) });
 
 interface FileContext {
   page: Page;
+  deviceScaleFactor: number;
   agent?: PlaywrightAgent;
 }
 
 interface ProjectContext {
   browser: Browser;
+  deviceScaleFactor: number;
 }
 
 // Create the Agent on first use; reuse it within this file.
 const getAgent = ({ context }: NodeExecutionContext<unknown, FileContext>) => {
-  context.agent ??= new PlaywrightAgent(context.page);
+  context.agent ??= new PlaywrightAgent(context.page, {
+    screenshotShrinkFactor: Math.max(1, context.deviceScaleFactor),
+  });
   return context.agent;
 };
 
@@ -32,11 +37,11 @@ const getAgent = ({ context }: NodeExecutionContext<unknown, FileContext>) => {
 const setup = defineProjectSetup<ProjectContext>({
   name: 'web',
   async setup({ env, onTeardown }) {
-    const browser = await chromium.launch({
-      headless: env.HEADLESS !== 'false',
-    });
+    const headless = env.HEADLESS !== 'false';
+    const browser = await chromium.launch({ headless });
     onTeardown(() => browser.close());
-    return { browser };
+    const deviceScaleFactor = await resolveDeviceScaleFactor(browser, headless);
+    return { browser, deviceScaleFactor };
   },
 });
 
@@ -46,11 +51,12 @@ const fileSetup = defineFileSetup<FileContext, ProjectContext>({
   async setup({ projectContext, signal, onTeardown }) {
     if (!projectContext)
       throw new Error('Web Project setup did not create a browser.');
-    const browserContext = await projectContext.browser.newContext();
+    const { browser, deviceScaleFactor } = projectContext;
+    const browserContext = await browser.newContext({ deviceScaleFactor });
     onTeardown(() => browserContext.close());
     signal.throwIfAborted();
     const page = await browserContext.newPage();
-    const context: FileContext = { page };
+    const context: FileContext = { page, deviceScaleFactor };
     onTeardown(async () => {
       await context.agent?.destroy();
     });

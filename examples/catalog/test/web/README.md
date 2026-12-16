@@ -30,6 +30,7 @@ Tests run serially and stop after the first failed case (`test.bail: 1`). Report
 
 ## Usage notes
 
+- With `HEADLESS=false`, Chromium uses the display pixel ratio while YAML still controls the viewport size. Screenshots are captured at the display pixel ratio and downscaled to the viewport's CSS pixel dimensions before being sent to the model.
 - Raise `test.maxConcurrentFiles` to run files concurrently. Cases within a file stay sequential.
 - Retries do not repeat these three stages; `beforeEach` resets business state.
 - File cleanup destroys the Agent and closes the BrowserContext. The Browser closes after all file cleanup. Isolate backend accounts and data separately.
