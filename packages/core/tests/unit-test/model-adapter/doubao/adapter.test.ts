@@ -149,40 +149,22 @@ describe('doubao model adapter', () => {
     expect(adapter.locate.searchArea?.resultCodec.promptSpec.resultKey).toBe(
       'point',
     );
-    expect(
-      adapter.locate.element.resultCodec.toPixelBbox('<point>100 200</point>', {
-        preparedSize: { width: 1000, height: 2000 },
-      }),
-    ).toEqual([90, 380, 110, 420]);
-    expect(
-      adapter.locate.element.resultCodec.toPixelBbox(
-        '<point>100 200</point><point>900 900</point>',
-        {
+    for (const rawPoint of [
+      '<point>100 200</point>',
+      '<point>100 200</point><point>900 900</point>',
+      '<point>100 200',
+      '100 200',
+      '<seed:tool_call><function name="click"><parameter name="point" string="true"><point>100 200</function></seed:tool_call>',
+    ]) {
+      expect(
+        adapter.locate.element.resultCodec.toPixelResult(rawPoint, {
           preparedSize: { width: 1000, height: 2000 },
-        },
-      ),
-    ).toEqual([90, 380, 110, 420]);
-    expect(
-      adapter.locate.element.resultCodec.toPixelBbox('<point>100 200', {
-        preparedSize: { width: 1000, height: 2000 },
-      }),
-    ).toEqual([90, 380, 110, 420]);
-    expect(
-      adapter.locate.element.resultCodec.toPixelBbox('100 200', {
-        preparedSize: { width: 1000, height: 2000 },
-      }),
-    ).toEqual([90, 380, 110, 420]);
-    expect(
-      adapter.locate.element.resultCodec.toPixelBbox(
-        '<seed:tool_call><function name="click"><parameter name="point" string="true"><point>100 200</function></seed:tool_call>',
-        {
-          preparedSize: { width: 1000, height: 2000 },
-        },
-      ),
-    ).toEqual([90, 380, 110, 420]);
+        }),
+      ).toEqual({ center: [100, 400], rect: undefined });
+    }
   });
 
-  it('adapts a planning point to a pixel bbox', () => {
+  it('maps a planning point to its pixel center', () => {
     const locateAdapter = doubaoVisionAdapter.locate;
     expect(locateAdapter.kind).toBe('standard');
     if (locateAdapter.kind !== 'standard') {
@@ -190,10 +172,13 @@ describe('doubao model adapter', () => {
     }
 
     expect(
-      locateAdapter.element.resultCodec.toPixelBbox('<point>500 500</point>', {
-        preparedSize: { width: 1000, height: 1000 },
-      }),
-    ).toEqual([490, 490, 509, 509]);
+      locateAdapter.element.resultCodec.toPixelResult(
+        '<point>500 500</point>',
+        {
+          preparedSize: { width: 1000, height: 1000 },
+        },
+      ),
+    ).toEqual({ center: [500, 500], rect: undefined });
   });
 
   it('rejects the retired bbox locate format', () => {
@@ -204,13 +189,13 @@ describe('doubao model adapter', () => {
     }
 
     expect(() =>
-      locateAdapter.element.resultCodec.toPixelBbox(
+      locateAdapter.element.resultCodec.toPixelResult(
         { bbox: [100, 200, 300, 400] },
         { preparedSize: { width: 1000, height: 2000 } },
       ),
     ).toThrow(/invalid point data/);
     expect(() =>
-      locateAdapter.element.resultCodec.toPixelBbox([100, 200, 300, 400], {
+      locateAdapter.element.resultCodec.toPixelResult([100, 200, 300, 400], {
         preparedSize: { width: 1000, height: 2000 },
       }),
     ).toThrow(/invalid point data/);

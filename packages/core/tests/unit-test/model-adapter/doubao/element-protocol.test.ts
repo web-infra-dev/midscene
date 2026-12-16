@@ -7,6 +7,8 @@ const locatePromptSpec = createLocateResultPromptSpec({
   shape: 'point',
   order: 'xy',
   normalizedBy: 1000,
+  normalizationBasis: 'image-size',
+  rounding: 'round',
 });
 const parseElementResponse = (content: string) =>
   doubaoElementProtocol.parseRawResponse(content, locatePromptSpec);
@@ -43,6 +45,8 @@ describe('doubao element locate protocol', () => {
       shape: 'point',
       order: 'xy',
       normalizedBy: 100,
+      normalizationBasis: 'image-size',
+      rounding: 'round',
     });
 
     const instructions =
