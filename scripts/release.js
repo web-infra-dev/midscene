@@ -191,6 +191,7 @@ async function build() {
   try {
     await run('pnpm', ['run', 'build']);
     await run('node', ['scripts/validate-core-report-template.mjs']);
+    await run('node', ['scripts/validate-core-roadbook-template.mjs']);
   } catch (error) {
     console.error(chalk.red('Error building packages'));
     throw error;

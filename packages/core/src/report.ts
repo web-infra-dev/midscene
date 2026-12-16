@@ -1199,3 +1199,4 @@ export function splitReportHtmlByExecution(
     screenshotFiles: images.files,
   };
 }
+export { reportFileToRoadbook } from './roadbook-export';
