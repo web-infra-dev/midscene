@@ -286,7 +286,7 @@ Once registered, these Nodes can be called from YAML. See [Calling other Nodes](
 
 ### Playwright
 
-Use `createMidsceneNodes({ agentClass: PlaywrightAgent, getAgent })` to automatically register `gotoUrl`, `setCookies`, `clearCookies`, `setViewportSize`, and [`playwright`](./builtin-nodes#playwright). Before using these Nodes, install `playwright` in your project. It is a peer dependency of `@midscene/web`:
+Use `createMidsceneNodes({ agentClass: PlaywrightAgent, getAgent })` to automatically register `gotoUrl`, `setCookies`, `clearCookies`, and `setViewportSize`. Before using these Nodes, install `playwright` in your project. It is a peer dependency of `@midscene/web`:
 
 ```bash
 pnpm add -D playwright
@@ -347,7 +347,7 @@ const midsceneNodes = createMidsceneNodes<ProjectContext>({
 });
 ```
 
-The four shared Web Nodes use the same schemas and execution logic. The `playwright` Node is available only with Playwright. For portable YAML, use `domcontentloaded`, `load`, or `networkidle` for `gotoUrl.waitUntil`; the Puppeteer adapter maps `networkidle` to `networkidle0`. Existing engine-specific values remain supported: Playwright accepts `commit`, while Puppeteer accepts `networkidle0` and `networkidle2`. Using one of those values with the other driver produces an explicit error. Both integrations accept the same cookie references. Relative URLs resolve against `testRunner.baseURL`, then against the current HTTP(S) page URL.
+The Playwright and Puppeteer integrations use the same Web Node schemas and execution implementation. Browser-specific code is limited to a driver adapter. For portable YAML, use `domcontentloaded`, `load`, or `networkidle` for `gotoUrl.waitUntil`; the Puppeteer adapter maps `networkidle` to `networkidle0`. Existing engine-specific values remain supported: Playwright accepts `commit`, while Puppeteer accepts `networkidle0` and `networkidle2`. Using one of those values with the other driver produces an explicit error. Both integrations accept the same cookie references. Relative URLs resolve against `testRunner.baseURL`, then against the current HTTP(S) page URL.
 
 ### Android
 
