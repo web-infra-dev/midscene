@@ -35,8 +35,10 @@ describe('legacy YAML Test Runner compatibility', () => {
     },
   );
 
-  test('passes literal JavaScript templates in legacy flows to the Agent', async () => {
-    const script = 'rows.map(row => `item ${steps[row.index]}`)';
+  test.each([
+    'rows.map(row => `item ${steps[row.index]}`)',
+    '${{ steps.a.data }}',
+  ])('passes legacy flow text verbatim to the Agent: %s', async (script) => {
     const document = collectLegacyYamlDocument({
       tasks: [{ name: 'script', flow: [{ javascript: script }] }],
     });

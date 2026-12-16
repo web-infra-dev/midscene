@@ -1,6 +1,6 @@
 import { StepOutputReferenceError, WorkflowParseError } from './errors';
 import type { CollectedWorkflowDocument, NormalizedStep } from './parser/types';
-import type { StoredStepOutput } from './step-outputs';
+import { type StoredStepOutput, cloneStepData } from './step-outputs';
 
 type Segment = string | number;
 
@@ -16,34 +16,7 @@ export interface StepReferenceField {
   parts: Template;
 }
 
-export interface ResolvedStepString {
-  raw: string;
-  parts?: Template;
-}
-
-// null marks a whole Project value whose contents are literal, even after normalization.
-type ResolvedStrings = ReadonlyMap<string, ResolvedStepString> | null;
 const forbidden = new Set(['__proto__', 'constructor', 'prototype']);
-// A CommonJS config can resolve a workflow for an ESM CaseRunner (or vice versa).
-const referencesKey = Symbol.for('@midscene/core/resolved-step-references');
-const host = globalThis as typeof globalThis & {
-  [referencesKey]?: WeakMap<object, ResolvedStrings>;
-};
-host[referencesKey] ??= new WeakMap();
-const resolvedStepReferences = host[referencesKey];
-
-export function recordResolvedStepReferences(
-  target: object,
-  fields: ResolvedStrings,
-): void {
-  resolvedStepReferences.set(target, fields);
-}
-
-export function getResolvedStepReferences(
-  target: object,
-): ResolvedStrings | undefined {
-  return resolvedStepReferences.get(target);
-}
 
 export function isValidStepName(name: unknown): name is string {
   return (
@@ -53,27 +26,20 @@ export function isValidStepName(name: unknown): name is string {
   );
 }
 
-export function isStepReferenceBody(body: string): boolean {
-  const name = body.trim();
-  return (
-    name === 'steps' || name.startsWith('steps.') || name.startsWith('steps[')
-  );
-}
-
 /** Tokenize authored spans only. Literal text and substituted values are never evaluated. */
 export function parseStepReferenceTemplate(text: string): Template | undefined {
-  const start = /\$\{\s*steps(?![\w$-])/g;
+  const start = /\$\{\{\s*steps(?=\s*(?:\??\.|\[|\}\}|$))/g;
   let parts: Template | undefined;
   let offset = 0;
   for (let match = start.exec(text); match; match = start.exec(text)) {
-    const end = text.indexOf('}', start.lastIndex);
+    const end = text.indexOf('}}', start.lastIndex);
     const invalid = () =>
       new WorkflowParseError(
-        `Invalid step output reference at offset ${match.index}. Expected steps.<name>, optionally followed by property names or non-negative array indices.`,
+        `Invalid step output reference at offset ${match.index}. Expected \${{ steps.<name>.data }}, with optional property names or non-negative array indices.`,
       );
     if (end === -1) throw invalid();
-    const body = text.slice(match.index + 2, end);
-    const root = /^steps\.([A-Za-z_][\w-]*)/.exec(body);
+    const body = text.slice(match.index + 3, end).trim();
+    const root = /^steps\.([^.]+)\.data/.exec(body);
     if (!root || !isValidStepName(root[1])) throw invalid();
     const segments: Segment[] = [];
     const segment = /\.([A-Za-z_$][\w$]*)|\[(\d+)\]/y;
@@ -86,11 +52,11 @@ export function parseStepReferenceTemplate(text: string): Template | undefined {
     parts ??= [];
     if (offset < match.index) parts.push(text.slice(offset, match.index));
     parts.push({
-      expression: text.slice(match.index, end + 1),
+      expression: text.slice(match.index, end + 2),
       name: root[1],
       segments,
     });
-    offset = end + 1;
+    offset = end + 2;
     start.lastIndex = offset;
   }
   if (parts && offset < text.length) parts.push(text.slice(offset));
@@ -102,16 +68,9 @@ export function collectStepReferenceFields(
 ): StepReferenceField[] {
   const fields: StepReferenceField[] = [];
   const ancestors = new Set<object>();
-  const visit = (
-    value: unknown,
-    path: Segment[],
-    record?: ResolvedStepString,
-  ) => {
+  const visit = (value: unknown, path: Segment[]) => {
     if (typeof value === 'string') {
-      const parts =
-        record?.raw === value
-          ? record.parts
-          : parseStepReferenceTemplate(value);
+      const parts = parseStepReferenceTemplate(value);
       if (parts) fields.push({ path, parts });
     } else if (
       value !== null &&
@@ -121,17 +80,14 @@ export function collectStepReferenceFields(
       const array = Array.isArray(value);
       const proto = Object.getPrototypeOf(value);
       if (!array && proto !== null && proto !== Object.prototype) return;
-      const records = getResolvedStepReferences(value);
-      if (records === null) return;
       ancestors.add(value);
       for (const key of Object.keys(value)) {
         const property = Object.getOwnPropertyDescriptor(value, key)!;
         if ('value' in property)
-          visit(
-            property.value,
-            [...path, array && /^(0|[1-9]\d*)$/.test(key) ? Number(key) : key],
-            records?.get(key),
-          );
+          visit(property.value, [
+            ...path,
+            array && /^(0|[1-9]\d*)$/.test(key) ? Number(key) : key,
+          ]);
       }
       ancestors.delete(value);
     }
@@ -239,8 +195,16 @@ export function resolveStepInput(
     const resolved = parts.map((part) => {
       if (typeof part === 'string') return part;
       const value = readReference(part, lookup(part.name));
-      if (parts.length === 1) return value;
-      return typeof value === 'object' ? JSON.stringify(value) : String(value);
+      if (parts.length === 1) return cloneStepData(value);
+      if (typeof value !== 'object' || value === null) return String(value);
+      try {
+        return JSON.stringify(value);
+      } catch {
+        throw new StepOutputReferenceError(
+          part.name,
+          'referenced value cannot be serialized as JSON when embedded in a string',
+        );
+      }
     });
     // Copy each shared prefix once so retries still see the authored input.
     let source = step.input;

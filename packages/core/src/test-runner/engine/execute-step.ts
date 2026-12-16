@@ -173,28 +173,21 @@ async function executeNode<TOutputData>(
   ]);
 
   try {
-    let output = validateNodeOutput<TOutputData>(
+    const output = validateNodeOutput<TOutputData>(
       await settledExecution,
       step.node,
     );
     if (stepName !== undefined) {
       const data = output?.data;
-      const frozenData =
-        data === undefined
-          ? undefined
-          : (snapshotStepData(step.node, data) as TOutputData);
-      if (output)
-        output = {
-          ...output,
-          ...(frozenData === undefined ? {} : { data: frozenData }),
-        };
+      const storedData =
+        data === undefined ? undefined : snapshotStepData(step.node, data);
       options.stepOutputs?.set(
         stepName,
         Object.freeze({
           name: stepName,
           node: step.node,
           status: 'success',
-          data: frozenData,
+          data: storedData,
         }),
       );
     }

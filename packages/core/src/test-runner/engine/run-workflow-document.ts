@@ -2,10 +2,7 @@ import { isResourceRecoveryError } from '../errors';
 import type { CollectedCase, CollectedWorkflowDocument } from '../parser/types';
 import { buildTestRunReportPlan } from '../reporting/test-plan';
 import { validateWorkflowStepReferences } from '../step-references';
-import {
-  createDocumentRuntime,
-  getDocumentStepOutputs,
-} from './document-runtime';
+import { createDocumentExecution } from './document-runtime';
 import {
   WorkflowExecutionFailure,
   asExecutionError,
@@ -53,7 +50,7 @@ export async function runWorkflowDocument<TContext = undefined>(
     );
   }
   validateWorkflowStepReferences(document);
-  const runtime = createDocumentRuntime(document, {
+  const { runtime, documentStepOutputs } = createDocumentExecution(document, {
     plan:
       options.plan ??
       buildTestRunReportPlan(document, {
@@ -175,7 +172,7 @@ export async function runWorkflowDocument<TContext = undefined>(
           const run = await executeCollectedCase(
             collectedCase,
             caseOptions,
-            getDocumentStepOutputs(runtime),
+            documentStepOutputs,
           ).catch((error: unknown) => {
             if (!(error instanceof WorkflowExecutionFailure)) throw error;
             attemptFailure = error as WorkflowExecutionFailure<CaseRunResult>;

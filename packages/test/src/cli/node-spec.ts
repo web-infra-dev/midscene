@@ -105,9 +105,9 @@ cases:
 
 A Node may map a string step value to one declared input field. Each Node section states whether it supports this shorthand and names the target field.
 
-Give a Step a \`$.name\` to read its \`output.data\` in a later Step using \`\${steps.<name>}\`. Use property names and array indices to select nested data, for example \`\${steps.first.items[0].name}\`. A reference occupying a whole field preserves the value's type. Within text, objects and arrays are inserted as JSON.
+Set \`$.name\` on a Step to read its output in a later Step with \`\${{ steps.<name>.data }}\`. Use dot notation and array indices for nested values, as in \`\${{ steps.first.data.items[0].name }}\`. A whole-field reference gives each consumer its own copy and preserves the value's type. Objects and arrays embedded in text must be serializable as JSON.
 
-A named Step's \`output.data\` must be JSON-serializable and fit within 1 MiB of UTF-8. For \`boolean\`, \`number\`, \`string\`, \`ask\`, and their \`ai*\` aliases, use \`\${steps.<name>.value}\`.
+A named Step's \`data\` must be cloneable data. Keep live handles and functions in Project context. For \`boolean\`, \`number\`, \`string\`, and \`ask\`, use \`\${{ steps.<name>.data.value }}\`.
 
 A failed Case does not stop later Cases by default. \`test.bail\` controls early stopping across the run.`;
 

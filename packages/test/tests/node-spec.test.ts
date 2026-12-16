@@ -149,10 +149,11 @@ describe('renderNodeSpec', () => {
     expect(first.markdown).toContain('\n#### Input Schema\n');
     expect(first.markdown.match(/^#### Output$/gm)).toHaveLength(1);
     expect(first.markdown).toContain('The customer result and match count.');
-    expect(first.markdown).toContain('${steps.<name>}');
-    expect(first.markdown).toContain('${steps.<name>.value}');
+    expect(first.markdown).toContain('${{ steps.<name>.data }}');
+    expect(first.markdown).toContain('${{ steps.<name>.data.value }}');
+    expect(first.markdown).toContain('must be cloneable data');
     expect(first.markdown).toContain('$.name');
-    expect(first.markdown).toContain('${steps.first.items[0].name}');
+    expect(first.markdown).toContain('${{ steps.first.data.items[0].name }}');
     expect(first.markdown).not.toMatch(/^## `/m);
     expect(first.markdown).not.toMatch(/^### Input Schema$/m);
     expect(first.markdown).toContain('**Title:** Alpha node');

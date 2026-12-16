@@ -1,5 +1,4 @@
 import {
-  MAX_STEP_OUTPUT_BYTES,
   NodeExecutionError,
   ResourceAdmissionError,
   StepOutputReferenceError,
@@ -9,7 +8,7 @@ import {
   isFatalDeviceError,
   normalizeSteps,
   resolveStepInput,
-  snapshotStepData,
+  runWorkflowDocument,
   validateCaseStepReferences,
 } from '@/test-runner';
 import { describe, expect, it, rs } from '@rstest/core';
@@ -31,31 +30,37 @@ describe('step references', () => {
     );
   });
 
+  it('leaves single-brace expressions as literal text', async () => {
+    const value = '${steps.first.data.value}';
+    const run = await createCaseRunner({ nodes: [producer(1)] }).run({
+      steps: [{ read: { value } }],
+    });
+    expect(run.steps[0].input).toEqual({ value });
+  });
+
   it.each([
-    '${steps}',
-    '${steps[0]}',
-    '${steps.1bad}',
-    '${steps?.a}',
-    '${steps + 1}',
-    '${steps.a[-1]}',
-    '${steps.a[1.1]}',
-    '${steps.a["a"]}',
-    '${steps.a[0}',
-    '${steps.a[ ]}',
-    '${steps.a.}',
-    '${steps.a..x}',
-    '${ steps.a}',
-    '${steps.a }',
-    '${steps.a .x}',
-    '${steps.a + 1}',
-    '${steps.a()}',
-    '${steps.a',
-    '${steps.a.__proto__}',
-    '${steps.a.constructor.name}',
-    '${steps.a[0].prototype}',
-    '${steps.__proto__}',
-    '${steps.constructor}',
-    '${steps.prototype}',
+    '${{ steps }}',
+    '${{ steps.first }}',
+    '${{ steps.first.value }}',
+    '${{ steps.first.status }}',
+    '${{ steps[0] }}',
+    '${{ steps[0].data }}',
+    '${{ steps.1bad.data }}',
+    '${{ steps.first.summary }}',
+    '${{ steps?.first.data }}',
+    '${{ steps.first.data[-1] }}',
+    '${{ steps.first.data[1.1] }}',
+    '${{ steps.first.data["a"] }}',
+    '${{ steps.first.data[0 }}',
+    '${{ steps.first.data[ ] }}',
+    '${{ steps.first.data..x }}',
+    '${{ steps.first.data + 1 }}',
+    '${{ steps.first.data() }}',
+    '${{ steps.first.data',
+    '${{ steps.first.data.__proto__ }}',
+    '${{ steps.first.data.constructor.name }}',
+    '${{ steps.first.data[0].prototype }}',
+    '${{ steps.constructor.data }}',
   ])(
     'rejects malformed or unsafe paths before executing: %s',
     async (value) => {
@@ -66,7 +71,7 @@ describe('step references', () => {
       await expect(
         runner.run({
           steps: [
-            { read: { $: { name: 'a' } } },
+            { read: { $: { name: 'first' } } },
             { read: { nested: [value] } },
           ],
         }),
@@ -77,7 +82,7 @@ describe('step references', () => {
 
   it('gives the SDK the same forward visibility and uniqueness checks as collection', () => {
     const read = { read: { $: { name: 'one' } } };
-    const use = { read: { value: '${steps.one}' } };
+    const use = { read: { value: '${{ steps.one.data }}' } };
     expect(() =>
       validateCaseStepReferences(normalizeSteps([use, read])),
     ).toThrow('not visible');
@@ -91,31 +96,8 @@ describe('step references', () => {
     ).toThrow('not visible');
   });
 
-  it.each([
-    ['scalar', 42, '${steps.scalar}', 42],
-    ['list', ['first'], '${steps.list[0]}', 'first'],
-    ['resp', { data: { id: 7 } }, '${steps.resp.data.id}', 7],
-    [
-      'first',
-      { items: [{ name: 'Ada' }] },
-      '${steps.first.items[0].name}',
-      'Ada',
-    ],
-  ] as const)(
-    'reads %s directly from output.data',
-    async (name, data, value, expected) => {
-      const runner = createCaseRunner({
-        nodes: [producer(data), defineNode({ name: 'use', execute() {} })],
-      });
-      const result = await runner.run({
-        steps: [{ read: { $: { name } } }, { use: { value } }],
-      });
-      expect(result.steps[1].input).toEqual({ value: expected });
-    },
-  );
-
   it('passes JSON types through Zod and formats embedded values once', async () => {
-    const text = '${steps.source.n} ${{TOKEN}} ${projectVar}';
+    const text = '${{ steps.source.data.n }} ${{TOKEN}} ${projectVar}';
     const data = {
       n: 0,
       enabled: false,
@@ -145,12 +127,12 @@ describe('step references', () => {
         { read: { $: { name: 'source' } } },
         {
           use: {
-            n: '${steps.source.n}',
-            enabled: '${steps.source.enabled}',
-            empty: '${steps.source.empty}',
-            rows: '${steps.source.rows}',
-            entire: '${steps.source}',
-            text: 'v=${steps.source.rows[0].$label}|${steps.source.rows}|${steps.source.empty}|${steps.source.enabled}|${steps.source.n}',
+            n: '${{steps.source.data.n}}',
+            enabled: '${{ steps.source.data.enabled }}',
+            empty: '${{ steps.source.data.empty }}',
+            rows: '${{ steps.source.data.rows }}',
+            entire: '${{ steps.source.data }}',
+            text: 'v=${{ steps.source.data.rows[0].$label }}|${{ steps.source.data.rows }}|${{ steps.source.data.empty }}|${{ steps.source.data.enabled }}|${{ steps.source.data.n }}',
           },
         },
       ],
@@ -166,42 +148,81 @@ describe('step references', () => {
     expect(result.steps[1].output?.data).toBe('published');
   });
 
-  it('stores an independent, deeply frozen snapshot without freezing producer-owned objects', async () => {
-    const data = { rows: [{ answer: 42 }] };
+  it('isolates the stored snapshot from the producer and each consumer', async () => {
+    const data = { items: [2, 1] };
     const runner = createCaseRunner({
       nodes: [
         producer(data, 'read rows'),
-        defineNode({
+        defineNode<typeof data>({
           name: 'change',
-          execute() {
-            data.rows[0].answer = 7;
+          execute({ input }) {
+            data.items.push(3);
+            input.items.sort();
+            input.items.push(4);
           },
         }),
-        defineNode<{ value: typeof data }>({
-          name: 'inspect',
-          execute({ input: { value } }) {
-            expect(value.rows[0].answer).toBe(42);
-            for (const part of [value, value.rows, value.rows[0]])
-              expect(Object.isFrozen(part)).toBe(true);
-            expect(Reflect.set(value.rows[0], 'answer', 0)).toBe(false);
-          },
-        }),
+        defineNode({ name: 'inspect', execute() {} }),
       ],
     });
     const result = await runner.run({
       steps: [
         { read: { $: { name: 'snapshot' } } },
-        { change: {} },
-        { inspect: { value: '${steps.snapshot}' } },
+        { change: { items: '${{ steps.snapshot.data.items }}' } },
+        { inspect: { value: '${{ steps.snapshot.data }}' } },
       ],
     });
-    expect(result.steps[0].output?.summary).toBe('read rows');
-    expect((result.steps[2].input as { value: unknown }).value).toBe(
-      result.steps[0].output?.data,
+    expect(result.steps[0].output).toEqual({
+      summary: 'read rows',
+      data: { items: [2, 1, 3] },
+    });
+    expect(result.steps[1].input).toEqual({ items: [1, 2, 4] });
+    expect(result.steps[2].input).toEqual({ value: { items: [2, 1] } });
+  });
+
+  it('gives retries and sibling cases fresh copies of beforeAll data', async () => {
+    const read = producer({ items: [1] });
+    const seen: number[][] = [];
+    const change = defineNode<{ value: { items: number[] } }>({
+      name: 'change',
+      execute({ input }) {
+        input.value.items.push(2);
+        seen.push(input.value.items);
+        if (seen.length === 1) throw new Error('retry');
+      },
+    });
+    const source = { projectId: 'project', sourcePath: 'cases.yaml' };
+    const result = await runWorkflowDocument(
+      {
+        ...source,
+        documentId: 'document',
+        lifecycle: {
+          beforeAll: normalizeSteps([{ read: { $: { name: 'list' } } }]),
+          beforeEach: [],
+          afterEach: [],
+          afterAll: [],
+        },
+        cases: ['retry', 'next'].map((name, caseIndex) => ({
+          ...source,
+          caseId: name,
+          caseIndex,
+          definition: {
+            name,
+            steps: normalizeSteps([
+              { change: { value: '${{ steps.list.data }}' } },
+            ]),
+          },
+        })),
+      },
+      { retry: 1, resolveNode: (name) => (name === 'read' ? read : change) },
     );
-    expect(Object.isFrozen(data.rows[0])).toBe(false);
-    expect(result.steps[0].output?.data).toEqual({ rows: [{ answer: 42 }] });
-    expect(Object.isFrozen(result.steps[0].output?.data)).toBe(true);
+    expect(
+      result.cases.map((item) => item.attempts?.map((run) => run.status)),
+    ).toEqual([['failed', 'success'], ['success']]);
+    expect(seen).toEqual([
+      [1, 2],
+      [1, 2],
+      [1, 2],
+    ]);
   });
 
   it('reuses ordinary inputs and resolves each authored reference once per attempt', () => {
@@ -211,7 +232,7 @@ describe('step references', () => {
       {
         use: {
           options,
-          rows: [{ value: '${steps.one}' }, 'v=${steps.one}'],
+          rows: [{ value: '${{ steps.one.data }}' }, 'v=${{ steps.one.data }}'],
         },
       },
     ]);
@@ -228,8 +249,8 @@ describe('step references', () => {
     expect(resolved.rows).toEqual([{ value: 1 }, 'v=1']);
     expect(lookup).toHaveBeenCalledTimes(2);
     expect(step.input.rows).toEqual([
-      { value: '${steps.one}' },
-      'v=${steps.one}',
+      { value: '${{ steps.one.data }}' },
+      'v=${{ steps.one.data }}',
     ]);
   });
 
@@ -269,7 +290,7 @@ describe('step references', () => {
           { read: { $: { name: 'one', 'continue-on-error': true } } },
           {
             read: {
-              value: '${steps.one}',
+              value: '${{ steps.one.data }}',
               $: { 'continue-on-error': true },
             },
           },
@@ -282,54 +303,45 @@ describe('step references', () => {
   );
 
   it.each([
-    ['${steps.a}', { summary: 'ok' }, 'output.data is undefined'],
-    ['${steps.a.absent}', { data: {} }, 'cannot read own property "absent"'],
-    ['${steps.a.child}', { data: null }, 'cannot read own property "child"'],
-    [
-      '${steps.a.length}',
-      { data: 'value' },
-      'cannot read own property "length"',
-    ],
-    [
-      '${steps.a[0]}',
-      { data: { '0': 'value' } },
-      'an array index requires an array',
-    ],
-    ['${steps.a[1]}', { data: ['value'] }, 'array index 1 is out of bounds'],
-    [
-      '${steps.a.toString}',
-      { data: {} },
-      'cannot read own property "toString"',
-    ],
-    ['${steps.a[0].name}', { data: [1] }, 'cannot read own property "name"'],
+    ['data', undefined],
+    ['data.absent', {}],
+    ['data.child', null],
+    ['data.length', 'value'],
+    ['data[0]', { '0': 'value' }],
+    ['data[1]', ['value']],
+    ['data.toString', {}],
+    ['data[0].name', [1]],
   ] as const)(
     'fails before invoking the consumer when %s is unavailable',
-    async (value, output, reason) => {
+    async (path, data) => {
       const execute = rs.fn();
       const runner = createCaseRunner({
-        nodes: [
-          defineNode({ name: 'read', execute: () => output }),
-          defineNode({ name: 'use', execute }),
-        ],
+        nodes: [producer(data), defineNode({ name: 'use', execute })],
       });
       const result = await runner.run({
         steps: [
-          { read: { $: { name: 'a' } } },
-          { use: { value, $: { 'continue-on-error': true } } },
+          { read: { $: { name: 'source' } } },
+          {
+            use: {
+              value: `\${{ steps.source.${path} }}`,
+              $: { 'continue-on-error': true },
+            },
+          },
         ],
       });
       expect(result.steps[1].error).toBeInstanceOf(StepOutputReferenceError);
       expect(result.steps[1].error).toMatchObject({
         code: 'STEP_OUTPUT_REFERENCE',
-        details: { name: 'a' },
-        message: expect.stringContaining(reason),
+        details: { name: 'source' },
       });
       expect(execute).not.toHaveBeenCalled();
     },
   );
 
   it('rejects skipped, failed and undefined stored values', () => {
-    const [step] = normalizeSteps([{ use: { value: '${steps.one.child}' } }]);
+    const [step] = normalizeSteps([
+      { use: { value: '${{ steps.one.data.child }}' } },
+    ]);
     const record = {
       name: 'one',
       node: 'read',
@@ -346,27 +358,17 @@ describe('step references', () => {
     ).toThrow('undefined');
   });
 
-  it('guards only named data and makes a storage failure visible to later steps', async () => {
-    const circular: Record<string, unknown> = {};
-    circular.again = circular;
-    const get = rs.fn(() => 1);
-    for (const data of [
-      () => 1,
-      Symbol(),
-      BigInt(1),
-      Number.NaN,
-      Number.POSITIVE_INFINITY,
-      Number.NEGATIVE_INFINITY,
-      new Date(),
-      new Map(),
-      circular,
-      [undefined],
-      Array(2),
-      { [Symbol()]: 1 },
-      Object.defineProperty({}, 'value', { get, enumerable: true }),
-    ]) {
+  it.each([
+    ['function', () => 1],
+    ['symbol', Symbol()],
+    ['promise', Promise.resolve(1)],
+    ['proxy', new Proxy({}, {})],
+  ] as const)(
+    'fails a named step returning a %s before reporting success',
+    async (_, data) => {
+      const execute = rs.fn();
       const runner = createCaseRunner({
-        nodes: [producer(data), defineNode({ name: 'use', execute() {} })],
+        nodes: [producer(data), defineNode({ name: 'use', execute })],
       });
       const result = await runner.run({
         steps: [
@@ -374,7 +376,7 @@ describe('step references', () => {
           { read: { $: { name: 'bad', 'continue-on-error': true } } },
           {
             use: {
-              value: '${steps.bad}',
+              value: '${{ steps.bad.data }}',
               $: { 'continue-on-error': true },
             },
           },
@@ -382,28 +384,69 @@ describe('step references', () => {
       });
       expect(result.steps[0].status).toBe('success');
       expect(result.steps[0].output?.data).toBe(data);
+      expect(result.steps[1].status).toBe('failed');
       expect(result.steps[1].error).toBeInstanceOf(NodeExecutionError);
-      expect(result.steps[1].error?.message).toContain('JSON-serializable');
+      expect(result.steps[1].error?.message).toContain(
+        'must be cloneable data',
+      );
       expect(result.steps[2].error?.message).toContain('step failed');
-    }
-    expect(get).not.toHaveBeenCalled();
+      expect(execute).not.toHaveBeenCalled();
+    },
+  );
+
+  it('preserves Dates and payloads larger than 1 MiB', async () => {
+    const data = { date: new Date(123), text: 'x'.repeat(1024 * 1024 + 1) };
+    const use = defineNode<{ value: typeof data }>({
+      name: 'use',
+      execute({ input: { value } }) {
+        expect(value.date).not.toBe(data.date);
+        expect(value.date.getTime()).toBe(123);
+        expect(value.text).toBe(data.text);
+      },
+    });
+    await createCaseRunner({ nodes: [producer(data), use] }).run({
+      steps: [
+        { read: { $: { name: 'large' } } },
+        { use: { value: '${{ steps.large.data }}' } },
+      ],
+    });
   });
 
-  it('counts the exact serialized UTF-8 size including quotes and punctuation', async () => {
-    expect(() => snapshotStepData('read', undefined)).toThrow(
-      'JSON-serializable',
-    );
-    const data = { optional: undefined, items: [''], other: undefined };
-    const overhead = JSON.stringify(data).length;
-    const bytes = MAX_STEP_OUTPUT_BYTES - overhead;
-    data.items[0] = 'é'.repeat(Math.floor(bytes / 2)) + 'a'.repeat(bytes % 2);
-    const runner = createCaseRunner({ nodes: [producer(data)] });
-    const run = () =>
-      runner.run({ steps: [{ read: { $: { name: 'payload' } } }] });
-    const result = await run();
-    expect(result.steps[0].output?.data).toStrictEqual({ items: data.items });
-    data.items[0] += 'x';
-    await expect(run()).rejects.toThrow(/1 MiB.*Project context.*file path/);
+  it('preserves cycles in whole fields and rejects non-JSON objects in text', async () => {
+    const cycle: Record<string, unknown> = {};
+    cycle.self = cycle;
+    const data = { cycle, nested: { count: BigInt(1) } };
+    const execute = rs.fn();
+    const result = await createCaseRunner({
+      nodes: [producer(data), defineNode({ name: 'use', execute })],
+    }).run({
+      steps: [
+        { read: { $: { name: 'source' } } },
+        { use: { value: '${{ steps.source.data.cycle }}' } },
+        {
+          use: {
+            value: 'cycle=${{ steps.source.data.cycle }}',
+            $: { 'continue-on-error': true },
+          },
+        },
+        {
+          use: {
+            value: 'bigint=${{ steps.source.data.nested }}',
+            $: { 'continue-on-error': true },
+          },
+        },
+      ],
+    });
+    const { value } = result.steps[1].input as { value: typeof cycle };
+    expect(value).not.toBe(cycle);
+    expect(value.self).toBe(value);
+    expect(execute).toHaveBeenCalledOnce();
+    for (const step of result.steps.slice(2)) {
+      expect(step.error).toBeInstanceOf(StepOutputReferenceError);
+      expect(step.error?.message).toContain(
+        'cannot be serialized as JSON when embedded in a string',
+      );
+    }
   });
 
   it('keeps simultaneous runs on the same CaseRunner isolated', async () => {
@@ -437,7 +480,7 @@ describe('step references', () => {
           steps: [
             { read: { value, $: { name: '_same-1' } } },
             { wait: {} },
-            { use: { value: '${steps._same-1}' } },
+            { use: { value: '${{ steps._same-1.data }}' } },
           ],
         }),
       ),

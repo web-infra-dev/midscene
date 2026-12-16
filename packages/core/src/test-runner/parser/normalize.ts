@@ -1,9 +1,5 @@
 import { WorkflowParseError } from '../errors';
-import {
-  getResolvedStepReferences,
-  isValidStepName,
-  recordResolvedStepReferences,
-} from '../step-references';
+import { isValidStepName } from '../step-references';
 import type { NormalizedStep, NormalizedStepMeta } from './types';
 
 interface StringInputNodeDefinition {
@@ -128,14 +124,10 @@ export function normalizeStep(
         { index, node },
       );
     }
-    const input = { [stringInputKey]: rawValue };
-    const record = getResolvedStepReferences(value)?.get(node);
-    if (record)
-      recordResolvedStepReferences(input, new Map([[stringInputKey, record]]));
     return {
       node,
       ...alias,
-      input,
+      input: { [stringInputKey]: rawValue },
       meta: { continueOnError: false },
     };
   }
@@ -148,8 +140,6 @@ export function normalizeStep(
   }
 
   const { $: rawMeta, ...input } = rawValue;
-  const fields = getResolvedStepReferences(rawValue);
-  if (fields !== undefined) recordResolvedStepReferences(input, fields);
 
   return {
     node,

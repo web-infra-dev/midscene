@@ -7,7 +7,7 @@ import {
 } from '../errors';
 import type { CollectedWorkflowDocument } from '../parser/types';
 import { buildTestRunReportPlan } from '../reporting/test-plan';
-import type { StepOutputStore, StoredStepOutput } from '../step-outputs';
+import type { StepOutputStore } from '../step-outputs';
 import { validateWorkflowStepReferences } from '../step-references';
 import { executeStep } from './execute-step';
 import {
@@ -37,22 +37,18 @@ import type {
   WorkflowHostError,
 } from './types';
 
-const outputsByRuntime = new WeakMap<
-  WorkflowDocumentRuntime<unknown>,
-  ReadonlyMap<string, StoredStepOutput>
->();
-
-export function getDocumentStepOutputs(
-  runtime: WorkflowDocumentRuntime<unknown>,
-) {
-  return outputsByRuntime.get(runtime)!;
-}
-
 export function createDocumentRuntime<TContext = undefined>(
   document: CollectedWorkflowDocument,
   options: CreateDocumentRuntimeOptions<TContext>,
 ): WorkflowDocumentRuntime<TContext> {
   validateWorkflowStepReferences(document);
+  return createDocumentExecution(document, options).runtime;
+}
+
+export function createDocumentExecution<TContext>(
+  document: CollectedWorkflowDocument,
+  options: CreateDocumentRuntimeOptions<TContext>,
+) {
   const documentRunId = options.createDocumentRunId?.() ?? randomUUID();
   const plan =
     options.plan ??
@@ -436,6 +432,5 @@ export function createDocumentRuntime<TContext = undefined>(
       return finishPromise;
     },
   };
-  outputsByRuntime.set(runtime, documentStepOutputs);
-  return runtime;
+  return { runtime, documentStepOutputs };
 }

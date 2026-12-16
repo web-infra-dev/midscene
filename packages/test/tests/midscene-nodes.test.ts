@@ -143,7 +143,7 @@ describe('createMidsceneNodes', () => {
       expect(result.steps[0].output?.data).toStrictEqual({
         pass,
         thought: 'recorded sequence',
-        ...(pass ? {} : { message: undefined }),
+        message: undefined,
         frameCount: 4,
         durationMs: 800,
       });
@@ -177,7 +177,7 @@ describe('createMidsceneNodes', () => {
         collected(
           normalizeSteps([
             { aiLocate: { prompt: 'target', $: { name: 'location' } } },
-            { use: { x: '${steps.location.center[0]}' } },
+            { use: { x: '${{ steps.location.data.center[0] }}' } },
           ]),
         ),
         { resolveNode: registry.require.bind(registry) },
@@ -186,7 +186,7 @@ describe('createMidsceneNodes', () => {
       expect(run.steps[0].output?.data).toStrictEqual({
         center,
         rect,
-        ...(dpr === undefined ? {} : { dpr }),
+        dpr,
       });
       expect(run.steps[1].output?.data).toBe(17);
     },
@@ -873,16 +873,7 @@ describe('createMidsceneNodes', () => {
     );
   });
 
-  it.each([
-    ['boolean', false],
-    ['number', 0],
-    ['string', ''],
-    ['ask', ''],
-    ['aiBoolean', false],
-    ['aiNumber', 0],
-    ['aiString', ''],
-    ['aiAsk', ''],
-  ] as const)('reads ${steps.email.value} from %s', async (name, expected) => {
+  it('reads data.value for all insight names and legacy aliases', async () => {
     const agent = commonAgent();
     const registry = new NodeRegistry([
       ...createMidsceneNodes({
@@ -891,15 +882,31 @@ describe('createMidsceneNodes', () => {
       }),
       defineNode({ name: 'use', execute: ({ input }) => ({ data: input }) }),
     ]);
+    const names = [
+      'boolean',
+      'number',
+      'string',
+      'ask',
+      'aiBoolean',
+      'aiNumber',
+      'aiString',
+      'aiAsk',
+    ];
     const steps = normalizeSteps([
-      { [name]: { prompt: 'Read', $: { name: 'email' } } },
-      { use: { value: '${steps.email.value}' } },
+      ...names.map((name) => ({ [name]: { prompt: 'Read', $: { name } } })),
+      {
+        use: {
+          values: names.map((name) => `\${{ steps.${name}.data.value }}`),
+        },
+      },
     ]);
     const run = await runCollectedCase(collected(steps), {
       resolveNode: registry.require.bind(registry),
     });
     expect(run.status).toBe('success');
-    expect(run.steps[1].output?.data).toEqual({ value: expected });
+    expect(run.steps.at(-1)?.output?.data).toEqual({
+      values: [false, 0, '', '', false, 0, '', ''],
+    });
   });
 
   it('forwards common Agent method options and preserves insight values', async () => {
@@ -1062,7 +1069,7 @@ describe('createMidsceneNodes', () => {
     const steps = normalizeSteps(
       [
         { number: { prompt: 'Count', $: { name: 'count' } } },
-        { aiAssert: '${steps.count.value}' },
+        { aiAssert: '${{ steps.count.data.value }}' },
       ],
       resolveNode,
     );

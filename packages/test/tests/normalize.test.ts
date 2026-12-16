@@ -93,7 +93,7 @@ describe('step normalization', () => {
     'a.b',
     'a b',
     '${var}',
-    '${steps.x}',
+    '${{ steps.x.data }}',
     undefined,
   ])('rejects invalid step name %j', (name) => {
     expect(() => normalizeStep({ node: { $: { name } } })).toThrow('$.name');

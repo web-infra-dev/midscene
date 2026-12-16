@@ -65,7 +65,7 @@ describe('workflow document runtime', () => {
     'rejects invalid references across Case phases before execution (%s)',
     async (kind) => {
       const named = { read: { $: { name: 'r' } } };
-      const reference = { read: { v: '${steps.r}' } };
+      const reference = { read: { v: '${{ steps.r.data }}' } };
       const document = collectedDocument({
         beforeAll: normalizeSteps([{ read: {} }]),
         beforeEach: normalizeSteps([kind === 'forward' ? reference : named]),

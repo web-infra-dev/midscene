@@ -444,7 +444,7 @@ export const collectLegacyYamlTask = (
             return {
               ...step,
               ...(aliasFor && { aliasFor }),
-              // Legacy scripts can contain literal JavaScript template expressions.
+              // Legacy tasks/flow YAML does not evaluate midscene-test step references.
               stepReferences: [],
             };
           })
