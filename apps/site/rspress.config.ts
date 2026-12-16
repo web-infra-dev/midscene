@@ -16,8 +16,8 @@ const FAVICON_LINK_URL = `${FAVICON_URL}?v=20260929`;
 const OG_IMAGE_URL = `${SITE_URL}/og-image.png`;
 const GROUNDING_REPORT_BASE_URL =
   'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466';
-const GROUNDING_BRIEF_URL = `${GROUNDING_REPORT_BASE_URL}/brief-f7da27c615545f9bbb1376749785d8047dda22a8619417e3bfeee18f1fdce7f7.html`;
-const GROUNDING_REPORT_URL = `${GROUNDING_REPORT_BASE_URL}/index-995b4d9da35a559828d6d2ba3d304d3565f099324f34856a7ab0ebb7f9c9aa52.html`;
+const GROUNDING_BRIEF_URL = `${GROUNDING_REPORT_BASE_URL}/brief-7b2926ae5d77c9419d1cbc31cec7e2461ee6cee59dd7c68523cad54931547055.html`;
+const GROUNDING_REPORT_URL = `${GROUNDING_REPORT_BASE_URL}/index-d970dbcbdf9a38f50a463f25da00b99f7c5a00826d95adefaf8fd703f086aa76.html`;
 
 const SEARCH_IDENTITY_JSON_LD = JSON.stringify({
   '@context': 'https://schema.org',
@@ -63,6 +63,8 @@ export default defineConfig(async () => {
     root: path.join(__dirname, 'docs'),
     siteOrigin: SITE_URL,
     route: {
+      // Keep both document languages directly accessible during local report previews.
+      localeRedirect: groundingBriefOverride ? 'never' : 'auto',
       // MDX fragments imported by pages. They are not pages themselves.
       exclude: ['**/common/**'],
     },

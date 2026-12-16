@@ -315,27 +315,23 @@ function createPerformanceAxis(
 
 const quadrants = [
   {
-    name: '黄金象限',
-    english: 'Top-Tier',
-    subtitle: '高准确率 · 低延迟',
+    zh: ['黄金象限', '高准确率 · 低延迟'],
+    en: ['Top-Tier', 'High accuracy', 'Low latency'],
     color: '#08785f',
   },
   {
-    name: '慢速高精',
-    english: 'Heavy-Weighted',
-    subtitle: '高准确率 · 较慢响应',
+    zh: ['慢速高精', '高准确率 · 较慢响应'],
+    en: ['Heavy-Weighted', 'High accuracy', 'High latency'],
     color: '#455fb5',
   },
   {
-    name: '轻量快速',
-    english: 'Light-Weighted',
-    subtitle: '较低准确率 · 快速响应',
+    zh: ['轻量快速', '较低准确率 · 快速响应'],
+    en: ['Light-Weighted', 'Low accuracy', 'Low latency'],
     color: '#a06109',
   },
   {
-    name: '性能欠佳',
-    english: 'Suboptimal',
-    subtitle: '较低准确率 · 较慢响应',
+    zh: ['性能欠佳', '较低准确率 · 较慢响应'],
+    en: ['Suboptimal', 'Low accuracy', 'High latency'],
     color: '#b45338',
   },
 ];
@@ -393,52 +389,48 @@ function ScatterQuadrants({
     });
   }
 
-  const compactWidth = 80;
-  const layout = (compact: boolean) => {
-    const margin = compact ? 3 : 14;
-    const gap = compact ? 2 : 10;
-    // Top-Tier starts at the plot's top left. The other labels start at
-    // their quadrant's bottom right, including the two P50 boundaries.
-    return [
-      { x: 0, y: 0, width: left, height: top },
-      { x: plot.width, y: top, width: right, height: top },
-      { x: left, y: plot.height, width: left, height: bottom },
-      { x: plot.width, y: plot.height, width: right, height: bottom },
-    ].map(({ x: anchorX, y: anchorY, width, height }, index) => {
-      const topLeft = index === 0;
-      const labelWidth = compact ? compactWidth : topLeft ? 116 : 162;
-      const labelHeight = compact ? (topLeft ? 25 : 33) : 36;
-      const blocks = obstacles
-        .map((b) => ({
-          left: topLeft ? b.left : anchorX - b.right,
-          right: topLeft ? b.right : anchorX - b.left,
-          top: topLeft ? b.top : anchorY - b.bottom,
-          bottom: topLeft ? b.bottom : anchorY - b.top,
-        }))
-        .filter(
-          (b) =>
-            b.right > 0 && b.left < width && b.bottom > 0 && b.top < height,
-        )
-        .sort((a, b) => a.left - b.left);
+  const requestedLang = new URLSearchParams(window.location.search).get('lang');
+  const lang =
+    requestedLang === 'zh' || (requestedLang || navigator.language) === 'zh-CN'
+      ? 'zh'
+      : 'en';
+  // Top-Tier starts at the plot's top left. The other labels start at
+  // their quadrant's bottom right, including the two P50 boundaries.
+  const positions = [
+    { x: 0, y: 0, width: left, height: top },
+    { x: plot.width, y: top, width: right, height: top },
+    { x: left, y: plot.height, width: left, height: bottom },
+    { x: plot.width, y: plot.height, width: right, height: bottom },
+  ].map(({ x: anchorX, y: anchorY, width, height }, index) => {
+    const topLeft = index === 0;
+    const blocks = obstacles
+      .map((b) => ({
+        left: topLeft ? b.left : anchorX - b.right,
+        right: topLeft ? b.right : anchorX - b.left,
+        top: topLeft ? b.top : anchorY - b.bottom,
+        bottom: topLeft ? b.bottom : anchorY - b.top,
+      }))
+      .filter(
+        (b) => b.right > 0 && b.left < width && b.bottom > 0 && b.top < height,
+      )
+      .sort((a, b) => a.left - b.left);
 
-      if (topLeft) {
-        // Keep the caption in the corner, shrinking to fit above the first badge.
-        const space = Math.min(
-          height,
-          ...blocks
-            .filter((b) => b.left < margin + labelWidth)
-            .map((b) => b.top),
-        );
-        const scale = Math.min(1, (space - margin - gap) / labelHeight);
-        if (width >= labelWidth + margin && scale >= (compact ? 0.6 : 1))
-          return {
-            topLeft,
-            x: margin,
-            y: margin + (scale * labelHeight) / 2,
-            scale,
-          };
-        if (!compact) return null;
-      }
+    // Tighten spacing when needed, keeping the title and description sizes fixed.
+    const lines = quadrants[index][lang];
+    const longTitle = lines[0].length > 12;
+    const fullWidth = topLeft
+      ? lang === 'zh'
+        ? 104
+        : 92
+      : longTitle
+        ? 140
+        : 132;
+    for (const compact of [false, true]) {
+      const margin = compact ? 3 : 14;
+      const gap = compact || topLeft ? 2 : 10;
+      const lineHeight = compact ? 16 : 18;
+      const labelWidth = compact ? (topLeft ? 72 : 104) : fullWidth;
+      const labelHeight = 22 + (lines.length - 1) * lineHeight;
       let best: { x: number; y: number; distance: number } | undefined;
       for (const y of [margin, ...blocks.map((b) => b.bottom + gap)]) {
         if (y < margin || y + labelHeight + gap > height) continue;
@@ -453,19 +445,20 @@ function ScatterQuadrants({
         const distance = index === 1 ? x * x + 4 * y * y : 4 * x * x + y * y;
         if (!best || distance < best.distance) best = { x, y, distance };
       }
-      if (!best) return null;
-      const cy = best.y + labelHeight / 2;
+      if (!best) continue;
+      const labelTop = topLeft ? best.y : anchorY - best.y - labelHeight;
       return {
         topLeft,
-        scale: 1,
+        lines,
+        lineHeight,
+        textWidth: compact ? labelWidth : undefined,
+        fittedLine: lang === 'zh' || topLeft ? 1 : longTitle ? 0 : -1,
         x: topLeft ? best.x : anchorX - best.x,
-        y: topLeft ? cy : anchorY - cy,
+        y: labelTop + 17,
       };
-    });
-  };
-  const wide = layout(false);
-  const compact = wide.includes(null);
-  const positions = compact ? layout(true) : wide;
+    }
+    return null;
+  });
   return (
     <ZIndexLayer zIndex={-110}>
       <g
@@ -487,52 +480,34 @@ function ScatterQuadrants({
           <stop offset="1" stopColor="white" stopOpacity={0} />
         </radialGradient>
         <rect width={plot.width} height={plot.height} fill={`url(#${fade})`} />
-        {quadrants.map(({ name, english, subtitle, color }, index) => {
+        {quadrants.map((quadrant, index) => {
           const position = positions[index];
           if (!position) return null;
-          const { topLeft, x, y, scale } = position;
-          const wrapTitle = compact && !topLeft;
-          const title = `${name} (${english})`;
+          const { topLeft, x, y, lines, lineHeight } = position;
           return (
             <g
-              key={title}
+              key={lines[0]}
               className="scatter-quadrant-label"
-              transform={`translate(${x} ${y}) scale(${scale})`}
+              transform={`translate(${x} ${y})`}
               textAnchor={topLeft ? 'start' : 'end'}
-              fill={color}
-              lang="zh-CN"
+              lang={lang}
             >
-              <title>{title}</title>
-              <text
-                y={wrapTitle ? -6 : compact ? -1 : -3}
-                fontSize={compact ? 10 : 12}
-                fontWeight={650}
-                textLength={compact && topLeft ? 66 : undefined}
-                lengthAdjust="spacingAndGlyphs"
-              >
-                {wrapTitle ? name : title}
-              </text>
-              {wrapTitle && (
+              <title>{lines[0]}</title>
+              {lines.map((line, i) => (
                 <text
-                  y={4.5}
-                  fontSize={10}
-                  fontWeight={600}
-                  lang="en"
-                  textLength={english.length > 12 ? compactWidth : undefined}
+                  key={line}
+                  y={i * lineHeight}
+                  textLength={
+                    i === position.fittedLine ? position.textWidth : undefined
+                  }
                   lengthAdjust="spacingAndGlyphs"
+                  fontSize={i === 0 ? 16 : 13}
+                  fontWeight={i === 0 ? 650 : 400}
+                  fill={i === 0 ? quadrant.color : '#526176'}
                 >
-                  ({english})
+                  {line}
                 </text>
-              )}
-              <text
-                y={wrapTitle ? 15.5 : compact ? 10 : 14}
-                fontSize={compact ? 10 : 12}
-                textLength={compact ? compactWidth : undefined}
-                lengthAdjust="spacingAndGlyphs"
-                fill="#526176"
-              >
-                {subtitle}
-              </text>
+              ))}
             </g>
           );
         })}

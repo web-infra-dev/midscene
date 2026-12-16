@@ -219,7 +219,12 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
         if (url.protocol === 'https:') void request.abort();
         else void request.continue();
       });
-      await page.goto(`${reportUrl}#/overview`);
+      await page.evaluateOnNewDocument(() => {
+        Object.defineProperty(navigator, 'language', { value: 'zh-CN' });
+      });
+      await page.goto(reportUrl.href);
+      await page.waitForSelector('.scatter-quadrant-label[lang="zh"]');
+      await page.goto(`${reportUrl}?lang=en#/overview`);
       // Check the final capsule geometry independently of compositor timing.
       await page.addStyleTag({
         content: '.scatter-model-label-inner { transition: none !important; }',
@@ -1066,7 +1071,12 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       const brief = await browser.newPage();
       await brief.setViewport({ width: 375, height: 800 });
       await brief.bringToFront();
+      await brief.evaluateOnNewDocument(() => {
+        Object.defineProperty(navigator, 'language', { value: 'zh-TW' });
+      });
       await brief.goto(briefUrl.href);
+      await brief.waitForSelector('.scatter-quadrant-label[lang="en"]');
+      await brief.goto(`${briefUrl}?lang=zh`);
       expect(
         await brief.$eval(
           '#benchmark-data',
@@ -1245,10 +1255,7 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
                 Array.from(
                   label.querySelectorAll('text'),
                   (el) => el.textContent,
-                )
-                  .join(' ')
-                  .replace(/\s+/g, ' ')
-                  .trim(),
+                ),
             ),
             conflicts: conflicts.length,
             offsets: [
@@ -1260,12 +1267,21 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
             ],
           };
         });
-        expect(captions).toEqual([
-          '黄金象限 (Top-Tier) 高准确率 · 低延迟',
-          '慢速高精 (Heavy-Weighted) 高准确率 · 较慢响应',
-          '轻量快速 (Light-Weighted) 较低准确率 · 快速响应',
-          '性能欠佳 (Suboptimal) 较低准确率 · 较慢响应',
-        ]);
+        expect(captions).toEqual(
+          target === brief
+            ? [
+                ['黄金象限', '高准确率 · 低延迟'],
+                ['慢速高精', '高准确率 · 较慢响应'],
+                ['轻量快速', '较低准确率 · 快速响应'],
+                ['性能欠佳', '较低准确率 · 较慢响应'],
+              ]
+            : [
+                ['Top-Tier', 'High accuracy', 'Low latency'],
+                ['Heavy-Weighted', 'High accuracy', 'High latency'],
+                ['Light-Weighted', 'Low accuracy', 'Low latency'],
+                ['Suboptimal', 'Low accuracy', 'High latency'],
+              ],
+        );
         expect(conflicts).toBe(0);
         expect(offsets).toHaveLength(4);
         expect(Math.max(...offsets.map(Math.abs))).toBeLessThan(1);
@@ -1309,7 +1325,7 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       expect(
         await brief.$eval(briefTooltip, (node) => node.textContent),
       ).toContain(costlierTie);
-      const detailsUrl = `${reportUrl}#/testcases/case-a?model=${briefModel}`;
+      const detailsUrl = `${reportUrl}?lang=zh#/testcases/case-a?model=${briefModel}`;
       const [target] = await Promise.all([
         browser.waitForTarget((target) => target.url() === detailsUrl),
         brief.keyboard.press('Enter'),
@@ -1317,6 +1333,14 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       const details = await target.page();
       await details?.waitForSelector('.case-detail');
       expect(details?.url()).toBe(detailsUrl);
+      await details?.click('.page-navigation a[href*="/overview"]');
+      await details?.waitForSelector('.scatter-quadrant-label');
+      expect(
+        await details?.$$eval(
+          '.scatter-quadrant-label text:first-of-type',
+          (labels) => labels.map((label) => label.textContent),
+        ),
+      ).toEqual(['黄金象限', '慢速高精', '轻量快速', '性能欠佳']);
     } finally {
       await browser.close();
     }
