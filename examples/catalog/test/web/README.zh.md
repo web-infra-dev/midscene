@@ -24,7 +24,9 @@
 
 ## 注意事项
 
-- 使用 `HEADLESS=false` 时，Chromium 根据显示器的像素比截图，视口大小仍由 YAML 控制。截图发给模型前会缩回视口的 CSS 像素尺寸。
+- 视口大小由 YAML 控制。浏览器像素比和模型截图缩放可在 `.env` 中独立设置。
+  - `MIDSCENE_WEB_DEVICE_SCALE_FACTOR` 控制浏览器像素比，填写正数，例如 150% 填 `1.5`。留空时，有头模式（`HEADLESS=false`）使用显示器像素比，无头模式使用 `1`。
+  - `MIDSCENE_WEB_SCREENSHOT_SHRINK_FACTOR` 控制发送给模型前的图片缩小倍数，最小为 `1`。设为 `1` 会保留原始截图尺寸。留空时使用浏览器像素比，最小取 `1`。
 - 提高 `test.maxConcurrentFiles` 可并发运行文件，文件内用例仍顺序执行。
 - 重试不重跑上述三个阶段；`beforeEach` 负责重置业务状态。
 - 文件结束后先销毁 Agent、关闭 BrowserContext；所有文件清理完再关闭 Browser。后端账号和数据需自行隔离。

@@ -30,7 +30,9 @@ Tests run serially and stop after the first failed case (`test.bail: 1`). Report
 
 ## Usage notes
 
-- With `HEADLESS=false`, Chromium uses the display pixel ratio while YAML still controls the viewport size. Screenshots are captured at the display pixel ratio and downscaled to the viewport's CSS pixel dimensions before being sent to the model.
+- YAML controls the viewport size. To customize browser rendering or model image size, set either option in `.env` independently.
+  - `MIDSCENE_WEB_DEVICE_SCALE_FACTOR` sets the browser pixel ratio. Enter a positive number such as `1.5` for 150%. Leave it empty to use the display ratio in headed mode (`HEADLESS=false`) or `1` in headless mode.
+  - `MIDSCENE_WEB_SCREENSHOT_SHRINK_FACTOR` sets the factor used to shrink images for the model. Use `1` to keep the original screenshot dimensions. Values must be at least `1`. Leave it empty to use the browser pixel ratio, with a minimum of `1`.
 - Raise `test.maxConcurrentFiles` to run files concurrently. Cases within a file stay sequential.
 - Retries do not repeat these three stages; `beforeEach` resets business state.
 - File cleanup destroys the Agent and closes the BrowserContext. The Browser closes after all file cleanup. Isolate backend accounts and data separately.
