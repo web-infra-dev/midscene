@@ -139,7 +139,8 @@
     "test": "rstest",
     "test:u": "rstest -u",
     "test:ai": "AITEST=true rstest",
-    "test:parse-action": "rstest tests/unit-test/parse-action.test.ts"
+    "test:parse-action": "rstest tests/unit-test/parse-action.test.ts",
+    "sync-roadbook-template": "node ../../scripts/sync-core-roadbook-template.mjs"
   },
   "nx": {
     "targets": {
@@ -149,12 +150,18 @@
           "^build",
           "{workspaceRoot}/package.json",
           "{workspaceRoot}/scripts/report-template-utils.mjs",
-          "{workspaceRoot}/scripts/report-template-utils.d.mts"
+          "{workspaceRoot}/scripts/report-template-utils.d.mts",
+          "{workspaceRoot}/scripts/html-template-utils.mjs",
+          "{workspaceRoot}/scripts/html-template-utils.d.mts",
+          "{workspaceRoot}/scripts/roadbook-template-utils.mjs",
+          "{workspaceRoot}/scripts/roadbook-template-utils.d.mts"
         ],
         "outputs": [
           "{projectRoot}/dist/**/*.*",
           "!{projectRoot}/dist/lib/report-html-template.js",
-          "!{projectRoot}/dist/es/report-html-template.mjs"
+          "!{projectRoot}/dist/es/report-html-template.mjs",
+          "!{projectRoot}/dist/lib/roadbook-html-template.js",
+          "!{projectRoot}/dist/es/roadbook-html-template.mjs"
         ]
       }
     }
@@ -174,7 +181,10 @@
     "p-limit": "6.2.0",
     "semver": "7.8.6",
     "undici": "^7.30.1",
-    "zod": "^3.25.1"
+    "zod": "^3.25.1",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "htmlparser2": "10.0.0"
   },
   "devDependencies": {
     "@rslib/core": "~0.19.6",

@@ -4,7 +4,8 @@
   "version": "1.18.2",
   "description": "Standalone roadbook viewer and embedded HTML template build.",
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "test": "node --test scripts/build-story-viewer.test.mjs"
   },
   "devDependencies": {
     "@rsbuild/core": "^1.7.6",

@@ -1,22 +1,28 @@
 import path from 'node:path';
 import { defineConfig } from '@rslib/core';
 import { syncCoreReportTemplateModules } from '../../scripts/report-template-utils.mjs';
+import { syncCoreRoadbookTemplateModules } from '../../scripts/roadbook-template-utils.mjs';
 import { createTypeCheckPlugin } from '../../scripts/rsbuild-utils.ts';
 import { version } from './package.json';
 
-const writeExistingReportTemplate = () => ({
-  name: 'write-existing-report-template',
+const writeExistingViewerTemplates = () => ({
+  name: 'write-existing-viewer-templates',
   setup: (api: { onAfterBuild: (fn: () => void) => void }) => {
     api.onAfterBuild(() => {
-      try {
-        const writtenFiles = syncCoreReportTemplateModules();
-        console.log(
-          `[@midscene/core] Existing report template written to ${writtenFiles.length} module(s).`,
-        );
-      } catch (error) {
-        console.warn(
-          `[@midscene/core] Existing report template is unavailable or invalid; keeping the placeholder template. ${error}`,
-        );
+      for (const [name, sync] of [
+        ['report', syncCoreReportTemplateModules],
+        ['roadbook', syncCoreRoadbookTemplateModules],
+      ] as const) {
+        try {
+          const writtenFiles = sync();
+          console.log(
+            `[@midscene/core] Existing ${name} template written to ${writtenFiles.length} module(s).`,
+          );
+        } catch (error) {
+          console.warn(
+            `[@midscene/core] Existing ${name} template is unavailable or invalid; keeping the placeholder template. ${error}`,
+          );
+        }
       }
     });
   },
@@ -69,5 +75,5 @@ export default defineConfig({
     ],
     sourceMap: true,
   },
-  plugins: [createTypeCheckPlugin(), writeExistingReportTemplate()],
+  plugins: [createTypeCheckPlugin(), writeExistingViewerTemplates()],
 });

@@ -16,11 +16,7 @@ import type {
   IExecutionDump,
 } from '@midscene/core';
 import { executionToMarkdown, getTaskSearchArea } from '@midscene/core';
-import {
-  Blackboard,
-  Player,
-  fullTimeStrWithMilliseconds,
-} from '@midscene/visualizer';
+import { Blackboard, Player } from '@midscene/visualizer';
 import { Segmented, Tooltip, message } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { JsonView, allExpanded } from 'react-json-view-lite';
@@ -30,8 +26,10 @@ import {
   markdownZipDownloadTooltip,
 } from '../../utils/markdown-export';
 import OpenInPlayground from '../open-in-playground';
+import { capturedAtText } from './capture-time';
 import { sanitizeJsonViewData } from './json-view-data';
 import { getExecutionMarkdownView } from './markdown-view';
+import { StepScreenshots } from './step-screenshots';
 
 const ScreenshotDisplay = (props: {
   title: string;
@@ -106,13 +104,6 @@ const extractElementsFromParam = (param: any): any[] => {
   return elements;
 };
 
-const capturedAtText = (capturedAt?: number): string => {
-  if (typeof capturedAt === 'number') {
-    return `captured at ${fullTimeStrWithMilliseconds(capturedAt)}`;
-  }
-  return 'captured at unknown';
-};
-
 const DetailPanel = ({
   autoPlay,
 }: { autoPlay?: boolean } = {}): JSX.Element => {
@@ -185,6 +176,11 @@ const DetailPanel = ({
         autoPlay={autoPlay}
       />
     );
+  } else if (
+    viewType === VIEW_TYPE_SCREENSHOT &&
+    activeTask?.subType === 'Step'
+  ) {
+    content = <StepScreenshots task={activeTask} />;
   } else if (viewType === VIEW_TYPE_MARKDOWN) {
     if (markdownResult?.status === 'ready') {
       content = (

@@ -22,7 +22,9 @@
           "^build",
           "{workspaceRoot}/package.json",
           "{workspaceRoot}/scripts/report-template-utils.mjs",
-          "{workspaceRoot}/scripts/report-template-utils.d.mts"
+          "{workspaceRoot}/scripts/report-template-utils.d.mts",
+          "{workspaceRoot}/scripts/html-template-utils.mjs",
+          "{workspaceRoot}/scripts/html-template-utils.d.mts"
         ],
         "outputs": [
           "{projectRoot}/dist",

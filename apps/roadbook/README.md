@@ -2,7 +2,7 @@
 
 This app owns the roadbook page, styles, JSON view, screenshot preview, and HTML template build. It is a private workspace app and is not a runtime package.
 
-Run `pnpm exec nx build @midscene/roadbook` from the repository root to write `apps/roadbook/dist/template.html`. The app updates standalone CJS/ESM template modules in Core without recompiling Core; `pnpm exec nx build @midscene/core` builds the app first through its Nx dependency. Consumers receive a self-contained HTML file without an additional service or deployment.
+Run `pnpm exec nx build @midscene/roadbook` from the repository root to write `apps/roadbook/dist/template.html` and update the standalone CJS and ESM template modules in Core. Core builds independently. If the viewer is missing or invalid, Core keeps a placeholder. You can still replay existing roadbooks, but generating new HTML requires a built viewer.
 
 Edit `viewer/index.html` and `viewer/json-view.mjs` to change presentation. The data protocol, validation, HTML embedding, and replay live in `packages/core/src/agent/`.
 
@@ -10,7 +10,7 @@ The app owns both generated template modules as Nx outputs, while Core excludes 
 
 ## Generate and replay a roadbook
 
-After building Core, configure a Midscene model and run the experimental generator from the repository root.
+Build Core and Roadbook with `pnpm exec nx run-many -t build -p @midscene/core @midscene/roadbook`, configure a Midscene model and run the experimental generator from the repository root.
 
 ```sh
 node apps/roadbook/scripts/generate-roadbook.mjs <report.html> [executionId]

@@ -92,7 +92,7 @@ function resolveImageFromDom(
 
 let globalRenderCount = 1;
 const SIDEBAR_WIDTH_KEY = 'midscene-sidebar-width';
-const DEFAULT_SIDEBAR_WIDTH = 280;
+const DEFAULT_SIDEBAR_WIDTH = 300;
 const MIN_SIDEBAR_WIDTH = 200;
 const MIN_PLAYER_WIDTH = 320;
 const SIDEBAR_KEYBOARD_STEP = 24;

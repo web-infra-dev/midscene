@@ -66,6 +66,7 @@ export {
   type AgentOpt,
   type ActOptions,
   type AiActOptions,
+  type ReplayOptions,
   type GherkinStepKeyword,
   type MidsceneUsageMetrics,
   type RunGherkinScenarioOptions,

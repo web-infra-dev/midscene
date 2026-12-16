@@ -1,25 +1,18 @@
-export const OMITTED_SCREENSHOT_BASE64_TEXT = '[omitted screenshot base64]';
-
-function isScreenshotPath(path: string[]): boolean {
-  return path.some((segment) => segment.toLowerCase().includes('screenshot'));
-}
-
 export function sanitizeJsonViewData(
   value: unknown,
-  path: string[] = [],
   seen = new WeakSet<object>(),
 ): unknown {
   if (typeof value === 'string') {
-    if (value.startsWith('data:image/') && isScreenshotPath(path)) {
-      return OMITTED_SCREENSHOT_BASE64_TEXT;
+    // Keep short examples readable. A long image data URI in any field can
+    // overwhelm the JSON view, so use a display-only heuristic here.
+    if (value.length > 1000 && value.startsWith('data:image')) {
+      return '[embedded image omitted]';
     }
     return value;
   }
 
   if (Array.isArray(value)) {
-    return value.map((item, index) =>
-      sanitizeJsonViewData(item, [...path, String(index)], seen),
-    );
+    return value.map((item) => sanitizeJsonViewData(item, seen));
   }
 
   if (typeof value === 'object' && value !== null) {
@@ -31,21 +24,18 @@ export function sanitizeJsonViewData(
     const result: Record<string, unknown> = {};
     const descriptors = Object.getOwnPropertyDescriptors(value);
     for (const [key, descriptor] of Object.entries(descriptors)) {
-      const nextPath = [...path, key];
-      if (key === 'base64' && isScreenshotPath(path)) {
-        continue;
-      }
-
       let fieldValue: unknown;
       if ('value' in descriptor) {
         fieldValue = descriptor.value;
       } else if (descriptor.get) {
+        // Avoid loading a lazy screenshot just to check its length.
+        if (key === 'base64') continue;
         fieldValue = descriptor.get.call(value);
       } else {
         continue;
       }
 
-      result[key] = sanitizeJsonViewData(fieldValue, nextPath, seen);
+      result[key] = sanitizeJsonViewData(fieldValue, seen);
     }
 
     seen.delete(value);

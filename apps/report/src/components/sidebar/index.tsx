@@ -4,6 +4,7 @@ import {
   CopyOutlined,
   DownloadOutlined,
   FileMarkdownOutlined,
+  ThunderboltFilled,
 } from '@ant-design/icons';
 import { type ExecutionTask, deriveTaskStatus } from '@midscene/core';
 import { typeStr } from '@midscene/core/agent';
@@ -33,12 +34,19 @@ import {
 import { anchorIdForTask } from '../../utils/task-anchor';
 import ReportOverview from '../report-overview';
 import MarkdownSource from './markdown-source';
+import {
+  getReplaySummary,
+  isFallbackStep,
+  isReplayHit,
+} from './replay-summary';
+import { ReplaySummaryTags } from './replay-summary-tags';
 
 // Table row data type
 type TableRowData = {
   key: string;
   isGroupHeader?: boolean;
   groupName?: string;
+  replay?: ReturnType<typeof getReplaySummary>;
   task?: ExecutionTask;
 };
 
@@ -101,11 +109,13 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
 
     const rows: TableRowData[] = [];
     groupedDump.executions.forEach((execution, executionIndex) => {
+      const replay = getReplaySummary(execution.tasks);
       // Add group header row
       rows.push({
         key: `group-${executionIndex}`,
         isGroupHeader: true,
         groupName: execution.name,
+        replay,
       });
 
       // Add task rows with taskId that matches the animation script format
@@ -569,6 +579,24 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
             <span className="status-icon">{getStatusIcon(task)}</span>
             <span>{taskName}</span>
             {getTitleIcon(task)}
+            {isReplayHit(task) && (
+              <Tooltip title="Roadbook step matched">
+                <Tag
+                  className="replay-tag replay-hit"
+                  color="green"
+                  bordered={false}
+                >
+                  <ThunderboltFilled aria-label="Roadbook step matched" />
+                </Tag>
+              </Tooltip>
+            )}
+            {isFallbackStep(task) && (
+              <Tooltip title="Switched to aiAct.">
+                <Tag className="replay-tag" color="orange" bordered={false}>
+                  Fallback
+                </Tag>
+              </Tooltip>
+            )}
             {getCacheTag(task)}
             {getDomIncludedTag(task)}
             {getDeepLocateTag(task)}
@@ -651,7 +679,18 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
                     id={record.key}
                     className="group-header-row"
                   >
-                    <div className="side-sub-title">{record.groupName}</div>
+                    <div
+                      className={
+                        record.replay
+                          ? 'side-sub-title replay-heading'
+                          : 'side-sub-title'
+                      }
+                    >
+                      <span>{record.groupName}</span>
+                      {record.replay && (
+                        <ReplaySummaryTags summary={record.replay} />
+                      )}
+                    </div>
                   </div>
                 );
               }

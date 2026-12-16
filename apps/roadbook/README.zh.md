@@ -2,7 +2,7 @@
 
 本工程负责路书页面、样式、JSON 调试视图、截图预览，以及 HTML 模板构建。它是私有工作区应用，不作为运行时包发布。
 
-在仓库根目录执行 `pnpm exec nx build @midscene/roadbook`，生成 `apps/roadbook/dist/template.html`。构建结束会同步更新 Core 的独立 CJS / ESM 模板模块，仅修改页面时无需重编译整个 Core；执行 `pnpm exec nx build @midscene/core` 时，Nx 会先构建本应用。使用者得到可离线打开的单文件 HTML，不需要额外服务或部署。
+在仓库根目录执行 `pnpm exec nx build @midscene/roadbook`，生成 `apps/roadbook/dist/template.html` 并同步更新 Core 的独立 CJS 和 ESM 模板模块。Core 可以独立构建。查看器模板缺失或无效时，Core 会保留占位模块，已有路书仍可重放，生成新路书 HTML 前需要构建查看器。
 
 修改展示时编辑 `viewer/index.html` 和 `viewer/json-view.mjs`。协议、校验、HTML 数据封装和重放位于 `packages/core/src/agent/`。
 
@@ -10,7 +10,7 @@ Core 构建后也会从现有 HTML 同步模板。两个模板模块由本应用
 
 ## 生成和重放路书
 
-构建 Core 并配置 Midscene 模型后，在仓库根目录运行实验性生成器。
+执行 `pnpm exec nx run-many -t build -p @midscene/core @midscene/roadbook` 构建 Core 和路书查看器，配置 Midscene 模型后，在仓库根目录运行实验性生成器。
 
 ```sh
 node apps/roadbook/scripts/generate-roadbook.mjs <report.html> [executionId]
