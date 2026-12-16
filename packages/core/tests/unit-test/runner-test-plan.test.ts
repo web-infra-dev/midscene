@@ -61,6 +61,16 @@ const index: TestRunReportSourceIndex = {
 };
 
 describe('independent test plan', () => {
+  test('uses the Playwright intent before inline code in the plan', () => {
+    const doc = document();
+    const step = doc.cases[0].definition.steps[0];
+    step.node = 'playwright';
+    step.input = { script: 'await page.reload()', intent: 'Refresh the map' };
+    expect(buildTestRunReportPlan(doc).cases[0].steps[0].title).toBe(
+      'Refresh the map',
+    );
+  });
+
   test('snapshots all phases and selection without retaining mutable inputs', () => {
     const original = document();
     const plan = buildTestRunReportPlan(original, {
