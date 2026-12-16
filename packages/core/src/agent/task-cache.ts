@@ -65,7 +65,7 @@ export class TaskCache {
 
   writeOnlyMode: boolean; // a flag to indicate if the cache is in write-only mode
 
-  private matchedCacheIndices: Set<string> = new Set(); // Track matched records
+  private matchedCacheIndices = new Set<number>();
 
   // Per `${type}:${promptStr}`, the in-memory indices of cache entries consumed
   // by matchCache this run (most recent last). markLocateCacheStale() drains
@@ -156,11 +156,10 @@ export class TaskCache {
     const promptStr = this.promptKey(prompt);
     for (let i = 0; i < this.cacheOriginalLength; i++) {
       const item = this.cache.caches[i];
-      const key = `${type}:${promptStr}:${i}`;
       if (
         item.type === type &&
         isDeepStrictEqual(item.prompt, prompt) &&
-        !this.matchedCacheIndices.has(key)
+        !this.matchedCacheIndices.has(i)
       ) {
         if (item.type === 'locate') {
           const locateItem = item as LocateCache;
@@ -171,7 +170,7 @@ export class TaskCache {
             locateItem.xpaths = undefined;
           }
         }
-        this.matchedCacheIndices.add(key);
+        this.matchedCacheIndices.add(i);
         const consumeKey = `${type}:${promptStr}`;
         const consumed = this.consumedCacheIndices.get(consumeKey) ?? [];
         consumed.push(i);
@@ -334,6 +333,33 @@ export class TaskCache {
     }
   }
 
+  private cleanUnusedRecords() {
+    if (this.matchedCacheIndices.size === this.cacheOriginalLength) return;
+
+    // Only matched originals remain eligible for stale-hit repair. New records
+    // stay after the original prefix and cannot be replayed in the same run.
+    const retained = new Map<number, number>();
+    this.cache.caches = this.cache.caches.filter((_, index) => {
+      if (index >= this.cacheOriginalLength) return true;
+      if (!this.matchedCacheIndices.has(index)) return false;
+      retained.set(index, retained.size);
+      return true;
+    });
+
+    this.cacheOriginalLength = retained.size;
+    this.matchedCacheIndices = new Set(retained.values());
+    const remap = (index: number) => {
+      const next = retained.get(index);
+      assert(next !== undefined, 'consumed cache record must be retained');
+      return next;
+    };
+    for (const stacks of [this.consumedCacheIndices, this.staleCacheIndices]) {
+      for (const [key, indices] of stacks) {
+        stacks.set(key, indices.map(remap));
+      }
+    }
+  }
+
   flushCacheToFile(options?: { cleanUnused?: boolean }) {
     const version = getMidsceneVersion();
     if (!version) {
@@ -352,23 +378,7 @@ export class TaskCache {
       if (this.isCacheResultUsed) {
         const originalLength = this.cache.caches.length;
 
-        // Collect indices of used caches
-        const usedIndices = new Set<number>();
-        for (const key of this.matchedCacheIndices) {
-          // key format: "type:prompt:index"
-          const parts = key.split(':');
-          const index = Number.parseInt(parts[parts.length - 1], 10);
-          if (!Number.isNaN(index)) {
-            usedIndices.add(index);
-          }
-        }
-
-        // Filter: keep used caches and newly added caches
-        this.cache.caches = this.cache.caches.filter((_, index) => {
-          const isUsed = usedIndices.has(index);
-          const isNew = index >= this.cacheOriginalLength;
-          return isUsed || isNew;
-        });
+        this.cleanUnusedRecords();
 
         const removedCount = originalLength - this.cache.caches.length;
         if (removedCount > 0) {
