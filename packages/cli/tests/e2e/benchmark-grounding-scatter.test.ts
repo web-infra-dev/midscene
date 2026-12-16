@@ -1205,6 +1205,71 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       ]);
       expect(fullAxisCopy.medians).toHaveLength(2);
       expect(await readAxisCopy(brief)).toEqual(fullAxisCopy);
+      for (const target of [page, brief]) {
+        const { captions, conflicts, offsets } = await target.evaluate(() => {
+          const boxes = (selector: string) =>
+            Array.from(document.querySelectorAll(selector), (el) =>
+              el.getBoundingClientRect(),
+            );
+          const labels = boxes('.scatter-quadrant-label');
+          const areas = boxes('.scatter-quadrants rect');
+          // The link includes empty space beside the connector and invisible hit areas.
+          const markers = boxes(
+            '.scatter-model-dot, .scatter-model-connector, .scatter-model-label, .performance-axis-breaks rect',
+          );
+          const conflicts = labels.filter((b, i) => {
+            const area = areas[i];
+            return (
+              b.left < area.left ||
+              b.right > area.right ||
+              b.top < area.top ||
+              b.bottom > area.bottom ||
+              markers.some(
+                (m) =>
+                  b.left < m.right &&
+                  b.right > m.left &&
+                  b.top < m.bottom &&
+                  b.bottom > m.top,
+              )
+            );
+          });
+          // The plot spans the 100% and 0% markers, with both P50 lines inside.
+          const middle = (model: string) => {
+            const [dot] = boxes(`[data-model="${model}"] .scatter-model-dot`);
+            return dot.y + dot.height / 2;
+          };
+          return {
+            captions: Array.from(
+              document.querySelectorAll('.scatter-quadrant-label'),
+              (label) =>
+                Array.from(
+                  label.querySelectorAll('text'),
+                  (el) => el.textContent,
+                )
+                  .join(' ')
+                  .replace(/\s+/g, ' ')
+                  .trim(),
+            ),
+            conflicts: conflicts.length,
+            offsets: [
+              areas[0].top - middle('fast-and-correct'),
+              areas[2].bottom - middle('slow-and-incorrect'),
+              ...boxes('.recharts-reference-line line').map((line) =>
+                line.width ? line.y - areas[0].bottom : line.x - areas[0].right,
+              ),
+            ],
+          };
+        });
+        expect(captions).toEqual([
+          '黄金象限 (Top-Tier) 高准确率 · 低延迟',
+          '慢速高精 (Heavy-Weighted) 高准确率 · 较慢响应',
+          '轻量快速 (Light-Weighted) 较低准确率 · 快速响应',
+          '性能欠佳 (Suboptimal) 较低准确率 · 较慢响应',
+        ]);
+        expect(conflicts).toBe(0);
+        expect(offsets).toHaveLength(4);
+        expect(Math.max(...offsets.map(Math.abs))).toBeLessThan(1);
+      }
       const readFolds = (target: typeof page) =>
         target.$$eval(foldSelector, (folds) =>
           folds.map((fold) => [
