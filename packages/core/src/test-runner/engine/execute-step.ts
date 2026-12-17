@@ -458,6 +458,7 @@ export async function executeStep<
         const common = {
           input,
           $: step.meta,
+          sourceFile: step.sourceFile,
           signal,
           context,
           report: reportCollector.collector,

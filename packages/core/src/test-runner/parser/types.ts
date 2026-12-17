@@ -45,6 +45,8 @@ export interface CaseDefinition<TStep = StepInput> {
 }
 
 export interface NormalizedStep {
+  /** Absolute author file for resolving relative resources at execution time. */
+  sourceFile?: string;
   node: string;
   /** Canonical name for display. The original name still selects the implementation. */
   aliasFor?: string;

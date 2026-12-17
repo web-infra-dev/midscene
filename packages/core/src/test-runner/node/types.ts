@@ -41,6 +41,9 @@ export interface NodeReportCollector {
 }
 
 interface NodeExecutionContextBase<TInput = unknown, TContext = unknown> {
+  /** Absolute path of the workflow that defined this step, when file-backed. */
+  sourceFile?: string;
+
   /** The validated node input without `$`. */
   input: TInput;
 

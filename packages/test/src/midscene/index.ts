@@ -317,7 +317,10 @@ export const createAgentTestRunnerNodes = <TContext>(
         const agent = await getAgent(ctx);
         ctx.signal.throwIfAborted();
         const call = async () =>
-          definition.execute(agent, ctx.input, { signal: ctx.signal });
+          definition.execute(agent, ctx.input, {
+            signal: ctx.signal,
+            sourceFile: ctx.sourceFile,
+          });
         if (typeof agent !== 'object' || agent === null) return call();
         return runAgentCall(
           definition.aliasFor ?? definition.name,

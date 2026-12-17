@@ -138,6 +138,7 @@ export function collectWorkflowDocument(
     ) as typeof step.input;
     return {
       ...step,
+      sourceFile: source.absolutePath,
       meta: {
         ...step.meta,
         sourceLocation: snapshot.locate(
