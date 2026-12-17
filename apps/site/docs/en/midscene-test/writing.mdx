@@ -240,6 +240,7 @@ Scope and validation rules:
 - Visibility is strictly forward-only: `beforeAll` is visible across the document, `beforeEach` → `steps` → `afterEach` is scoped to a single Case attempt, and `afterAll` sees only `beforeAll`. Retries start with a fresh Step output store.
 - Undefined variables and unreachable Step names fail during collection; failed, unexecuted, or missing Step fields fail at runtime. Substitutions are single-pass (resolved values are never re-evaluated) and apply only to Node inputs, not `$`.
 - Legacy `${name}` and `${{ ENV_NAME }}` forms remain supported with deprecation warnings; migrate to `${{ vars.name }}` and `${{ env.ENV_NAME }}`.
+- Avoid interpolating dynamic values directly into executable scripts or shell commands (such as `javascript` or `runAdbShell`): values containing quotes (like `O'Brien`) can break syntax or cause script/command injection. Pass such inputs through structured parameters in a custom Node instead.
 
 See [Test case design conventions](#test-case-design-conventions) for details on stateless and independent step execution.
 
