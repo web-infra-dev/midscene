@@ -7,5 +7,8 @@
 - **Browser Use**：在 https://cloud.browser-use.com 获取 API Key，并连接 `wss://connect.browser-use.com?apiKey=YOUR_API_KEY`
 - **BrowserBase**：在 https://browserbase.com 注册并获取你的 CDP URL
 - **Browserless**：使用 https://browserless.io 或运行你自己的实例
+- **Cloudbrowser**：按照 [连接指南](https://cloudbrowser.tv/docs/connections) 为你的浏览器创建 CDP 链接
 - **本地 Chrome**：使用 `--remote-debugging-port=9222` 参数运行 Chrome，然后使用 `ws://localhost:9222/devtools/browser/...`
 - **Docker**：在 Docker 容器中运行 Chrome 并暴露调试端口
+
+使用浏览器级别的完整 WebSocket URL，包括路径和查询参数。将带身份验证信息的 URL 存在环境变量或密钥管理服务中。
