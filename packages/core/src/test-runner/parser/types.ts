@@ -1,13 +1,16 @@
 import type { TestRunReportValue } from '../../test-run-report';
+import type { StepReferenceField } from '../step-references';
 
 export type DurationInput = number;
 
 export interface StepMetaInput {
+  name?: string;
   timeout?: DurationInput;
   'continue-on-error'?: boolean;
 }
 
 export interface NormalizedStepMeta {
+  name?: string;
   /** Optional author location supplied by an input adapter; coordinates are one-based. */
   sourceLocation?: { line: number; column: number };
   /** Input adapter requests the legacy raw-result view, including unnamed values. */
@@ -50,6 +53,8 @@ export interface NormalizedStep {
   input: Record<string, unknown>;
   /** Author input before variable resolution, retained only for the safe plan snapshot. */
   templateInput?: Record<string, unknown>;
+  /** Authored reference spans, with static substitutions retained as literal text. */
+  stepReferences?: readonly StepReferenceField[];
   meta: NormalizedStepMeta;
 }
 

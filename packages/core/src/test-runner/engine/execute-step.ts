@@ -15,6 +15,12 @@ import type {
 } from '../node/types';
 import type { NormalizedStep } from '../parser/types';
 import {
+  type StepOutputStore,
+  type StoredStepOutput,
+  snapshotStepData,
+} from '../step-outputs';
+import { resolveStepInput } from '../step-references';
+import {
   isResourceAdmissionError,
   linkResourceSignal,
   observeResourceOperations,
@@ -90,6 +96,7 @@ async function executeNode<TOutputData>(
   phase: NodeExecutionPhase,
   stepIndex: number,
   options: {
+    stepOutputs?: StepOutputStore;
     parentSignal?: AbortSignal;
     defaultTimeoutMs?: number;
     identity: { scopeId: string; stepId: string; node: string };
@@ -97,6 +104,7 @@ async function executeNode<TOutputData>(
   },
 ): Promise<StepRunResult<TOutputData>> {
   const startedAt = new Date();
+  const stepName = step.meta.name;
   const abortController = new AbortController();
   const parentSignal = options.parentSignal;
   linkResourceSignal(abortController.signal, parentSignal);
@@ -169,6 +177,20 @@ async function executeNode<TOutputData>(
       await settledExecution,
       step.node,
     );
+    if (stepName !== undefined) {
+      const data = output?.data;
+      const storedData =
+        data === undefined ? undefined : snapshotStepData(step.node, data);
+      options.stepOutputs?.set(
+        stepName,
+        Object.freeze({
+          name: stepName,
+          node: step.node,
+          status: 'success',
+          data: storedData,
+        }),
+      );
+    }
     returnedStatus = 'success';
     return {
       ...createStepResultBase(step, startedAt, phase, stepIndex),
@@ -191,6 +213,12 @@ async function executeNode<TOutputData>(
         continuedAfterError: step.meta.continueOnError,
         error,
       };
+    }
+    if (stepName !== undefined) {
+      options.stepOutputs?.set(
+        stepName,
+        Object.freeze({ name: stepName, node: step.node, status: 'failed' }),
+      );
     }
     let output: NodeResult<TOutputData> | undefined;
     let failure = error;
@@ -396,6 +424,8 @@ export async function executeStep<
   context: TContext,
   execution: {
     signal?: AbortSignal;
+    stepOutputs?: StepOutputStore;
+    documentStepOutputs?: ReadonlyMap<string, StoredStepOutput>;
     defaultTimeoutMs?: number;
     onTeardown?(node: string, teardown: NodeScopeTeardown): void;
   } = {},
@@ -411,12 +441,19 @@ export async function executeStep<
   const scopeId =
     target.scope === 'case' ? target.case.runId : target.document.documentRunId;
   let result: StepRunResult<TOutputData> | undefined;
+  let resolvedInput = step.input;
 
   try {
     result = await executeNode<TOutputData>(
       step,
       async (signal) => {
-        const input = await parseNodeInput(node, step.input);
+        resolvedInput = resolveStepInput(
+          step,
+          (name) =>
+            execution.stepOutputs?.get(name) ??
+            execution.documentStepOutputs?.get(name),
+        );
+        const input = await parseNodeInput(node, resolvedInput);
         signal.throwIfAborted();
         const common = {
           input,
@@ -449,6 +486,7 @@ export async function executeStep<
       stepIndex,
       {
         parentSignal: execution.signal,
+        stepOutputs: execution.stepOutputs,
         defaultTimeoutMs: execution.defaultTimeoutMs,
         identity: {
           scopeId,
@@ -484,5 +522,6 @@ export async function executeStep<
       new Error('Step execution completed without a result.'),
     );
   }
+  if (resolvedInput !== step.input) result.input = resolvedInput;
   return result;
 }

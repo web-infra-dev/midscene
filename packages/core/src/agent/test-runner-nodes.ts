@@ -39,6 +39,8 @@ export interface AgentTestRunnerNodeDefinition<
   /** Node input field populated by YAML string shorthand; omit to disable. */
   stringInputKey?: string | false;
   inputSchema: z.ZodObject;
+  outputSchema?: z.ZodType;
+  outputDescription?: string;
   execute(
     agent: unknown,
     input: TInput,
@@ -69,7 +71,10 @@ export interface DefineAgentTestRunnerNodeOptions<
   TMethod extends AgentMethodName<TAgent>,
   TSchema extends z.ZodObject,
   TData = unknown,
-> {
+> extends Pick<
+    AgentTestRunnerNodeDefinition,
+    'outputSchema' | 'outputDescription'
+  > {
   method: TMethod;
   name?: string;
   title?: string;
@@ -115,6 +120,8 @@ export const createAgentTestRunnerNodeDefinition =
       ? {}
       : { stringInputKey: definition.stringInputKey }),
     inputSchema: definition.inputSchema,
+    outputSchema: definition.outputSchema,
+    outputDescription: definition.outputDescription,
     async execute(agent, input, context) {
       const nodeName = context.nodeName ?? definition.name ?? definition.method;
       const methods = agent as Record<string, unknown> | null;
@@ -583,6 +590,11 @@ const aiTapNode = defineCommonAgentNode({
 
 const aiAssertNode = defineCommonAgentNode({
   method: 'aiAssert',
+  outputSchema: z.strictObject({
+    pass: z.boolean(),
+    thought: z.string().optional(),
+    message: z.string().optional(),
+  }),
   description: 'Assert a natural-language condition with a Midscene UI Agent.',
   stringInputKey: 'prompt',
   inputSchema: aiAssertInputSchema,
@@ -730,6 +742,7 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
   }),
   defineAgentActionNode({
     method: 'aiLocate',
+    outputDescription: 'Located element coordinates and bounding rectangle.',
     description:
       'Locate an element from a natural-language description and store the result.',
     stringInputKey: 'prompt',
@@ -742,6 +755,7 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
   }),
   defineAgentActionNode({
     method: 'aiQuery',
+    outputDescription: 'Structured JSON data matching the extraction prompt.',
     description:
       'Extract structured data from the current interface and store the result.',
     stringInputKey: 'prompt',
@@ -765,6 +779,7 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
   defineAgentActionNode({
     method: 'evaluateJavaScript',
     name: 'javascript',
+    outputDescription: 'Return value of the evaluated JavaScript expression.',
     description:
       'Evaluate JavaScript in the current interface and store the result.',
     stringInputKey: 'script',
@@ -786,6 +801,7 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
   defineAgentActionNode({
     method: 'callActionInActionSpace',
     name: 'action',
+    outputDescription: 'Return value of the action, if any.',
     description:
       'Call a platform or custom action. Its ActionSpace schema validates params when the action executes.',
     inputSchema: actionInputSchema,
@@ -794,12 +810,16 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
   }),
 ];
 
-const insightNode = (method: 'aiBoolean' | 'aiNumber' | 'aiString' | 'aiAsk') =>
+const insightNode = (
+  method: 'aiBoolean' | 'aiNumber' | 'aiString' | 'aiAsk',
+  valueSchema: z.ZodType,
+) =>
   defineCommonAgentNode({
     method,
     description: `Run ${method} with a Midscene UI Agent and store its value.`,
     stringInputKey: 'prompt',
     inputSchema: insightInputSchema,
+    outputSchema: z.strictObject({ value: valueSchema }),
     toArgs: (input, context) => [
       input.prompt,
       { ...input.options, abortSignal: context.signal },
@@ -851,10 +871,10 @@ const agentNodes: readonly AgentTestRunnerNodeDefinition[] = [
   aiActNode,
   aiTapNode,
   aiAssertNode,
-  insightNode('aiBoolean'),
-  insightNode('aiNumber'),
-  insightNode('aiString'),
-  insightNode('aiAsk'),
+  insightNode('aiBoolean', z.boolean()),
+  insightNode('aiNumber', z.number()),
+  insightNode('aiString', z.string()),
+  insightNode('aiAsk', z.string()),
   recordToReportNode,
   ...additionalAgentNodes,
 ];

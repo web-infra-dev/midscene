@@ -32,6 +32,15 @@ export class WorkflowParseError extends WorkflowError {
   }
 }
 
+export class StepOutputReferenceError extends WorkflowError {
+  constructor(name: string, reason: string) {
+    super(`Cannot read output of step "${name}": ${reason}.`, {
+      code: 'STEP_OUTPUT_REFERENCE',
+      details: { name },
+    });
+  }
+}
+
 export class NodeDefinitionError extends WorkflowError {
   constructor(message: string, details?: unknown) {
     super(message, { code: 'NODE_DEFINITION_ERROR', details });

@@ -477,7 +477,7 @@ An execution project connects a runtime environment to its cases. Even a single 
 | --- | --- |
 | `projects[].files` | `include` selects YAML files; `exclude` removes matches. Patterns are relative to the test directory. |
 | `projects[].tags` | Includes or excludes cases by tag. |
-| `projects[].variables` | Supplies values for YAML `${variable}` references. |
+| `projects[].variables` | Supplies values for YAML `${{ vars.variable }}` references. |
 | `projects[].retry` | Number of retries for a failed case; defaults to `0`. |
 | `test.testTimeout` | Default timeout for each step in milliseconds; defaults to `120000`. A step's `$` timeout overrides it. |
 | `test.bail` | Stops scheduling new work when the failed-case threshold is reached; `0` disables the threshold. |

@@ -20,6 +20,8 @@ import {
   type NormalizedStepMeta,
   type RunCollectedCaseOptions,
   type RunWorkflowDocumentOptions,
+  type StepMetaInput,
+  type StepRunResult,
   type WorkflowDocumentRuntime,
   type WorkflowDocumentSource,
   type createCaseId,
@@ -65,6 +67,18 @@ type Absent<T, K extends PropertyKey> = Extract<keyof T, K> extends never
   ? true
   : false;
 type NativeBoundary = [
+  Assert<StepMetaInput['name'] extends string | undefined ? true : false>,
+  Assert<NormalizedStepMeta['name'] extends string | undefined ? true : false>,
+  Assert<
+    NodeExecutionContext['$']['name'] extends string | undefined ? true : false
+  >,
+  Assert<
+    NonNullable<StepRunResult<number>['output']>['data'] extends
+      | number
+      | undefined
+      ? true
+      : false
+  >,
   Assert<Absent<TestProjectDefinition, 'legacy' | 'documentSetup'>>,
   Assert<Absent<LoadedTestProject, 'legacy' | 'hasExplicitTestTimeout'>>,
   Assert<
@@ -84,7 +98,9 @@ type NativeBoundary = [
   Assert<Absent<NodeScopeTeardownResult, 'reportSources'>>,
   Assert<Absent<TestProjectRunOptions, 'legacyPlan' | 'writeLegacySummary'>>,
   Assert<Absent<TestProjectRunResult, 'legacyResults'>>,
-  Assert<Absent<RunCollectedCaseOptions, 'reportScopeId'>>,
+  Assert<
+    Absent<RunCollectedCaseOptions, 'reportScopeId' | 'documentStepOutputs'>
+  >,
   Assert<
     Absent<
       RunWorkflowDocumentOptions,
@@ -97,7 +113,7 @@ type NativeBoundary = [
       'documentSetup' | 'documentAttemptIndex'
     >
   >,
-  Assert<Absent<WorkflowDocumentRuntime, 'signal'>>,
+  Assert<Absent<WorkflowDocumentRuntime, 'signal' | 'documentStepOutputs'>>,
   Assert<
     Absent<
       Awaited<ReturnType<WorkflowDocumentRuntime['start']>>,
@@ -150,6 +166,8 @@ const requestNode = defineNode<
   ProjectContext
 >({
   name: 'http.get',
+  outputDescription: 'HTTP response status',
+  outputSchema: z.object({ status: z.number() }),
   execute({ input, context }) {
     const url = new URL(input.path, context.baseURL);
     return { data: { status: url.port.length } };
@@ -336,6 +354,8 @@ const schemaInput = z.strictObject({
 defineNode({
   name: 'schema.inferred',
   inputSchema: schemaInput,
+  outputSchema: z.string(),
+  outputDescription: 'Request path',
   execute({ input }) {
     input.path satisfies string;
     input.retries satisfies number;

@@ -2,6 +2,8 @@ import { getDebug } from '@midscene/shared/logger';
 import { uuid as randomUUID } from '@midscene/shared/utils';
 import { NodeScopeTeardownError, WorkflowLifecycleError } from '../errors';
 import type { CollectedCase, NormalizedStep } from '../parser/types';
+import type { StepOutputStore, StoredStepOutput } from '../step-outputs';
+import { validateCaseStepReferences } from '../step-references';
 import { executeStep } from './execute-step';
 import {
   WorkflowExecutionFailure,
@@ -27,15 +29,26 @@ import type {
   StepRunResult,
 } from './types';
 
-export async function runCollectedCase<TContext = undefined>(
+export function runCollectedCase<TContext = undefined>(
   collectedCase: CollectedCase,
   options: RunCollectedCaseOptions<TContext>,
+): Promise<CaseRunResult> {
+  return executeCollectedCase(collectedCase, options);
+}
+
+export async function executeCollectedCase<TContext>(
+  collectedCase: CollectedCase,
+  options: RunCollectedCaseOptions<TContext>,
+  documentStepOutputs?: ReadonlyMap<string, StoredStepOutput>,
 ): Promise<CaseRunResult> {
   const phases: Record<CaseNodePhase, readonly NormalizedStep[]> = {
     beforeEach: options.beforeEach ?? [],
     steps: collectedCase.definition.steps,
     afterEach: options.afterEach ?? [],
   };
+  let visible = new Set(documentStepOutputs?.keys());
+  for (const [scope, steps] of Object.entries(phases))
+    visible = validateCaseStepReferences(steps, { visible, scope });
   const nodes = {
     beforeEach: phases.beforeEach.map((step) => options.resolveNode(step.node)),
     steps: phases.steps.map((step) => options.resolveNode(step.node)),
@@ -47,6 +60,7 @@ export async function runCollectedCase<TContext = undefined>(
   const startedAt = new Date();
   setResourceOperationIdentity(scopeSignal, { scopeId: runId });
   const beforeEach: StepRunResult[] = [];
+  const caseStepOutputs: StepOutputStore = new Map();
   const steps: StepRunResult[] = [];
   const afterEach: StepRunResult[] = [];
   const capturedSources = new Map<
@@ -117,6 +131,8 @@ export async function runCollectedCase<TContext = undefined>(
         {
           signal,
           defaultTimeoutMs: options.defaultTimeoutMs,
+          stepOutputs: caseStepOutputs,
+          documentStepOutputs,
           onTeardown,
         },
       );
