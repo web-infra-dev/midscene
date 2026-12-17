@@ -460,7 +460,7 @@ export default defineTestProject<FileContext, undefined>({
 | --- | --- |
 | `projects[].files` | `include` 指定要包含的 YAML 文件，`exclude` 排除匹配的文件（路径相对于测试根目录）。 |
 | `projects[].tags` | 按 `include` / `exclude` 标签规则筛选用例。 |
-| `projects[].variables` | 定义项目变量，供 YAML 中的 `${variable}` 占位符读取。 |
+| `projects[].variables` | 定义项目变量，供 YAML 中的 `${{ vars.variable }}` 占位符读取。 |
 | `projects[].retry` | 用例执行失败后的最大重试次数，默认为 `0`。 |
 | `test.testTimeout` | 单个步骤的默认超时时间（毫秒），默认为 `120000`。步骤内的 `$.timeout` 可覆盖该默认值。 |
 | `test.bail` | 失败用例数达到该阈值后停止调度新任务；设为 `0` 表示不限制。 |

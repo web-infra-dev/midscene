@@ -177,6 +177,25 @@ describe('workflow variables', () => {
     expect(warnings.at(-1)).toBe(warnings[0]);
   });
 
+  it('resolves legacy project keys literally and suggests only equivalent replacements', () => {
+    const warnings: string[] = [];
+    expect(
+      resolveWorkflowVariables(['${user.name}', '${appUri}'], {
+        location,
+        variables: {
+          'user.name': 'flat',
+          user: { name: 'nested' },
+          appUri: 'app',
+        },
+        onWarning: (message) => warnings.push(message),
+      }),
+    ).toEqual(['flat', 'app']);
+    expect(warnings).toEqual([
+      'Deprecated project variable syntax "${user.name}" in cases/order.yaml. Rename it to a valid identifier and use "${{ vars.<name> }}" instead.',
+      'Deprecated project variable syntax "${appUri}" in cases/order.yaml. Use "${{ vars.appUri }}" instead.',
+    ]);
+  });
+
   it('keeps steps available as a project variable alongside step outputs', () => {
     expect(
       resolveWorkflowVariables(
@@ -327,27 +346,40 @@ describe('workflow variables', () => {
   });
 
   it.each([
-    ['${{ foo.bar }}', 'Unsupported', 0],
-    ['${{ env. }}', 'Unsupported', 0],
-    ['${{ env.a.b }}', 'Unsupported', 0],
-    ['${{ vars. }}', 'Unsupported', 0],
-    ['${{ vars.a. }}', 'Unsupported', 0],
-    ['${{ vars.1bad }}', 'Unsupported', 0],
-    ['${{ vars.__proto__ }}', 'Unsupported', 0],
-    ['${{ vars.prototype }}', 'Unsupported', 0],
-    ['${{ vars.constructor }}', 'Unsupported', 0],
-    ['${{ vars.a.__proto__ }}', 'Unsupported', 0],
-    ['${{ vars.a[0].constructor }}', 'Unsupported', 0],
-    ['${{ vars.a.prototype }}', 'Unsupported', 0],
-    ['${{ vars.a[-1] }}', 'Unsupported', 0],
-    ['${{ BAD ${{ steps.a.data }}', 'Unterminated', 0],
-    ['prefix ${{ TARGET\nunrelated-body', 'Unterminated', 7],
-    ['prefix ${{ env.TARGET unrelated-body }}', 'Unsupported', 7],
-    ['${{ steps.a.data }}-${{ BAD', 'Unterminated', 20],
-    ['${{ env.X }}-${{ steps.a.data }}-${{ foo.bar }}', 'Unsupported', 33],
+    ['${{ foo.bar }}', 'Unsupported', 0, 'environment'],
+    ['${{ env. }}', 'Unsupported', 0, 'environment'],
+    ['${{ env.a.b }}', 'Unsupported', 0, 'environment'],
+    ['${{ vars. }}', 'Unsupported', 0, 'project'],
+    ['${{ vars.a. }}', 'Unsupported', 0, 'project'],
+    ['${{ vars.a extra }}', 'Unsupported', 0, 'project'],
+    ['${{ vars.a[bad] }}', 'Unsupported', 0, 'project'],
+    ['${{ vars.1bad }}', 'Unsupported', 0, 'project'],
+    ['${{ vars.__proto__ }}', 'Unsupported', 0, 'project'],
+    ['${{ vars.prototype }}', 'Unsupported', 0, 'project'],
+    ['${{ vars.constructor }}', 'Unsupported', 0, 'project'],
+    ['${{ vars.a.__proto__ }}', 'Unsupported', 0, 'project'],
+    ['${{ vars.a[0].constructor }}', 'Unsupported', 0, 'project'],
+    ['${{ vars.a.prototype }}', 'Unsupported', 0, 'project'],
+    ['${{ vars.a[-1] }}', 'Unsupported', 0, 'project'],
+    ['${{ vars.a', 'Unterminated', 0, 'environment'],
+    ['${{ BAD ${{ steps.a.data }}', 'Unterminated', 0, 'environment'],
+    ['prefix ${{ TARGET\nunrelated-body', 'Unterminated', 7, 'environment'],
+    [
+      'prefix ${{ env.TARGET unrelated-body }}',
+      'Unsupported',
+      7,
+      'environment',
+    ],
+    ['${{ steps.a.data }}-${{ BAD', 'Unterminated', 20, 'environment'],
+    [
+      '${{ env.X }}-${{ steps.a.data }}-${{ foo.bar }}',
+      'Unsupported',
+      33,
+      'environment',
+    ],
   ] as const)(
     'reports the authored offset without exposing malformed input: %s',
-    (input, reason, offset) => {
+    (input, reason, offset, variableKind) => {
       let failure: unknown;
       try {
         resolveWorkflowVariables(input, { location, env: { X: 'x' } });
@@ -357,7 +389,7 @@ describe('workflow variables', () => {
       expect(failure).toBeInstanceOf(WorkflowParseError);
       expect(failure).toMatchObject({
         code: 'WORKFLOW_PARSE_ERROR',
-        details: { ...location, variableKind: 'environment', offset },
+        details: { ...location, variableKind, offset },
         message: `${reason} variable reference at offset ${offset} in cases/order.yaml. Use "\${{ env.NAME }}" for environment variables, "\${{ vars.name }}" for project variables, or "\${{ steps.<name>.data }}" for step outputs.`,
       });
       const diagnostic = formatCliError(failure);

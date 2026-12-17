@@ -83,10 +83,11 @@ export const resolveWorkflowVariables = (
   const invalidReference = (
     reason: 'Unsupported' | 'Unterminated',
     offset: number,
+    variableKind: 'environment' | 'project' = 'environment',
   ): never => {
     throw new WorkflowParseError(
       `${reason} variable reference at offset ${offset} in ${sourcePath}. ${supportedReferenceHint}`,
-      { ...options.location, variableKind: 'environment', offset },
+      { ...options.location, variableKind, offset },
     );
   };
 
@@ -105,11 +106,13 @@ export const resolveWorkflowVariables = (
       return result;
     }
 
+    if (!body.startsWith('vars.'))
+      return invalidReference('Unsupported', offset);
     const root = /^vars\.([^.[]+)/.exec(body);
     if (!root || !isValidStepName(root[1]))
-      return invalidReference('Unsupported', offset);
+      return invalidReference('Unsupported', offset, 'project');
     const segments = parseReferenceSegments(body.slice(root[0].length));
-    if (!segments) return invalidReference('Unsupported', offset);
+    if (!segments) return invalidReference('Unsupported', offset, 'project');
 
     let current = projectVariable(root[1], options);
     for (const key of segments) {
@@ -147,8 +150,11 @@ export const resolveWorkflowVariables = (
         resolved = resolveReference(name, offset);
         token.lastIndex = end + 2;
       } else {
+        const guidance = isValidStepName(name)
+          ? `Use "\${{ vars.${name} }}" instead.`
+          : 'Rename it to a valid identifier and use "${{ vars.<name> }}" instead.';
         warn(
-          `Deprecated project variable syntax "\${${name}}" in ${sourcePath}. Use "\${{ vars.${name} }}" instead.`,
+          `Deprecated project variable syntax "\${${name}}" in ${sourcePath}. ${guidance}`,
         );
         resolved = projectVariable(name, options);
       }
