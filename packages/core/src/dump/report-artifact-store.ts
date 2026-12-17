@@ -8,6 +8,7 @@ import {
 } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import {
+  type ReportArtifactGroup,
   type ReportArtifactManifest,
   parseReportArtifactManifest,
 } from '@midscene/shared/report-artifact';
@@ -30,13 +31,11 @@ export async function writeReportArtifactFile(
   }
 }
 
-const defaultLockTimeoutMs = 10_000;
-
 /** Serialize the entire read/merge/write transaction across Node processes. */
 export async function withReportArtifactLock<T>(
   root: string,
   publish: () => Promise<T>,
-  timeoutMs = defaultLockTimeoutMs,
+  timeoutMs = 10_000,
   lockFileName = '.report.json.lock',
 ): Promise<T> {
   const lockPath = resolve(root, lockFileName);
@@ -71,111 +70,41 @@ export async function withReportArtifactLock<T>(
   }
 }
 
-type ManifestUpdates = [ReportArtifactManifest, ...ReportArtifactManifest[]];
+/* One recorder owns each group and serializes its writes. Publish paths only
+ * after the corresponding data file is on disk. */
+export class ReportArtifactGroupStore {
+  readonly group: ReportArtifactGroup;
+  private readonly executionPaths = new Map<string, string>();
 
-interface ManifestBatch {
-  updates: ManifestUpdates;
-  accepting: boolean;
-  done: Promise<void>;
-}
-
-// Only the head batch competes for the cross-process lock. The map tracks
-// the tail so a replacement or an incompatible entry always breaks a batch.
-const pendingManifests = new Map<string, ManifestBatch>();
-
-function canMerge(
-  base: ReportArtifactManifest,
-  update: ReportArtifactManifest,
-) {
-  return base.kind === update.kind && base.entry === update.entry;
-}
-
-function mergeManifests(
-  updates: Readonly<ManifestUpdates>,
-  existing?: ReportArtifactManifest,
-): ReportArtifactManifest {
-  const base = existing ?? updates[0];
-  const groups = new Map(existing?.groups.map((group) => [group.id, group]));
-  let runner = existing?.runner;
-  for (const update of updates) {
-    if (!canMerge(base, update))
-      throw new Error('Cannot combine reports with different kinds or entries');
-    for (const group of update.groups) groups.set(group.id, group);
-    runner = update.runner ?? runner;
-  }
-  const merged = [...groups.values()];
-  return parseReportArtifactManifest({
-    ...base,
-    groups: merged,
-    runner,
-    status: merged.every((group) => group.status === 'complete')
-      ? 'complete'
-      : 'running',
-  });
-}
-
-function publishManifest(
-  path: string,
-  update: ReportArtifactManifest,
-  mergeExisting: boolean,
-): Promise<void> {
-  parseReportArtifactManifest(update);
-  const previous = pendingManifests.get(path);
-  if (
-    mergeExisting &&
-    previous?.accepting &&
-    canMerge(previous.updates[0], update)
+  constructor(
+    private readonly root: string,
+    id: string,
   ) {
-    previous.updates.push(update);
-    return previous.done;
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id))
+      throw new Error('Invalid report artifact ID');
+    this.group = { id, status: 'running', attributes: {}, dumps: [] };
   }
 
-  const deadline = Date.now() + defaultLockTimeoutMs;
-  const write = () =>
-    withReportArtifactLock(
-      dirname(path),
-      async () => {
-        let manifest = update;
-        if (mergeExisting) {
-          const existing = await readFile(path, 'utf8').catch((error) => {
-            if (error.code === 'ENOENT') return undefined;
-            throw error;
-          });
-          manifest = mergeManifests(
-            batch.updates,
-            existing === undefined
-              ? undefined
-              : parseReportArtifactManifest(JSON.parse(existing)),
-          );
-        }
-        await writeReportArtifactFile(path, JSON.stringify(manifest));
-      },
-      // Time spent queued counts against retries. Always try a free lock once.
-      Math.max(0, deadline - Date.now()),
-    );
-
-  // Collect one turn of completions, then seal even if another batch is
-  // still running. Later callers get their own deadline and transaction.
-  const batch: ManifestBatch = {
-    updates: [update],
-    accepting: mergeExisting,
-    done: new Promise<void>((resolve) => setImmediate(resolve))
-      .then(() => {
-        batch.accepting = false;
-        return previous ? previous.done.then(write, write) : write();
-      })
-      .finally(() => {
-        if (pendingManifests.get(path) === batch) pendingManifests.delete(path);
-      }),
-  };
-  pendingManifests.set(path, batch);
-  return batch.done;
+  async writeExecution(
+    key: string,
+    serialized: string,
+    attributes: Record<string, string>,
+  ): Promise<void> {
+    const existing = this.executionPaths.get(key);
+    const path =
+      existing ?? `data/${this.group.id}/${this.executionPaths.size + 1}.json`;
+    await writeReportArtifactFile(join(this.root, path), serialized);
+    this.group.attributes = attributes;
+    if (!existing) {
+      this.executionPaths.set(key, path);
+      this.group.dumps.push(path);
+    }
+  }
 }
 
 /** Stores report data without rendering HTML or owning execution resources. */
 export class ReportArtifactStore {
-  private readonly executionPaths = new Map<string, string>();
-  private nextExecution = 0;
+  private readonly store: ReportArtifactGroupStore;
   private readonly manifest: ReportArtifactManifest;
   private queue: Promise<void> = Promise.resolve();
   private hasPublished = false;
@@ -188,15 +117,14 @@ export class ReportArtifactStore {
     private readonly reuseExistingReport = false,
     entry = 'index.html',
   ) {
-    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(reportId))
-      throw new Error('Invalid report artifact ID');
+    this.store = new ReportArtifactGroupStore(root, reportId);
     this.manifest = {
       schemaVersion: 1,
       kind,
       status: 'running',
       reportId,
       entry,
-      groups: [{ id: reportId, status: 'running', attributes: {}, dumps: [] }],
+      groups: [this.store.group],
     };
   }
 
@@ -207,15 +135,7 @@ export class ReportArtifactStore {
   ): Promise<void> {
     this.assertOpen();
     this.queue = this.queue.then(async () => {
-      let path = this.executionPaths.get(key);
-      if (!path) {
-        path = `data/${this.manifest.reportId}/${++this.nextExecution}.json`;
-        this.executionPaths.set(key, path);
-      }
-      await writeReportArtifactFile(join(this.root, path), serialized);
-      const group = this.manifest.groups[0];
-      group.attributes = attributes;
-      if (!group.dumps.includes(path)) group.dumps.push(path);
+      await this.store.writeExecution(key, serialized, attributes);
       await this.publish();
     });
     await this.queue;
@@ -235,8 +155,7 @@ export class ReportArtifactStore {
   async finalize(): Promise<void> {
     if (!this.finalization) {
       this.finalization = this.queue = this.queue.then(async () => {
-        this.manifest.status = 'complete';
-        this.manifest.groups[0].status = 'complete';
+        this.store.group.status = 'complete';
         await this.publish();
       });
     }
@@ -249,11 +168,46 @@ export class ReportArtifactStore {
   }
 
   private async publish(): Promise<void> {
-    await publishManifest(
-      resolve(this.root, 'report.json'),
-      this.manifest,
-      this.reuseExistingReport || this.hasPublished,
-    );
-    this.hasPublished = true;
+    const path = resolve(this.root, 'report.json');
+    await withReportArtifactLock(this.root, async () => {
+      let manifest = this.manifest;
+      if (this.reuseExistingReport || this.hasPublished) {
+        const existing = await readFile(path, 'utf8').catch((error) => {
+          if (error.code === 'ENOENT') return undefined;
+          throw error;
+        });
+        if (existing !== undefined) {
+          const previous = parseReportArtifactManifest(JSON.parse(existing));
+          if (
+            previous.kind !== manifest.kind ||
+            previous.entry !== manifest.entry
+          )
+            throw new Error(
+              'Cannot combine reports with different kinds or entries',
+            );
+          manifest = {
+            ...previous,
+            groups: [
+              ...new Map(
+                [...previous.groups, ...manifest.groups].map((group) => [
+                  group.id,
+                  group,
+                ]),
+              ).values(),
+            ],
+            runner: manifest.runner ?? previous.runner,
+          };
+        }
+      }
+      manifest = {
+        ...manifest,
+        status: manifest.groups.every((group) => group.status === 'complete')
+          ? 'complete'
+          : 'running',
+      };
+      parseReportArtifactManifest(manifest);
+      await writeReportArtifactFile(path, JSON.stringify(manifest));
+      this.hasPublished = true;
+    });
   }
 }
