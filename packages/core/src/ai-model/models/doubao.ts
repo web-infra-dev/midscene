@@ -163,6 +163,8 @@ const doubaoVisionAdapter: ModelAdapterDefinition = {
     useReasoningAsContentFallback: true,
   },
   locate: {
+    promptOrder:
+      'system(instructions):userTogether(task:screenshot):userEach(references)',
     element: {
       resultFormat: {
         coordinates: doubaoBboxCoordinatesMeta,
