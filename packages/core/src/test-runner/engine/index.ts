@@ -1,7 +1,7 @@
 export * from './case-runner';
-export * from './document-runtime';
+export { createDocumentRuntime } from './document-runtime';
 export * from './registry';
-export * from './run-collected-case';
+export { runCollectedCase } from './run-collected-case';
 export * from './run-workflow-document';
 export * from './types';
 export * from './project-runtime';

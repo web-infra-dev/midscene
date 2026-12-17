@@ -441,7 +441,12 @@ export const collectLegacyYamlTask = (
         ? task.flow.map((flowItem) => {
             const step = compileLegacyFlowItem(flowItem, actionSpace);
             const aliasFor = flowDisplayNames.get(step.node);
-            return aliasFor ? { ...step, aliasFor } : step;
+            return {
+              ...step,
+              ...(aliasFor && { aliasFor }),
+              // Legacy tasks/flow YAML does not evaluate midscene-test step references.
+              stepReferences: [],
+            };
           })
         : [
             {

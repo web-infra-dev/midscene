@@ -450,6 +450,30 @@ describe('short Test Runner Nodes', () => {
   const node = (name: string) =>
     commonAgentTestRunnerNodeDefinitions.find((entry) => entry.name === name)!;
 
+  it.each([
+    ['boolean', 'aiBoolean', false],
+    ['number', 'aiNumber', 0],
+    ['string', 'aiString', ''],
+    ['ask', 'aiAsk', 'say "yes"'],
+  ] as const)(
+    'returns and documents the same value object for %s and %s',
+    async (name, alias, value) => {
+      for (const method of [name, alias]) {
+        const definition = node(method);
+        const output = await definition.execute(
+          { [method]: async () => value },
+          { prompt: 'read' },
+          context,
+        );
+        expect(output).toEqual({
+          data: { value },
+          summary: `${name} returned ${JSON.stringify(value)}`,
+        });
+        expect(definition.outputSchema?.parse(output?.data)).toEqual({ value });
+      }
+    },
+  );
+
   it('dispatches by spelling and supports legacy-only providers', async () => {
     const agent = { act: rs.fn(), aiAct: rs.fn() };
     const input = { prompt: 'continue' };
