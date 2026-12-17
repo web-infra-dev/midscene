@@ -146,7 +146,7 @@ export const buildUsageInfo = ({
     slot,
     // Left undefined at the raw call layer. The agent's onUsage callback
     // fills it from modelConfig.slot for metrics collection, and task
-    // layers use withUsageIntent() to stamp a more specific semantic
+    // layers use recordTaskUsage() to stamp a more specific semantic
     // intent (e.g. 'planning', 'insight') when attaching usage to tasks.
     intent: undefined,
     request_id: requestId ?? undefined,

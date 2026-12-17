@@ -8,8 +8,12 @@ export function isReplayHit(task: ExecutionTask): boolean {
   return isReplayStep(task) && task.hitBy?.from === 'Replay';
 }
 
-export function isFallbackStep(task: ExecutionTask): boolean {
-  return isReplayStep(task) && Boolean(task.output?.fallback);
+export function isFallbackPlan(task: ExecutionTask): boolean {
+  return (
+    task.type === 'Planning' &&
+    task.subType === 'Plan' &&
+    Boolean(task.param?.replayFallback)
+  );
 }
 
 export function getReplaySummary(tasks: ExecutionTask[]) {
@@ -22,8 +26,8 @@ export function getReplaySummary(tasks: ExecutionTask[]) {
     total,
     strategy: steps[0].param.fallbackStrategy,
     hits: steps.filter(isReplayHit).length,
-    fallbackSteps: steps
-      .filter(isFallbackStep)
-      .map((step) => step.param.stepId),
+    fallbackSteps: tasks
+      .filter(isFallbackPlan)
+      .map((plan) => plan.param.replayFallback.stepId),
   };
 }

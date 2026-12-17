@@ -446,7 +446,7 @@ describe('bbox locate cache fix', () => {
       uiContext: await createMockUIContext(validBase64Image),
     });
 
-    expect(runtimeTask.usage).toMatchObject({
+    expect(runtimeTask.usages?.[0].usage).toMatchObject({
       intent: 'locate',
       slot: 'default',
     });

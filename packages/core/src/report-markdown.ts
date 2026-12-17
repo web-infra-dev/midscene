@@ -21,11 +21,6 @@ const screenshotDataUrlPattern =
 const rawBase64BodyPattern = /^[a-zA-Z0-9+/=\s]+$/;
 const jsonContextMaxStringLength = 12_000;
 
-type ExecutionTaskWithExtraUsage = ExecutionTask & {
-  searchAreaUsage?: AIUsageInfo;
-  reasoning_content?: string;
-};
-
 export interface MarkdownAttachment {
   id: string;
   /**
@@ -154,9 +149,9 @@ function modelRowsFromUsage(report: IReportActionDump): unknown[][] {
 
   for (const execution of report.executions) {
     for (const task of execution.tasks) {
-      const taskWithUsage = task as ExecutionTaskWithExtraUsage;
-      addUsage('main', taskWithUsage.usage);
-      addUsage('searchArea', taskWithUsage.searchAreaUsage);
+      for (const { name, usage } of task.usages ?? []) {
+        addUsage(name ?? 'main', usage);
+      }
     }
   }
 
@@ -194,10 +189,9 @@ function usageTotalTokens(usage: AIUsageInfo): number {
 }
 
 function usageRowsForTask(task: ExecutionTask): unknown[][] {
-  const taskWithUsage = task as ExecutionTaskWithExtraUsage;
   const rows: unknown[][] = [];
-  const appendUsage = (source: string, usage?: AIUsageInfo) => {
-    if (!hasUsage(usage)) return;
+  for (const { name: source = 'main', usage } of task.usages ?? []) {
+    if (!hasUsage(usage)) continue;
     rows.push([
       source,
       usage.intent,
@@ -210,10 +204,7 @@ function usageRowsForTask(task: ExecutionTask): unknown[][] {
       usageValue(usage, 'time_cost'),
       usage.request_id,
     ]);
-  };
-
-  appendUsage('main', taskWithUsage.usage);
-  appendUsage('searchArea', taskWithUsage.searchAreaUsage);
+  }
   return rows;
 }
 
@@ -688,11 +679,7 @@ function renderExecution(
     appendJsonSection(lines, 'Output', task.output);
     appendJsonSection(lines, 'Log', task.log);
     appendTextSection(lines, 'Thought', task.thought);
-    appendTextSection(
-      lines,
-      'Reasoning Content',
-      (task as ExecutionTaskWithExtraUsage).reasoning_content,
-    );
+    appendTextSection(lines, 'Reasoning Content', task.reasoning_content);
 
     const screenshotsSection = screenshotsMarkdownSection(
       task,

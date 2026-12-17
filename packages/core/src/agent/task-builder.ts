@@ -13,7 +13,6 @@ import type { DistanceUnit } from '@/distance-schema';
 import type Service from '@/service';
 import { setTimingFieldOnce } from '@/task-timing';
 import type {
-  AIUsageInfo,
   DetailedLocateParam,
   DeviceAction,
   ElementCacheFeature,
@@ -33,7 +32,7 @@ import { assert } from '@midscene/shared/utils';
 import type { ActionReadiness } from './action-readiness';
 import { buildLocateCacheKey } from './prompt-context';
 import type { LocateCache, MatchCacheResult, TaskCache } from './task-cache';
-import { withUsageIntent } from './usage-intent';
+import { recordTaskUsage } from './usage-intent';
 import {
   ifLocateParamHasLocatedPixelResult,
   matchElementFromCache,
@@ -295,6 +294,7 @@ export class TaskBuilder {
       subType: planType,
       thought: plan.thought,
       param: plan.param,
+      locateFields,
       planningFeedbackMaxLength: action.planningFeedbackMaxLength,
       executor: async (taskContext) => {
         const abortSignal = context.abortSignal ?? taskContext.signal;
@@ -527,16 +527,15 @@ export class TaskBuilder {
             searchAreaRawChoiceMessage:
               dump.taskInfo?.searchAreaRawChoiceMessage,
           };
-          task.usage = withUsageIntent(dump.taskInfo?.usage, 'locate');
           task.searchArea = dump.taskInfo?.searchArea;
-          if (dump.taskInfo?.searchAreaUsage) {
-            // The deepLocate search-area call belongs to the same locate task,
-            // so it shares the companion usage intent.
-            task.searchAreaUsage = withUsageIntent(
-              dump.taskInfo.searchAreaUsage,
-              'locate',
-            );
-          }
+          const { searchAreaUsage, usage } = dump.taskInfo ?? {};
+          recordTaskUsage(task, searchAreaUsage, 'locate', 'searchArea');
+          recordTaskUsage(
+            task,
+            usage,
+            'locate',
+            searchAreaUsage ? 'locate' : undefined,
+          );
           if (dump.taskInfo?.reasoning_content) {
             task.reasoning_content = dump.taskInfo.reasoning_content;
           }

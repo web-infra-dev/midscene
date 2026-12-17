@@ -101,11 +101,15 @@ describe('html-utils', () => {
               type: 'Planning',
               subType: 'Plan',
               status: 'finished',
-              usage: {
-                intent: 'planning',
-                model_name: 'openai_qwen3.5-plus',
-                model_description: 'qwen3.5 mode',
-              },
+              usages: [
+                {
+                  usage: {
+                    intent: 'planning',
+                    model_name: 'openai_qwen3.5-plus',
+                    model_description: 'qwen3.5 mode',
+                  },
+                },
+              ],
               executor: async () => {},
             } as any,
           ],

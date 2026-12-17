@@ -58,8 +58,7 @@ interface ReportTask {
   subType?: string;
   hitBy?: { from?: string };
   timing?: { callAiStart?: number; callAiEnd?: number };
-  usage?: unknown;
-  searchAreaUsage?: unknown;
+  usages?: unknown[];
 }
 
 interface ReportExecution {
@@ -556,8 +555,7 @@ describe.skipIf(!RUN_LIVE_SMOKE)('Windows desktop live smoke', () => {
           (task) =>
             task.timing?.callAiStart !== undefined ||
             task.timing?.callAiEnd !== undefined ||
-            task.usage !== undefined ||
-            task.searchAreaUsage !== undefined,
+            Boolean(task.usages?.length),
         ),
       ).toBe(false);
 

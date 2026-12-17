@@ -266,26 +266,33 @@ describe('report-markdown', () => {
           tasks: [
             createTask({
               taskId: 'task-agent-context',
-              usage: {
-                intent: 'planning',
-                model_name: 'gpt-4o',
-                model_description: 'vision planner',
-                prompt_tokens: 100,
-                cached_input: 20,
-                completion_tokens: 30,
-                total_tokens: 130,
-                time_cost: 456,
-                request_id: 'req-main',
-              },
-              searchAreaUsage: {
-                intent: 'insight',
-                model_name: 'gpt-4o-mini',
-                prompt_tokens: 10,
-                completion_tokens: 3,
-                total_tokens: 13,
-                time_cost: 123,
-                request_id: 'req-search',
-              },
+              usages: [
+                {
+                  usage: {
+                    intent: 'planning',
+                    model_name: 'gpt-4o',
+                    model_description: 'vision planner',
+                    prompt_tokens: 100,
+                    cached_input: 20,
+                    completion_tokens: 30,
+                    total_tokens: 130,
+                    time_cost: 456,
+                    request_id: 'req-main',
+                  },
+                },
+                {
+                  name: 'searchArea',
+                  usage: {
+                    intent: 'insight',
+                    model_name: 'gpt-4o-mini',
+                    prompt_tokens: 10,
+                    completion_tokens: 3,
+                    total_tokens: 13,
+                    time_cost: 123,
+                    request_id: 'req-search',
+                  },
+                },
+              ],
               output: {
                 result: 'clicked',
               },
@@ -368,13 +375,17 @@ describe('report-markdown', () => {
           name: 'usage execution',
           tasks: [
             createTask({
-              usage: {
-                intent: 'planning',
-                model_name: 'openai_qwen3.5-plus',
-                model_description: 'qwen3.5 mode',
-                prompt_tokens: 100,
-                completion_tokens: 20,
-              },
+              usages: [
+                {
+                  usage: {
+                    intent: 'planning',
+                    model_name: 'openai_qwen3.5-plus',
+                    model_description: 'qwen3.5 mode',
+                    prompt_tokens: 100,
+                    completion_tokens: 20,
+                  },
+                },
+              ],
             }),
           ],
         },

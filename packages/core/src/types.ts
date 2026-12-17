@@ -642,6 +642,8 @@ export interface ExecutionTaskApply<
   type: Type;
   subType?: string;
   param?: TaskParam;
+  /** Locator names declared by the action schema, preserved for offline report readers. */
+  locateFields?: string[];
   thought?: string;
   uiContext?: UIContext;
   /**
@@ -720,14 +722,16 @@ export type ExecutionTask<
       end?: number;
       cost?: number;
     };
-    usage?: AIUsageInfo;
+    /** Per-call usage in execution order. The optional name identifies the stage or action target. */
+    usages?: Array<{ name?: string; usage: AIUsageInfo }>;
+    /** Known number of usage records expected when a task makes multiple model calls. */
+    expectedUsageCount?: number;
     /**
      * Pixel rect of the deepLocate first-stage search area in screenshot
      * coordinates. Used by reports to explain the crop/zoom area that the
      * final locate ran against.
      */
     searchArea?: Rect;
-    searchAreaUsage?: AIUsageInfo;
     reasoning_content?: string;
   };
 
@@ -827,9 +831,18 @@ export type ExecutionTaskLog = ExecutionTask<ExecutionTaskLogApply>;
 task - planning
 */
 
+export interface ReplayFallback {
+  stepId: number;
+  reason: string;
+  actionState: 'not executed' | 'execution unknown';
+}
+
 export interface ExecutionTaskPlanningParam {
   userInstruction: TUserPrompt;
   userInstructionDisplay?: string;
+  handoffContext?: TUserPrompt;
+  /** Present only on the first Plan of a Replay handoff. */
+  replayFallback?: ReplayFallback;
   replanningCycleLimit?: number;
   userContext?: string;
   imagesIncludeCount?: number;

@@ -116,6 +116,41 @@ describe('TaskExecutor custom planning adapters', () => {
     rs.restoreAllMocks();
   });
 
+  it('gives the planner a handoff without rewriting the goal or user context', async () => {
+    mockInterface.actionSpace = rs.fn().mockReturnValue([]);
+    const executor = new TaskExecutor(mockInterface, mockService, {
+      getDefaultModelRuntime: defaultModel,
+      replanningCycleLimit: 1,
+      actionSpace: [],
+    });
+    rs.mocked(callAIWithStringResponse).mockResolvedValueOnce({ content: '' });
+    const handoffContext = {
+      prompt: 'prior action',
+      images: [{ name: 'Historical image', url: validBase64Image }],
+    };
+    const { runner } = await executor.action(
+      'original goal',
+      createCustomPlanningModel(),
+      defaultModel(),
+      'user rules',
+      false,
+      1,
+      'balance',
+      undefined,
+      undefined,
+      undefined,
+      { handoffContext },
+    );
+    const call = rs.mocked(callAIWithStringResponse).mock.calls.at(-1);
+    expect(JSON.stringify(call?.[0])).toContain('<handoff_context>');
+    expect(JSON.stringify(call?.[0])).toContain('Historical image');
+    expect(runner.tasks[0].param).toMatchObject({
+      userInstruction: 'original goal',
+      userContext: 'user rules',
+      handoffContext,
+    });
+  });
+
   it('requests prompt-only planning when a separate Locate model is configured', async () => {
     const actionSpace: DeviceAction[] = [
       {

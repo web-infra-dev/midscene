@@ -59,6 +59,43 @@ describe('TaskBuilder', () => {
     rs.useRealTimers();
   });
 
+  it('records DeepLocate usage by stage in request order', async () => {
+    const taskInfo = {
+      searchAreaUsage: { request_id: 'first' },
+      usage: { request_id: 'second' },
+    };
+    const locate = rs.fn().mockResolvedValue({
+      element: { center: [20, 20], description: 'target' },
+      dump: { taskInfo },
+    });
+    const builder = new TaskBuilder({
+      getDefaultModelRuntime: () => mockModelRuntime,
+      interfaceInstance: new MockInterface([]),
+      service: { locate } as unknown as Service,
+      actionSpace: [],
+    });
+    const { tasks } = await builder.build(
+      [locatePlanForLocate({ prompt: 'target', deepLocate: true })],
+      mockModelRuntime,
+      mockModelRuntime,
+    );
+    const task = { timing: {} };
+    await tasks[0].executor({
+      task,
+      uiContext: { shrunkShotToLogicalRatio: 1 },
+    } as any);
+    expect(task).toMatchObject({
+      usages: [
+        {
+          name: 'searchArea',
+          usage: { request_id: 'first', intent: 'locate' },
+        },
+        { name: 'locate', usage: { request_id: 'second', intent: 'locate' } },
+      ],
+    });
+    expect(taskInfo.usage).not.toHaveProperty('intent');
+  });
+
   it.each([
     { hasCoordinates: true, cacheable: false },
     { hasCoordinates: false, cacheable: false },

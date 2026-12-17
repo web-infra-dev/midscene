@@ -255,8 +255,8 @@ const extractMetaFromNormalized = (
           firstHeight = h;
         }
       }
-      if (task.usage) {
-        const { model_name, model_description, intent } = task.usage;
+      for (const { usage } of task.usages ?? []) {
+        const { model_name, model_description, intent } = usage;
         const brief: ModelBrief = {
           intent,
           name: model_name,

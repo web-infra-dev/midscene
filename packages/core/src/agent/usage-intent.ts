@@ -1,26 +1,26 @@
-import type { AIUsageInfo } from '@/types';
+import type { AIUsageInfo, ExecutionTask } from '@/types';
 import type { TIntent } from '@midscene/shared/env';
 import { getDebug } from '@midscene/shared/logger';
 
 const warnUsageIntent = getDebug('agent:usage-intent', { console: true });
 
-export function withUsageIntent(
+export function recordTaskUsage(
+  task: ExecutionTask,
   usage: AIUsageInfo | undefined,
   intent: TIntent,
-): AIUsageInfo | undefined {
+  name?: string,
+): void {
   if (!usage) {
-    return undefined;
+    return;
   }
 
   if (usage.intent) {
     warnUsageIntent(
       `intent is already set to "${usage.intent}", skipping overwrite to "${intent}"`,
     );
-    return usage;
+  } else {
+    usage = { ...usage, intent };
   }
-
-  return {
-    ...usage,
-    intent,
-  };
+  task.usages ??= [];
+  task.usages.push({ name, usage });
 }

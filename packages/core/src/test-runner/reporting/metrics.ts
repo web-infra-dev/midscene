@@ -14,8 +14,8 @@ export function collectTestRunReportMetrics(
   const hasUsage = (usage: AIUsageInfo | undefined): usage is AIUsageInfo =>
     !!usage &&
     Object.values(usage).some((value) => value !== undefined && value !== null);
-  const usages = tasks.flatMap((task) =>
-    [task.usage, task.searchAreaUsage].filter(hasUsage),
+  const usages = tasks.flatMap(
+    (task) => task.usages?.map(({ usage }) => usage).filter(hasUsage) ?? [],
   );
   const live = tasks.some(
     (task) =>
@@ -23,7 +23,10 @@ export function collectTestRunReportMetrics(
       (task.status === 'pending' || task.status === 'running'),
   );
   const unrecorded = tasks.some(
-    (task) => task.timing?.callAiStart !== undefined && !hasUsage(task.usage),
+    (task) =>
+      task.timing?.callAiStart !== undefined &&
+      (task.usages?.filter(({ usage }) => hasUsage(usage)).length ?? 0) <
+        (task.expectedUsageCount ?? 1),
   );
   const number = (value: unknown) =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0;

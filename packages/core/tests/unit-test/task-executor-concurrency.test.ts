@@ -107,6 +107,91 @@ describe('TaskExecutor concurrency isolation', () => {
     rs.useRealTimers();
   });
 
+  it('keeps a failed replay action and AI recovery in the same execution', async () => {
+    const session = taskExecutor.createActionSession(
+      '注册 Tom',
+      undefined,
+      'Replay',
+    );
+    rs.mocked(taskExecutor.convertPlanToExecutable).mockResolvedValueOnce({
+      tasks: [
+        {
+          type: 'Action Space',
+          subType: 'Tap',
+          executor: async () => {
+            throw new Error('target lost');
+          },
+        },
+      ],
+    });
+    const runTap = () =>
+      taskExecutor.runPlans('点击注册', [], planningModel(), defaultModel(), {
+        session,
+        resolvedLocators: true,
+      });
+    await expect(runTap()).rejects.toThrow('target lost');
+    expect(session.isInErrorState()).toBe(true);
+    await expect(runTap()).rejects.toThrow('task runner is in error state');
+    expect(taskExecutor.convertPlanToExecutable).toHaveBeenCalledWith(
+      [],
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ resolvedLocators: true }),
+    );
+
+    rs.mocked(standardPlan)
+      .mockResolvedValueOnce({
+        actions: [],
+        log: 'recheck',
+        shouldContinuePlanning: true,
+      })
+      .mockResolvedValueOnce({
+        actions: [],
+        log: '',
+        shouldContinuePlanning: false,
+        finalizeSuccess: true,
+      });
+    const replayFallback = {
+      stepId: 7,
+      reason: 'ACTION_FAILED',
+      actionState: 'execution unknown',
+    } as const;
+    const handoffContext = {
+      prompt: 'Check whether the tap took effect.',
+      images: [{ name: 'Roadbook before step', url: validBase64Image }],
+    };
+    const { runner } = await taskExecutor.action(
+      '点击注册',
+      planningModel(),
+      defaultModel(),
+      undefined,
+      false,
+      undefined,
+      'balance',
+      undefined,
+      undefined,
+      undefined,
+      { session, handoffContext, replayFallback },
+    );
+
+    expect(runner).toBe(session.getRunner());
+    expect(session.isInErrorState()).toBe(false);
+    const dump = runner.dump();
+    expect(dump.name).toBe('Replay - 注册 Tom');
+    expect(dump.tasks.map((task) => [task.subType, task.status])).toEqual([
+      ['Tap', 'failed'],
+      ['Plan', 'finished'],
+      ['Plan', 'finished'],
+    ]);
+    expect(dump.tasks[1].param).toMatchObject({
+      replayFallback,
+      handoffContext,
+    });
+    expect(dump.tasks[2].param).not.toHaveProperty('replayFallback');
+    expect(dump.tasks[2].param).not.toHaveProperty('handoffContext');
+    expect(dump.getReferenceImageUrls()).toEqual([validBase64Image]);
+  });
+
   it.each([
     '订单',
     {
@@ -187,6 +272,63 @@ describe('TaskExecutor concurrency isolation', () => {
           cache: { xpaths: ['first'] },
         },
         { type: 'locate', prompt: cacheKey, cache: { xpaths: ['correct'] } },
+      ]);
+    },
+  );
+
+  it.each([
+    { limit: 0, reason: 'planning cycle limit (0)' },
+    { limit: 10, reason: 'Too many errors in one planning loop' },
+  ])(
+    'records the AI Act stop reason after a failed action: %j',
+    async ({ limit, reason }) => {
+      const session = taskExecutor.createActionSession('Submit');
+      rs.mocked(standardPlan).mockImplementation(async (_, opts) => {
+        opts.conversationHistory.resetPendingFeedbackMessageIfExists();
+        return {
+          actions: [{ type: 'Tap', param: { locate: { prompt: 'Submit' } } }],
+          log: 'Tap Submit',
+          shouldContinuePlanning: true,
+        };
+      });
+      rs.mocked(taskExecutor.convertPlanToExecutable).mockResolvedValue({
+        tasks: [
+          {
+            type: 'Action Space',
+            subType: 'Tap',
+            executor: async () => {
+              throw new Error('target lost');
+            },
+          },
+        ],
+      });
+
+      await expect(
+        taskExecutor.action(
+          'Submit',
+          planningModel(),
+          defaultModel(),
+          undefined,
+          false,
+          limit,
+          'balance',
+          undefined,
+          undefined,
+          undefined,
+          { session },
+        ),
+      ).rejects.toMatchObject({
+        message: expect.stringContaining(reason),
+        task: { subType: 'Error' },
+      });
+      expect(session.getRunner().dump().tasks.slice(-3)).toMatchObject([
+        { subType: 'Plan', status: 'finished' },
+        { subType: 'Tap', status: 'failed', errorMessage: 'target lost' },
+        {
+          subType: 'Error',
+          status: 'failed',
+          errorMessage: expect.stringContaining(reason),
+        },
       ]);
     },
   );
@@ -290,14 +432,16 @@ describe('TaskExecutor concurrency isolation', () => {
     expect(plans[0]).toMatchObject({
       status: 'finished',
       output: { actions: [], log: 'Jev selected delegate:Input' },
-      usage: { model_name: 'jev', total_tokens: 10, intent: 'planning' },
+      usages: [
+        { usage: { model_name: 'jev', total_tokens: 10, intent: 'planning' } },
+      ],
       log: { rawResponse: 'jev response' },
     });
     expect(plans[1].status).toBe(fails ? 'failed' : 'finished');
     if (!fails) {
       expect(plans[1]).toMatchObject({
         output: { log: 'Default planner finished', output: 'done' },
-        usage: { model_name: 'default-model', total_tokens: 20 },
+        usages: [{ usage: { model_name: 'default-model', total_tokens: 20 } }],
         log: { rawResponse: 'default response' },
       });
       expect(plans[0].timing?.callAiEnd).toBeLessThanOrEqual(

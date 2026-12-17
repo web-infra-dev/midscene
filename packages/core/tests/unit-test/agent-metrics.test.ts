@@ -131,7 +131,7 @@ describe('Agent usage metrics', () => {
 
     const task = {
       taskId: 't1',
-      usage: usage({ total_tokens: 50, intent: 'planning' }),
+      usages: [{ usage: usage({ total_tokens: 50, intent: 'planning' }) }],
     };
 
     // Same task surfaces in multiple snapshots; usage must not double-count.
@@ -144,22 +144,25 @@ describe('Agent usage metrics', () => {
     await agent.destroy();
   });
 
-  it('counts both usage and searchAreaUsage of a task', async () => {
+  it('counts each usage as a task gains more calls', async () => {
     const agent = new Agent(createMockInterface(), {
       modelConfig,
       generateReport: false,
     });
 
-    (agent as any).collectUsageMetrics(
-      dumpWithTasks([
-        {
-          taskId: 't1',
-          usage: usage({ total_tokens: 50, intent: 'insight' }),
-          searchAreaUsage: usage({ total_tokens: 20, intent: 'insight' }),
-        },
-      ]),
-    );
-
+    const task = {
+      taskId: 't1',
+      usages: [
+        { name: 'from', usage: usage({ total_tokens: 50, intent: 'insight' }) },
+      ],
+    };
+    (agent as any).collectUsageMetrics(dumpWithTasks([task]));
+    task.usages.push({
+      name: 'to',
+      usage: usage({ total_tokens: 20, intent: 'insight' }),
+    });
+    (agent as any).collectUsageMetrics(dumpWithTasks([task]));
+    (agent as any).collectUsageMetrics(dumpWithTasks([task]));
     expect(agent.metrics.totalTokens).toBe(70);
     expect(agent.metrics.calls).toBe(2);
 
@@ -173,12 +176,14 @@ describe('Agent usage metrics', () => {
     });
 
     (agent as any).collectUsageMetrics(
-      dumpWithTasks([{ taskId: 't1', usage: undefined }]),
+      dumpWithTasks([{ taskId: 't1', usages: undefined }]),
     );
     expect(agent.metrics.calls).toBe(0);
 
     (agent as any).collectUsageMetrics(
-      dumpWithTasks([{ taskId: 't1', usage: usage({ total_tokens: 30 }) }]),
+      dumpWithTasks([
+        { taskId: 't1', usages: [{ usage: usage({ total_tokens: 30 }) }] },
+      ]),
     );
     expect(agent.metrics.calls).toBe(1);
     expect(agent.metrics.totalTokens).toBe(30);
@@ -196,7 +201,7 @@ describe('Agent usage metrics', () => {
 
     const task = {
       taskId: 't1',
-      usage: usage({ total_tokens: 50, intent: 'planning' }),
+      usages: [{ usage: usage({ total_tokens: 50, intent: 'planning' }) }],
     };
     (agent as any).collectUsageMetrics(dumpWithTasks([task]));
     (agent as any).collectUsageMetrics(dumpWithTasks([task]));
@@ -297,7 +302,7 @@ describe('Agent usage via ModelRuntime.onUsage (real lifecycle)', () => {
       dumpWithTasks([
         {
           taskId: 'task-1',
-          usage: { ...sharedUsage },
+          usages: [{ usage: { ...sharedUsage } }],
         },
       ]),
     );
@@ -337,7 +342,7 @@ describe('Agent usage via ModelRuntime.onUsage (real lifecycle)', () => {
       dumpWithTasks([
         {
           taskId: 'task-1',
-          usage: { ...sharedUsage },
+          usages: [{ usage: { ...sharedUsage } }],
         },
       ]),
     );

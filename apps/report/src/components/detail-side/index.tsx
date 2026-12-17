@@ -426,22 +426,6 @@ const DetailSide = ({ onClose }: { onClose?: () => void }): JSX.Element => {
         key: 'total time',
         content: timeCostStrElement(task?.timing?.cost),
       },
-      ...(task?.usage?.time_cost
-        ? [
-            {
-              key: 'AI service time',
-              content: <pre>{timeCostStrElement(task?.usage?.time_cost)}</pre>,
-            },
-          ]
-        : []),
-      ...(
-        [
-          ['request retries (this call)', task?.usage?.request_retry_count],
-          ['parse retries', task?.usage?.parse_retry_count],
-        ] as const
-      ).flatMap(([key, count]) =>
-        count === undefined ? [] : [{ key, content: <pre>{count}</pre> }],
-      ),
       ...(task?.hitBy
         ? [
             {
@@ -470,24 +454,29 @@ const DetailSide = ({ onClose }: { onClose?: () => void }): JSX.Element => {
             },
           ]
         : []),
-      ...(task?.searchAreaUsage
-        ? [
-            {
-              key: 'searchAreaUsage',
-              content: (
-                <pre>{JSON.stringify(task.searchAreaUsage, undefined, 2)}</pre>
-              ),
-            },
-          ]
-        : []),
-      ...(task?.usage
-        ? [
-            {
-              key: 'usage',
-              content: <pre>{JSON.stringify(task.usage, undefined, 2)}</pre>,
-            },
-          ]
-        : []),
+      ...(task?.usages ?? []).flatMap(({ name, usage }, index, calls) => {
+        const suffix = name
+          ? ` (${name})`
+          : calls.length > 1
+            ? ` (${index + 1})`
+            : '';
+        const fields = [
+          [
+            'AI service time',
+            usage.time_cost !== undefined
+              ? timeCostStrElement(usage.time_cost)
+              : undefined,
+          ],
+          ['request retries (this call)', usage.request_retry_count],
+          ['parse retries', usage.parse_retry_count],
+          ['usage', JSON.stringify(usage, undefined, 2)],
+        ] as const;
+        return fields.flatMap(([key, value]) =>
+          value === undefined
+            ? []
+            : [{ key: key + suffix, content: <pre>{value}</pre> }],
+        );
+      }),
     ],
   });
 

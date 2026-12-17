@@ -13,6 +13,7 @@ rs.mock('@midscene/core/agent', () => ({
 
 import {
   allScriptsFromDump,
+  extractDumpMetaInfo,
   generateAnimationScripts,
 } from '../src/utils/replay-scripts';
 
@@ -81,6 +82,20 @@ function createLocateTask(): ExecutionTaskPlanningLocate {
     } as any,
   };
 }
+
+it('extracts unique model briefs across all calls in a task', () => {
+  const task = createLocateTask();
+  task.usages = ['a', 'b', 'a'].map((model_name) => ({
+    usage: { model_name, intent: 'locate' },
+  })) as typeof task.usages;
+  const meta = extractDumpMetaInfo({
+    sdkVersion: 'test',
+    groupName: 'test',
+    modelBriefs: [],
+    executions: [{ name: 'test', logTime: 1, tasks: [task] }],
+  });
+  expect(meta?.modelBriefs.map((brief) => brief.name)).toEqual(['a', 'b']);
+});
 
 describe('generateAnimationScripts', () => {
   it('uses each task shotSize when building full-page camera frames', () => {

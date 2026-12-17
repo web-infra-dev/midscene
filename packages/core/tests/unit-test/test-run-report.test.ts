@@ -82,13 +82,17 @@ const writeAgentReport = (
               type: 'Log',
               status: 'finished',
               executor: async () => {},
-              usage: {
-                model_name: 'fixture',
-                prompt_tokens: 5,
-                completion_tokens: 2,
-                total_tokens: 7,
-                time_cost: 10,
-              } as AIUsageInfo,
+              usages: [
+                {
+                  usage: {
+                    model_name: 'fixture',
+                    prompt_tokens: 5,
+                    completion_tokens: 2,
+                    total_tokens: 7,
+                    time_cost: 10,
+                  } as AIUsageInfo,
+                },
+              ],
             },
           ]
         : [],

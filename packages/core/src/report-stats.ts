@@ -120,7 +120,7 @@ export function collectReportSummary(
         : Math.max(latestTimestamp, timestamp);
   };
 
-  const addUsage = (usage: AIUsageInfo | undefined, callCount = 1) => {
+  const addUsage = (usage: AIUsageInfo) => {
     if (!hasUsage(usage)) return;
 
     const modelName = usageModelName(usage);
@@ -137,7 +137,7 @@ export function collectReportSummary(
 
     models.set(modelName, {
       modelName,
-      callCount: current.callCount + callCount,
+      callCount: current.callCount + 1,
       promptTokens: current.promptTokens + usageValue(usage, 'prompt_tokens'),
       cachedInputTokens:
         current.cachedInputTokens + usageValue(usage, 'cached_input'),
@@ -146,7 +146,7 @@ export function collectReportSummary(
       totalTokens: current.totalTokens + usageTotalTokens(usage),
       modelCallTimeMs: current.modelCallTimeMs + callTimeMs,
     });
-    modelCallCount += callCount;
+    modelCallCount++;
     modelCallTimeMs += callTimeMs;
   };
 
@@ -154,12 +154,7 @@ export function collectReportSummary(
     for (const task of execution.tasks) {
       addTimestamp(task.timing?.start);
       addTimestamp(task.timing?.end);
-      // A roadbook action can have multiple targets, each matched separately.
-      addUsage(
-        task.usage,
-        task.subType === 'Step' ? task.output?.calls?.length : undefined,
-      );
-      addUsage(task.searchAreaUsage);
+      for (const { usage } of task.usages ?? []) addUsage(usage);
     }
   }
 

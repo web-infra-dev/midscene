@@ -83,7 +83,7 @@ function wrapExecutionDumpForReplay(
     sdkVersion: '',
     groupName: 'Playground Execution',
     // modelBriefs is intentionally left empty in playground flow.
-    // Downstream metadata extraction derives model info from task.usage.
+    // Downstream metadata extraction derives model info from task.usages.
     modelBriefs: [],
     executions: [dump],
     deviceType,

@@ -116,8 +116,11 @@ export async function reportFileToRoadbook(
       );
       const param = { ...task.param };
       const targets: Record<string, string> = {};
-      // Built-in action targets in the dump are resolved screenshot-space elements.
-      for (const key of ['locate', 'from', 'to', 'start', 'end']) {
+      if (!task.locateFields)
+        throw new Error(
+          'Missing action locator metadata. Regenerate the report before exporting a roadbook.',
+        );
+      for (const key of task.locateFields) {
         if (!Object.hasOwn(param, key)) continue;
         const point = param[key]?.center;
         assertRoadbookPoint(

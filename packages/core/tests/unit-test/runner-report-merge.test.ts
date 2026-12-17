@@ -452,13 +452,17 @@ function writeSource(
             param: {},
             recorder: [],
             executor: async () => undefined,
-            usage: {
-              prompt_tokens: 10,
-              completion_tokens: 2,
-              total_tokens: 12,
-              time_cost: 20,
-              model_name: 'test',
-            } as AIUsageInfo,
+            usages: [
+              {
+                usage: {
+                  prompt_tokens: 10,
+                  completion_tokens: 2,
+                  total_tokens: 12,
+                  time_cost: 20,
+                  model_name: 'test',
+                } as AIUsageInfo,
+              },
+            ],
           },
         ],
       }),

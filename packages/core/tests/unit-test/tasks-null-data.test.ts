@@ -383,7 +383,7 @@ describe('TaskExecutor - Null Data Handling', () => {
       } as any);
 
       expect(result.output).toBe(true);
-      expect(queryTask.usage).toMatchObject({
+      expect(queryTask.usages?.[0].usage).toMatchObject({
         intent: 'insight',
         slot: 'default',
       });
@@ -445,7 +445,7 @@ describe('TaskExecutor - Null Data Handling', () => {
 
       const planningTask = result.runner.tasks[0];
       expect(planningTask.type).toBe('Planning');
-      expect(planningTask.usage).toMatchObject({
+      expect(planningTask.usages?.[0].usage).toMatchObject({
         intent: 'planning',
         slot: 'default',
       });
@@ -509,7 +509,7 @@ describe('TaskExecutor - Null Data Handling', () => {
         uiContext: await createEmptyUIContext(),
       } as any);
 
-      expect(queryTask.usage).toMatchObject({
+      expect(queryTask.usages?.[0].usage).toMatchObject({
         intent: 'preexisting',
         slot: 'default',
       });

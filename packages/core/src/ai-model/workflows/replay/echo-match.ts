@@ -11,7 +11,7 @@ export async function matchEcho(
   reference: string,
   current: string,
   point: { x: number; y: number },
-  signal?: AbortSignal,
+  options?: { executionId: string; signal?: AbortSignal },
 ) {
   const startedAt = performance.now();
   const [ref, cur, originalRef, originalCur] = await Promise.all([
@@ -61,10 +61,10 @@ export async function matchEcho(
         ],
       },
     ],
-    runtime,
+    { ...runtime, executionId: options?.executionId },
     {
       stream: false,
-      abortSignal: signal,
+      abortSignal: options?.signal,
     },
   );
   const rawResult = JSON.parse(rawResponse);

@@ -57,14 +57,18 @@ describe('collectReportSummary', () => {
       collectTestRunReportMetrics(
         createReport([
           createTask({
-            usage: createUsage({
-              model_name: model,
-              prompt_tokens: 100,
-              completion_tokens: 20,
-              cached_input: 80,
-              total_tokens: 120,
-              time_cost: 10,
-            }),
+            usages: [
+              {
+                usage: createUsage({
+                  model_name: model,
+                  prompt_tokens: 100,
+                  completion_tokens: 20,
+                  cached_input: 80,
+                  total_tokens: 120,
+                  time_cost: 10,
+                }),
+              },
+            ],
           }),
         ]),
       );
@@ -84,7 +88,9 @@ describe('collectReportSummary', () => {
   it('distinguishes missing provider fields from actual zero usage', () => {
     const missing = collectTestRunReportMetrics(
       createReport([
-        createTask({ usage: createUsage({ model_name: 'model' }) }),
+        createTask({
+          usages: [{ usage: createUsage({ model_name: 'model' }) }],
+        }),
       ]),
     );
     expect(missing.collection).toMatchObject({
@@ -98,11 +104,15 @@ describe('collectReportSummary', () => {
     const zero = collectTestRunReportMetrics(
       createReport([
         createTask({
-          usage: createUsage({
-            model_name: 'model',
-            total_tokens: 0,
-            time_cost: 0,
-          }),
+          usages: [
+            {
+              usage: createUsage({
+                model_name: 'model',
+                total_tokens: 0,
+                time_cost: 0,
+              }),
+            },
+          ],
         }),
       ]),
     );
@@ -139,11 +149,15 @@ describe('collectReportSummary', () => {
     const partial = collectTestRunReportMetrics(
       createReport([
         createTask({
-          usage: createUsage({
-            model_name: 'model',
-            total_tokens: 7,
-            time_cost: 10,
-          }),
+          usages: [
+            {
+              usage: createUsage({
+                model_name: 'model',
+                total_tokens: 7,
+                time_cost: 10,
+              }),
+            },
+          ],
         }),
         createTask({ status: 'running', timing: { start: 0, callAiStart: 1 } }),
       ]),
@@ -180,40 +194,56 @@ describe('collectReportSummary', () => {
       createTask({
         taskId: 'task-1',
         timing: { start: 100, end: 300 },
-        usage: createUsage({
-          model_name: 'alpha',
-          prompt_tokens: 10,
-          cached_input: 2,
-          completion_tokens: 3,
-          total_tokens: 13,
-          time_cost: 80,
-        }),
-        searchAreaUsage: createUsage({
-          model_name: 'beta',
-          prompt_tokens: 4,
-          completion_tokens: 1,
-          time_cost: 30,
-        }),
+        usages: [
+          {
+            usage: createUsage({
+              model_name: 'alpha',
+              prompt_tokens: 10,
+              cached_input: 2,
+              completion_tokens: 3,
+              total_tokens: 13,
+              time_cost: 80,
+            }),
+          },
+          {
+            name: 'searchArea',
+            usage: createUsage({
+              model_name: 'beta',
+              prompt_tokens: 4,
+              completion_tokens: 1,
+              time_cost: 30,
+            }),
+          },
+        ],
       }),
       createTask({
         taskId: 'task-2',
         timing: { start: 250, end: 500 },
-        usage: createUsage({
-          model_name: 'alpha',
-          prompt_tokens: 5,
-          completion_tokens: 2,
-          time_cost: 90,
-        }),
+        usages: [
+          {
+            usage: createUsage({
+              model_name: 'alpha',
+              prompt_tokens: 5,
+              completion_tokens: 2,
+              time_cost: 90,
+            }),
+          },
+        ],
       }),
       createTask({
         taskId: 'task-3',
         timing: { start: 150, end: 450 },
-        searchAreaUsage: createUsage({
-          model_name: 'gamma',
-          prompt_tokens: 7,
-          completion_tokens: 1,
-          time_cost: 20,
-        }),
+        usages: [
+          {
+            name: 'searchArea',
+            usage: createUsage({
+              model_name: 'gamma',
+              prompt_tokens: 7,
+              completion_tokens: 1,
+              time_cost: 20,
+            }),
+          },
+        ],
       }),
     ]);
 
@@ -313,4 +343,39 @@ describe('collectReportSummary', () => {
       >),
     ).toThrow('collectReportSummary: report.executions must be an array');
   });
+});
+
+it('counts recorded Echo requests independently of the Step duration and call log', () => {
+  const summary = collectReportSummary(
+    createReport([
+      createTask({
+        type: 'Planning',
+        subType: 'Step',
+        timing: { start: 0, end: 100 },
+        usages: [
+          {
+            name: 'from',
+            usage: createUsage({
+              model_name: 'echo',
+              time_cost: 80,
+              total_tokens: 10,
+            }),
+          },
+          {
+            name: 'to',
+            usage: createUsage({
+              model_name: 'echo',
+              time_cost: 60,
+              total_tokens: 20,
+            }),
+          },
+        ],
+      }),
+      createTask({ type: 'Planning', subType: 'Step', output: { calls: [] } }),
+    ]),
+  );
+  expect(summary.timing.modelCallCount).toBe(2);
+  expect(summary.timing.modelCallTimeMs).toBe(140);
+  expect(summary.timing.wallTimeMs).toBe(100);
+  expect(summary.models[0]).toMatchObject({ callCount: 2, totalTokens: 30 });
 });

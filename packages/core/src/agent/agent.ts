@@ -267,8 +267,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
   // request_id (e.g. estimated streaming usage).
   private usageCallCounter = 0;
 
-  // Usage values already folded into `metricsCollector`, keyed by
-  // `${taskId}:${field}` so re-emitted snapshots never double-count.
+  // Deduplicate model callbacks and repeated task snapshots.
   private readonly countedUsageKeys = new Set<string>();
 
   // Generic progress bus: every producer (aiAct today, more later) broadcasts
@@ -775,12 +774,13 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
   /**
    * Fold any not-yet-counted task usage from an execution dump into the
    * instance metrics. Snapshots are re-emitted as tasks progress, so each
-   * usage value is keyed by `${taskId}:${field}` and counted at most once.
+   * usage entry keeps its index as the task appends further calls.
    */
   private collectUsageMetrics(execution: ExecutionDump) {
     for (const task of execution.tasks) {
-      this.consumeUsage(task.usage, `${task.taskId}:usage`);
-      this.consumeUsage(task.searchAreaUsage, `${task.taskId}:searchAreaUsage`);
+      task.usages?.forEach(({ usage }, index) => {
+        this.consumeUsage(usage, `${task.taskId}:${index}`);
+      });
     }
   }
 
@@ -792,7 +792,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     // 1. request_id — provider-issued, stable across onUsage and task dump paths
     // 2. INTERNAL_CALL_ID_FIELD — callGenerativeAI-generated internal id, covers
     //    providers that don't return a request_id
-    // 3. caller-provided key (taskId:field or callai:counter)
+    // 3. caller-provided key (taskId:index or callai:counter)
     let dedupKey: string;
     if (usage.request_id) {
       dedupKey = `req:${usage.request_id}`;
@@ -1342,7 +1342,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     return this.withReportOperation(() => this.executeAiAct(taskPrompt, opt));
   }
 
-  /** Execute a roadbook from the current page without navigating or resetting it. */
+  /** Replay from the current UI. Relative roadbook paths resolve from process.cwd(). */
   async replay(
     roadbookPath: string,
     options: ReplayOptions = {},
@@ -1365,7 +1365,6 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       throw new Error('Echo only supports API key authentication');
     await this.withReportOperation(() =>
       runRoadbookReplay(roadbookPath, options, {
-        device: this.interface,
         actionSpace: this.fullActionSpace,
         taskExecutor: this.taskExecutor,
         replayModel,

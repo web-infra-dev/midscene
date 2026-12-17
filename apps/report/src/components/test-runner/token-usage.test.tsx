@@ -45,29 +45,48 @@ describe('model token usage details', () => {
     const first = report('first', [
       {
         id: 'shared',
-        tasks: [{ usage: { model_name: 'Shared model', total_tokens: 9_000 } }],
+        tasks: [
+          {
+            usages: [
+              { usage: { model_name: 'Shared model', total_tokens: 9_000 } },
+            ],
+          },
+        ],
       },
       {
         id: 'other-case',
-        tasks: [{ usage: { model_name: 'Other model', total_tokens: 9_000 } }],
+        tasks: [
+          {
+            usages: [
+              { usage: { model_name: 'Other model', total_tokens: 9_000 } },
+            ],
+          },
+        ],
       },
       {
         id: 'case',
         tasks: [
           {
-            usage: {
-              model_name: 'Model A',
-              prompt_tokens: 1_000,
-              cached_input: 400,
-              completion_tokens: 100,
-              total_tokens: 1_100,
-            },
-            searchAreaUsage: {
-              model_name: 'Model B',
-              prompt_tokens: 20,
-              completion_tokens: 5,
-              total_tokens: 25,
-            },
+            usages: [
+              {
+                usage: {
+                  model_name: 'Model A',
+                  prompt_tokens: 1_000,
+                  cached_input: 400,
+                  completion_tokens: 100,
+                  total_tokens: 1_100,
+                },
+              },
+              {
+                name: 'searchArea',
+                usage: {
+                  model_name: 'Model B',
+                  prompt_tokens: 20,
+                  completion_tokens: 5,
+                  total_tokens: 25,
+                },
+              },
+            ],
           },
         ],
       },
@@ -77,13 +96,17 @@ describe('model token usage details', () => {
         id: 'case',
         tasks: [
           {
-            usage: {
-              model_name: 'Model A',
-              prompt_tokens: 600,
-              cached_input: 200,
-              completion_tokens: 100,
-              total_tokens: 700,
-            },
+            usages: [
+              {
+                usage: {
+                  model_name: 'Model A',
+                  prompt_tokens: 600,
+                  cached_input: 200,
+                  completion_tokens: 100,
+                  total_tokens: 700,
+                },
+              },
+            ],
           },
         ],
       },
