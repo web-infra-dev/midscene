@@ -16,6 +16,7 @@ import { gptAdapters } from './gpt';
 import { jevAdapters } from './jev/adapter';
 import { kimiAdapters } from './kimi';
 import { mimoAdapters } from './mimo';
+import { minimaxAdapters } from './minimax/adapter';
 import { qwenAdapters } from './qwen';
 import { stepFunAdapters } from './stepfun';
 import { tencentHyAdapters } from './tencent-hy';
@@ -36,6 +37,7 @@ export const MODEL_ADAPTER_CONFIGS = {
   ...tencentHyAdapters,
   ...kimiAdapters,
   ...mimoAdapters,
+  ...minimaxAdapters,
 } satisfies Record<TModelFamily, ModelAdapterDefinition>;
 
 type ModelAdapterCacheKey = TModelFamily | 'default';

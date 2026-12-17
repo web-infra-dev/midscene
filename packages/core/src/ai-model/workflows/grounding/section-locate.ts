@@ -76,6 +76,7 @@ export async function AiLocateSection(options: {
       height: uiContext.shotSize.height,
     },
     imagePreprocess: adapter.imagePreprocess,
+    includeImageDimensions: adapter.includeImageDimensions,
     targetDescription: sectionDescription,
     promptOrder: adapter.locate.promptOrder,
   });

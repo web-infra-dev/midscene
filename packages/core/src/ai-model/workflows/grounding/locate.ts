@@ -143,6 +143,7 @@ export async function genericLocate(
     userPrompt: userInstructionPrompt,
     locateImage: locateRequest.locateImage,
     imagePreprocess: adapter.imagePreprocess,
+    includeImageDimensions: adapter.includeImageDimensions,
     targetDescription: targetElementDescription,
     promptOrder: adapter.locate.promptOrder,
   });

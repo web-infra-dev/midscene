@@ -9,6 +9,7 @@ import { getDebug } from '@midscene/shared/logger';
 import { assert } from '@midscene/shared/utils';
 import { buildYamlFlowFromPlans } from '../../../common';
 import { prepareModelImage } from '../../model-adapter/image-preprocess';
+import { imageDimensionsPrompt } from '../../prompt/image-dimensions';
 import { buildStandardPlanningSystemPrompt } from '../../prompt/planning';
 import {
   AIResponseParseError,
@@ -217,7 +218,7 @@ export async function standardPlan(
       content: [
         {
           type: 'text',
-          text: `${userContext}<user_instruction>${userInstruction.text}</user_instruction>${planningAdvice}`,
+          text: `${userContext}<user_instruction>${userInstruction.text}</user_instruction>${planningAdvice}${imageDimensionsPrompt(adapter.includeImageDimensions, preparedImage.preparedSize)}`,
         },
       ],
     },

@@ -10,6 +10,7 @@ import {
   buildLocateMessages,
 } from '../../model-adapter/locate-prompt-order';
 import type { ModelRuntime } from '../../models';
+import { imageDimensionsPrompt } from '../../prompt/image-dimensions';
 import { multimodalPromptToMessages } from '../../shared/multimodal-prompt';
 
 export async function prepareLocateModelInput({
@@ -19,6 +20,7 @@ export async function prepareLocateModelInput({
   userPrompt,
   imagePreprocess,
   promptOrder,
+  includeImageDimensions = false,
 }: {
   locateImage: {
     imageBase64: string;
@@ -30,6 +32,7 @@ export async function prepareLocateModelInput({
   userPrompt: string;
   imagePreprocess: ImagePreprocessPolicy;
   promptOrder: LocatePromptOrder;
+  includeImageDimensions?: boolean;
 }): Promise<{
   messages: LocateMessages;
   preparedImage: PreparedModelImage;
@@ -43,12 +46,16 @@ export async function prepareLocateModelInput({
   const referenceImageMessages = await multimodalPromptToMessages(
     userPromptToMultimodalPrompt(targetDescription),
   );
+  const taskPrompt =
+    userPrompt +
+    imageDimensionsPrompt(includeImageDimensions, preparedImage.preparedSize);
+
   return {
     preparedImage,
     messages: buildLocateMessages(promptOrder, {
       instructions: systemPrompt,
       screenshot: preparedImage.imageBase64,
-      task: userPrompt,
+      task: taskPrompt,
       references: referenceImageMessages,
     }),
   };
