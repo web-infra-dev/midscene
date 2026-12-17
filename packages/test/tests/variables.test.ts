@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from '@rstest/core';
+import type { StepReferenceField } from '@midscene/core/internal/test-runner';
+import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import { WorkflowParseError, defineNode } from '../src';
 import { formatCliError } from '../src/cli/error-format';
 import { runCollectedCase } from '../src/engine/run-collected-case';
@@ -25,6 +26,157 @@ const location = {
 };
 
 describe('workflow variables', () => {
+  it('resolves environment strings, typed Project paths and authored step references once without warnings', () => {
+    const onWarning = rs.fn();
+    const references: StepReferenceField[] = [];
+    const config = { retries: 0, enabled: false, fallback: null };
+    const items = [{ name: 'first', $id: 7 }];
+    const raw = '${{ steps.a.data }}';
+    const resolved = resolveWorkflowVariables(
+      {
+        env: [
+          '${{  env.TOKEN  }}',
+          '${{ env.steps }}',
+          '${{ env.vars }}',
+          '${{ env.env }}',
+        ],
+        whole: ['${{ vars.config }}', '${{ vars.items }}', '${{ vars.steps }}'],
+        nested: [
+          '${{ vars.config.retries }}',
+          '${{ vars.config.enabled }}',
+          '${{ vars.config.fallback }}',
+          '${{ vars.items[0].name }}',
+        ],
+        text: '${{ vars.some-key }}-${{ vars.items[0].$id }}-${{ vars.config.enabled }}-${{ vars.config.fallback }}',
+        mixed:
+          '${{ env.REGION }}-${{ vars.user.name }}-${{ steps.a.data.value }}',
+      },
+      {
+        env: {
+          TOKEN: '${{ vars.x }}',
+          steps: 's',
+          vars: 'v',
+          env: 'e',
+          REGION: 'cn',
+        },
+        variables: {
+          config,
+          items,
+          steps: raw,
+          'some-key': 1,
+          user: { name: raw },
+        },
+        location,
+        onWarning,
+      },
+      references,
+    );
+    expect(resolved).toEqual({
+      env: ['${{ vars.x }}', 's', 'v', 'e'],
+      whole: [config, items, raw],
+      nested: [0, false, null, 'first'],
+      text: '1-7-false-null',
+      mixed: 'cn-${{ steps.a.data }}-${{ steps.a.data.value }}',
+    });
+    expect(references).toEqual([
+      {
+        path: ['mixed'],
+        parts: [
+          'cn-${{ steps.a.data }}-',
+          {
+            expression: '${{ steps.a.data.value }}',
+            name: 'a',
+            segments: ['value'],
+          },
+        ],
+      },
+    ]);
+    expect(onWarning).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['env.MISSING', 'environment', 'MISSING'],
+    ['vars.missing.child', 'project', 'missing'],
+    ['vars.toString', 'project', 'toString'],
+    ['vars.config.missing', 'project', 'vars.config.missing'],
+    ['vars.config.toString', 'project', 'vars.config.toString'],
+    ['vars.config[0]', 'project', 'vars.config[0]'],
+    ['vars.items[1]', 'project', 'vars.items[1]'],
+    ['vars.items[0].name', 'project', 'vars.items[0].name'],
+  ])(
+    'reports the missing variable and source location for %s',
+    (body, variableKind, variable) => {
+      const onWarning = rs.fn();
+      expect(() =>
+        resolveWorkflowVariables(`\${{ ${body} }}`, {
+          location,
+          env: {},
+          variables: { config: { 0: 'not an array' }, items: [null] },
+          onWarning,
+        }),
+      ).toThrowError(
+        expect.objectContaining({
+          code: 'WORKFLOW_PARSE_ERROR',
+          message: `Undefined ${variableKind} variable "${variable}" in cases/order.yaml.`,
+          details: { ...location, variable, variableKind },
+        }),
+      );
+      expect(onWarning).not.toHaveBeenCalled();
+    },
+  );
+
+  it('deduplicates each legacy spelling per call and leaves incomplete single braces alone', () => {
+    const warnings: string[] = [];
+    const options = {
+      location,
+      env: { TOKEN: 'token', APP_URI: 'app', steps: 's', env: 'e', vars: 'v' },
+      variables: { count: 0, options: { retries: 2 }, id: 42 },
+      onWarning: (message: string) => warnings.push(message),
+    };
+    expect(
+      resolveWorkflowVariables(
+        [
+          '${{ TOKEN }}-${{TOKEN}}',
+          '${{ APP_URI }}',
+          '${{ steps }}',
+          '${{ env }}',
+          '${{ vars }}',
+          '${count}',
+          '${options}',
+          'order-${id}',
+          { again: '${count}-${{ TOKEN }}' },
+          '${}',
+          '${foo',
+        ],
+        options,
+      ),
+    ).toEqual([
+      'token-token',
+      'app',
+      's',
+      'e',
+      'v',
+      0,
+      { retries: 2 },
+      'order-42',
+      { again: '0-token' },
+      '${}',
+      '${foo',
+    ]);
+    expect(warnings).toEqual([
+      ...['TOKEN', 'APP_URI', 'steps', 'env', 'vars'].map(
+        (name) =>
+          `Deprecated environment variable syntax "\${{ ${name} }}" in cases/order.yaml. Use "\${{ env.${name} }}" instead.`,
+      ),
+      ...['count', 'options', 'id'].map(
+        (name) =>
+          `Deprecated project variable syntax "\${${name}}" in cases/order.yaml. Use "\${{ vars.${name} }}" instead.`,
+      ),
+    ]);
+    resolveWorkflowVariables('${{ TOKEN }}', options);
+    expect(warnings.at(-1)).toBe(warnings[0]);
+  });
+
   it('keeps steps available as a project variable alongside step outputs', () => {
     expect(
       resolveWorkflowVariables(
@@ -69,14 +221,17 @@ describe('workflow variables', () => {
       execute: ({ input }) => ({ data: input }),
     });
     const resolveNode = (name: string) => (name === 'read' ? read : inspect);
+    const onWarning = rs.fn();
     const document = collectWorkflowDocument(
       { projectId: 'web', sourcePath: 'case.yaml', absolutePath },
       {
         resolveNode,
         variables: { steps: 3, raw, prefix },
         env: { RAW: raw, REGION: 'cn' },
+        onWarning,
       },
     );
+    expect(onWarning).toHaveBeenCalledTimes(5);
     const result = await runCollectedCase(document.cases[0], { resolveNode });
     expect(result.status).toBe('success');
     expect(result.steps[2].output?.data).toEqual({ text: raw });
@@ -87,17 +242,6 @@ describe('workflow variables', () => {
       count: 3,
       nested: ['cn-${{ steps.fake.data }}-a'],
     });
-  });
-
-  it.each([
-    '${{ env.BAD }}-${{ steps.a.data }}',
-    '${{ steps.a.data }}-${{ env.BAD }}',
-    '${{ BAD ${{ steps.a.data }}',
-    '${{ steps.a.data }}-${{ BAD',
-  ])('rejects malformed variables next to step outputs: %s', (input) => {
-    expect(() => resolveWorkflowVariables(input, { location })).toThrow(
-      WorkflowParseError,
-    );
   });
 
   it('resolves recursively, preserves exact project value types, and keeps env strings', () => {
@@ -182,39 +326,69 @@ describe('workflow variables', () => {
     ).toThrow('Undefined environment variable "MISSING"');
   });
 
-  it('rejects unsupported ${{ ... }} references instead of keeping them as text', () => {
-    expect(() =>
-      resolveWorkflowVariables('${{ env.BASE_URL }}', {
-        env: { BASE_URL: 'https://staging.example.com' },
-        location,
-      }),
-    ).toThrow('Unsupported variable reference at offset 0');
-  });
-
   it.each([
-    ['prefix ${{ TARGET\nunrelated-body', 'Unterminated'],
-    ['prefix ${{ env.TARGET unrelated-body }}', 'Unsupported'],
-  ])(
-    'keeps malformed reference content out of CLI diagnostics',
-    (input, reason) => {
+    ['${{ foo.bar }}', 'Unsupported', 0],
+    ['${{ env. }}', 'Unsupported', 0],
+    ['${{ env.a.b }}', 'Unsupported', 0],
+    ['${{ vars. }}', 'Unsupported', 0],
+    ['${{ vars.a. }}', 'Unsupported', 0],
+    ['${{ vars.1bad }}', 'Unsupported', 0],
+    ['${{ vars.__proto__ }}', 'Unsupported', 0],
+    ['${{ vars.prototype }}', 'Unsupported', 0],
+    ['${{ vars.constructor }}', 'Unsupported', 0],
+    ['${{ vars.a.__proto__ }}', 'Unsupported', 0],
+    ['${{ vars.a[0].constructor }}', 'Unsupported', 0],
+    ['${{ vars.a.prototype }}', 'Unsupported', 0],
+    ['${{ vars.a[-1] }}', 'Unsupported', 0],
+    ['${{ BAD ${{ steps.a.data }}', 'Unterminated', 0],
+    ['prefix ${{ TARGET\nunrelated-body', 'Unterminated', 7],
+    ['prefix ${{ env.TARGET unrelated-body }}', 'Unsupported', 7],
+    ['${{ steps.a.data }}-${{ BAD', 'Unterminated', 20],
+    ['${{ env.X }}-${{ steps.a.data }}-${{ foo.bar }}', 'Unsupported', 33],
+  ] as const)(
+    'reports the authored offset without exposing malformed input: %s',
+    (input, reason, offset) => {
       let failure: unknown;
       try {
-        resolveWorkflowVariables(input, { location });
+        resolveWorkflowVariables(input, { location, env: { X: 'x' } });
       } catch (error) {
         failure = error;
       }
+      expect(failure).toBeInstanceOf(WorkflowParseError);
       expect(failure).toMatchObject({
         code: 'WORKFLOW_PARSE_ERROR',
-        details: location,
+        details: { ...location, variableKind: 'environment', offset },
+        message: `${reason} variable reference at offset ${offset} in cases/order.yaml. Use "\${{ env.NAME }}" for environment variables, "\${{ vars.name }}" for project variables, or "\${{ steps.<name>.data }}" for step outputs.`,
       });
       const diagnostic = formatCliError(failure);
-      expect(diagnostic).toContain(
-        `${reason} variable reference at offset 7 in cases/order.yaml`,
-      );
-      expect(diagnostic).toContain('Use "${{NAME}}"');
       expect(diagnostic).not.toContain('unrelated-body');
     },
   );
+
+  it.each([
+    'value-${{ vars.config }}',
+    '${{ vars.config.items }}-value',
+    '${{ vars.config }}${{ steps.a.data }}',
+    '${{ steps.a.data }}${{ vars.config.items }}',
+  ])('rejects non-primitive Project variables embedded in %s', (input) => {
+    expect(() =>
+      resolveWorkflowVariables(input, {
+        variables: { config: { items: [1] } },
+        location,
+      }),
+    ).toThrowError(
+      expect.objectContaining({
+        code: 'WORKFLOW_PARSE_ERROR',
+        message: expect.stringContaining(
+          'must be a primitive when embedded in a string',
+        ),
+        details: expect.objectContaining({
+          ...location,
+          variableKind: 'project',
+        }),
+      }),
+    );
+  });
 
   it('rejects object and array variables embedded in strings', () => {
     expect(() =>

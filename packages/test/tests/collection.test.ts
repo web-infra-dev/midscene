@@ -111,32 +111,36 @@ describe('workflow document collection', () => {
 
   it('resolves only authored step references in mixed static and runtime templates', async () => {
     const marker = '${{ steps.noSuchStep.data }}';
-    const template =
-      '${{ TOKEN }}:${project}:${{ steps.source.data.text }}:${{ steps.source.data.status }}';
-    const source = createDocument(
-      JSON.stringify({
-        cases: [
-          {
-            name: 'mixed',
-            steps: [
-              refStep('source'),
-              {
-                'test.record': {
-                  value: template,
-                  nested: '${object}',
-                  static: '${{ TOKEN }}',
-                },
-              },
-            ],
-          },
-        ],
-      }),
-    );
+    const templateInput = {
+      value:
+        '${{ env.REGION }}:${{ vars.user.name }}:${{ steps.source.data.text }}:${{ steps.source.data.status }}',
+      nested: '${{ vars.object }}',
+      static: '${{ env.TOKEN }}',
+    };
+    const source = createDocument(`
+cases:
+  - name: mixed
+    steps:
+      - test.record:
+          $: { name: source }
+      - test.record:
+          value: "${templateInput.value}"
+          nested: ${templateInput.nested}
+          static: ${templateInput.static}
+`);
+    const warnings: string[] = [];
     const document = collectWorkflowDocument(source, {
       resolveNode: () => node,
-      env: { TOKEN: marker },
-      variables: { project: 0, object: { untouched: marker } },
+      env: { REGION: 'cn', TOKEN: marker },
+      variables: { user: { name: marker }, object: { untouched: marker } },
+      onWarning: (message) => warnings.push(message),
     });
+    expect(warnings).toEqual([]);
+    const step = document.cases[0].definition.steps[1];
+    expect(step.templateInput).toEqual(templateInput);
+    expect(step.input.value).toBe(
+      `cn:${marker}:\${{ steps.source.data.text }}:\${{ steps.source.data.status }}`,
+    );
     const execution = await runWorkflowDocument(document, {
       resolveNode: () =>
         defineNode({
@@ -144,20 +148,49 @@ describe('workflow document collection', () => {
           execute: () => ({ data: { text: marker, status: 'done' } }),
         }),
     });
-    expect(document.cases[0].definition.steps[1].templateInput?.value).toBe(
-      template,
-    );
+    expect(step.templateInput).toEqual(templateInput);
     expect(execution.document.plan?.cases[0].steps[1]).toMatchObject({
       inputMode: 'template',
-      input: {
-        value: { value: template, nested: '${object}', static: '${{ TOKEN }}' },
-      },
+      input: { value: templateInput },
     });
     expect(execution.cases[0].run?.steps[1].input).toEqual({
-      value: `${marker}:0:${marker}:done`,
+      value: `cn:${marker}:${marker}:done`,
       nested: { untouched: marker },
       static: marker,
     });
+  });
+
+  it('warns once per legacy syntax and name across lifecycle and Case steps in each collection', () => {
+    const source = createDocument(`
+beforeEach:
+  - test.record: \${{steps}}-\${steps}
+cases:
+  - name: legacy
+    steps:
+      - test.record: \${{ steps }}
+      - test.record: \${steps}
+`);
+    const warnings: string[] = [];
+    const options = {
+      resolveNode: () => node,
+      env: { steps: 'from-env' },
+      variables: { steps: 3 },
+      onWarning: (message: string) => warnings.push(message),
+    };
+    const document = collectWorkflowDocument(source, options);
+    expect(document.lifecycle.beforeEach[0].input).toEqual({
+      prompt: 'from-env-3',
+    });
+    expect(
+      document.cases[0].definition.steps.map((step) => step.input),
+    ).toEqual([{ prompt: 'from-env' }, { prompt: 3 }]);
+    const expected = [
+      'Deprecated environment variable syntax "${{ steps }}" in cases/orders.yaml. Use "${{ env.steps }}" instead.',
+      'Deprecated project variable syntax "${steps}" in cases/orders.yaml. Use "${{ vars.steps }}" instead.',
+    ];
+    expect(warnings).toEqual(expected);
+    collectWorkflowDocument(source, options);
+    expect(warnings).toEqual([...expected, ...expected]);
   });
 
   it('passes the original frozen Project array through ordinary retries', async () => {

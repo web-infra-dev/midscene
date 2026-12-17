@@ -25,6 +25,7 @@ export interface CollectWorkflowDocumentOptions {
   resolveNode(name: string): NodeDefinition<any, any> | undefined;
   variables?: Readonly<Record<string, JsonValue>>;
   env?: Readonly<NodeJS.ProcessEnv>;
+  onWarning?: (message: string) => void;
 }
 
 const isMapping = (value: unknown): value is Record<string, unknown> =>
@@ -110,6 +111,7 @@ export function collectWorkflowDocument(
   }
 
   const sourcePath = source.sourcePath.split(sep).join('/');
+  const warned = new Set<string>();
   const resolveStepVariables = (
     step: ReturnType<typeof normalizeSteps>[number],
     phase: 'beforeAll' | 'beforeEach' | 'steps' | 'afterEach' | 'afterAll',
@@ -122,6 +124,7 @@ export function collectWorkflowDocument(
       {
         variables: options.variables,
         env: options.env ?? process.env,
+        onWarning: options.onWarning,
         location: {
           projectName: source.projectName ?? source.projectId,
           sourcePath,
@@ -131,6 +134,7 @@ export function collectWorkflowDocument(
         },
       },
       stepReferences,
+      warned,
     ) as typeof step.input;
     return {
       ...step,

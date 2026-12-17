@@ -26,9 +26,20 @@ export function isValidStepName(name: unknown): name is string {
   );
 }
 
+export function parseReferenceSegments(path: string): Segment[] | undefined {
+  const segments: Segment[] = [];
+  const segment = /\.([A-Za-z_$][\w$]*)|\[(\d+)\]/y;
+  while (segment.lastIndex < path.length) {
+    const next = segment.exec(path);
+    if (!next || forbidden.has(next[1])) return undefined;
+    segments.push(next[1] ?? Number(next[2]));
+  }
+  return segments;
+}
+
 /** Tokenize authored spans only. Literal text and substituted values are never evaluated. */
 export function parseStepReferenceTemplate(text: string): Template | undefined {
-  const start = /\$\{\{\s*steps(?=\s*(?:\??\.|\[|\}\}|$))/g;
+  const start = /\$\{\{\s*steps(?=\s*(?:\??\.|\[))/g;
   let parts: Template | undefined;
   let offset = 0;
   for (let match = start.exec(text); match; match = start.exec(text)) {
@@ -41,14 +52,8 @@ export function parseStepReferenceTemplate(text: string): Template | undefined {
     const body = text.slice(match.index + 3, end).trim();
     const root = /^steps\.([^.]+)\.data/.exec(body);
     if (!root || !isValidStepName(root[1])) throw invalid();
-    const segments: Segment[] = [];
-    const segment = /\.([A-Za-z_$][\w$]*)|\[(\d+)\]/y;
-    segment.lastIndex = root[0].length;
-    while (segment.lastIndex < body.length) {
-      const next = segment.exec(body);
-      if (!next || forbidden.has(next[1])) throw invalid();
-      segments.push(next[1] ?? Number(next[2]));
-    }
+    const segments = parseReferenceSegments(body.slice(root[0].length));
+    if (!segments) throw invalid();
     parts ??= [];
     if (offset < match.index) parts.push(text.slice(offset, match.index));
     parts.push({

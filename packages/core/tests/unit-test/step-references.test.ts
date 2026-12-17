@@ -7,6 +7,7 @@ import {
   defineNode,
   isFatalDeviceError,
   normalizeSteps,
+  parseStepReferenceTemplate,
   resolveStepInput,
   runWorkflowDocument,
   validateCaseStepReferences,
@@ -38,8 +39,12 @@ describe('step references', () => {
     expect(run.steps[0].input).toEqual({ value });
   });
 
+  it('leaves bare steps to environment variable resolution', () => {
+    expect(parseStepReferenceTemplate('${{ steps }}')).toBeUndefined();
+  });
+
   it.each([
-    '${{ steps }}',
+    '${{ steps. }}',
     '${{ steps.first }}',
     '${{ steps.first.value }}',
     '${{ steps.first.status }}',
@@ -47,6 +52,7 @@ describe('step references', () => {
     '${{ steps[0].data }}',
     '${{ steps.1bad.data }}',
     '${{ steps.first.summary }}',
+    '${{ steps?.first }}',
     '${{ steps?.first.data }}',
     '${{ steps.first.data[-1] }}',
     '${{ steps.first.data[1.1] }}',
@@ -64,6 +70,9 @@ describe('step references', () => {
   ])(
     'rejects malformed or unsafe paths before executing: %s',
     async (value) => {
+      expect(() => parseStepReferenceTemplate(value)).toThrow(
+        WorkflowParseError,
+      );
       const execute = rs.fn();
       const runner = createCaseRunner({
         nodes: [defineNode({ name: 'read', execute })],

@@ -51,9 +51,11 @@ cases:
 
 A Node may map a string step value to one declared input field. Each Node section states whether it supports this shorthand and names the target field.
 
-Set `$.name` on a Step to read its output in a later Step with `${{ steps.<name>.data }}`. Use dot notation and array indices for nested values, as in `${{ steps.first.data.items[0].name }}`. A whole-field reference gives each consumer its own copy and preserves the value's type. Objects and arrays embedded in text must be serializable as JSON.
+Use `${{ env.NAME }}` for environment strings, `${{ vars.name }}` for Project variables, and `${{ steps.<name>.data }}` for the output of an earlier Step named with `$.name`. Project variables and Step outputs support nested paths such as `${{ vars.items[0].name }}` and `${{ steps.first.data.items[0].name }}`.
 
-A named Step's `data` must be cloneable data. Keep live handles and functions in Project context. For `boolean`, `number`, `string`, and `ask`, use `${{ steps.<name>.data.value }}`.
+Whole-field references preserve the value's type. In text, Project variables must be primitives and Step output objects and arrays must be JSON-serializable. Substituted values are never evaluated as templates.
+
+Named Step outputs must be cloneable data. Each whole-field consumer gets its own copy via `structuredClone`. Keep live handles and functions in Project context. For `boolean`, `number`, `string`, and `ask`, use `${{ steps.<name>.data.value }}`.
 
 A failed Case does not stop later Cases by default. `test.bail` controls early stopping across the run.
 
