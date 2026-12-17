@@ -6,6 +6,8 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { open } from 'node:fs/promises';
+import * as fs from 'node:fs/promises' with { rstest: 'importActual' };
 import { join } from 'node:path';
 import { ExecutionRecorder } from '@/dump/execution-recorder';
 import {
@@ -21,6 +23,8 @@ import {
   fakeBase64,
   getReportGeneratorTmpDir,
 } from './test-helpers/report-generator';
+
+rs.mock('node:fs/promises', () => ({ ...fs, open: rs.fn(fs.open) }));
 
 const roots: string[] = [];
 afterEach(() => {
@@ -162,6 +166,95 @@ describe('directory data persistence', () => {
     expect(() => new ReportArtifactStore(root, '../outside')).toThrow(
       'Invalid report artifact ID',
     );
+  });
+
+  it('publishes a burst of test recorders in one locked manifest transaction', async () => {
+    const root = getReportGeneratorTmpDir('artifact-batch');
+    roots.push(root);
+    const stores = Array.from(
+      { length: 32 },
+      (_, i) => new ReportArtifactStore(root, `case-${i}`, 'test', true),
+    );
+    await Promise.all(
+      stores.map((store, i) =>
+        store.writeExecution('step', JSON.stringify({ i }), {
+          case: String(i),
+        }),
+      ),
+    );
+    const opened = rs.mocked(open);
+    opened.mockClear();
+    await Promise.all(stores.map((store) => store.finalize()));
+    expect(
+      opened.mock.calls.filter(
+        ([file]) => file === join(root, '.report.json.lock'),
+      ),
+    ).toHaveLength(1);
+    const manifest = JSON.parse(
+      readFileSync(join(root, 'report.json'), 'utf8'),
+    );
+    expect(manifest.status).toBe('complete');
+    expect(manifest.groups).toHaveLength(32);
+    for (const group of manifest.groups) {
+      expect(group.status).toBe('complete');
+      expect(group.id).toBe(`case-${group.attributes.case}`);
+      expect(
+        JSON.parse(readFileSync(join(root, group.dumps[0]), 'utf8')),
+      ).toEqual({ i: Number(group.attributes.case) });
+    }
+    expect(existsSync(join(root, '.report.json.lock'))).toBe(false);
+  });
+
+  it('keeps replacements ordered and isolates incompatible streams from subsequent merges', async () => {
+    const root = getReportGeneratorTmpDir('artifact-replacement');
+    roots.push(root);
+    const old = new ReportArtifactStore(root, 'old', 'test', true);
+    const fresh = new ReportArtifactStore(root, 'fresh', 'test');
+    const wrong = new ReportArtifactStore(root, 'wrong', 'agent', true);
+    const next = new ReportArtifactStore(root, 'next', 'test', true);
+    await Promise.all([
+      old.finalize(),
+      fresh.finalize(),
+      expect(wrong.finalize()).rejects.toThrow('different kinds or entries'),
+      next.finalize(),
+    ]);
+    const manifest = JSON.parse(
+      readFileSync(join(root, 'report.json'), 'utf8'),
+    );
+    expect(manifest.reportId).toBe('fresh');
+    expect(manifest.groups.map((group: { id: string }) => group.id)).toEqual([
+      'fresh',
+      'next',
+    ]);
+    expect(manifest.status).toBe('complete');
+    expect(existsSync(join(root, '.report.json.lock'))).toBe(false);
+  });
+
+  it('propagates a failed batch to every caller and allows a new writer to recover', async () => {
+    const root = getReportGeneratorTmpDir('artifact-batch-error');
+    roots.push(root);
+    const create = (id: string) =>
+      new ReportArtifactStore(root, id, 'test', true);
+    rs.mocked(open).mockRejectedValueOnce(new Error('cannot open lock'));
+    await Promise.all(
+      ['first', 'second'].map((id) =>
+        expect(create(id).finalize()).rejects.toThrow('cannot open lock'),
+      ),
+    );
+    expect(existsSync(join(root, 'report.json'))).toBe(false);
+    const runner = create('runner');
+    const test = create('test');
+    await Promise.all([
+      runner.writeRunner('{"cases":[]}'),
+      test.writeExecution('step', '{}', {}),
+    ]);
+    await Promise.all([runner.finalize(), test.finalize()]);
+    const manifest = JSON.parse(
+      readFileSync(join(root, 'report.json'), 'utf8'),
+    );
+    expect(manifest.runner).toBe('data/runner/runner.json');
+    expect(manifest.groups).toHaveLength(2);
+    expect(manifest.status).toBe('complete');
   });
 
   it('retains the existing group and all eight process publishers, including later original-writer updates', async () => {
