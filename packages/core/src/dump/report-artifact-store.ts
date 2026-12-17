@@ -30,11 +30,13 @@ export async function writeReportArtifactFile(
   }
 }
 
+const defaultLockTimeoutMs = 10_000;
+
 /** Serialize the entire read/merge/write transaction across Node processes. */
 export async function withReportArtifactLock<T>(
   root: string,
   publish: () => Promise<T>,
-  timeoutMs = 10_000,
+  timeoutMs = defaultLockTimeoutMs,
   lockFileName = '.report.json.lock',
 ): Promise<T> {
   const lockPath = resolve(root, lockFileName);
@@ -69,15 +71,48 @@ export async function withReportArtifactLock<T>(
   }
 }
 
+type ManifestUpdates = [ReportArtifactManifest, ...ReportArtifactManifest[]];
+
 interface ManifestBatch {
-  updates: ReportArtifactManifest[];
+  updates: ManifestUpdates;
   accepting: boolean;
   done: Promise<void>;
 }
 
-// Test cases in one process share a report directory. Only the head batch
-// competes for the cross-process lock, even on slow filesystems.
+// Only the head batch competes for the cross-process lock. The map tracks
+// the tail so a replacement or an incompatible entry always breaks a batch.
 const pendingManifests = new Map<string, ManifestBatch>();
+
+function canMerge(
+  base: ReportArtifactManifest,
+  update: ReportArtifactManifest,
+) {
+  return base.kind === update.kind && base.entry === update.entry;
+}
+
+function mergeManifests(
+  updates: Readonly<ManifestUpdates>,
+  existing?: ReportArtifactManifest,
+): ReportArtifactManifest {
+  const base = existing ?? updates[0];
+  const groups = new Map(existing?.groups.map((group) => [group.id, group]));
+  let runner = existing?.runner;
+  for (const update of updates) {
+    if (!canMerge(base, update))
+      throw new Error('Cannot combine reports with different kinds or entries');
+    for (const group of update.groups) groups.set(group.id, group);
+    runner = update.runner ?? runner;
+  }
+  const merged = [...groups.values()];
+  return parseReportArtifactManifest({
+    ...base,
+    groups: merged,
+    runner,
+    status: merged.every((group) => group.status === 'complete')
+      ? 'complete'
+      : 'running',
+  });
+}
 
 function publishManifest(
   path: string,
@@ -89,59 +124,46 @@ function publishManifest(
   if (
     mergeExisting &&
     previous?.accepting &&
-    previous.updates[0].kind === update.kind &&
-    previous.updates[0].entry === update.entry
+    canMerge(previous.updates[0], update)
   ) {
     previous.updates.push(update);
     return previous.done;
   }
 
-  const updates = [update];
+  const deadline = Date.now() + defaultLockTimeoutMs;
   const write = () =>
-    withReportArtifactLock(dirname(path), async () => {
-      let base = update;
-      if (mergeExisting) {
-        const existing = await readFile(path, 'utf8').catch((error) => {
-          if (error.code === 'ENOENT') return undefined;
-          throw error;
-        });
-        if (existing !== undefined) {
-          base = parseReportArtifactManifest(JSON.parse(existing));
-          if (base.kind !== update.kind || base.entry !== update.entry)
-            throw new Error(
-              'Cannot combine reports with different kinds or entries',
-            );
+    withReportArtifactLock(
+      dirname(path),
+      async () => {
+        let manifest = update;
+        if (mergeExisting) {
+          const existing = await readFile(path, 'utf8').catch((error) => {
+            if (error.code === 'ENOENT') return undefined;
+            throw error;
+          });
+          manifest = mergeManifests(
+            batch.updates,
+            existing === undefined
+              ? undefined
+              : parseReportArtifactManifest(JSON.parse(existing)),
+          );
         }
-      }
+        await writeReportArtifactFile(path, JSON.stringify(manifest));
+      },
+      // Time spent queued counts against retries. Always try a free lock once.
+      Math.max(0, deadline - Date.now()),
+    );
 
-      // Close the batch before taking the snapshot. Later arrivals must wait
-      // for their own atomic rename before reporting success.
-      batch.accepting = false;
-      const groups = new Map(base.groups.map((group) => [group.id, group]));
-      let runner = base.runner;
-      for (const manifest of updates) {
-        for (const group of manifest.groups) groups.set(group.id, group);
-        runner = manifest.runner ?? runner;
-      }
-      const merged = [...groups.values()];
-      const manifest = parseReportArtifactManifest({
-        ...base,
-        groups: merged,
-        runner,
-        status: merged.every((group) => group.status === 'complete')
-          ? 'complete'
-          : 'running',
-      });
-      await writeReportArtifactFile(path, JSON.stringify(manifest));
-    });
-
-  // A fresh report is an ordered replacement. Keep it separate from merges.
-  // A failed transaction rejects its callers but must not poison the next one.
+  // Collect one turn of completions, then seal even if another batch is
+  // still running. Later callers get their own deadline and transaction.
   const batch: ManifestBatch = {
-    updates,
+    updates: [update],
     accepting: mergeExisting,
-    done: (previous?.done ?? Promise.resolve())
-      .then(write, write)
+    done: new Promise<void>((resolve) => setImmediate(resolve))
+      .then(() => {
+        batch.accepting = false;
+        return previous ? previous.done.then(write, write) : write();
+      })
       .finally(() => {
         if (pendingManifests.get(path) === batch) pendingManifests.delete(path);
       }),

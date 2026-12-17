@@ -6,9 +6,10 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { open } from 'node:fs/promises';
+import { open, readFile, rename, unlink } from 'node:fs/promises';
 import * as fs from 'node:fs/promises' with { rstest: 'importActual' };
 import { join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import { ExecutionRecorder } from '@/dump/execution-recorder';
 import {
   ReportArtifactStore,
@@ -24,10 +25,18 @@ import {
   getReportGeneratorTmpDir,
 } from './test-helpers/report-generator';
 
-rs.mock('node:fs/promises', () => ({ ...fs, open: rs.fn(fs.open) }));
+rs.mock('node:fs/promises', () => ({
+  ...fs,
+  open: rs.fn(fs.open),
+  readFile: rs.fn(fs.readFile),
+  rename: rs.fn(fs.rename),
+  unlink: rs.fn(fs.unlink),
+}));
 
 const roots: string[] = [];
 afterEach(() => {
+  rs.restoreAllMocks();
+  rs.resetAllMocks();
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });
 });
@@ -205,30 +214,36 @@ describe('directory data persistence', () => {
     expect(existsSync(join(root, '.report.json.lock'))).toBe(false);
   });
 
-  it('keeps replacements ordered and isolates incompatible streams from subsequent merges', async () => {
-    const root = getReportGeneratorTmpDir('artifact-replacement');
-    roots.push(root);
-    const old = new ReportArtifactStore(root, 'old', 'test', true);
-    const fresh = new ReportArtifactStore(root, 'fresh', 'test');
-    const wrong = new ReportArtifactStore(root, 'wrong', 'agent', true);
-    const next = new ReportArtifactStore(root, 'next', 'test', true);
-    await Promise.all([
-      old.finalize(),
-      fresh.finalize(),
-      expect(wrong.finalize()).rejects.toThrow('different kinds or entries'),
-      next.finalize(),
-    ]);
-    const manifest = JSON.parse(
-      readFileSync(join(root, 'report.json'), 'utf8'),
-    );
-    expect(manifest.reportId).toBe('fresh');
-    expect(manifest.groups.map((group: { id: string }) => group.id)).toEqual([
-      'fresh',
-      'next',
-    ]);
-    expect(manifest.status).toBe('complete');
-    expect(existsSync(join(root, '.report.json.lock'))).toBe(false);
-  });
+  it.each([
+    ['agent', 'index.html'],
+    ['test', 'other.html'],
+  ] as const)(
+    'isolates an incompatible %s / %s between a replacement and a merge',
+    async (kind, entry) => {
+      const root = getReportGeneratorTmpDir('artifact-replacement');
+      roots.push(root);
+      const old = new ReportArtifactStore(root, 'old', 'test', true);
+      const fresh = new ReportArtifactStore(root, 'fresh', 'test');
+      const wrong = new ReportArtifactStore(root, 'wrong', kind, true, entry);
+      const next = new ReportArtifactStore(root, 'next', 'test', true);
+      await Promise.all([
+        old.finalize(),
+        fresh.finalize(),
+        expect(wrong.finalize()).rejects.toThrow('different kinds or entries'),
+        next.finalize(),
+      ]);
+      const manifest = JSON.parse(
+        readFileSync(join(root, 'report.json'), 'utf8'),
+      );
+      expect(manifest.reportId).toBe('fresh');
+      expect(manifest.groups.map((group: { id: string }) => group.id)).toEqual([
+        'fresh',
+        'next',
+      ]);
+      expect(manifest.status).toBe('complete');
+      expect(existsSync(join(root, '.report.json.lock'))).toBe(false);
+    },
+  );
 
   it('propagates a failed batch to every caller and allows a new writer to recover', async () => {
     const root = getReportGeneratorTmpDir('artifact-batch-error');
@@ -255,6 +270,127 @@ describe('directory data persistence', () => {
     expect(manifest.runner).toBe('data/runner/runner.json');
     expect(manifest.groups).toHaveLength(2);
     expect(manifest.status).toBe('complete');
+  });
+
+  it.each(['lock metadata', 'manifest read'])(
+    'lets a new writer recover during unlock after a %s failure',
+    async (stage) => {
+      const root = getReportGeneratorTmpDir('artifact-unlock');
+      roots.push(root);
+      const failure = new Error('transient I/O failure');
+      if (stage === 'lock metadata') {
+        rs.mocked(open).mockImplementationOnce(async (...args) => {
+          const handle = await fs.open(...args);
+          rs.spyOn(handle, 'writeFile').mockRejectedValueOnce(failure);
+          return handle;
+        });
+      } else {
+        rs.mocked(readFile).mockRejectedValueOnce(failure);
+      }
+      const publish = (id: string) =>
+        new ReportArtifactStore(root, id, 'test', true).finalize();
+      let next!: Promise<void>;
+      rs.mocked(unlink).mockImplementationOnce(async (path) => {
+        next = publish('next');
+        return fs.unlink(path);
+      });
+      await expect(publish('failed')).rejects.toBe(failure);
+      await next;
+      const manifest = JSON.parse(
+        readFileSync(join(root, 'report.json'), 'utf8'),
+      );
+      expect(manifest.groups.map((group: { id: string }) => group.id)).toEqual([
+        'next',
+      ]);
+      expect(existsSync(join(root, '.report.json.lock'))).toBe(false);
+    },
+  );
+
+  it('makes an arrival during rename wait for its own atomic publication', async () => {
+    const root = getReportGeneratorTmpDir('artifact-rename');
+    roots.push(root);
+    const publish = (id: string) =>
+      new ReportArtifactStore(root, id, 'test', true).finalize();
+    let next!: Promise<void>;
+    rs.mocked(rename)
+      .mockImplementationOnce(async (from, to) => {
+        next = publish('next');
+        return fs.rename(from, to);
+      })
+      .mockRejectedValueOnce(new Error('second rename failed'));
+    await publish('first');
+    await expect(next).rejects.toThrow('second rename failed');
+    const manifest = JSON.parse(
+      readFileSync(join(root, 'report.json'), 'utf8'),
+    );
+    expect(manifest.groups.map((group: { id: string }) => group.id)).toEqual([
+      'first',
+    ]);
+    expect(existsSync(join(root, '.report.json.lock'))).toBe(false);
+  });
+
+  it('gives late arrivals their own lock wait budget even behind another queued merge', async () => {
+    const root = getReportGeneratorTmpDir('artifact-late');
+    roots.push(root);
+    const publish = (id: string) =>
+      new ReportArtifactStore(root, id, 'test', true).finalize();
+    const busy = Object.assign(new Error('busy'), { code: 'EEXIST' });
+    const clock = rs.spyOn(Date, 'now').mockReturnValue(0);
+    let queued!: Promise<void>;
+    let late!: Promise<void>;
+    rs.mocked(open)
+      .mockImplementationOnce(async () => {
+        clock.mockReturnValue(100);
+        queued = publish('queued');
+        // Let finalize enqueue its manifest, then advance an event loop turn.
+        await Promise.resolve();
+        await setImmediate();
+        clock.mockReturnValue(9_000);
+        late = publish('late');
+        await Promise.resolve();
+        clock.mockReturnValue(10_001);
+        throw busy;
+      })
+      .mockImplementationOnce(async () => {
+        clock.mockReturnValue(10_101);
+        throw busy;
+      })
+      .mockRejectedValueOnce(busy)
+      .mockImplementationOnce(async (...args) => {
+        clock.mockReturnValue(10_500);
+        return fs.open(...args);
+      });
+    await expect(publish('first')).rejects.toThrow('Timed out');
+    await expect(queued).rejects.toThrow('Timed out');
+    await late;
+    const manifest = JSON.parse(
+      readFileSync(join(root, 'report.json'), 'utf8'),
+    );
+    expect(manifest.reportId).toBe('late');
+  });
+
+  it('counts time in the local queue towards the lock timeout for fresh reports', async () => {
+    const root = getReportGeneratorTmpDir('artifact-stale-lock');
+    roots.push(root);
+    const clock = rs.spyOn(Date, 'now').mockReturnValue(0);
+    let attempts = 0;
+    rs.mocked(open).mockImplementation(async () => {
+      attempts++;
+      // A stale lock consumes one full wait budget. A new retry loop would
+      // advance the clock by another ten seconds for each queued replacement.
+      if (attempts === 1 || attempts > 3)
+        clock.mockReturnValue(Date.now() + 10_001);
+      throw Object.assign(new Error('busy'), { code: 'EEXIST' });
+    });
+    await Promise.all(
+      ['a', 'b', 'c'].map((id) =>
+        expect(new ReportArtifactStore(root, id).finalize()).rejects.toThrow(
+          'Timed out',
+        ),
+      ),
+    );
+    expect(Date.now()).toBe(10_001);
+    expect(existsSync(join(root, 'report.json'))).toBe(false);
   });
 
   it('retains the existing group and all eight process publishers, including later original-writer updates', async () => {
