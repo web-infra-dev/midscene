@@ -116,14 +116,16 @@ export class ReportSession {
   async finish(): Promise<WorkflowReportSource[]> {
     this.ended = true;
     this.completion ??= (async () => {
-      const sources: WorkflowReportSource[] = [];
-      for (const writer of this.writers) {
-        const source = await writer.captureUncollected();
-        if (source) sources.push(source);
-        if (!writer.isBusy()) await writer.finalize();
-        else await writer.flush();
-      }
-      return sources;
+      if (!this.progress) return [];
+      const writers = [...this.writers];
+      const idle = writers.filter((writer) => !writer.isBusy());
+      // Seal idle streams first, then freeze busy evidence before any await.
+      const closing = ReportSourceRecorder.finalizeAll(idle, this.progress);
+      const [, ...sources] = await Promise.all([
+        closing,
+        ...writers.map((writer) => writer.captureUncollected()),
+      ]);
+      return sources.filter((source) => source !== undefined);
     })();
     return this.completion;
   }
@@ -301,7 +303,11 @@ class ReportSourceRecorder implements IReportGenerator {
       this.uncollectedSource = undefined;
       return source;
     }
-    return this.capturePending();
+    // A busy recorder stays open. Drain queued progress without waiting on
+    // the device, even if every execution already has a snapshot.
+    const source = await this.capturePending();
+    await this.flush();
+    return source;
   }
 
   private async capturePending(): Promise<WorkflowReportSource | undefined> {
@@ -315,20 +321,38 @@ class ReportSourceRecorder implements IReportGenerator {
     await this.queue;
   }
 
-  async finalize(): Promise<undefined> {
-    if (!this.finalization)
-      this.finalization = (async () => {
-        await this.flush();
-        // Preserve setup/teardown evidence before releasing executions. The
-        // Session can collect this lightweight source after Agent.destroy().
-        this.uncollectedSource = await this.capturePending();
-        this.store.group.status = 'complete';
-        await this.progress.flush();
-        this.recorder.clear();
-        this.collected.clear();
-        this.busy = undefined;
-        return undefined;
-      })();
-    return this.finalization;
+  finalize(): Promise<undefined> {
+    return (
+      this.finalization ??
+      ReportSourceRecorder.finalizeAll([this], this.progress)
+    );
+  }
+
+  static finalizeAll(
+    writers: ReportSourceRecorder[],
+    progress: SessionManifest,
+  ): Promise<undefined> {
+    const pending = writers.filter((writer) => !writer.finalization);
+    if (!pending.length) return Promise.resolve(undefined);
+
+    // Seal all participating streams before awaiting I/O. Concurrent Agent
+    // finalizers share the result of the single manifest publication.
+    const done = (async () => {
+      for (const writer of pending) {
+        await writer.flush();
+        // Preserve setup/teardown evidence for later collection by the host.
+        writer.uncollectedSource = await writer.capturePending();
+      }
+      for (const writer of pending) writer.store.group.status = 'complete';
+      await progress.flush();
+      for (const writer of pending) {
+        writer.recorder.clear();
+        writer.collected.clear();
+        writer.busy = undefined;
+      }
+      return undefined;
+    })();
+    for (const writer of pending) writer.finalization = done;
+    return done;
   }
 }
