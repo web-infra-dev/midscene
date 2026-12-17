@@ -43,9 +43,9 @@ cases:
 
       # A recovered Case opens the final attempt; earlier failures remain accessible.
       - aiTap: the Checkout with retry Case
-      - aiAssert: The Case is Passed. The header shows a failed Attempt 1 and a selected, successful Attempt 2. The aiAct Step succeeded with recorded execution.
+      - aiAssert: The header shows a failed Attempt 1 and a selected Attempt 2 with a success checkmark. The aiAct Step succeeded with recorded execution.
       - aiTap: Attempt 1 in the top header
-      - aiAssert: Attempt 1 is selected. order.create failed with Inventory was not ready. Input contains sku demo-item and a redacted apiKey, while the Case result remains Passed.
+      - aiAssert: Attempt 1 is selected and Attempt 2 still shows a success checkmark in the header. order.create failed with Inventory was not ready. Input contains sku demo-item and a redacted apiKey.
       - aiHover: the token usage total and information icon in the top Case header
       - aiAssert: The Model usage tooltip shows model calls and input, cached input, output and total tokens.
       # Compare the exact cumulative total, rather than its compact K/M display.
