@@ -21,7 +21,9 @@ const completion = (content: string) =>
 const tap = (point: string) =>
   `<seed:tool_call><function name="Tap"><parameter name="locate" string="true"><prompt>the target</prompt>${point}</parameter></function></seed:tool_call>`;
 
-afterEach(() => rs.restoreAllMocks());
+afterEach(() => {
+  rs.restoreAllMocks();
+});
 
 it.each([
   [
