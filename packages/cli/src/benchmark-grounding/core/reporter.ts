@@ -13,9 +13,11 @@ import {
 } from './report-files';
 import {
   type LoadedTestcase,
+  type LocateMode,
   type ReportMeta,
   type ReportSummary,
   type Result,
+  defaultLocateMode,
   reportMetaSchema,
   resultSchema,
   sha256Schema,
@@ -526,6 +528,7 @@ export async function mergeReports({
   const testcases = new Map<string, LoadedTestcase>();
   const results = new Map<string, Result>();
   const datasetLicenses = new Set<string>();
+  const locateModes = new Set<LocateMode>();
   const models = new Map<string, NonNullable<ReportMeta['models']>[string]>();
   const families = new Map<
     string,
@@ -568,6 +571,10 @@ export async function mergeReports({
       for (const license of data.datasetLicenses ?? [])
         datasetLicenses.add(license);
       const meta = validateReportMeta(data.meta);
+      locateModes.add(meta.locateMode ?? defaultLocateMode);
+      if (locateModes.size > 1) {
+        throw new Error('Cannot combine aiLocate and aiAct benchmark results');
+      }
       if (
         !isDeepStrictEqual(
           [...data.models].sort(),
@@ -653,6 +660,7 @@ export async function mergeReports({
   const evaluationId = String(Date.now());
   const meta = {
     evaluationId,
+    locateMode: locateModes.values().next().value ?? defaultLocateMode,
     models: Object.fromEntries(models),
     families: Object.fromEntries(families),
   };

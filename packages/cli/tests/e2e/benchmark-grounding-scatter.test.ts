@@ -219,7 +219,12 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
         if (url.protocol === 'https:') void request.abort();
         else void request.continue();
       });
-      await page.goto(`${reportUrl}#/overview`);
+      await page.evaluateOnNewDocument(() => {
+        Object.defineProperty(navigator, 'language', { value: 'zh-CN' });
+      });
+      await page.goto(reportUrl.href);
+      await page.waitForSelector('.scatter-quadrant-label[lang="zh"]');
+      await page.goto(`${reportUrl}?lang=en#/overview`);
       // Check the final capsule geometry independently of compositor timing.
       await page.addStyleTag({
         content: '.scatter-model-label-inner { transition: none !important; }',
@@ -1066,7 +1071,12 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       const brief = await browser.newPage();
       await brief.setViewport({ width: 375, height: 800 });
       await brief.bringToFront();
+      await brief.evaluateOnNewDocument(() => {
+        Object.defineProperty(navigator, 'language', { value: 'zh-TW' });
+      });
       await brief.goto(briefUrl.href);
+      await brief.waitForSelector('.scatter-quadrant-label[lang="en"]');
+      await brief.goto(`${briefUrl}?lang=zh`);
       expect(
         await brief.$eval(
           '#benchmark-data',
@@ -1205,6 +1215,77 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       ]);
       expect(fullAxisCopy.medians).toHaveLength(2);
       expect(await readAxisCopy(brief)).toEqual(fullAxisCopy);
+      for (const target of [page, brief]) {
+        const { captions, conflicts, offsets } = await target.evaluate(() => {
+          const boxes = (selector: string) =>
+            Array.from(document.querySelectorAll(selector), (el) =>
+              el.getBoundingClientRect(),
+            );
+          const labels = boxes('.scatter-quadrant-label');
+          const areas = boxes('.scatter-quadrants rect');
+          // The link includes empty space beside the connector and invisible hit areas.
+          const markers = boxes(
+            '.scatter-model-dot, .scatter-model-connector, .scatter-model-label, .performance-axis-breaks rect',
+          );
+          const conflicts = labels.filter((b, i) => {
+            const area = areas[i];
+            return (
+              b.left < area.left ||
+              b.right > area.right ||
+              b.top < area.top ||
+              b.bottom > area.bottom ||
+              markers.some(
+                (m) =>
+                  b.left < m.right &&
+                  b.right > m.left &&
+                  b.top < m.bottom &&
+                  b.bottom > m.top,
+              )
+            );
+          });
+          // The plot spans the 100% and 0% markers, with both P50 lines inside.
+          const middle = (model: string) => {
+            const [dot] = boxes(`[data-model="${model}"] .scatter-model-dot`);
+            return dot.y + dot.height / 2;
+          };
+          return {
+            captions: Array.from(
+              document.querySelectorAll('.scatter-quadrant-label'),
+              (label) =>
+                Array.from(
+                  label.querySelectorAll('text'),
+                  (el) => el.textContent,
+                ),
+            ),
+            conflicts: conflicts.length,
+            offsets: [
+              areas[0].top - middle('fast-and-correct'),
+              areas[2].bottom - middle('slow-and-incorrect'),
+              ...boxes('.recharts-reference-line line').map((line) =>
+                line.width ? line.y - areas[0].bottom : line.x - areas[0].right,
+              ),
+            ],
+          };
+        });
+        expect(captions).toEqual(
+          target === brief
+            ? [
+                ['黄金象限', '高准确率 · 低延迟'],
+                ['慢速高精', '高准确率 · 较慢响应'],
+                ['轻量快速', '较低准确率 · 快速响应'],
+                ['性能欠佳', '较低准确率 · 较慢响应'],
+              ]
+            : [
+                ['Top-Tier', 'High accuracy', 'Low latency'],
+                ['Heavy-Weighted', 'High accuracy', 'High latency'],
+                ['Light-Weighted', 'Low accuracy', 'Low latency'],
+                ['Suboptimal', 'Low accuracy', 'High latency'],
+              ],
+        );
+        expect(conflicts).toBe(0);
+        expect(offsets).toHaveLength(4);
+        expect(Math.max(...offsets.map(Math.abs))).toBeLessThan(1);
+      }
       const readFolds = (target: typeof page) =>
         target.$$eval(foldSelector, (folds) =>
           folds.map((fold) => [
@@ -1244,7 +1325,7 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       expect(
         await brief.$eval(briefTooltip, (node) => node.textContent),
       ).toContain(costlierTie);
-      const detailsUrl = `${reportUrl}#/testcases/case-a?model=${briefModel}`;
+      const detailsUrl = `${reportUrl}?lang=zh#/testcases/case-a?model=${briefModel}`;
       const [target] = await Promise.all([
         browser.waitForTarget((target) => target.url() === detailsUrl),
         brief.keyboard.press('Enter'),
@@ -1252,6 +1333,14 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       const details = await target.page();
       await details?.waitForSelector('.case-detail');
       expect(details?.url()).toBe(detailsUrl);
+      await details?.click('.page-navigation a[href*="/overview"]');
+      await details?.waitForSelector('.scatter-quadrant-label');
+      expect(
+        await details?.$$eval(
+          '.scatter-quadrant-label text:first-of-type',
+          (labels) => labels.map((label) => label.textContent),
+        ),
+      ).toEqual(['黄金象限', '慢速高精', '轻量快速', '性能欠佳']);
     } finally {
       await browser.close();
     }

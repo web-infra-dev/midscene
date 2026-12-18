@@ -12,10 +12,10 @@ cases:
 
       # inspect elapsed and model timing totals
       - aiScroll:
-          prompt: the Execution task list
+          prompt: the scrollable list of task rows in the Execution sidebar
           options:
             scrollType: scrollToBottom
-      - aiAssert: The task list's Total summary distinguishes Elapsed and Model durations.
+      - aiAssert: At the bottom of the Execution task list, the Total row shows two separate durations under Time, one labeled Elapsed and the other Model.
       - aiScroll:
           prompt: the Execution task list
           options:

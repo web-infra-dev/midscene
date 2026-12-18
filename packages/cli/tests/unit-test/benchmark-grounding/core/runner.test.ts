@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { runBenchmark, runTestcase } from '@/benchmark-grounding/core/runner';
 import type { ModelCallConfig } from '@/benchmark-grounding/core/schemas';
 import { loadTestcases } from '@/benchmark-grounding/core/testcase';
+import type { AiActOptions, DeviceAction } from '@midscene/core';
+import type { ActionTapParam } from '@midscene/core/device';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { fixture } from '../fixture';
 
@@ -16,10 +18,17 @@ const mocks = rs.hoisted(() => ({
     device: {
       screenshotBase64: () => Promise<string>;
       size: () => Promise<{ width: number; height: number }>;
+      actionSpace: () => DeviceAction[];
+      beforeInvokeAction?: (
+        name: string,
+        param: ActionTapParam,
+      ) => Promise<void>;
     };
+    dump: { executions: { tasks: unknown[] }[] };
     options: {
       modelConfig: Record<string, string>;
       screenshotShrinkFactor: number;
+      replanningCycleLimit?: number;
       onLLMUsage: (usage: Record<string, unknown>) => void;
       createOpenAIClient: (
         client: {
@@ -35,14 +44,28 @@ const mocks = rs.hoisted(() => ({
 }));
 rs.mock('@midscene/core', () => ({
   Agent: class {
+    dump: (typeof mocks.instances)[number]['dump'] = { executions: [] };
+
     constructor(
       public device: (typeof mocks.instances)[number]['device'],
       public options: (typeof mocks.instances)[number]['options'],
     ) {
       mocks.instances.push(this);
     }
-    aiLocate(prompt: string, options?: { abortSignal?: AbortSignal }) {
+    async aiLocate(prompt: string, options?: { abortSignal?: AbortSignal }) {
       return mocks.locate(prompt, this, options?.abortSignal);
+    }
+    async aiAct(prompt: string, options?: AiActOptions) {
+      const locate = await mocks.locate(
+        prompt,
+        this,
+        options?.abortSignal,
+        options?.cacheable,
+        options?.context,
+      );
+      if (locate) {
+        await this.device.beforeInvokeAction?.('Tap', { locate });
+      }
     }
     destroy() {
       return mocks.destroy(this);
@@ -120,6 +143,7 @@ describe('runTestcase', () => {
     const extraBody = { reasoning: { enabled: false } };
     const pending = runTestcase({
       testcase,
+      locateMode: 'aiAct',
       model: {
         ...model,
         reasoningEnabled: 'default',
@@ -135,8 +159,18 @@ describe('runTestcase', () => {
       correct: true,
       center: [0.5, 0.5],
     });
-    expect(mocks.locate.mock.calls[0][0]).toBe('定位目标');
+    expect(mocks.locate.mock.calls[0][0]).toBe(
+      '点击以下指令指向的元素，只点击一次：\n定位目标',
+    );
     expect(mocks.locate.mock.calls[0][2]?.aborted).toBe(false);
+    expect(mocks.locate.mock.calls[0][3]).toBe(false);
+    expect(mocks.locate.mock.calls[0][4]).toBe(
+      '如果当前截图中没有符合指令描述的元素，不要猜测点击位置，也不要用相似元素代替。将任务标记为未成功并结束；结束原因只填 target_absent，不附加解释。',
+    );
+    expect(mocks.instances[0].options.replanningCycleLimit).toBe(0);
+    expect(mocks.instances[0].device.actionSpace()).toMatchObject([
+      { name: 'Tap', delayBeforeRunner: 0, delayAfterRunner: 0 },
+    ]);
     expect(await mocks.instances[0].device.screenshotBase64()).toBe(
       `data:image/png;base64,${expectedImage.toString('base64')}`,
     );
@@ -177,29 +211,68 @@ describe('runTestcase', () => {
     expect(result.output.rect?.left).toBe(0);
   });
 
-  it('recognizes explicit SDK not-found only, never arbitrary error messages', async () => {
-    const refusal = Object.assign(new Error('Target absent'), {
-      locateOutcome: 'not-found',
-    });
+  it('does not treat a locate error or an exception mentioning target_absent as a planner refusal', async () => {
     mocks.locate
-      .mockRejectedValueOnce(refusal)
-      .mockRejectedValueOnce(new Error('not-found'));
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Target absent'), {
+          locateOutcome: 'not-found',
+        }),
+      )
+      .mockRejectedValueOnce(new Error('target_absent'));
+    const testcase = fixture('refusal', { groundTruth: 'REFUSAL' });
+    const options = { testcase, model, locateMode: 'aiAct' as const };
+    expect((await runTestcase(options)).output.type).toBe('ERROR');
+    expect((await runTestcase(options)).output.type).toBe('ERROR');
+  });
+
+  it('accepts the first resolved Tap when a static screenshot hits the replanning limit', async () => {
+    mocks.locate.mockImplementation(async (prompt, agent) => {
+      expect(prompt).toBe(
+        'Tap the element described by the following instruction once:\nLocate the target',
+      );
+      await agent.device.beforeInvokeAction?.('Tap', {
+        locate: { description: 'target', center: [0.5, 0.5] },
+      });
+      await agent.device.beforeInvokeAction?.('Tap', {
+        locate: { description: 'another target', center: [2, 2] },
+      });
+      throw new Error(
+        'Task stopped: the planning cycle limit (0) has been reached.',
+      );
+    });
+    const result = await runTestcase({
+      testcase: fixture(),
+      model,
+      locateMode: 'aiAct',
+    });
+    expect(result.output).toEqual({
+      type: 'POINT',
+      center: [0.5, 0.5],
+      correct: true,
+    });
+  });
+
+  it('does not suppress other execution errors after a resolved Tap', async () => {
+    mocks.locate.mockImplementation(async (_prompt, agent) => {
+      await agent.device.beforeInvokeAction?.('Tap', {
+        locate: { description: 'target', center: [0.5, 0.5] },
+      });
+      throw new Error('Unrelated execution failure');
+    });
     expect(
-      (
-        await runTestcase({
-          testcase: fixture('refusal', { groundTruth: 'REFUSAL' }),
-          model,
-        })
-      ).output,
-    ).toEqual({ type: 'REFUSAL', correct: true });
-    expect(
-      (
-        await runTestcase({
-          testcase: fixture('refusal', { groundTruth: 'REFUSAL' }),
-          model,
-        })
-      ).output.type,
-    ).toBe('ERROR');
+      (await runTestcase({ testcase: fixture(), model, locateMode: 'aiAct' }))
+        .output,
+    ).toMatchObject({
+      type: 'ERROR',
+      error: { message: 'Unrelated execution failure' },
+    });
+  });
+
+  it('does not score a missing Tap as a refusal', async () => {
+    mocks.locate.mockResolvedValueOnce(undefined);
+    const testcase = fixture('refusal', { groundTruth: 'REFUSAL' });
+    const result = await runTestcase({ testcase, model, locateMode: 'aiAct' });
+    expect(result.output.type).toBe('ERROR');
   });
 
   it('restores Jev horizontal and vertical coordinates using their actual rounded sizes', async () => {
@@ -549,7 +622,10 @@ describe('runBenchmark', () => {
     const { directory } = await pending;
     expect(
       JSON.parse(await readFile(path.join(directory, 'meta.json'), 'utf8')),
-    ).toMatchObject({ evaluationId: path.basename(directory) });
+    ).toMatchObject({
+      evaluationId: path.basename(directory),
+      locateMode: 'aiLocate',
+    });
     expect(
       await readFile(path.join(directory, 'testcases/case-a/index.json')),
     ).toEqual(originalJson);
@@ -588,6 +664,25 @@ describe('runBenchmark', () => {
       profiling: result.profiling,
       attemptCount: 1,
     });
+  });
+
+  it('uses and records aiAct when selected for a run', async () => {
+    const { directory } = await runBenchmark({
+      testcases: [fixture()],
+      models: [model],
+      outputDirectory: await outputRoot(),
+      locateMode: 'aiAct',
+    });
+    expect(
+      JSON.parse(await readFile(path.join(directory, 'meta.json'), 'utf8')),
+    ).toMatchObject({ locateMode: 'aiAct' });
+    expect((await readResult(directory)).output).toMatchObject({
+      type: 'POINT',
+      correct: true,
+    });
+    expect(mocks.instances[0].device.actionSpace()).toMatchObject([
+      { name: 'Tap' },
+    ]);
   });
 
   it('rejects parsed prompt, GT or SHA mismatches before any model call', async () => {
@@ -865,9 +960,11 @@ describe('runBenchmark', () => {
         });
         return { center: [2, 2] };
       })
-      .mockRejectedValueOnce(
-        Object.assign(new Error('absent'), { locateOutcome: 'not-found' }),
-      );
+      .mockImplementationOnce(async (_prompt, agent) => {
+        throw Object.assign(new Error('Target not found'), {
+          locateOutcome: 'not-found',
+        });
+      });
     const { directory } = await runBenchmark({
       testcases: [fixture('case-a'), fixture('case-b')],
       models: [model],
@@ -959,12 +1056,13 @@ describe('runBenchmark', () => {
     mocks.locate.mockImplementation(
       (prompt: string, _agent, abortSignal: AbortSignal) => {
         abortSignal.throwIfAborted();
-        events.push(`start ${prompt}`);
+        const instruction = prompt.split('\n').at(-1);
+        events.push(`start ${instruction}`);
         return new Promise((_resolve, reject) => {
           abortSignal.addEventListener(
             'abort',
             () => {
-              events.push(`abort ${prompt}`);
+              events.push(`abort ${instruction}`);
               reject(abortSignal.reason);
             },
             { once: true },

@@ -886,7 +886,7 @@
   }
   .model-performance-canvas > .model-scatter-viewport {
     height: 70cqh;
-    min-height: 300px;
+    min-height: 420px;
   }
   .model-performance-models {
     overflow: visible;

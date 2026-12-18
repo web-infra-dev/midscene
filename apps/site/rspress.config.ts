@@ -63,6 +63,7 @@ export default defineConfig(async () => {
     root: path.join(__dirname, 'docs'),
     siteOrigin: SITE_URL,
     route: {
+      localeRedirect: groundingBriefOverride ? 'never' : 'auto',
       // MDX fragments imported by pages. They are not pages themselves.
       exclude: ['**/common/**'],
     },

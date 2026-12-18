@@ -86,6 +86,15 @@ API Keys and Base URLs are not saved in metadata or reports. Local custom logos 
 
 `run` validates the selected models' connection settings, pricing, performance, and family logos. It reports missing or invalid metadata before preparing test cases or calling models.
 
+Use `--locate-mode aiLocate` (the default) to score the point returned by direct localization. Only an explicit `not-found` outcome from the SDK counts as a refusal. Use `--locate-mode aiAct` to score the first resolved `Tap` on the same static screenshot without clicking a real device. With no resolved `Tap`, only an unsuccessful task with the exact end reason `target_absent` counts as a refusal. Free-text explanations do not count in either mode. Reports record `locateMode` and can only be merged with reports from the same mode. Historical reports without `locateMode` are treated as `aiLocate`.
+
+<details>
+<summary>中文说明</summary>
+
+默认使用 `--locate-mode aiLocate`，按直接定位返回的点评分，只将 SDK 明确返回的 `not-found` 判为拒识。指定 `--locate-mode aiAct` 时，在静态截图上按第一个解析出的 `Tap` 评分，不会实际点击；没有解析出 `Tap` 时，只有任务以未成功状态结束、且结束原因为 `target_absent` 才算拒识。两种模式均不将自然语言解释判为拒识。报告记录 `locateMode`，仅能合并相同模式的报告；未记录该字段的历史报告按 `aiLocate` 处理。
+
+</details>
+
 ```sh
 pnpm dlx @midscene/cli model benchmark-grounding run \
   --models my-grounding-model \
@@ -131,7 +140,9 @@ Open the printed report path locally, or upload the whole directory to a CDN and
 
 Use the printed `brief-<sha256>.html` filename in the iframe URL to embed only the scatter plot. The generator calculates the statistics once and shares the scatter data between both pages. The brief links to its sibling `index-<sha256>.html`, so keep both generated filenames in the same directory.
 
-Use the printed `metrics-<sha256>.json` path to consume the precomputed metrics in other tools. In schema version 2, `summaries.models` contains each model's Accuracy (`accuracy`, percentage), Performance (`performance`, seconds), and Economy (`economy`, estimated test cases per **US dollar**). Economy uses the eligible test case count (`economyCount`) and cumulative input and output token usage at reference prices. A case is eligible when its final attempt returns a prediction or refusal and records complete input and output token counts. When both reference prices are zero, all completed cases are eligible. The `economy` value is `"free"` when eligible usage is free and `null` when no estimate is available. `overview` contains the chart data, including each model's Balance (`balance`), and the test case outcome matrix. `evaluationId` identifies the run. Both HTML pages embed the data they display and can open directly from disk.
+Add `?lang=zh` or `?lang=en` to either HTML URL before the `#` fragment to choose the scatter plot's quadrant labels. Links from the brief to the full report keep this setting. Without `lang`, the labels appear in Chinese only when the browser's preferred language is `zh-CN`. Otherwise they appear in English.
+
+Use the printed `metrics-<sha256>.json` path to consume the precomputed metrics in other tools. In schema version 9, `summaries.models` contains each model's Accuracy (`accuracy`, percentage), Performance (`performance`, seconds), and Economy (`economy`, estimated test cases per **US dollar**). Economy uses the eligible test case count (`economyCount`) and cumulative input and output token usage at reference prices. A case is eligible when its final attempt returns a prediction or refusal and records complete input and output token counts. When both reference prices are zero, all completed cases are eligible. The `economy` value is `"free"` when eligible usage is free and `null` when no estimate is available. `overview` contains the chart data, including each model's Balance (`balance`), and the test case outcome matrix. `evaluationId` identifies the run. Both HTML pages embed the data they display and can open directly from disk.
 
 The hashed entry filenames and screenshot paths support long-lived immutable CDN caching. Serve the full report with gzip or Brotli to reduce the first load.
 
@@ -142,7 +153,9 @@ The hashed entry filenames and screenshot paths support long-lived immutable CDN
 
 将整个目录上传至 CDN，使用 CLI 打印的 `index-<sha256>.html` 文件名组成分享链接。报告可部署在任意路径前缀下，打开题目时按需加载截图。使用 CLI 打印的 `brief-<sha256>.html` 文件名组成 iframe 地址即可嵌入散点图。散点图中的模型指向同目录的完整报告，请保留两个 HTML 的原文件名和相对位置。两页共用构建时计算的散点数据。
 
-其他工具可以直接读取 CLI 打印的 `metrics-<sha256>.json` 路径。结构版本 2 的 `summaries.models` 包含各模型的 Accuracy（`accuracy`，百分比）、Performance（`performance`，秒）和 Economy（`economy`，每 **1 美元**可运行的估算题数）。Economy 按纳入统计的题数（`economyCount`）、累计输入和输出 token 用量及参考单价计算。以最终尝试为准，返回定位结果或拒答且用量完整的题目方可计入。输入和输出参考单价均为零时，计入所有已完成的题目。纳入统计的用量免费时，`economy` 为 `"free"`，无法估算时为 `null`。`overview` 包含图表数据、各模型的 Balance（`balance`）和答题结果矩阵。`evaluationId` 标识本轮测试。两个 HTML 文件各自内嵌展示所需的数据，可以直接从本地打开。
+在任一 HTML 地址的 `#` 片段前加上 `?lang=zh` 或 `?lang=en` 可选择散点图的象限语言。从简报打开完整报告时会保留这个设置。不指定 `lang` 时，只有浏览器首选语言为 `zh-CN` 才显示中文，否则显示英文。
+
+其他工具可以直接读取 CLI 打印的 `metrics-<sha256>.json` 路径。结构版本 9 的 `summaries.models` 包含各模型的 Accuracy（`accuracy`，百分比）、Performance（`performance`，秒）和 Economy（`economy`，每 **1 美元**可运行的估算题数）。Economy 按纳入统计的题数（`economyCount`）、累计输入和输出 token 用量及参考单价计算。以最终尝试为准，返回定位结果或拒答且用量完整的题目方可计入。输入和输出参考单价均为零时，计入所有已完成的题目。纳入统计的用量免费时，`economy` 为 `"free"`，无法估算时为 `null`。`overview` 包含图表数据、各模型的 Balance（`balance`）和答题结果矩阵。`evaluationId` 标识本轮测试。两个 HTML 文件各自内嵌展示所需的数据，可以直接从本地打开。
 
 带哈希的入口文件及截图均可设置为长期不可变缓存。完整报告可用 gzip 或 Brotli 压缩，减少首次加载的数据量。
 
