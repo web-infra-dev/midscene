@@ -1,6 +1,5 @@
 import { Agent } from '@/agent';
 import { actionHoverParamSchema } from '@/device';
-import { ScreenshotItem } from '@/screenshot-item';
 import { TaskExecutionError } from '@/task-runner';
 import { describe, expect, it, rs } from '@rstest/core';
 import { installAgentReportManager } from './test-helpers/agent-report-manager';
@@ -79,35 +78,6 @@ const createAgentStub = () => {
 };
 
 describe('Agent per-call context option', () => {
-  it('passes a frozen frame and cancellation to the executor only for this ask', async () => {
-    const { agent, taskExecutor } = createAgentStub();
-    const uiContext = {
-      screenshot: ScreenshotItem.create('failure-frame', Date.now()),
-      shotSize: { width: 800, height: 600 },
-      shrunkShotToLogicalRatio: 1,
-    };
-    const { signal } = new AbortController();
-    await agent.ask('Why did this fail?', {
-      uiContext,
-      abortSignal: signal,
-      reportTitle: 'Failure analysis',
-      domIncluded: false,
-    });
-    const call = taskExecutor.createTypeQueryExecution.mock.calls[0];
-    expect(call[3]).not.toHaveProperty('uiContext');
-    expect(call[3]).not.toHaveProperty('abortSignal');
-    expect(call[3]).not.toHaveProperty('reportTitle');
-    expect(call[4]).toEqual({
-      uiContext,
-      abortSignal: signal,
-      reportTitle: 'Failure analysis',
-    });
-    await agent.ask('Another question');
-    expect(
-      taskExecutor.createTypeQueryExecution.mock.calls[1][4],
-    ).toBeUndefined();
-  });
-
   it.each([
     { supportsCache: false, cacheable: undefined, expected: false },
     { supportsCache: false, cacheable: true, expected: false },

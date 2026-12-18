@@ -7,10 +7,8 @@ import {
 } from '@/ai-model/workflows/insight/query-input';
 import type {
   AgentAssertResult,
-  AskOptions,
   AssertOptions,
   InsightAPI,
-  QueryExecutionOptions,
   QueryOptions,
   ServiceExtractParam,
   UIContext,
@@ -61,17 +59,11 @@ export class Insight implements InsightAPI {
   }
 
   private executionOptions(
-    options?: QueryExecutionOptions,
+    options?: AssertOptions,
     includeAbortSignal = false,
-  ): QueryExecutionOptions | undefined {
-    const uiContext = this.getUIContext?.() ?? options?.uiContext;
-    const reportTitle = options?.reportTitle?.trim();
-    if (
-      !uiContext &&
-      !includeAbortSignal &&
-      !options?.abortSignal &&
-      !reportTitle
-    ) {
+  ): { abortSignal?: AbortSignal; uiContext?: UIContext } | undefined {
+    const uiContext = this.getUIContext?.();
+    if (!uiContext && !includeAbortSignal && !options?.abortSignal) {
       return undefined;
     }
     return {
@@ -79,7 +71,6 @@ export class Insight implements InsightAPI {
         ? { abortSignal: options?.abortSignal }
         : {}),
       ...(uiContext ? { uiContext } : {}),
-      ...(reportTitle ? { reportTitle } : {}),
     };
   }
 
@@ -151,14 +142,9 @@ export class Insight implements InsightAPI {
 
   async ask(
     prompt: TUserPrompt,
-    options: AskOptions = defaultQueryOptions,
+    options: QueryOptions = defaultQueryOptions,
   ): Promise<string> {
-    const { uiContext, abortSignal, reportTitle, ...query } = options;
-    return this.queryPrimitive('String', 'aiAsk', prompt, query, {
-      uiContext,
-      abortSignal,
-      reportTitle,
-    });
+    return this.queryPrimitive('String', 'aiAsk', prompt, options);
   }
 
   private async queryPrimitive<ReturnType>(
@@ -166,7 +152,6 @@ export class Insight implements InsightAPI {
     apiName: 'aiBoolean' | 'aiNumber' | 'aiString' | 'aiAsk',
     prompt: TUserPrompt,
     options: QueryOptions,
-    execution?: QueryExecutionOptions,
   ): Promise<ReturnType> {
     const serviceOptions = this.withUserContext(apiName, options);
     const { output } = await this.taskExecutor.createTypeQueryExecution(
@@ -174,7 +159,7 @@ export class Insight implements InsightAPI {
       queryInputFromPrompt(prompt),
       this.resolveModelRuntime(type === 'Boolean' ? 'boolean' : 'extract'),
       serviceOptions,
-      this.executionOptions(execution),
+      this.executionOptions(),
     );
     return output as ReturnType;
   }
