@@ -17,7 +17,7 @@ import {
 
 > 本轮测试于 2026 年 11 月 23 日至 12 月 15 日执行，使用 200 道测试题，覆盖 38 个模型。<GroundingBenchmarkReportLink><strong>查看完整报告。</strong></GroundingBenchmarkReportLink>
 
-下图展示了各模型在 Accuracy（准确率）与 Performance（性能）两个维度上的二维对比；如果你想进一步参照价格维度，可以查看下方的成本估算或点开<GroundingBenchmarkReportLink><strong>完整报告</strong></GroundingBenchmarkReportLink>。
+下图对比各模型的准确率和预估平均定位耗时。在带象限标注的报告中，两条虚线分别表示这两项指标的中位数（P50）。左上角的“黄金象限”表示准确率高于中位数、耗时低于中位数。如需比较价格，请查看下方的成本估算或打开<GroundingBenchmarkReportLink><strong>完整报告</strong></GroundingBenchmarkReportLink>。
 
 <GroundingBenchmarkPreview title="Midscene Grounding Benchmark 测试结果" />
 
@@ -139,7 +139,7 @@ pnpm dlx @midscene/cli model benchmark-grounding run --models '<YOUR_MODEL>'
 
 **4. 合并报告**
 
-全量测试完成后，运行以下命令，将官方报告和自测报告中的现有结果合并为一份新的对比报告。
+官方报告使用 `aiLocate`，也是 `run` 的默认模式。用该模式跑完全量题集后，可执行以下命令生成对比报告。用 `--locate-mode aiAct` 生成的报告不能与 `aiLocate` 报告合并。
 
 ```sh wrapCode
 pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-9244df0a809230f13dc6957388a405966225e124c80bd711231a32e496c4ec0c.html' '<本地报告路径>' --output ./comparison-report

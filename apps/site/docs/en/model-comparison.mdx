@@ -17,7 +17,7 @@ This page focuses on comparing models' **UI grounding** performance—how accura
 
 > This round of testing was conducted from November 23 to December 15, 2026, using 200 test cases and covering 38 models. <GroundingBenchmarkReportLink><strong>View the full report.</strong></GroundingBenchmarkReportLink>
 
-The chart below compares models across two dimensions: Accuracy and Performance. To factor in pricing as well, check the cost estimator below or open the <GroundingBenchmarkReportLink><strong>full report</strong></GroundingBenchmarkReportLink>.
+The chart below compares accuracy and estimated average grounding time. In reports with quadrant labels, the dashed lines mark the medians (P50) across models. The upper-left **Top-Tier** quadrant indicates above-median accuracy and below-median latency. To compare prices, use the cost estimator below or open the <GroundingBenchmarkReportLink><strong>full report</strong></GroundingBenchmarkReportLink>.
 
 <GroundingBenchmarkPreview title="Midscene Grounding Benchmark test results" />
 
@@ -139,7 +139,7 @@ pnpm dlx @midscene/cli model benchmark-grounding run --models '<YOUR_MODEL>'
 
 **4. Merge reports**
 
-After running the full test set, run the following command to combine the existing results from the official report and your local report into a new comparison report.
+The published report uses `aiLocate`, the default for `run`. After running the full test set in this mode, use the following command to produce a comparison report. Reports generated with `--locate-mode aiAct` cannot be merged with `aiLocate` reports.
 
 ```sh wrapCode
 pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-9244df0a809230f13dc6957388a405966225e124c80bd711231a32e496c4ec0c.html' '<local-report-path>' --output ./comparison-report
