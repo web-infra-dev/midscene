@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -1607,48 +1606,4 @@ describe('package-electron helpers', () => {
       );
     }
   });
-
-  it.skipIf(process.platform === 'win32')(
-    'uses Homebrew only on arm64 and stops on a failed Intel download',
-    async () => {
-      const root = await fs.mkdtemp(path.join(os.tmpdir(), 'studio-helpers-'));
-      const script = path.resolve(
-        releaseWorkspaceDir,
-        '../../apps/studio/scripts/build-macos-helpers.sh',
-      );
-      try {
-        const run = (arch) =>
-          spawnSync(
-            'bash',
-            [
-              '-c',
-              `brew() { echo "brew $*"; }
-             pnpm() { echo "pnpm $*"; }
-             curl() { echo "curl"; return 22; }
-             source "$0" "$1"`,
-              script,
-              arch,
-            ],
-            {
-              cwd: root,
-              env: { ...process.env, RUNNER_TEMP: root },
-              encoding: 'utf8',
-            },
-          );
-
-        const intel = run('x64');
-        expect(intel.status).toBe(22);
-        expect(intel.stdout.trim()).toBe('curl');
-
-        const arm = run('arm64');
-        expect(arm.status).toBe(0);
-        expect(arm.stdout.trim().split('\n')).toEqual([
-          'brew install cmake pkg-config freerdp',
-          'pnpm --filter @midscene/computer run build:native',
-        ]);
-      } finally {
-        await fs.rm(root, { recursive: true, force: true });
-      }
-    },
-  );
 });

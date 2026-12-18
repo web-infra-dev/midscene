@@ -24,10 +24,14 @@ if(WIN32)
 
   set(FREERDP_INCLUDE_DIRS ${FREERDP_INCLUDE_DIR} ${WINPR_INCLUDE_DIR})
   set(FREERDP_LIBRARIES ${FREERDP_CLIENT_LIBRARY} ${FREERDP_LIBRARY} ${WINPR_LIBRARY})
-elseif(APPLE AND DEFINED ENV{FreeRDP_ROOT})
-  # The static macOS build exports its OpenSSL and system framework
-  # dependencies through the CMake targets, not the public pkg-config libs.
-  find_package(FreeRDP 3 CONFIG REQUIRED)
+elseif(APPLE AND DEFINED ENV{MIDSCENE_FREERDP_PREFIX})
+  # Each Studio build installs fresh static targets. Never reuse a cached
+  # package location or fall back to a system FreeRDP installation.
+  foreach(package IN ITEMS WinPR FreeRDP)
+    unset(${package}_DIR CACHE)
+    find_package(${package} 3 CONFIG REQUIRED
+      PATHS "$ENV{MIDSCENE_FREERDP_PREFIX}" NO_DEFAULT_PATH)
+  endforeach()
   set(FREERDP_LIBRARIES freerdp winpr)
 else()
   find_package(PkgConfig REQUIRED)
