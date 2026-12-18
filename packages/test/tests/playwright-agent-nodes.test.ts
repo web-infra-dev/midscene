@@ -98,7 +98,7 @@ describe('Playwright failure analysis', () => {
       const error = sanitizeReportError(result.steps[1].error);
       return { error, aiAnalysis: result.steps[1].report?.aiAnalysis };
     };
-    return { agent, run, request, capture, record, testRunner };
+    return { agent, run, request, capture, record, testRunner, registry };
   }
 
   it('uses the recorded failure frame and persists the diagnosis alongside the original cause', async () => {
@@ -115,9 +115,7 @@ describe('Playwright failure analysis', () => {
       messages: [
         {
           role: 'system',
-          content: expect.stringContaining(
-            'Diagnose one failed Playwright step',
-          ),
+          content: expect.not.stringMatching(/playwright/i),
         },
         {
           role: 'user',
@@ -169,6 +167,22 @@ describe('Playwright failure analysis', () => {
       expect(aiAnalysis).toBeUndefined();
     },
   );
+
+  it('does not analyze gotoUrl failures when Playwright analysis is enabled', async () => {
+    const { registry, agent, request, capture } = fixture();
+    const goto = rs
+      .spyOn(agent.interface.underlyingPage, 'goto')
+      .mockRejectedValue(new Error('navigation failed'));
+    const result = await runCollectedCase(
+      collected([step('gotoUrl', { url: 'https://example.com/' })]),
+      { resolveNode: registry.require.bind(registry), context: undefined },
+    );
+    expect(goto).toHaveBeenCalledTimes(1);
+    expect(result.steps[0].status).toBe('failed');
+    expect(result.steps[0].report?.aiAnalysis).toBeUndefined();
+    expect(capture).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+  });
 
   it('does not send old scripts to a model until the agent or step opts in', async () => {
     const { agent, run, request } = fixture({});
