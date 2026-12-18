@@ -33,9 +33,11 @@ describe('doubao element locate protocol', () => {
         required: ['point'],
       },
     });
-    expect(prompt).toContain('Function:\n{"type":"function","name":"click"');
     expect(prompt).toContain(
-      'Example:\n<seed:tool_call><function name="click"><parameter name="point" string="true"><point>x y</point></parameter></function></seed:tool_call>',
+      '- You have access to the following two functions:',
+    );
+    expect(prompt).toContain(
+      '<seed:tool_call><function name="click"><parameter name="point" string="true"><point>x y</point></parameter></function></seed:tool_call>',
     );
     expect(notFound).toMatchObject({
       type: 'function',
@@ -43,12 +45,12 @@ describe('doubao element locate protocol', () => {
       parameters: { properties: {}, required: [] },
     });
     expect(prompt).toContain(
-      'Function:\n{"type":"function","name":"not_found"',
+      '- If the requested element is absent or not visible, return only <seed:tool_call><function name="not_found"></function></seed:tool_call>. Do not guess coordinates or click a different element.',
     );
+    expect(prompt).toContain('When no element is found:');
     expect(prompt).toContain(
-      'Example:\n<seed:tool_call><function name="not_found"></function></seed:tool_call>',
+      'When no element is found:\n<seed:tool_call><function name="not_found"></function></seed:tool_call>',
     );
-    expect(prompt).not.toContain('When no element is found:');
     expect(prompt).not.toContain('think_never_used_');
     expect(prompt).toContain('normalized to 0-1000');
     expect(doubaoElementProtocol.expectedJsonObjectResponse).toBe(false);
@@ -70,13 +72,10 @@ describe('doubao element locate protocol', () => {
     expect(instructions).not.toContain('normalized to 0-1000');
   });
 
-  it('builds the click grounding user prompt', () => {
+  it('builds the element grounding user prompt', () => {
     const prompt = doubaoElementProtocol.buildUserPrompt('the Submit button');
 
-    expect(prompt).not.toContain('Coordinates');
-    expect(prompt).toContain(
-      '## User Instruction: What element matches the following task: the Submit button',
-    );
+    expect(prompt).toBe('Find: the Submit button');
   });
 
   it('parses the click tool call point', () => {
