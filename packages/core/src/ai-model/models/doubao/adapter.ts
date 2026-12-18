@@ -98,6 +98,8 @@ const doubaoAdapter: ModelAdapterDefinition = {
     protocol: createDoubaoInsightProtocol,
   },
   locate: {
+    promptOrder:
+      'system(instructions):userTogether(task:screenshot):userEach(references)',
     element: {
       protocol: doubaoElementProtocol,
       resultFormat: {
