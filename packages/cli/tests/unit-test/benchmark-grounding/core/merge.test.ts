@@ -17,6 +17,7 @@ import {
 } from '@/benchmark-grounding/core/reporter';
 import type {
   LoadedTestcase,
+  LocateMode,
   ReportMetaInput,
   Result,
 } from '@/benchmark-grounding/core/schemas';
@@ -110,11 +111,13 @@ async function report({
   records = [testcase('one')],
   results = records.map((record) => result(record)),
   meta = metadata(),
+  locateMode,
   license,
 }: {
   records?: LoadedTestcase[];
   results?: Result[];
   meta?: ReportMetaInput;
+  locateMode?: LocateMode;
   license?: string;
 } = {}) {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'grounding-merge-'));
@@ -123,7 +126,10 @@ async function report({
   await mkdir(run);
   for (const record of records)
     await writeFixture(path.join(run, 'testcases'), record);
-  await writeFile(path.join(run, 'meta.json'), JSON.stringify(meta));
+  await writeFile(
+    path.join(run, 'meta.json'),
+    JSON.stringify({ ...meta, locateMode }),
+  );
   if (license !== undefined)
     await writeFile(path.join(run, 'LICENSE'), license);
   for (const item of results) {
@@ -169,6 +175,27 @@ async function savePayload(filename: string, data: unknown) {
 }
 
 describe('report bundle merging', () => {
+  it('merges explicit aiLocate reports with historical unmarked reports', async () => {
+    const legacy = await report();
+    const current = await report({ locateMode: 'aiLocate' });
+    const merged = await mergeReports({
+      reportFiles: [legacy.filename, current.filename],
+    });
+    expect(payload(merged).meta.locateMode).toBe('aiLocate');
+  });
+
+  it('preserves aiAct provenance and refuses to merge with unmarked aiLocate reports', async () => {
+    const baseline = await report();
+    const experiment = await report({ locateMode: 'aiAct' });
+    await expect(
+      mergeReports({ reportFiles: [baseline.filename, experiment.filename] }),
+    ).rejects.toThrow('Cannot combine aiLocate and aiAct benchmark results');
+    const merged = await mergeReports({
+      reportFiles: [experiment.filename, experiment.filename],
+    });
+    expect(payload(merged).meta.locateMode).toBe('aiAct');
+  });
+
   it('preserves infinite throughput in packaged and merged reports and recalculates duration from the retained results', async () => {
     const first = await report();
     const two = testcase('two');

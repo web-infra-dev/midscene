@@ -86,6 +86,15 @@ API Keys and Base URLs are not saved in metadata or reports. Local custom logos 
 
 `run` validates the selected models' connection settings, pricing, performance, and family logos. It reports missing or invalid metadata before preparing test cases or calling models.
 
+Use `--locate-mode aiLocate` (the default) to score the point returned by direct localization. Only an explicit `not-found` outcome from the SDK counts as a refusal. Use `--locate-mode aiAct` to score the first resolved `Tap` on the same static screenshot without clicking a real device. With no resolved `Tap`, only an unsuccessful task with the exact end reason `target_absent` counts as a refusal. Free-text explanations do not count in either mode. Reports record `locateMode` and can only be merged with reports from the same mode. Historical reports without `locateMode` are treated as `aiLocate`.
+
+<details>
+<summary>中文说明</summary>
+
+默认使用 `--locate-mode aiLocate`，按直接定位返回的点评分，只将 SDK 明确返回的 `not-found` 判为拒识。指定 `--locate-mode aiAct` 时，在静态截图上按第一个解析出的 `Tap` 评分，不会实际点击；没有解析出 `Tap` 时，只有任务以未成功状态结束、且结束原因为 `target_absent` 才算拒识。两种模式均不将自然语言解释判为拒识。报告记录 `locateMode`，仅能合并相同模式的报告；未记录该字段的历史报告按 `aiLocate` 处理。
+
+</details>
+
 ```sh
 pnpm dlx @midscene/cli model benchmark-grounding run \
   --models my-grounding-model \
