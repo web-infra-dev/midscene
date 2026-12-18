@@ -1264,14 +1264,13 @@ export class TaskExecutor {
       `wrong config for waitFor: checkIntervalMs must be less than timeoutMs, config: {checkIntervalMs: ${checkIntervalMs}, timeoutMs: ${timeoutMs}}`,
     );
 
-    const overallStartTime = Date.now();
-    let lastCheckStart = overallStartTime;
+    const deadline = Date.now() + timeoutMs;
     let errorThought = '';
-    // Continue checking as long as the previous iteration began within the timeout window.
-    while (lastCheckStart - overallStartTime <= timeoutMs) {
-      const currentCheckStart = Date.now();
-      lastCheckStart = currentCheckStart;
+    while (true) {
       abortSignal?.throwIfAborted();
+      // The deadline limits check starts. An in-flight check can still succeed.
+      const currentCheckStart = Date.now();
+      if (currentCheckStart > deadline) break;
       const queryTask = await this.createTypeQueryTask(
         'WaitFor',
         input,
