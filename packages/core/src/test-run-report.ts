@@ -26,8 +26,6 @@ export interface TestRunReportValue {
 
 export interface TestRunReportError {
   format?: 'midscene-error';
-  /** A model's diagnostic suggestion, separate from the original error. */
-  aiAnalysis?: string;
   name: string;
   message: string;
   stack?: string;
@@ -221,6 +219,8 @@ interface TestRunReportStepBase {
     data?: TestRunReportValue;
   };
   error?: TestRunReportError;
+  /** An optional model suggestion for this failed Step, independent of its error. */
+  aiAnalysis?: string;
   agentDetails?: TestRunReportAgentDetail[];
   agentDetailDiagnostic?: string;
   /** Usage survives even when screenshots or execution detail storage fails. */

@@ -27,15 +27,6 @@ import { getStepDisplayName, isStepTimeout } from './model';
 import { StatusBadge } from './status-badge';
 import { StepStatus, formatDuration } from './view-primitives';
 
-// Project adapters can translate a failure by wrapping it in another error.
-function failureAnalysis(error: TestRunReportError | undefined) {
-  for (let cause = error; cause; cause = cause.cause) {
-    if (typeof cause.aiAnalysis === 'string' && cause.aiAnalysis.trim()) {
-      return cause.aiAnalysis.trim();
-    }
-  }
-}
-
 export function RunnerEvidenceInspector({
   item,
   stepNumber,
@@ -75,7 +66,7 @@ export function RunnerEvidenceInspector({
     ),
   );
   const stepDescription = getStepDisplayName(step);
-  const analysis = step.status === 'failed' && failureAnalysis(step.error);
+  const analysis = step.status === 'failed' && step.aiAnalysis?.trim();
   const nodeIssues = [
     ...(issues ?? getStepIssues(step)),
     ...getAgentReportIssues(step, reports),

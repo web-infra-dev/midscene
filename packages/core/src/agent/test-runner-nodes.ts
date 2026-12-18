@@ -8,6 +8,7 @@ import { z } from 'zod/v4';
 import type { TUserPrompt } from '../common';
 import { inputStrategies } from '../device/input-strategy';
 import { NodeExecutionError } from '../test-runner/errors';
+import type { NodeReportCollector } from '../test-runner/node/types';
 import type { LocateOption, ScrollParam } from '../yaml';
 import { buildDetailedLocateParam } from '../yaml/utils';
 import type { Agent } from './agent';
@@ -22,6 +23,8 @@ export interface AgentTestRunnerNodeExecutionContext {
   /** Absolute path of the workflow that defined this step, when file-backed. */
   sourceFile?: string;
   signal: AbortSignal;
+  /** Optional when the caller runs this Node outside the Test Runner. */
+  report?: Pick<NodeReportCollector, 'deadlineAt' | 'setFailureAnalysis'>;
   /** The registered spelling used by a built-in Node alias. */
   nodeName?: string;
 }

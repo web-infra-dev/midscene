@@ -353,13 +353,17 @@ export interface AgentAssertResult {
 }
 
 export type QueryOptions = ServiceExtractOption;
+/** Per-call controls for model execution. These are never sent as query content. */
 export type QueryExecutionOptions = {
+  /** Cancel this query, including its model request. */
   abortSignal?: AbortSignal;
+  /** Reuse a captured frame instead of taking a new screenshot. Fixed observations take precedence. */
   uiContext?: UIContext;
   /** Display a concise execution title while keeping the full demand in model details. */
   reportTitle?: string;
 };
 
+/** Options for one Agent.ask call. They do not change subsequent queries. */
 export type AskOptions = QueryOptions & QueryExecutionOptions;
 export type AssertOptions = AgentAssertOpt & ServiceExtractOption;
 
