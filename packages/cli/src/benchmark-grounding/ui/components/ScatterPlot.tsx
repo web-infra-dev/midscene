@@ -313,6 +313,209 @@ function createPerformanceAxis(
   };
 }
 
+const quadrants = [
+  {
+    zh: ['黄金象限', '高准确率 · 低延迟'],
+    en: ['Top-Tier', 'High accuracy', 'Low latency'],
+    color: '#08785f',
+  },
+  {
+    zh: ['慢速高精', '高准确率 · 较慢响应'],
+    en: ['Heavy-Weighted', 'High accuracy', 'High latency'],
+    color: '#455fb5',
+  },
+  {
+    zh: ['轻量快速', '较低准确率 · 快速响应'],
+    en: ['Light-Weighted', 'Low accuracy', 'Low latency'],
+    color: '#a06109',
+  },
+  {
+    zh: ['性能欠佳', '较低准确率 · 较慢响应'],
+    en: ['Suboptimal', 'Low accuracy', 'High latency'],
+    color: '#b45338',
+  },
+];
+
+function ScatterQuadrants({
+  x,
+  y,
+  axis,
+  points,
+}: {
+  x: number;
+  y: number;
+  axis: ReturnType<typeof createPerformanceAxis>;
+  points: ScatterPoint[];
+}) {
+  const plot = usePlotArea();
+  const xScale = useXAxisScale();
+  const yScale = useYAxisScale();
+  const fade = useId();
+  if (!plot?.width || !plot.height || !xScale || !yScale) return null;
+
+  // The scales include capsule padding and horizontal axis breaks.
+  const centerX = xScale(x);
+  const centerY = yScale(y);
+  if (centerX === undefined || centerY === undefined) return null;
+  const left = centerX - plot.x;
+  const top = centerY - plot.y;
+  const right = plot.width - left;
+  const bottom = plot.height - top;
+  if (left < 0 || top < 0 || right < 0 || bottom < 0) return null;
+  const obstacles = points.flatMap(({ axisValue, accuracy, width, badges }) => {
+    const cx = xScale(axisValue)! - plot.x;
+    const cy = yScale(accuracy)! - plot.y;
+    const half = (width * activeLabelScale) / 2;
+    const badge = badges.length ? badgeLeftInset * activeLabelScale : 0;
+    const halfHeight = (labelHeight * activeLabelScale) / 2;
+    const center = cy + labelGap + labelHeight / 2;
+    // Leave the space beside the dot and connector available for captions.
+    return [
+      { left: cx - 6, right: cx + 6, top: cy - 6, bottom: center },
+      {
+        left: cx - half - badge,
+        right: cx + half,
+        top: center - halfHeight - badge,
+        bottom: center + halfHeight,
+      },
+    ];
+  });
+  for (const { start, end } of axis.breaks) {
+    obstacles.push({
+      left: xScale(axis.project(start))! - plot.x,
+      right: xScale(axis.project(end))! - plot.x,
+      top: 0,
+      bottom: plot.height,
+    });
+  }
+
+  const requestedLang = new URLSearchParams(window.location.search).get('lang');
+  const lang =
+    requestedLang === 'zh' || (requestedLang || navigator.language) === 'zh-CN'
+      ? 'zh'
+      : 'en';
+  // Top-Tier starts at the plot's top left. The other labels start at
+  // their quadrant's bottom right, including the two P50 boundaries.
+  const positions = [
+    { x: 0, y: 0, width: left, height: top },
+    { x: plot.width, y: top, width: right, height: top },
+    { x: left, y: plot.height, width: left, height: bottom },
+    { x: plot.width, y: plot.height, width: right, height: bottom },
+  ].map(({ x: anchorX, y: anchorY, width, height }, index) => {
+    const topLeft = index === 0;
+    const blocks = obstacles
+      .map((b) => ({
+        left: topLeft ? b.left : anchorX - b.right,
+        right: topLeft ? b.right : anchorX - b.left,
+        top: topLeft ? b.top : anchorY - b.bottom,
+        bottom: topLeft ? b.bottom : anchorY - b.top,
+      }))
+      .filter(
+        (b) => b.right > 0 && b.left < width && b.bottom > 0 && b.top < height,
+      )
+      .sort((a, b) => a.left - b.left);
+
+    // Tighten spacing when needed, keeping the title and description sizes fixed.
+    const lines = quadrants[index][lang];
+    const longTitle = lines[0].length > 12;
+    const fullWidth = topLeft
+      ? lang === 'zh'
+        ? 104
+        : 92
+      : longTitle
+        ? 140
+        : 132;
+    for (const compact of [false, true]) {
+      const margin = compact ? 3 : 14;
+      const gap = compact || topLeft ? 2 : 10;
+      const lineHeight = compact ? 16 : 18;
+      const labelWidth = compact ? (topLeft ? 72 : 104) : fullWidth;
+      const labelHeight = 22 + (lines.length - 1) * lineHeight;
+      let best: { x: number; y: number; distance: number } | undefined;
+      for (const y of [margin, ...blocks.map((b) => b.bottom + gap)]) {
+        if (y < margin || y + labelHeight + gap > height) continue;
+        let x = margin;
+        for (const b of blocks) {
+          if (b.left >= x + labelWidth + gap) break;
+          if (b.bottom + gap > y && b.top < y + labelHeight + gap)
+            x = Math.max(x, b.right + gap);
+        }
+        if (x + labelWidth + gap > width) continue;
+        // Stay close to the chosen edge if a capsule blocks the corner.
+        const distance = index === 1 ? x * x + 4 * y * y : 4 * x * x + y * y;
+        if (!best || distance < best.distance) best = { x, y, distance };
+      }
+      if (!best) continue;
+      const labelTop = topLeft ? best.y : anchorY - best.y - labelHeight;
+      return {
+        topLeft,
+        lines,
+        lineHeight,
+        textWidth: compact ? labelWidth : undefined,
+        fittedLine: lang === 'zh' || topLeft ? 1 : longTitle ? 0 : -1,
+        x: topLeft ? best.x : anchorX - best.x,
+        y: labelTop + 17,
+      };
+    }
+    return null;
+  });
+  return (
+    <ZIndexLayer zIndex={-110}>
+      <g
+        className="scatter-quadrants"
+        transform={`translate(${plot.x} ${plot.y})`}
+        pointerEvents="none"
+      >
+        <rect width={left} height={top} fill="#e4f6ee" />
+        <rect x={left} width={right} height={top} fill="#eaf0ff" />
+        <rect y={top} width={left} height={bottom} fill="#fff8dc" />
+        <rect x={left} y={top} width={right} height={bottom} fill="#fbeee8" />
+        <radialGradient
+          id={fade}
+          cx={left / plot.width}
+          cy={top / plot.height}
+          r="80%"
+        >
+          <stop stopColor="white" stopOpacity={0.65} />
+          <stop offset="1" stopColor="white" stopOpacity={0} />
+        </radialGradient>
+        <rect width={plot.width} height={plot.height} fill={`url(#${fade})`} />
+        {quadrants.map((quadrant, index) => {
+          const position = positions[index];
+          if (!position) return null;
+          const { topLeft, x, y, lines, lineHeight } = position;
+          return (
+            <g
+              key={lines[0]}
+              className="scatter-quadrant-label"
+              transform={`translate(${x} ${y})`}
+              textAnchor={topLeft ? 'start' : 'end'}
+              lang={lang}
+            >
+              <title>{lines[0]}</title>
+              {lines.map((line, i) => (
+                <text
+                  key={line}
+                  y={i * lineHeight}
+                  textLength={
+                    i === position.fittedLine ? position.textWidth : undefined
+                  }
+                  lengthAdjust="spacingAndGlyphs"
+                  fontSize={i === 0 ? 16 : 13}
+                  fontWeight={i === 0 ? 650 : 400}
+                  fill={i === 0 ? quadrant.color : '#526176'}
+                >
+                  {line}
+                </text>
+              ))}
+            </g>
+          );
+        })}
+      </g>
+    </ZIndexLayer>
+  );
+}
+
 function PerformanceAxisBreaks({
   axis,
 }: { axis: ReturnType<typeof createPerformanceAxis> }) {
@@ -789,7 +992,14 @@ function ScatterPlotContent({
 
   const margin = brief ? briefScatterMargin : scatterMargin;
   const reservedWidth = margin.left + scatterYAxisWidth + margin.right;
-  const availableWidth = viewport.width / (brief ? briefScale : 1);
+  // In the scrollable report, allow about five rows of capsules before
+  // squeezing them together. The embedded brief always fits its viewport.
+  const availableWidth = brief
+    ? viewport.width / briefScale
+    : Math.max(
+        viewport.width,
+        Math.min(800, sumBy(plotted, (p) => p.width) / 5),
+      );
   const axis = createPerformanceAxis(plotted, availableWidth - reservedWidth);
   const minWidth = reservedWidth + axis.minPlotWidth;
   const scale = brief ? Math.min(briefScale, viewport.width / minWidth) : 1;
@@ -809,13 +1019,15 @@ function ScatterPlotContent({
     ...point,
     axisValue: axis.project(point.performance),
   }));
+  const medianX =
+    performanceP50 === null ? undefined : axis.project(performanceP50);
   const references = [
     ...(performanceP50 === null
       ? []
       : [
           {
             axis: 'x' as const,
-            value: axis.project(performanceP50),
+            value: medianX,
             label: `P50: ${axis.formatTick(performanceP50)} s`,
           },
         ]),
@@ -844,7 +1056,19 @@ function ScatterPlotContent({
           accessibilityLayer
           aria-label={`Model Performance Overview: Performance in seconds${axis.breaks.length ? ' with breaks across large empty intervals' : ''}, and Accuracy from ${accuracyDomain[0]}% to ${accuracyDomain[1]}%.`}
         >
-          <CartesianGrid stroke="#e8edf4" strokeDasharray="3 5" />
+          {medianX !== undefined && accuracyP50 !== null && (
+            <ScatterQuadrants
+              x={medianX}
+              y={accuracyP50}
+              axis={axis}
+              points={points}
+            />
+          )}
+          <CartesianGrid
+            stroke="#64748b"
+            strokeOpacity={0.13}
+            strokeDasharray="3 5"
+          />
           <XAxis
             type="number"
             dataKey="axisValue"
