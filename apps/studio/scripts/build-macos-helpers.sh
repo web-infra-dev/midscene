@@ -50,7 +50,7 @@ cmake --install "$work/build"
 MIDSCENE_FREERDP_PREFIX="$work/install" pnpm --filter @midscene/computer run build:native
 
 bin=packages/computer/bin/darwin
-lipo -verify_arch x86_64 "$bin/rdp-helper"
+lipo "$bin/rdp-helper" -verify_arch x86_64
 # A helper linked to a runner-local dylib may start here but fail on a user's Mac.
 otool -L "$bin/rdp-helper" | awk '
   NR > 1 && $1 !~ /^\/(System\/Library|usr\/lib)\// {

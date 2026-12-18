@@ -29,7 +29,8 @@ describe.skipIf(process.platform === 'win32')('Studio macOS helpers', () => {
       tar: 'echo FreeRDP > "$4/LICENSE"',
       cmake: 'echo cmake',
       pnpm: 'echo "pnpm $*"; echo "${MIDSCENE_FREERDP_PREFIX:-}"',
-      lipo: 'test "$2" = x86_64',
+      // Xcode 16.4 treats every argument after -verify_arch as an architecture.
+      lipo: 'test "$*" = "packages/computer/bin/darwin/rdp-helper -verify_arch x86_64"',
       otool: 'echo "$2:"; echo "${DYLIB:-/usr/lib/libSystem.B.dylib}"',
     })) {
       await write(name, `#!/bin/sh\nset -eu\n${body}\n`);
