@@ -1,6 +1,6 @@
 {
   "evaluationId": "1795427046466",
-  "metricsSha256": "d2906f80c8315bf6f71c72122db9ef32ea4f8f0caf778909e77d1548486e7020",
+  "metricsSha256": "04cbab2912058fb7f534678e65439dde8b341a559886252445ff3e60c2afc025",
   "models": [
     {
       "model": "deepseek-v4.1-flash",
@@ -144,6 +144,10 @@
     },
     {
       "model": "seed-2.1-turbo",
+      "family": "Doubao"
+    },
+    {
+      "model": "seed-2.2-turbo",
       "family": "Doubao"
     },
     {
@@ -5453,6 +5457,102 @@
         "outputPerToken": 0.0000022351030382500634
       }
     },
+    "seed-2.2-turbo": {
+      "tokenFit": {
+        "input": {
+          "points": [
+            {
+              "pixels": 838755,
+              "tokens": 2008
+            },
+            {
+              "pixels": 916256,
+              "tokens": 2009.5
+            },
+            {
+              "pixels": 917352,
+              "tokens": 2013
+            },
+            {
+              "pixels": 921600,
+              "tokens": 2021.642857142857
+            },
+            {
+              "pixels": 3550720,
+              "tokens": 2021.642857142857
+            },
+            {
+              "pixels": 3583440,
+              "tokens": 2029.46875
+            },
+            {
+              "pixels": 6545664,
+              "tokens": 2029.46875
+            },
+            {
+              "pixels": 6580224,
+              "tokens": 2045
+            },
+            {
+              "pixels": 6594048,
+              "tokens": 2046.888888888889
+            },
+            {
+              "pixels": 8294400,
+              "tokens": 2046.888888888889
+            },
+            {
+              "pixels": 15360000,
+              "tokens": 2047.5
+            },
+            {
+              "pixels": 18490000,
+              "tokens": 2047.5
+            }
+          ]
+        },
+        "output": {
+          "points": [
+            {
+              "pixels": 838755,
+              "tokens": 19.25
+            },
+            {
+              "pixels": 916256,
+              "tokens": 19.25
+            },
+            {
+              "pixels": 917352,
+              "tokens": 20
+            },
+            {
+              "pixels": 925024,
+              "tokens": 20
+            },
+            {
+              "pixels": 1000500,
+              "tokens": 21.12962962962963
+            },
+            {
+              "pixels": 3550720,
+              "tokens": 21.12962962962963
+            },
+            {
+              "pixels": 3583440,
+              "tokens": 21.325
+            },
+            {
+              "pixels": 18490000,
+              "tokens": 21.325
+            }
+          ]
+        }
+      },
+      "pricing": {
+        "inputPerToken": 4.473539016716124e-7,
+        "outputPerToken": 0.0000022367695083580623
+      }
+    },
     "seed-evolving": {
       "tokenFit": {
         "input": {
@@ -5515,34 +5615,66 @@
           "points": [
             {
               "pixels": 838755,
-              "tokens": 23.25
+              "tokens": 19.5
             },
             {
               "pixels": 916256,
-              "tokens": 23.25
+              "tokens": 19.5
             },
             {
               "pixels": 917352,
-              "tokens": 23.88118811881188
+              "tokens": 20
+            },
+            {
+              "pixels": 921600,
+              "tokens": 20
+            },
+            {
+              "pixels": 925024,
+              "tokens": 20.666666666666668
+            },
+            {
+              "pixels": 1201216,
+              "tokens": 20.666666666666668
+            },
+            {
+              "pixels": 1296000,
+              "tokens": 21.6046511627907
             },
             {
               "pixels": 2592000,
-              "tokens": 23.88118811881188
+              "tokens": 21.6046511627907
             },
             {
               "pixels": 2962440,
-              "tokens": 24.2
+              "tokens": 21.71698113207547
+            },
+            {
+              "pixels": 6649344,
+              "tokens": 21.71698113207547
+            },
+            {
+              "pixels": 8294400,
+              "tokens": 21.825
+            },
+            {
+              "pixels": 15360000,
+              "tokens": 21.825
+            },
+            {
+              "pixels": 18490000,
+              "tokens": 22
             },
             {
               "pixels": 26365500,
-              "tokens": 24.2
+              "tokens": 22
             }
           ]
         }
       },
       "pricing": {
-        "inputPerToken": 8.940412153000254e-7,
-        "outputPerToken": 0.000004470206076500127
+        "inputPerToken": 4.473539016716124e-7,
+        "outputPerToken": 0.0000022367695083580623
       }
     },
     "step-3.7-flash": {

@@ -41,6 +41,15 @@ const families: FamilyRow[] = [
     ],
   },
   {
+    name: 'Doubao',
+    winners: [
+      ['seed-evolving', '85.0%'],
+      ['seed-2.0-mini', '1.30 s'],
+      ['seed-2.0-mini', '4,366 cases / $1'],
+      ['seed-evolving', '21.2'],
+    ],
+  },
+  {
     name: 'Hunyuan',
     winners: [
       ['hy4', '82.5%'],
@@ -62,15 +71,6 @@ const families: FamilyRow[] = [
     name: 'Ling',
     onlyModel: 'ling-3.2-flash',
     values: ['80.5%', '1.58 s', '1,775 cases / $1', '21.8'],
-  },
-  {
-    name: 'Doubao',
-    winners: [
-      ['seed-evolving', '79.0%'],
-      ['seed-2.0-mini', '1.30 s'],
-      ['seed-2.0-mini', '4,366 cases / $1'],
-      ['seed-2.1-lite', '19.8'],
-    ],
   },
   {
     name: 'StepFun',

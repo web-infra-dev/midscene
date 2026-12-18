@@ -15,9 +15,9 @@ This page focuses on comparing models' **UI grounding** performance—how accura
 
 ## Accuracy and performance
 
-> This round of testing was conducted from November 23 to December 15, 2026, using 200 test cases and covering 38 models. <GroundingBenchmarkReportLink><strong>View the full report.</strong></GroundingBenchmarkReportLink>
+> We tested 39 models on 200 test cases from November 23 to December 16, 2026. <GroundingBenchmarkReportLink><strong>View the full report.</strong></GroundingBenchmarkReportLink>
 
-The chart below compares models across two dimensions: Accuracy and Performance. To factor in pricing as well, check the cost estimator below or open the <GroundingBenchmarkReportLink><strong>full report</strong></GroundingBenchmarkReportLink>.
+The dashed lines mark the median (P50) accuracy and estimated average grounding time across models. Models in the upper-left **Top-Tier** quadrant have above-median accuracy and below-median latency. To compare prices, use the cost estimator below or open the <GroundingBenchmarkReportLink><strong>full report</strong></GroundingBenchmarkReportLink>.
 
 <GroundingBenchmarkPreview title="Midscene Grounding Benchmark test results" />
 
@@ -142,7 +142,7 @@ pnpm dlx @midscene/cli model benchmark-grounding run --models '<YOUR_MODEL>'
 After running the full test set, run the following command to combine the existing results from the official report and your local report into a new comparison report.
 
 ```sh wrapCode
-pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-9244df0a809230f13dc6957388a405966225e124c80bd711231a32e496c4ec0c.html' '<local-report-path>' --output ./comparison-report
+pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-d970dbcbdf9a38f50a463f25da00b99f7c5a00826d95adefaf8fd703f086aa76.html' '<local-report-path>' --output ./comparison-report
 ```
 
 ## More

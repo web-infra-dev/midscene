@@ -613,18 +613,37 @@
       "reference": {
         "source": "Volcengine Ark",
         "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
-        "observedAt": "2026-11-25T02:28:51.229Z",
+        "observedAt": "2026-12-16T02:38:00Z",
         "pricing": {
-          "inputPerToken": 8.940412153000254e-7,
-          "outputPerToken": 4.470206076500127e-6
+          "inputPerToken": 4.473539016716124e-7,
+          "outputPerToken": 2.2367695083580623e-6
         },
         "performance": {
           "url": "https://console.volcengine.com/ark/region:cn-beijing/model/leaderboard",
-          "observedAt": "2026-11-25T02:28:51.229Z",
-          "timeToFirstTokenMs": 2197.2,
-          "outputTokensPerSecond": 43.31
+          "observedAt": "2026-12-16T02:27:00Z",
+          "timeToFirstTokenMs": 1738,
+          "outputTokensPerSecond": 109.89
         },
-        "note": "Standard online inference at non-audio, uncached rates. Ark performance for latest uses 10k input tokens with reasoning disabled and shows mean TTFT and mean time per output token over the preceding six hours. Throughput is derived from the reported time per output token. Prices were converted to USD at 6.7111 CNY per USD (Bank of China reference rate, 2026-11-24)."
+        "note": "Standard uncached non-audio rates converted at 6.7061 CNY per USD (Bank of China reference rate, 2026-12-16). Ark reports six-hour mean TTFT and time per output token for the latest version with 10k input tokens and thinking disabled. Throughput is derived from the reported 9.1 ms per output token."
+      }
+    },
+    "seed-2.2-turbo": {
+      "displayFamily": "Doubao",
+      "reference": {
+        "source": "Volcengine Ark",
+        "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
+        "observedAt": "2026-12-16T02:28:00Z",
+        "pricing": {
+          "inputPerToken": 4.473539016716124e-7,
+          "outputPerToken": 2.2367695083580623e-6
+        },
+        "performance": {
+          "url": "https://console.volcengine.com/ark/region:cn-beijing/model/detail?name=doubao-seed-2-2-turbo",
+          "observedAt": "2026-12-16T02:32:48.272Z",
+          "timeToFirstTokenMs": 1691.51,
+          "outputTokensPerSecond": 114.76
+        },
+        "note": "Standard uncached non-audio rates converted at 6.7061 CNY per USD (Bank of China reference rate, 2026-12-16). Performance is the local P50 of five synthetic-image streaming requests to doubao-seed-2-2-turbo-261215 on Ark Beijing with thinking disabled. TTFT includes network latency. Throughput excludes the first token."
       }
     },
     "seed-2.1-turbo": {
