@@ -1,11 +1,12 @@
 import type { StandardLocateProtocol } from '../../model-adapter/locate-protocol';
 import type { LocateResultPromptSpec } from '../../shared/model-locate-result';
-import { DOUBAO_TARGET_NOT_FOUND } from './constants';
 import { parseDoubaoLocateOutput } from './locate-output-parser';
 import {
   assertPointLocatePromptSpec,
   buildClickFunctionDefinition,
   buildClickToolCallExample,
+  notFoundFunctionDefinition,
+  notFoundToolCallExample,
 } from './locate-shared';
 
 const clickFunctionDefinition = buildClickFunctionDefinition();
@@ -19,16 +20,22 @@ const buildElementResponseInstructions = (
 
   return `## Function Definition
 
-- You have access to the following functions:
+You have access to two functions:
+
+1. If the requested element is visible, call \`click\` without any suffix:
+Function:
 ${JSON.stringify(clickFunctionDefinition)}
-
-- If the requested element is absent or not visible, return only ${DOUBAO_TARGET_NOT_FOUND}. Do not guess coordinates or click a different element.
-- If the requested element is visible, use the following structure without any suffix:
-
+Example:
 ${clickToolCallExample}
 
+2. If the requested element is absent or not visible, call \`not_found\` without any suffix. Do not guess coordinates or click a different element:
+Function:
+${JSON.stringify(notFoundFunctionDefinition)}
+Example:
+${notFoundToolCallExample}
+
 ## Important Notes
-- Return the exact XML structure shown above, including the <parameter name="point" string="true"> wrapper.
+- For a click, use the exact XML structure shown above, including the <parameter name="point" string="true"> wrapper.
 - Use integer coordinates following this definition: ${locatePromptSpec.resultValueDescription} The origin is the top-left of the full screenshot.
 `;
 };

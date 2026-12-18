@@ -76,7 +76,8 @@ describe('doubao standard locate', () => {
 
   it('reports a missing popup button without guessing a click point', async () => {
     rs.mocked(callGenerativeAI).mockResolvedValueOnce({
-      content: ' <not_found/>\n',
+      content:
+        ' <seed:tool_call><function name="not_found"></function></seed:tool_call>\n',
       isStreamed: false,
     });
 
@@ -89,7 +90,7 @@ describe('doubao standard locate', () => {
 
     expect(rs.mocked(callGenerativeAI).mock.calls[0][0][0]).toMatchObject({
       role: 'system',
-      content: expect.stringContaining('<not_found/>'),
+      content: expect.stringContaining('<function name="not_found">'),
     });
     expect(result.parseResult.outcome).toBe('not-found');
     expect(result.parseResult.element).toBeUndefined();

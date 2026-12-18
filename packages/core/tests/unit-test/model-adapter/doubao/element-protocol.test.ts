@@ -14,7 +14,7 @@ const parseElementResponse = (content: string) =>
   doubaoElementProtocol.parseRawResponse(content, locatePromptSpec);
 
 describe('doubao element locate protocol', () => {
-  it('builds the click Function Definition system prompt', () => {
+  it('shows both click and not_found as valid responses', () => {
     const prompt = buildElementLocateSystemPrompt({
       systemPromptIntroduction: doubaoElementProtocol.systemPromptIntroduction,
       responseInstructions:
@@ -22,19 +22,33 @@ describe('doubao element locate protocol', () => {
     });
 
     expect(prompt).toContain('## Function Definition');
-    const functionDefinition = JSON.parse(
-      prompt.split('\n').find((line) => line.startsWith('{')) ?? '',
-    );
-    expect(functionDefinition).toMatchObject({
+    const [click, notFound] = prompt
+      .split('\n')
+      .filter((line) => line.startsWith('{'))
+      .map((line) => JSON.parse(line));
+    expect(click).toMatchObject({
       type: 'function',
       name: 'click',
       parameters: {
         required: ['point'],
       },
     });
+    expect(prompt).toContain('Function:\n{"type":"function","name":"click"');
     expect(prompt).toContain(
-      '<seed:tool_call><function name="click"><parameter name="point" string="true"><point>x y</point></parameter></function></seed:tool_call>',
+      'Example:\n<seed:tool_call><function name="click"><parameter name="point" string="true"><point>x y</point></parameter></function></seed:tool_call>',
     );
+    expect(notFound).toMatchObject({
+      type: 'function',
+      name: 'not_found',
+      parameters: { properties: {}, required: [] },
+    });
+    expect(prompt).toContain(
+      'Function:\n{"type":"function","name":"not_found"',
+    );
+    expect(prompt).toContain(
+      'Example:\n<seed:tool_call><function name="not_found"></function></seed:tool_call>',
+    );
+    expect(prompt).not.toContain('When no element is found:');
     expect(prompt).not.toContain('think_never_used_');
     expect(prompt).toContain('normalized to 0-1000');
     expect(doubaoElementProtocol.expectedJsonObjectResponse).toBe(false);
@@ -76,9 +90,26 @@ describe('doubao element locate protocol', () => {
     });
   });
 
-  it('rejects responses that do not follow the click function protocol', () => {
+  it('parses the not_found tool call through the tool call parser', () => {
+    expect(
+      parseElementResponse(
+        '<seed:tool_call><function name="not_found"></function></seed:tool_call>',
+      ),
+    ).toEqual({ kind: 'not-found' });
+
+    expect(
+      parseElementResponse(
+        'The target is not visible.\n<seed:tool_call>\n  <function name="not_found">\n  </function>\n</seed:tool_call>',
+      ),
+    ).toEqual({ kind: 'not-found' });
+  });
+
+  it('rejects responses that do not follow the click or not_found function protocol', () => {
     expect(() => parseElementResponse('No tool call')).toThrow(
-      'requires exactly one click function',
+      'requires exactly one click or not_found function',
+    );
+    expect(() => parseElementResponse('<not_found/>')).toThrow(
+      'requires exactly one click or not_found function',
     );
     expect(() =>
       parseElementResponse('<function name="Input"></function>'),
@@ -87,9 +118,9 @@ describe('doubao element locate protocol', () => {
       parseElementResponse(
         '<parameter name="point" string="true">806 292</parameter>',
       ),
-    ).toThrow('requires exactly one click function');
+    ).toThrow('requires exactly one click or not_found function');
     expect(() => parseElementResponse('<point>123.4 567.8</point>')).toThrow(
-      'requires exactly one click function',
+      'requires exactly one click or not_found function',
     );
   });
 

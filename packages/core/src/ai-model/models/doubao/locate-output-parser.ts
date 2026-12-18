@@ -1,5 +1,6 @@
 import type { ParsedLocateResponse } from '../../model-adapter/locate-protocol';
-import { DOUBAO_TARGET_NOT_FOUND, SEED_TOOL_CALL_TAG_NAME } from './constants';
+import { SEED_TOOL_CALL_TAG_NAME } from './constants';
+import { notFoundFunctionDefinition } from './locate-shared';
 import {
   type RawDoubaoToolCall,
   parseDoubaoToolCalls,
@@ -80,11 +81,16 @@ const parseLocateToolCalls = (content: string): ParsedLocateResponse => {
   const toolCalls = parseDoubaoToolCalls(content);
   if (toolCalls.length !== 1) {
     throw new Error(
-      'Doubao locate response requires exactly one click function',
+      'Doubao locate response requires exactly one click or not_found function',
     );
   }
 
-  return { kind: 'located', target: rawPointFromToolCall(toolCalls[0]) };
+  const [toolCall] = toolCalls;
+  if (toolCall.functionName === notFoundFunctionDefinition.name) {
+    return { kind: 'not-found' };
+  }
+
+  return { kind: 'located', target: rawPointFromToolCall(toolCall) };
 };
 
 const parseSearchAreaToolCalls = (content: string): ParsedLocateResponse => {
@@ -114,12 +120,8 @@ const parseSearchAreaToolCalls = (content: string): ParsedLocateResponse => {
 
 export const parseDoubaoLocateOutput = (
   content: string,
-): ParsedLocateResponse => {
-  if (content.trim() === DOUBAO_TARGET_NOT_FOUND) {
-    return { kind: 'not-found' };
-  }
-  return parseWithRawSeedToolCallFallback(content, parseLocateToolCalls);
-};
+): ParsedLocateResponse =>
+  parseWithRawSeedToolCallFallback(content, parseLocateToolCalls);
 
 export const parseDoubaoSearchAreaOutput = (
   content: string,
