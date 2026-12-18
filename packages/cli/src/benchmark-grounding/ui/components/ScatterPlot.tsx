@@ -687,6 +687,15 @@ const ModelScatterLayer = memo(function ModelScatterLayer({
                     maximumFractionDigits: 1,
                   })}
                   %
+                  {active.point.coverage && (
+                    <>
+                      <br />
+                      <span>
+                        {active.point.coverage.recorded} of{' '}
+                        {active.point.coverage.total} cases recorded
+                      </span>
+                    </>
+                  )}
                 </dd>
               </div>
               <div>
@@ -954,9 +963,10 @@ function ScatterPlotContent({
                         text={
                           <span>
                             Accuracy is the percentage of test cases the model
-                            answers correctly. It reflects how reliably the
-                            model locates the target UI element or determines
-                            that no matching element is present.
+                            answers correctly. Cases without a recorded result
+                            are excluded. It reflects how reliably the model
+                            locates the target UI element or determines that no
+                            matching element is present.
                           </span>
                         }
                       />
