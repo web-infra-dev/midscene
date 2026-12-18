@@ -23,6 +23,7 @@ import type {
 } from '@/task-runner';
 import { TaskExecutionError } from '@/task-runner';
 import type {
+  AIUsageInfo,
   AiActEffort,
   AiActProgressData,
   AiActProgressPhase,
@@ -38,7 +39,6 @@ import type {
   PlanningAIResponse,
   PlanningAction,
   PlanningActionParamWaitFor,
-  QueryExecutionOptions,
   ServiceDump,
   UIContext,
 } from '@/types';
@@ -80,6 +80,7 @@ interface ExecutionResult<OutputType = any> {
 }
 
 interface TaskExecutorHooks {
+  getInsightModelRuntime?: () => ModelRuntime;
   onExecutionCreated?: (runner: TaskRunner) => void;
   onSnapshotChange?: (
     runner: TaskRunner,
@@ -1171,23 +1172,62 @@ export class TaskExecutor {
 
     return queryTask;
   }
+
+  /** @internal Record a Node's diagnostic call using its existing failure frame. */
+  async _runFailureAnalysis(
+    title: string,
+    uiContext: UIContext,
+    abortSignal: AbortSignal,
+    analyze: (
+      runtime: ModelRuntime,
+    ) => Promise<{ content: string; usage?: AIUsageInfo }>,
+  ): Promise<string | undefined> {
+    abortSignal.throwIfAborted();
+    const runtime = this.hooks?.getInsightModelRuntime?.();
+    if (!runtime?.config.modelName) return;
+    const session = this.createExecutionSession(title, {
+      uiContext,
+      abortSignal,
+    });
+    const result = await session.appendAndRun({
+      type: 'Insight',
+      subType: 'FailureAnalysis',
+      executor: async ({ task }) => {
+        setTimingFieldOnce(task.timing, 'callAiStart');
+        try {
+          const { content, usage } = await analyze({
+            ...runtime,
+            executionId: session.getRunner().id,
+          });
+          task.usage = withUsageIntent(usage, 'insight');
+          return { output: content };
+        } finally {
+          setTimingFieldOnce(task.timing, 'callAiEnd');
+        }
+      },
+    });
+    return result?.output;
+  }
+
   async createTypeQueryExecution<T>(
     type: Exclude<InsightTaskType, 'WaitFor'>,
     input: QueryInput,
     modelRuntime: ModelRuntime,
     opt?: InsightOptions,
-    executionOptions?: QueryExecutionOptions,
+    executionOptions?: {
+      abortSignal?: AbortSignal;
+      uiContext?: UIContext;
+    },
   ): Promise<ExecutionResult<T>> {
     const { demand } = input;
     const abortSignal =
       executionOptions?.abortSignal ?? this.getAbortSignal?.();
     abortSignal?.throwIfAborted();
     const session = this.createExecutionSession(
-      executionOptions?.reportTitle ??
-        taskTitleStr(
-          type,
-          typeof demand === 'string' ? demand : JSON.stringify(demand),
-        ),
+      taskTitleStr(
+        type,
+        typeof demand === 'string' ? demand : JSON.stringify(demand),
+      ),
       {
         ...(executionOptions?.uiContext
           ? { uiContext: executionOptions.uiContext }
