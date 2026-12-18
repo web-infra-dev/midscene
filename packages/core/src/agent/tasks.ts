@@ -5,6 +5,7 @@ import {
   prepareReferenceImages,
   prepareUserPrompt,
 } from '@/ai-model/shared/multimodal-prompt';
+import { analyzeFailure } from '@/ai-model/workflows/insight/analyze-failure';
 import { standardPlan } from '@/ai-model/workflows/planning';
 import {
   type TMultimodalPrompt,
@@ -79,6 +80,7 @@ interface ExecutionResult<OutputType = any> {
 }
 
 interface TaskExecutorHooks {
+  getInsightModelRuntime?: () => ModelRuntime;
   onExecutionCreated?: (runner: TaskRunner) => void;
   onSnapshotChange?: (
     runner: TaskRunner,
@@ -1170,6 +1172,52 @@ export class TaskExecutor {
 
     return queryTask;
   }
+
+  /** @internal Record a Node's diagnostic call using its existing failure frame. */
+  async _runFailureAnalysis(options: {
+    title: string;
+    intent?: string;
+    error: string;
+    uiContext: UIContext;
+    abortSignal: AbortSignal;
+  }): Promise<string | undefined> {
+    const { title, intent, error, uiContext, abortSignal } = options;
+    abortSignal.throwIfAborted();
+    const runtime = this.hooks?.getInsightModelRuntime?.();
+    if (!runtime?.config.modelName) return;
+    const session = this.createExecutionSession(title, {
+      uiContext: uiContext.screenshotSequence
+        ? { ...uiContext, screenshotSequence: undefined }
+        : uiContext,
+      abortSignal,
+    });
+    const result = await session.appendAndRun({
+      type: 'Insight',
+      subType: 'FailureAnalysis',
+      executor: async ({ task }) => {
+        setTimingFieldOnce(task.timing, 'callAiStart');
+        try {
+          const output = await analyzeFailure(
+            { intent, error, screenshot: uiContext.screenshot.base64 },
+            {
+              ...runtime,
+              executionId: session.getRunner().id,
+              onUsage(usage) {
+                task.usage = withUsageIntent(usage, 'insight');
+                runtime.onUsage?.(usage);
+              },
+            },
+            abortSignal,
+          );
+          return { output };
+        } finally {
+          setTimingFieldOnce(task.timing, 'callAiEnd');
+        }
+      },
+    });
+    return result?.output;
+  }
+
   async createTypeQueryExecution<T>(
     type: Exclude<InsightTaskType, 'WaitFor'>,
     input: QueryInput,

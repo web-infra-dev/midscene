@@ -320,6 +320,7 @@ export const createAgentTestRunnerNodes = <TContext>(
           definition.execute(agent, ctx.input, {
             signal: ctx.signal,
             sourceFile: ctx.sourceFile,
+            report: ctx.report,
           });
         if (typeof agent !== 'object' || agent === null) return call();
         return runAgentCall(

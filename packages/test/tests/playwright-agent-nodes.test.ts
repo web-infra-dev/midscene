@@ -2,17 +2,257 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ScreenshotItem } from '@midscene/core';
 import type * as PlaywrightAgents from '@midscene/web/playwright/agent';
-import { describe, expect, it } from '@rstest/core';
+import { describe, expect, it, rs } from '@rstest/core';
 import { NodeRegistry, collectWorkflowDocument } from '../src';
 import { runCollectedCase } from '../src/engine/run-collected-case';
 import { type MidsceneUIAgent, createMidsceneNodes } from '../src/midscene';
+import { sanitizeReportError } from '../src/report';
 import { createMockMidsceneAgent } from './mock-midscene-agent';
 import { collected, createPage, step } from './playwright-node-helpers';
 
 const { PlaywrightAgent, PlaywrightBrowserAgent } = createRequire(
   import.meta.url,
 )('@midscene/web/playwright/agent') as typeof PlaywrightAgents;
+
+describe('Playwright failure analysis', () => {
+  const intent = '检查三条追问';
+  const frame = {
+    screenshot: ScreenshotItem.create(
+      'data:image/png;base64,ZmFpbHVyZQ==',
+      Date.now(),
+    ),
+    shotSize: { width: 800, height: 600 },
+    shrunkShotToLogicalRatio: 1,
+  };
+  const analysis = '截图中只有两条追问，第三条未出现。';
+  function fixture(
+    testRunner: { analyzeOnFailure?: boolean } = { analyzeOnFailure: true },
+  ) {
+    const request = rs.fn(
+      async (
+        _body: { messages: unknown[] },
+        _options: { signal: AbortSignal },
+      ) => ({
+        choices: [{ message: { role: 'assistant', content: analysis } }],
+        usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
+      }),
+    );
+    const agent = new PlaywrightAgent(createPage().page, {
+      testRunner,
+      generateReport: false,
+      forceChromeSelectRendering: false,
+      forceSameTabNavigation: false,
+      aiContexts: { ask: 'private-ask-context' },
+      modelConfig: {
+        MIDSCENE_MODEL_NAME: 'default-model',
+        MIDSCENE_MODEL_API_KEY: 'test',
+        MIDSCENE_MODEL_BASE_URL: 'https://model.invalid/v1',
+        MIDSCENE_MODEL_RETRY_COUNT: '0',
+        MIDSCENE_INSIGHT_MODEL_NAME: 'diagnosis-model',
+        MIDSCENE_INSIGHT_MODEL_API_KEY: 'test',
+        MIDSCENE_INSIGHT_MODEL_BASE_URL: 'https://insight.invalid/v1',
+        MIDSCENE_INSIGHT_MODEL_RETRY_COUNT: '0',
+      },
+      createOpenAIClient: async () => ({
+        chat: { completions: { create: request } },
+      }),
+    });
+    const capture = rs.spyOn(agent, 'getUIContext').mockResolvedValue(frame);
+    const record = rs
+      .spyOn(agent, 'recordToReport')
+      .mockResolvedValue(undefined);
+    const ask = rs.spyOn(agent, 'ask');
+    const aiAsk = rs.spyOn(agent, 'aiAsk');
+    const registry = new NodeRegistry(
+      createMidsceneNodes({
+        agentClass: PlaywrightAgent,
+        getAgent: () => agent,
+      }),
+    );
+    const run = async (
+      options: Record<string, unknown> = {},
+      defaultTimeoutMs?: number,
+    ) => {
+      const result = await runCollectedCase(
+        collected([
+          step('playwright', { script: 'return 1' }),
+          step('playwright', {
+            intent,
+            script:
+              "const privateValue = 'never-send'; throw new Error('Missing item at https://example.com/?code=123', { cause: new Error('nth(2) timed out, token=private-token') })",
+            ...options,
+          }),
+        ]),
+        {
+          resolveNode: registry.require.bind(registry),
+          context: undefined,
+          defaultTimeoutMs,
+        },
+      );
+      expect(ask).not.toHaveBeenCalled();
+      expect(aiAsk).not.toHaveBeenCalled();
+      expect(result.steps[0].status).toBe('success');
+      expect(result.steps[1].status).toBe('failed');
+      const error = sanitizeReportError(result.steps[1].error);
+      return { error, aiAnalysis: result.steps[1].report?.aiAnalysis };
+    };
+    return { agent, run, request, capture, record, testRunner, registry };
+  }
+
+  it('uses the recorded failure frame and persists the diagnosis alongside the original cause', async () => {
+    const { agent, run, request } = fixture();
+    const { error, aiAnalysis } = await run();
+    expect(agent.getUIContext).toHaveBeenCalledTimes(1);
+    expect(agent.recordToReport).toHaveBeenNthCalledWith(2, intent, {
+      screenshotBase64: frame.screenshot.base64,
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+    const [body] = request.mock.calls[0];
+    expect(body).toMatchObject({
+      model: 'diagnosis-model',
+      messages: [
+        {
+          role: 'system',
+          content: expect.not.stringMatching(/playwright/i),
+        },
+        {
+          role: 'user',
+          content: [
+            { type: 'image_url', image_url: { url: frame.screenshot.base64 } },
+            { type: 'text', text: expect.any(String) },
+          ],
+        },
+      ],
+    });
+    expect(agent.metrics).toMatchObject({ calls: 1, totalTokens: 12 });
+    expect(agent.dump.executions.flatMap(({ tasks }) => tasks)).toMatchObject([
+      {
+        subType: 'FailureAnalysis',
+        usage: { intent: 'insight', total_tokens: 12 },
+      },
+    ]);
+    const prompt = JSON.stringify(body.messages);
+    expect(prompt).toContain(intent);
+    expect(prompt).toContain('Missing item');
+    expect(prompt).toContain('nth(2) timed out');
+    expect(prompt).not.toMatch(
+      /private-ask-context|never-send|private-token|example.com|midscene-playwright\.ts/,
+    );
+    expect(error.cause?.message).toContain('Missing item');
+    expect(aiAnalysis).toBe(analysis);
+  });
+
+  it.each(['step', 'agent', 'unconfigured', 'invalid config'])(
+    'keeps recording without calling the model when disabled by %s',
+    async (reason) => {
+      const { agent, run, request, testRunner } = fixture();
+      if (reason === 'unconfigured')
+        rs.spyOn(agent.modelConfigManager, 'getModelConfig').mockReturnValue({
+          ...agent.modelConfigManager.getModelConfig('insight'),
+          modelName: '',
+        });
+      if (reason === 'invalid config')
+        rs.spyOn(agent.modelConfigManager, 'getModelConfig').mockImplementation(
+          () => {
+            throw new Error('no model');
+          },
+        );
+      if (reason === 'agent') testRunner.analyzeOnFailure = false;
+      const { aiAnalysis } = await run({ analyzeOnFailure: reason !== 'step' });
+      expect(agent.getUIContext).not.toHaveBeenCalled();
+      expect(request).not.toHaveBeenCalled();
+      expect(agent.recordToReport).toHaveBeenLastCalledWith(intent);
+      expect(aiAnalysis).toBeUndefined();
+    },
+  );
+
+  it('does not analyze gotoUrl failures when Playwright analysis is enabled', async () => {
+    const { registry, agent, request, capture } = fixture();
+    const goto = rs
+      .spyOn(agent.interface.underlyingPage, 'goto')
+      .mockRejectedValue(new Error('navigation failed'));
+    const result = await runCollectedCase(
+      collected([step('gotoUrl', { url: 'https://example.com/' })]),
+      { resolveNode: registry.require.bind(registry), context: undefined },
+    );
+    expect(goto).toHaveBeenCalledTimes(1);
+    expect(result.steps[0].status).toBe('failed');
+    expect(result.steps[0].report?.aiAnalysis).toBeUndefined();
+    expect(capture).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('does not send old scripts to a model until the agent or step opts in', async () => {
+    const { agent, run, request } = fixture({});
+    expect((await run()).aiAnalysis).toBeUndefined();
+    expect(request).not.toHaveBeenCalled();
+    expect(agent.recordToReport).toHaveBeenLastCalledWith(intent);
+    expect((await run({ analyzeOnFailure: true })).aiAnalysis).toBe(analysis);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips file loading and compilation errors, keeping their original local evidence', async () => {
+    const { agent, run, request } = fixture();
+    await run({ script: undefined, file: './private-missing-file.ts' });
+    await run({ script: 'const broken = ;' });
+    expect(request).not.toHaveBeenCalled();
+    expect(agent.recordToReport).toHaveBeenCalledTimes(4);
+  });
+
+  it('omits input values, paths, stacks and old frames but keeps the locator', async () => {
+    const { capture, run, request } = fixture();
+    const message =
+      'Missing item at /tmp/private-path/file.ts\nCall log:\n  - fill "private-text"\n  - waiting for locator(".item").nth(2)\n    at fn (/tmp/other-secret.ts:2:2)';
+    capture.mockResolvedValue({
+      ...frame,
+      screenshotSequence: [
+        ScreenshotItem.create('old-frame', Date.now()),
+        frame.screenshot,
+      ],
+    });
+    await run({ script: `throw new Error(${JSON.stringify(message)})` });
+    const prompt = JSON.stringify(request.mock.calls[0][0].messages);
+    expect(prompt).not.toMatch(/private-text|private-path|other-secret/);
+    expect(prompt).toContain('nth(2)');
+    expect(prompt).not.toContain('old-frame');
+    expect(prompt).toContain(frame.screenshot.base64);
+  });
+
+  it.each(['capture', 'model'])(
+    'keeps the original failure on %s errors',
+    async (reason) => {
+      const { capture, run, request } = fixture();
+      if (reason === 'capture')
+        capture.mockRejectedValue(new Error('page closed'));
+      else request.mockRejectedValue(new Error('unavailable'));
+      const { error, aiAnalysis } = await run();
+      expect(request).toHaveBeenCalledTimes(reason === 'capture' ? 0 : 1);
+      expect(aiAnalysis).toBeUndefined();
+      expect(error.cause?.cause?.message).toContain('nth(2) timed out');
+    },
+  );
+
+  it.each(['capture', 'record', 'model'])(
+    'preserves the script error when %s stalls beyond the Step budget',
+    async (stage) => {
+      const { capture, record, run, request } = fixture();
+      const stall = () => new Promise<never>(() => {});
+      if (stage === 'capture') capture.mockImplementation(stall);
+      if (stage === 'record')
+        record.mockResolvedValueOnce(undefined).mockImplementation(stall);
+      if (stage === 'model') request.mockImplementation(stall);
+      const { error, aiAnalysis } = await run({}, 500);
+      expect(error.code).toBe('NODE_EXECUTION_ERROR');
+      expect(error.cause?.message).toContain('Missing item');
+      expect(aiAnalysis).toBeUndefined();
+      expect(request).toHaveBeenCalledTimes(stage === 'model' ? 1 : 0);
+      if (stage === 'model')
+        expect(request.mock.calls[0][1].signal.aborted).toBe(true);
+    },
+  );
+});
 
 describe('Playwright Agent Node registration', () => {
   for (const agentClass of [PlaywrightAgent, PlaywrightBrowserAgent]) {

@@ -425,7 +425,8 @@ export class TaskRunner {
               task.subType === 'WaitFor' ||
               task.subType === 'Boolean' ||
               task.subType === 'Number' ||
-              task.subType === 'String',
+              task.subType === 'String' ||
+              task.subType === 'FailureAnalysis',
             `unsupported service subType: ${task.subType}`,
           );
           returnValue = await task.executor(executorContext);

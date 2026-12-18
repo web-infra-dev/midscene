@@ -500,6 +500,8 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       operationResource: this,
       actionSpace: this.fullActionSpace,
       hooks: {
+        getInsightModelRuntime: () =>
+          this.resolveModelRuntime('insight', 'general'),
         onExecutionCreated: (runner) => {
           this.reportManager.bindRunner(runner);
         },

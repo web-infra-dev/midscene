@@ -219,6 +219,8 @@ interface TestRunReportStepBase {
     data?: TestRunReportValue;
   };
   error?: TestRunReportError;
+  /** An optional model suggestion for this failed Step, independent of its error. */
+  aiAnalysis?: string;
   agentDetails?: TestRunReportAgentDetail[];
   agentDetailDiagnostic?: string;
   /** Usage survives even when screenshots or execution detail storage fails. */

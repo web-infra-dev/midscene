@@ -201,6 +201,25 @@ describe('Midscene Test report manifest', () => {
     expect(reported?.cause?.stack).toBe(cause.stack);
   });
 
+  it('attaches analysis only from failed Step evidence, never from arbitrary errors', () => {
+    const cause = Object.assign(new Error('wrapped'), {
+      aiAnalysis: 'untrusted',
+    });
+    expect(sanitizeReportError(cause)).not.toHaveProperty('aiAnalysis');
+    const error = new NodeExecutionError('playwright', cause);
+    const action = {
+      ...step(),
+      report: { traces: [], aiAnalysis: 'Two visible items' },
+    };
+    const encoded = JSON.parse(
+      JSON.stringify(result([{ ...action, status: 'failed', error }, action])),
+    );
+    const manifest = buildTestRunReportDump(encoded, index);
+    const steps = manifest.projects[0].documents[0].cases[0].attempts[0].steps;
+    expect(steps[0].aiAnalysis).toBe('Two visible items');
+    expect(steps[1].aiAnalysis).toBeUndefined();
+  });
+
   it('maps a Step trace to exactly one Agent report and keeps input and output values', () => {
     const manifest = buildTestRunReportDump(result([step()]), index);
     const reportStep =

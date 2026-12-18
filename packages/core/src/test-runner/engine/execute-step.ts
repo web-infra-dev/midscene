@@ -98,7 +98,7 @@ async function executeNode<TOutputData>(
   options: {
     stepOutputs?: StepOutputStore;
     parentSignal?: AbortSignal;
-    defaultTimeoutMs?: number;
+    timeoutMs?: number;
     identity: { scopeId: string; stepId: string; node: string };
     onEvent(event: TestRunReportOperationEvent): void;
   },
@@ -116,7 +116,7 @@ async function executeNode<TOutputData>(
   const abortFromParent = () => abortController.abort(parentSignal?.reason);
   if (parentSignal?.aborted) abortFromParent();
   else parentSignal?.addEventListener('abort', abortFromParent, { once: true });
-  const timeoutMs = step.meta.timeoutMs ?? options.defaultTimeoutMs;
+  const { timeoutMs } = options;
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let abortGraceTimeout: ReturnType<typeof setTimeout> | undefined;
   const execution = Promise.resolve().then(() => {
@@ -252,16 +252,29 @@ type StepExecutionTarget =
   | { scope: 'case'; case: NodeCaseContext }
   | { scope: 'document'; document: NodeDocumentContext };
 
-function createNodeReportCollector(node: string): {
+function createNodeReportCollector(
+  node: string,
+  timeoutMs?: number,
+): {
   collector: NodeReportCollector;
   close(): Promise<NonNullable<StepRunResult['report']>>;
 } {
   const traces = new Map<string, NodeReportTrace>();
   const captures: Array<Parameters<NodeReportCollector['onSnapshot']>[0]> = [];
   let accepting = true;
+  let aiAnalysis: string | undefined;
 
   return {
     collector: Object.freeze({
+      deadlineAt: timeoutMs === undefined ? undefined : Date.now() + timeoutMs,
+      setFailureAnalysis(analysis: string) {
+        if (!accepting)
+          throw new NodeExecutionError(
+            node,
+            new Error('Cannot add analysis after the Step has closed.'),
+          );
+        aiAnalysis = analysis.trim().slice(0, 1200);
+      },
       onSnapshot(capture: Parameters<NodeReportCollector['onSnapshot']>[0]) {
         if (!accepting || typeof capture !== 'function')
           throw new WorkflowError(
@@ -309,7 +322,11 @@ function createNodeReportCollector(node: string): {
     async close(): Promise<NonNullable<StepRunResult['report']>> {
       accepting = false;
       const closedTraces = Object.freeze([...traces.values()]);
-      if (!captures.length) return Object.freeze({ traces: closedTraces });
+      const evidence = {
+        traces: closedTraces,
+        ...(aiAnalysis ? { aiAnalysis } : {}),
+      };
+      if (!captures.length) return Object.freeze(evidence);
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const expired = new Promise<never>((_, reject) => {
@@ -387,7 +404,7 @@ function createNodeReportCollector(node: string): {
         outcome.error ? [outcome.error] : [],
       );
       return Object.freeze({
-        traces: closedTraces,
+        ...evidence,
         ...(sources.length ? { sources: Object.freeze(sources) } : {}),
         ...(errors.length ? { collectionErrors: Object.freeze(errors) } : {}),
       });
@@ -436,7 +453,8 @@ export async function executeStep<
   const stepIndex =
     target.scope === 'case' ? target.case.stepIndex : target.document.stepIndex;
 
-  const reportCollector = createNodeReportCollector(step.node);
+  const timeoutMs = step.meta.timeoutMs ?? execution.defaultTimeoutMs;
+  const reportCollector = createNodeReportCollector(step.node, timeoutMs);
   const events: TestRunReportOperationEvent[] = [];
   const scopeId =
     target.scope === 'case' ? target.case.runId : target.document.documentRunId;
@@ -487,7 +505,7 @@ export async function executeStep<
       {
         parentSignal: execution.signal,
         stepOutputs: execution.stepOutputs,
-        defaultTimeoutMs: execution.defaultTimeoutMs,
+        timeoutMs,
         identity: {
           scopeId,
           stepId: `${scopeId}:${phase}:${stepIndex}`,
@@ -507,7 +525,8 @@ export async function executeStep<
         }),
       };
     if (
-      (report.traces.length ||
+      (report.aiAnalysis ||
+        report.traces.length ||
         report.sources?.length ||
         report.collectionErrors?.length) &&
       result
