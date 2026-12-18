@@ -39,7 +39,7 @@ export const playwrightInputSchema = z
       .boolean()
       .optional()
       .describe(
-        'Ask the configured model to explain a failed step using its intent, error and screenshot. Defaults to true.',
+        'Send the intent, error and screenshot to the configured model on runtime failure. Off unless enabled here or on the Agent.',
       ),
     script: z
       .string()
@@ -171,11 +171,13 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
       'Run trusted Playwright actions and assertions. Supply exactly one of script or file.',
     stringInputKey: 'script',
     inputSchema: playwrightInputSchema,
-    async execute(agent, input, { signal, sourceFile }) {
+    async execute(agent, input, context) {
+      const { signal, sourceFile } = context;
       throwIfAborted(signal, 'playwright');
       const driver = requirePlaywrightAgent(agent);
       const page = driver.interface.underlyingPage;
-      let failure: unknown;
+      let executingScript = false;
+      let runtimeError: Error | undefined;
       let compiled: Awaited<ReturnType<typeof compile>> | undefined;
       try {
         const [source, { expect }] = await Promise.all([
@@ -203,6 +205,7 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
           throw new TypeError(
             'Expected a default export of a Playwright script function.',
           );
+        executingScript = true;
         const data = await run({
           page,
           context: page.context(),
@@ -213,11 +216,12 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
         return { summary: input.intent ?? 'Ran Playwright script', data };
       } catch (error) {
         throwIfAborted(signal, 'playwright');
-        failure = compiled ? scriptError(error, compiled) : error;
-        throw failure;
+        // Diagnose only the user script, before mapping adds source code and paths.
+        if (executingScript && error instanceof Error) runtimeError = error;
+        throw compiled ? scriptError(error, compiled) : error;
       } finally {
         // Record while the Test Runner's trace listener still belongs to this step.
-        await recordPlaywrightStep(driver, input, failure, signal);
+        await recordPlaywrightStep(driver, input, runtimeError, context);
       }
     },
   };

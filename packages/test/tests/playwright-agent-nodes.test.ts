@@ -19,16 +19,22 @@ describe('Playwright failure analysis', () => {
   const intent = '检查三条追问';
   const frame = { screenshot: { base64: 'failure-frame' } };
   const analysis = '截图中只有两条追问，第三条未出现。';
-  function fixture() {
+  function fixture(
+    testRunner: { analyzeOnFailure?: boolean } = { analyzeOnFailure: true },
+  ) {
     const agent = {
       ...createMockMidsceneAgent(),
       interface: { underlyingPage: createPage().page },
-      testRunner: { analyzeOnFailure: true },
+      testRunner,
       modelConfigManager: {
         getModelConfig: rs.fn(() => ({ modelName: 'configured' })),
       },
       ask: rs.fn(async (_prompt: string, _options: unknown) => analysis),
-      getUIContext: rs.fn(async () => frame),
+      getUIContext: rs.fn(
+        async (): Promise<
+          typeof frame & { screenshotSequence?: (typeof frame.screenshot)[] }
+        > => frame,
+      ),
     };
     agent.recordToReport.mockResolvedValue(undefined);
     const registry = new NodeRegistry(
@@ -37,7 +43,10 @@ describe('Playwright failure analysis', () => {
         getAgent: () => agent,
       }),
     );
-    const run = async (options: Record<string, unknown> = {}) => {
+    const run = async (
+      options: Record<string, unknown> = {},
+      defaultTimeoutMs?: number,
+    ) => {
       const result = await runCollectedCase(
         collected([
           step('playwright', { script: 'return 1' }),
@@ -48,20 +57,23 @@ describe('Playwright failure analysis', () => {
             ...options,
           }),
         ]),
-        { resolveNode: registry.require.bind(registry), context: undefined },
+        {
+          resolveNode: registry.require.bind(registry),
+          context: undefined,
+          defaultTimeoutMs,
+        },
       );
       expect(result.steps[0].status).toBe('success');
       expect(result.steps[1].status).toBe('failed');
       const error = sanitizeReportError(result.steps[1].error);
-      expect(error.cause?.message).toContain('Missing item');
-      return error;
+      return { error, aiAnalysis: result.steps[1].report?.aiAnalysis };
     };
     return { agent, run };
   }
 
   it('uses the recorded failure frame and persists the diagnosis alongside the original cause', async () => {
     const { agent, run } = fixture();
-    const error = await run();
+    const { error, aiAnalysis } = await run();
     expect(agent.getUIContext).toHaveBeenCalledTimes(1);
     expect(agent.recordToReport).toHaveBeenNthCalledWith(2, intent, {
       screenshotBase64: frame.screenshot.base64,
@@ -79,11 +91,11 @@ describe('Playwright failure analysis', () => {
     expect(prompt).not.toMatch(
       /never-send|private-token|example.com|midscene-playwright\.ts/,
     );
-    expect(error.cause?.aiAnalysis).toBe(analysis);
-    expect(sanitizeReportError(error).cause?.aiAnalysis).toBe(analysis);
+    expect(error.cause?.message).toContain('Missing item');
+    expect(aiAnalysis).toBe(analysis);
   });
 
-  it.each(['step', 'agent', 'unconfigured'])(
+  it.each(['step', 'agent', 'unconfigured', 'invalid config'])(
     'keeps recording without calling the model when disabled by %s',
     async (reason) => {
       const { agent, run } = fixture();
@@ -91,40 +103,87 @@ describe('Playwright failure analysis', () => {
         agent.modelConfigManager.getModelConfig.mockReturnValue({
           modelName: '',
         });
+      if (reason === 'invalid config')
+        agent.modelConfigManager.getModelConfig.mockImplementation(() => {
+          throw new Error('no model');
+        });
       if (reason === 'agent') agent.testRunner.analyzeOnFailure = false;
-      const error = await run({ analyzeOnFailure: reason !== 'step' });
+      const { aiAnalysis } = await run({ analyzeOnFailure: reason !== 'step' });
       expect(agent.getUIContext).not.toHaveBeenCalled();
       expect(agent.ask).not.toHaveBeenCalled();
       expect(agent.recordToReport).toHaveBeenLastCalledWith(intent);
-      expect(error.cause?.aiAnalysis).toBeUndefined();
+      expect(aiAnalysis).toBeUndefined();
     },
   );
 
-  it.each(['capture', 'model', 'timeout'])(
+  it('does not send old scripts to a model until the agent or step opts in', async () => {
+    const { agent, run } = fixture({});
+    expect((await run()).aiAnalysis).toBeUndefined();
+    expect(agent.ask).not.toHaveBeenCalled();
+    expect(agent.recordToReport).toHaveBeenLastCalledWith(intent);
+    expect((await run({ analyzeOnFailure: true })).aiAnalysis).toBe(analysis);
+    expect(agent.ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips file loading and compilation errors, keeping their original local evidence', async () => {
+    const { agent, run } = fixture();
+    await run({ script: undefined, file: './private-missing-file.ts' });
+    await run({ script: 'const broken = ;' });
+    expect(agent.ask).not.toHaveBeenCalled();
+    expect(agent.recordToReport).toHaveBeenCalledTimes(4);
+  });
+
+  it('omits input values, paths, stacks and old frames but keeps the locator', async () => {
+    const { agent, run } = fixture();
+    const message =
+      'Missing item at /tmp/private-path/file.ts\nCall log:\n  - fill "private-text"\n  - waiting for locator(".item").nth(2)\n    at fn (/tmp/other-secret.ts:2:2)';
+    agent.getUIContext.mockResolvedValue({
+      ...frame,
+      screenshotSequence: [frame.screenshot],
+    });
+    await run({ script: `throw new Error(${JSON.stringify(message)})` });
+    const [prompt, options] = agent.ask.mock.calls[0];
+    expect(prompt).not.toMatch(/private-text|private-path|other-secret/);
+    expect(prompt).toContain('nth(2)');
+    expect(options).toMatchObject({
+      uiContext: { screenshotSequence: undefined },
+    });
+  });
+
+  it.each(['capture', 'model'])(
     'keeps the original failure on %s errors',
     async (reason) => {
       const { agent, run } = fixture();
-      const controller = new AbortController();
-      const timeout = rs
-        .spyOn(AbortSignal, 'timeout')
-        .mockReturnValue(controller.signal);
-      try {
-        if (reason === 'capture')
-          agent.getUIContext.mockRejectedValue(new Error('page closed'));
-        if (reason === 'model')
-          agent.ask.mockRejectedValue(new Error('unavailable'));
-        if (reason === 'timeout')
-          agent.ask.mockImplementation(async () => {
-            controller.abort();
-            return new Promise<string>(() => {});
-          });
-        const error = await run();
-        expect(agent.ask).toHaveBeenCalledTimes(reason === 'capture' ? 0 : 1);
-        expect(error.cause?.aiAnalysis).toBeUndefined();
-        expect(error.cause?.cause?.message).toContain('nth(2) timed out');
-      } finally {
-        timeout.mockRestore();
-      }
+      if (reason === 'capture')
+        agent.getUIContext.mockRejectedValue(new Error('page closed'));
+      else agent.ask.mockRejectedValue(new Error('unavailable'));
+      const { error, aiAnalysis } = await run();
+      expect(agent.ask).toHaveBeenCalledTimes(reason === 'capture' ? 0 : 1);
+      expect(aiAnalysis).toBeUndefined();
+      expect(error.cause?.cause?.message).toContain('nth(2) timed out');
+    },
+  );
+
+  it.each(['capture', 'record', 'model'])(
+    'preserves the script error when %s stalls beyond the Step budget',
+    async (stage) => {
+      const { agent, run } = fixture();
+      const stall = () => new Promise<never>(() => {});
+      if (stage === 'capture') agent.getUIContext.mockImplementation(stall);
+      if (stage === 'record')
+        agent.recordToReport
+          .mockResolvedValueOnce(undefined)
+          .mockImplementation(stall);
+      if (stage === 'model') agent.ask.mockImplementation(stall);
+      const { error, aiAnalysis } = await run({}, 500);
+      expect(error.code).toBe('NODE_EXECUTION_ERROR');
+      expect(error.cause?.message).toContain('Missing item');
+      expect(aiAnalysis).toBeUndefined();
+      expect(agent.ask).toHaveBeenCalledTimes(stage === 'model' ? 1 : 0);
+      if (stage === 'model')
+        expect(agent.ask.mock.calls[0][1]).toMatchObject({
+          abortSignal: { aborted: true },
+        });
     },
   );
 });

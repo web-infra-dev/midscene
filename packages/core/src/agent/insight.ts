@@ -61,11 +61,17 @@ export class Insight implements InsightAPI {
   }
 
   private executionOptions(
-    options?: AssertOptions,
+    options?: QueryExecutionOptions,
     includeAbortSignal = false,
-  ): { abortSignal?: AbortSignal; uiContext?: UIContext } | undefined {
-    const uiContext = this.getUIContext?.();
-    if (!uiContext && !includeAbortSignal && !options?.abortSignal) {
+  ): QueryExecutionOptions | undefined {
+    const uiContext = this.getUIContext?.() ?? options?.uiContext;
+    const reportTitle = options?.reportTitle?.trim();
+    if (
+      !uiContext &&
+      !includeAbortSignal &&
+      !options?.abortSignal &&
+      !reportTitle
+    ) {
       return undefined;
     }
     return {
@@ -73,6 +79,7 @@ export class Insight implements InsightAPI {
         ? { abortSignal: options?.abortSignal }
         : {}),
       ...(uiContext ? { uiContext } : {}),
+      ...(reportTitle ? { reportTitle } : {}),
     };
   }
 
@@ -147,15 +154,11 @@ export class Insight implements InsightAPI {
     options: AskOptions = defaultQueryOptions,
   ): Promise<string> {
     const { uiContext, abortSignal, reportTitle, ...query } = options;
-    const execution =
-      uiContext || abortSignal || reportTitle
-        ? {
-            uiContext: this.getUIContext?.() ?? uiContext,
-            abortSignal,
-            reportTitle,
-          }
-        : undefined;
-    return this.queryPrimitive('String', 'aiAsk', prompt, query, execution);
+    return this.queryPrimitive('String', 'aiAsk', prompt, query, {
+      uiContext,
+      abortSignal,
+      reportTitle,
+    });
   }
 
   private async queryPrimitive<ReturnType>(
@@ -171,7 +174,7 @@ export class Insight implements InsightAPI {
       queryInputFromPrompt(prompt),
       this.resolveModelRuntime(type === 'Boolean' ? 'boolean' : 'extract'),
       serviceOptions,
-      execution ?? this.executionOptions(),
+      this.executionOptions(execution),
     );
     return output as ReturnType;
   }

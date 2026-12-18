@@ -21,7 +21,10 @@ export type PlaywrightCookieProfileContext<TContext> =
 /** Dependencies and source resolvers used by the Playwright preset Nodes. */
 export interface PlaywrightTestRunnerOptions
   extends WebTestRunnerOptions<PlaywrightTestRunnerAgent> {
-  /** Disable AI diagnosis for all Playwright scripts, including step overrides. */
+  /**
+   * Send runtime failures, intent and screenshots to the insight model.
+   * Unset by default (only opted-in steps). Explicit false blocks all steps.
+   */
   analyzeOnFailure?: boolean;
   /**
    * Return the environment used by setCookies. Defaults to process.env when

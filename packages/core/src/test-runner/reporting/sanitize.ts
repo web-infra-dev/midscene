@@ -174,7 +174,6 @@ export function sanitizeReportError(error: unknown): TestRunReportError {
     ancestors.add(current);
     const source = current as {
       format?: unknown;
-      aiAnalysis?: unknown;
       truncated?: unknown;
       name?: unknown;
       message?: unknown;
@@ -186,9 +185,6 @@ export function sanitizeReportError(error: unknown): TestRunReportError {
     };
     const result: TestRunReportError = {
       format: 'midscene-error',
-      ...(typeof source.aiAnalysis === 'string' && source.aiAnalysis.trim()
-        ? { aiAnalysis: sanitizeReportText(source.aiAnalysis.trim(), 1200) }
-        : {}),
       ...(source.truncated === true ? { truncated: true } : {}),
       name:
         typeof source.name === 'string'

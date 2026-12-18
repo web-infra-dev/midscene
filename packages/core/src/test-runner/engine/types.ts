@@ -66,6 +66,7 @@ interface StepRunResultBase<TOutputData = unknown> {
   error?: WorkflowError;
   report?: {
     traces: readonly NodeReportTrace[];
+    aiAnalysis?: string;
     sources?: readonly WorkflowReportSource[];
     collectionErrors?: readonly WorkflowError[];
   };

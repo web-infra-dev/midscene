@@ -101,21 +101,30 @@ cases:
 
 ### Playwright 失败分析
 
-`intent` 用自然语言描述这一步的预期结果。内联脚本和通过 `file` 引用的脚本都可以使用它。
+Playwright 脚本失败时，Midscene 会保留截图和原始错误。AI 分析默认关闭。要为整个项目启用分析，在创建 Agent 时配置一次即可，已有的 YAML 用例无需修改。
+
+```ts
+const agent = new PlaywrightAgent(page, {
+  testRunner: { analyzeOnFailure: true },
+})
+```
+
+也可以只为某个步骤启用分析。用 `intent` 描述预期结果，内联脚本和通过 `file` 引用的脚本都支持这个字段。
 
 ```yaml
 steps:
   - playwright:
       intent: 回复下方应有三条推荐追问
+      analyzeOnFailure: true
       script: |
         await expect(page.getByTestId('suggest_message_item')).toHaveCount(3)
 ```
 
-配置了洞察模型（默认复用主模型）后，脚本抛错时，Midscene 默认会把 `intent`、精简后的错误信息和失败截图发送给模型。点击报告中的失败步骤，右侧栏会显示 AI 分析和原始报错。分析仅供排查参考，判断用例结果仍以原始断言为准。
+启用后，脚本执行时抛出错误，Midscene 会把 `intent`、精简后的错误信息和失败截图发送给 Insight 模型。未单独配置 Insight 模型时使用默认模型。点击报告中的失败步骤，可在右侧栏查看 AI 分析和原始报错。分析只提供排查建议，不决定用例结果。
 
-分析可能产生额外的模型费用，最多等待模型 10 秒。成功或已取消的步骤会跳过分析。没有配置模型、截图不可用或模型请求失败时，报告保留原始报错。
+分析会产生额外的模型调用。截图和自定义错误内容可能包含敏感信息。可在步骤中设置 `analyzeOnFailure: false` 跳过分析并保留截图。若在 Agent 上显式设置为 `false`，所有步骤都禁止分析。
 
-截图和错误信息可能包含敏感数据。可在单个 `playwright` 步骤中设置 `analyzeOnFailure: false` 关闭分析并保留截图。要对整个 Agent 禁用分析，请使用 `new PlaywrightAgent(page, { testRunner: { analyzeOnFailure: false } })`。Agent 的禁用设置优先于步骤设置。
+失败现场采集和分析合计最多等待 10 秒，受步骤剩余时间限制。成功、取消、脚本加载或编译失败时会跳过分析。模型未配置、截图不可用或模型请求失败时，仍保留原始报错。
 
 ---
 
