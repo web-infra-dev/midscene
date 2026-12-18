@@ -1,5 +1,6 @@
 import type { ParsedLocateResponse } from '../../model-adapter/locate-protocol';
 import { DOUBAO_TARGET_NOT_FOUND, SEED_TOOL_CALL_TAG_NAME } from './constants';
+import { notFoundToolCall } from './locate-shared';
 import {
   type RawDoubaoToolCall,
   parseDoubaoToolCalls,
@@ -115,7 +116,8 @@ const parseSearchAreaToolCalls = (content: string): ParsedLocateResponse => {
 export const parseDoubaoLocateOutput = (
   content: string,
 ): ParsedLocateResponse => {
-  if (content.trim() === DOUBAO_TARGET_NOT_FOUND) {
+  const response = content.trim();
+  if (response === notFoundToolCall || response === DOUBAO_TARGET_NOT_FOUND) {
     return { kind: 'not-found' };
   }
   return parseWithRawSeedToolCallFallback(content, parseLocateToolCalls);

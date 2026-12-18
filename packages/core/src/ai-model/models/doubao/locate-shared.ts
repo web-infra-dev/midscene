@@ -2,6 +2,18 @@ import type { LocateResultPromptSpec } from '../../shared/model-locate-result';
 import type { DoubaoFunctionDefinition } from './action-space';
 import { serializeDoubaoToolCall } from './tool-call-serializer';
 
+export const notFoundFunctionDefinition: DoubaoFunctionDefinition = {
+  type: 'function',
+  name: 'not_found',
+  description: 'The requested element is absent from the screenshot.',
+  parameters: { type: 'object', properties: {}, required: [] },
+};
+
+export const notFoundToolCall = serializeDoubaoToolCall({
+  functionName: notFoundFunctionDefinition.name,
+  parameters: [],
+});
+
 export const buildClickFunctionDefinition = ({
   includeRole = false,
 }: {

@@ -55,9 +55,7 @@ describe('doubao standard locate', () => {
       content: [
         {
           type: 'text',
-          text: expect.stringContaining(
-            '## User Instruction: What element matches the following task: the Submit button',
-          ),
+          text: expect.stringContaining('Find: the Submit button'),
         },
         {
           type: 'image',
@@ -74,9 +72,12 @@ describe('doubao standard locate', () => {
     expect(result.reasoning_content).toBe('Found the target');
   });
 
-  it('reports a missing popup button without guessing a click point', async () => {
+  it.each([
+    '<seed:tool_call><function name="not_found"></function></seed:tool_call>',
+    '<not_found/>',
+  ])('reports a missing popup button for %s', async (response) => {
     rs.mocked(callGenerativeAI).mockResolvedValueOnce({
-      content: ' <not_found/>\n',
+      content: ` ${response}\n`,
       isStreamed: false,
     });
 
@@ -89,7 +90,7 @@ describe('doubao standard locate', () => {
 
     expect(rs.mocked(callGenerativeAI).mock.calls[0][0][0]).toMatchObject({
       role: 'system',
-      content: expect.stringContaining('<not_found/>'),
+      content: expect.stringContaining('<function name="not_found">'),
     });
     expect(result.parseResult.outcome).toBe('not-found');
     expect(result.parseResult.element).toBeUndefined();

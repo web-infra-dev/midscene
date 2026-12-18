@@ -14,7 +14,7 @@ const parseElementResponse = (content: string) =>
   doubaoElementProtocol.parseRawResponse(content, locatePromptSpec);
 
 describe('doubao element locate protocol', () => {
-  it('builds the click Function Definition system prompt', () => {
+  it('shows both click and not_found as valid responses', () => {
     const prompt = buildElementLocateSystemPrompt({
       systemPromptIntroduction: doubaoElementProtocol.systemPromptIntroduction,
       responseInstructions:
@@ -22,10 +22,11 @@ describe('doubao element locate protocol', () => {
     });
 
     expect(prompt).toContain('## Function Definition');
-    const functionDefinition = JSON.parse(
-      prompt.split('\n').find((line) => line.startsWith('{')) ?? '',
-    );
-    expect(functionDefinition).toMatchObject({
+    const [click, notFound] = prompt
+      .split('\n')
+      .filter((line) => line.startsWith('{'))
+      .map((line) => JSON.parse(line));
+    expect(click).toMatchObject({
       type: 'function',
       name: 'click',
       parameters: {
@@ -34,6 +35,14 @@ describe('doubao element locate protocol', () => {
     });
     expect(prompt).toContain(
       '<seed:tool_call><function name="click"><parameter name="point" string="true"><point>x y</point></parameter></function></seed:tool_call>',
+    );
+    expect(notFound).toMatchObject({
+      type: 'function',
+      name: 'not_found',
+      parameters: { properties: {}, required: [] },
+    });
+    expect(prompt.trimEnd().split('\n').at(-1)).toBe(
+      '<seed:tool_call><function name="not_found"></function></seed:tool_call>',
     );
     expect(prompt).not.toContain('think_never_used_');
     expect(prompt).toContain('normalized to 0-1000');
@@ -59,10 +68,7 @@ describe('doubao element locate protocol', () => {
   it('builds the click grounding user prompt', () => {
     const prompt = doubaoElementProtocol.buildUserPrompt('the Submit button');
 
-    expect(prompt).not.toContain('Coordinates');
-    expect(prompt).toContain(
-      '## User Instruction: What element matches the following task: the Submit button',
-    );
+    expect(prompt).toBe('Find: the Submit button');
   });
 
   it('parses the click tool call point', () => {
