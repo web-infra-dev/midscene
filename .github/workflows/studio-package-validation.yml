@@ -26,10 +26,6 @@ jobs:
           - runner: '"macos-15"'
             platform: darwin
             arch: arm64
-          - runner: '"macos-15-intel"'
-            os: macos-15-intel
-            platform: darwin
-            arch: x64
     env:
       COLUMNS: '120'
       TERM: dumb
@@ -128,9 +124,13 @@ jobs:
         if: ${{ matrix.platform != 'win32' && steps.pnpm-cache.outputs.cache-hit != 'true' }}
         uses: ./.github/actions/pnpm-cache/save
 
+      - name: Install @midscene/computer native build deps (macOS)
+        if: ${{ matrix.platform == 'darwin' }}
+        run: brew install cmake pkg-config freerdp
+
       - name: Build @midscene/computer native helpers
         if: ${{ matrix.platform == 'darwin' }}
-        run: bash apps/studio/scripts/build-macos-helpers.sh ${{ matrix.arch }}
+        run: pnpm --filter @midscene/computer run build:native
 
       - name: Build appdmg native bindings
         if: ${{ matrix.platform == 'darwin' }}

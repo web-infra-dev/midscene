@@ -225,9 +225,9 @@ describe('package-electron helpers', () => {
       buildArtifactBaseName({
         version: 'v1.7.4',
         platform: 'darwin',
-        arch: 'x64',
+        arch: 'arm64',
       }),
-    ).toBe('midscene-studio-beta-v1.7.4-darwin-x64');
+    ).toBe('midscene-studio-beta-v1.7.4-darwin-arm64');
   });
 
   it('defaults Windows packaging to x64 regardless of host arch', () => {
@@ -235,7 +235,18 @@ describe('package-electron helpers', () => {
     expect(resolveDefaultPackageArch('win32', 'x64')).toBe('x64');
   });
 
-  it('keeps the host arch as the default for non-Windows packaging', () => {
+  it('only targets Apple Silicon for macOS packages', () => {
+    expect(resolveDefaultPackageArch('darwin', 'x64')).toBe('arm64');
+    expect(() =>
+      buildArtifactBaseName({
+        version: 'v1.7.4',
+        platform: 'darwin',
+        arch: 'x64',
+      }),
+    ).toThrow(/macOS.*arm64.*x64/);
+  });
+
+  it('preserves the native arm64 macOS and x64 Linux defaults', () => {
     expect(resolveDefaultPackageArch('darwin', 'arm64')).toBe('arm64');
     expect(resolveDefaultPackageArch('linux', 'x64')).toBe('x64');
   });
@@ -279,13 +290,13 @@ describe('package-electron helpers', () => {
   it('packages the app payload as asar while preserving portable pnpm links', () => {
     expect(
       buildPackagerOptions({
-        arch: 'x64',
+        arch: 'arm64',
         outDir: '/tmp/out',
         platform: 'darwin',
         stageDir: '/tmp/stage',
       }),
     ).toMatchObject({
-      arch: 'x64',
+      arch: 'arm64',
       asar: packagedAsarOptions,
       derefSymlinks: false,
       dir: '/tmp/stage',
@@ -782,51 +793,7 @@ describe('package-electron helpers', () => {
     }
   });
 
-  it('rejects arm64-only native modules in the packaged macOS x64 app', async () => {
-    const tempRootDir = await fs.mkdtemp(
-      path.join(os.tmpdir(), 'midscene-studio-native-arch-'),
-    );
-    const appBundlePath = path.join(tempRootDir, 'Midscene Studio Beta.app');
-    const addonPath = path.join(
-      appBundlePath,
-      'Contents',
-      'Resources',
-      'app.asar.unpacked',
-      'node_modules',
-      'node-mac-permissions',
-      'build',
-      'Release',
-      'permissions.node',
-    );
-
-    try {
-      await fs.mkdir(path.dirname(addonPath), { recursive: true });
-      await fs.writeFile(addonPath, createThinMacMachOBuffer('arm64'));
-
-      await expect(
-        collectMacNativeArchitectureIssues({
-          appPath: appBundlePath,
-          arch: 'x64',
-        }),
-      ).resolves.toEqual([
-        {
-          path: addonPath,
-          expectedArch: 'x86_64',
-          actualArchs: ['arm64'],
-        },
-      ]);
-      await expect(
-        assertMacNativeCodeArchitectures({
-          appPath: appBundlePath,
-          arch: 'x64',
-        }),
-      ).rejects.toThrow(/expected x86_64, found arm64/);
-    } finally {
-      await fs.rm(tempRootDir, { force: true, recursive: true });
-    }
-  });
-
-  it('accepts x86_64 native modules in the packaged macOS x64 app', async () => {
+  it('rejects Intel-only native modules in the macOS arm64 app', async () => {
     const tempRootDir = await fs.mkdtemp(
       path.join(os.tmpdir(), 'midscene-studio-native-arch-'),
     );
@@ -850,13 +817,53 @@ describe('package-electron helpers', () => {
       await expect(
         collectMacNativeArchitectureIssues({
           appPath: appBundlePath,
-          arch: 'x64',
+        }),
+      ).resolves.toEqual([
+        {
+          path: addonPath,
+          expectedArch: 'arm64',
+          actualArchs: ['x86_64'],
+        },
+      ]);
+      await expect(
+        assertMacNativeCodeArchitectures({
+          appPath: appBundlePath,
+        }),
+      ).rejects.toThrow(/expected arm64, found x86_64/);
+    } finally {
+      await fs.rm(tempRootDir, { force: true, recursive: true });
+    }
+  });
+
+  it('accepts arm64 native modules in the macOS app', async () => {
+    const tempRootDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'midscene-studio-native-arch-'),
+    );
+    const appBundlePath = path.join(tempRootDir, 'Midscene Studio Beta.app');
+    const addonPath = path.join(
+      appBundlePath,
+      'Contents',
+      'Resources',
+      'app.asar.unpacked',
+      'node_modules',
+      'node-mac-permissions',
+      'build',
+      'Release',
+      'permissions.node',
+    );
+
+    try {
+      await fs.mkdir(path.dirname(addonPath), { recursive: true });
+      await fs.writeFile(addonPath, createThinMacMachOBuffer('arm64'));
+
+      await expect(
+        collectMacNativeArchitectureIssues({
+          appPath: appBundlePath,
         }),
       ).resolves.toEqual([]);
       await expect(
         assertMacNativeCodeArchitectures({
           appPath: appBundlePath,
-          arch: 'x64',
         }),
       ).resolves.toBeUndefined();
     } finally {
@@ -902,7 +909,7 @@ describe('package-electron helpers', () => {
     );
     const packagedOutputPath = path.join(
       tempRootDir,
-      'Midscene Studio Beta-darwin-x64',
+      'Midscene Studio Beta-darwin-arm64',
     );
     const packagedAppPath = path.join(
       packagedOutputPath,
@@ -1575,35 +1582,23 @@ describe('package-electron helpers', () => {
     expect(workflow).toMatch(/\.release\/studio\/artifacts\/\*\.blockmap/);
   });
 
-  it('packages macOS x64 Studio on an Intel GitHub runner', async () => {
-    const workflowPaths = [
-      path.join(
-        releaseWorkspaceDir,
-        '..',
-        '..',
-        '.github',
-        'workflows',
-        'release.yml',
-      ),
-      path.join(
-        releaseWorkspaceDir,
-        '..',
-        '..',
-        '.github',
-        'workflows',
-        'studio-package-validation.yml',
-      ),
-    ];
-
-    for (const workflowPath of workflowPaths) {
-      const workflow = await fs.readFile(workflowPath, 'utf8');
-      expect(workflow).toMatch(
-        /os:\s*macos-15-intel\s*\n\s*platform:\s*darwin\s*\n\s*arch:\s*x64/,
+  it.each(['release.yml', 'studio-package-validation.yml'])(
+    'packages Studio only for Apple Silicon, Windows x64 and Linux x64 in %s',
+    async (file) => {
+      const workflow = await fs.readFile(
+        path.resolve(releaseWorkspaceDir, '../../.github/workflows', file),
+        'utf8',
       );
-      expect(workflow).not.toMatch(/brew install .*freerdp/);
+      const targets = [
+        ...workflow.matchAll(/platform:\s*(\w+)\s+arch:\s*(\w+)/g),
+      ]
+        .map(([, platform, arch]) => `${platform}-${arch}`)
+        .sort();
+      expect(targets).toEqual(['darwin-arm64', 'linux-x64', 'win32-x64']);
+      expect(workflow).not.toContain('macos-15-intel');
       expect(workflow).toContain(
-        'run: bash apps/studio/scripts/build-macos-helpers.sh ${{ matrix.arch }}',
+        'pnpm --filter @midscene/computer run build:native',
       );
-    }
-  });
+    },
+  );
 });
