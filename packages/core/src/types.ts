@@ -353,6 +353,14 @@ export interface AgentAssertResult {
 }
 
 export type QueryOptions = ServiceExtractOption;
+export type QueryExecutionOptions = {
+  abortSignal?: AbortSignal;
+  uiContext?: UIContext;
+  /** Display a concise execution title while keeping the full demand in model details. */
+  reportTitle?: string;
+};
+
+export type AskOptions = QueryOptions & QueryExecutionOptions;
 export type AssertOptions = AgentAssertOpt & ServiceExtractOption;
 
 /** Options for fixed observations, which never read the live DOM. */

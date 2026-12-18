@@ -26,6 +26,8 @@ export interface TestRunReportValue {
 
 export interface TestRunReportError {
   format?: 'midscene-error';
+  /** A model's diagnostic suggestion, separate from the original error. */
+  aiAnalysis?: string;
   name: string;
   message: string;
   stack?: string;

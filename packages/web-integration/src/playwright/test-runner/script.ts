@@ -3,13 +3,11 @@ import { SourceMap, createRequire } from 'node:module';
 import { basename, dirname, resolve } from 'node:path';
 import { compileFunction } from 'node:vm';
 import type { AgentTestRunnerNodeDefinition } from '@midscene/core/agent';
-import { getDebug } from '@midscene/shared/logger';
 import type { TransformFailure } from 'esbuild';
 import type { BrowserContext, Page } from 'playwright';
 import { z } from 'zod/v4';
+import { recordPlaywrightStep } from './failure-analysis';
 import { requirePlaywrightAgent, throwIfAborted } from './utils';
-
-const warn = getDebug('playwright:script', { console: true });
 
 export interface PlaywrightScriptContext {
   page: Page;
@@ -36,6 +34,12 @@ export const playwrightInputSchema = z
       .optional()
       .describe(
         'What this step should accomplish. Shown in the report and screenshot title.',
+      ),
+    analyzeOnFailure: z
+      .boolean()
+      .optional()
+      .describe(
+        'Ask the configured model to explain a failed step using its intent, error and screenshot. Defaults to true.',
       ),
     script: z
       .string()
@@ -171,6 +175,7 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
       throwIfAborted(signal, 'playwright');
       const driver = requirePlaywrightAgent(agent);
       const page = driver.interface.underlyingPage;
+      let failure: unknown;
       let compiled: Awaited<ReturnType<typeof compile>> | undefined;
       try {
         const [source, { expect }] = await Promise.all([
@@ -208,22 +213,11 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
         return { summary: input.intent ?? 'Ran Playwright script', data };
       } catch (error) {
         throwIfAborted(signal, 'playwright');
-        if (!compiled) throw error;
-        throw scriptError(error, compiled);
+        failure = compiled ? scriptError(error, compiled) : error;
+        throw failure;
       } finally {
-        // Record inside the Step while the Test Runner's trace listener is active.
-        if (
-          !signal.aborted &&
-          'recordToReport' in driver &&
-          typeof driver.recordToReport === 'function'
-        ) {
-          try {
-            await driver.recordToReport(input.intent ?? 'Playwright');
-          } catch {
-            // A closed page must not replace the script result or mapped error.
-            warn('Unable to capture the Playwright step screenshot.');
-          }
-        }
+        // Record while the Test Runner's trace listener still belongs to this step.
+        await recordPlaywrightStep(driver, input, failure, signal);
       }
     },
   };

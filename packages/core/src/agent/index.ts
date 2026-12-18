@@ -123,5 +123,9 @@ export type {
   WaitForActionReady,
   AiApiName,
 } from '../types';
-export type { RecordToReportOptions, RecordToReportScreenshot } from '../types';
+export type {
+  AskOptions,
+  RecordToReportOptions,
+  RecordToReportScreenshot,
+} from '../types';
 export type { ActOptions, AiActOptions } from './agent';
