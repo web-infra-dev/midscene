@@ -1,4 +1,5 @@
 import {
+  BulbOutlined,
   DownOutlined,
   EyeOutlined,
   PictureOutlined,
@@ -25,6 +26,15 @@ import type {
 import { getStepDisplayName, isStepTimeout } from './model';
 import { StatusBadge } from './status-badge';
 import { StepStatus, formatDuration } from './view-primitives';
+
+// Project adapters can translate a failure by wrapping it in another error.
+function failureAnalysis(error: TestRunReportError | undefined) {
+  for (let cause = error; cause; cause = cause.cause) {
+    if (typeof cause.aiAnalysis === 'string' && cause.aiAnalysis.trim()) {
+      return cause.aiAnalysis.trim();
+    }
+  }
+}
 
 export function RunnerEvidenceInspector({
   item,
@@ -65,6 +75,7 @@ export function RunnerEvidenceInspector({
     ),
   );
   const stepDescription = getStepDisplayName(step);
+  const analysis = step.status === 'failed' && failureAnalysis(step.error);
   const nodeIssues = [
     ...(issues ?? getStepIssues(step)),
     ...getAgentReportIssues(step, reports),
@@ -186,6 +197,15 @@ export function RunnerEvidenceInspector({
           <p className="runner-detail-step-description">{stepDescription}</p>
         ) : null}
       </header>
+      {analysis ? (
+        <aside className="runner-failure-analysis">
+          <strong>
+            <BulbOutlined aria-hidden="true" />
+            {/[\u4e00-\u9fff]/.test(analysis) ? 'AI 分析' : 'AI analysis'}
+          </strong>
+          <p>{analysis}</p>
+        </aside>
+      ) : null}
       {recordContent ? (
         <ErrorCards
           issues={nodeIssues}

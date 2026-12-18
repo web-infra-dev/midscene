@@ -38,6 +38,7 @@ import type {
   PlanningAIResponse,
   PlanningAction,
   PlanningActionParamWaitFor,
+  QueryExecutionOptions,
   ServiceDump,
   UIContext,
 } from '@/types';
@@ -1175,20 +1176,18 @@ export class TaskExecutor {
     input: QueryInput,
     modelRuntime: ModelRuntime,
     opt?: InsightOptions,
-    executionOptions?: {
-      abortSignal?: AbortSignal;
-      uiContext?: UIContext;
-    },
+    executionOptions?: QueryExecutionOptions,
   ): Promise<ExecutionResult<T>> {
     const { demand } = input;
     const abortSignal =
       executionOptions?.abortSignal ?? this.getAbortSignal?.();
     abortSignal?.throwIfAborted();
     const session = this.createExecutionSession(
-      taskTitleStr(
-        type,
-        typeof demand === 'string' ? demand : JSON.stringify(demand),
-      ),
+      executionOptions?.reportTitle ??
+        taskTitleStr(
+          type,
+          typeof demand === 'string' ? demand : JSON.stringify(demand),
+        ),
       {
         ...(executionOptions?.uiContext
           ? { uiContext: executionOptions.uiContext }

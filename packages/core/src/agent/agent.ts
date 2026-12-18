@@ -26,6 +26,7 @@ import {
   type AgentWaitForOpt,
   type AiActEffort,
   type AiApiName,
+  type AskOptions,
   type AssertOptions,
   type DeepThinkOption,
   type DeviceAction,
@@ -1607,7 +1608,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     return this.createInsight().string(prompt, opt);
   }
 
-  async ask(prompt: TUserPrompt, opt?: QueryOptions): Promise<string> {
+  async ask(prompt: TUserPrompt, opt?: AskOptions): Promise<string> {
     return this.createInsight().ask(prompt, opt);
   }
 

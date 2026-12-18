@@ -78,6 +78,7 @@ Web project templates run on Playwright or Puppeteer and provide browser session
 
 | Node | String shorthand | Description | Key parameters |
 | --- | --- | --- | --- |
+| `playwright` | `script` | Runs a script in a Playwright project and can explain failures in the report. | `intent`, `script` or `file`, `analyzeOnFailure` |
 | `gotoUrl` | `url` | Navigates the current page to an absolute URL or a path relative to `baseURL`. | `url` (target URL), `waitUntil` (`domcontentloaded`, `load`, `networkidle`, `commit`), `timeoutMs` (defaults to 60000) |
 | `setViewportSize` | No | Sets the viewport dimensions of the current browser window. | `width` (CSS pixels), `height` (CSS pixels) |
 | `setCookies` | No | Loads cookies into the current browser context from an environment variable, profile, or storage-state file without leaking sensitive values into logs. | `cookiesEnv` (env var name), `profile`, `storageStatePath` (file path) |
@@ -97,6 +98,24 @@ cases:
       - act: Type "Buy milk" into the input box and press enter
       - assert: '"Buy milk" appears in the list'
 ```
+
+### Playwright failure analysis
+
+Use `intent` to describe what you expect the step to accomplish. This works for inline scripts and scripts referenced by `file`.
+
+```yaml
+steps:
+  - playwright:
+      intent: Three suggested questions should appear below the reply
+      script: |
+        await expect(page.getByTestId('suggest_message_item')).toHaveCount(3)
+```
+
+When a script throws, Midscene sends the intent, abbreviated error messages and failure screenshot to the configured insight model by default. The insight model falls back to the default model. Select the failed step in the report to see the AI analysis alongside the original error in the right sidebar. The analysis is a suggestion and does not determine the test outcome.
+
+Analysis may incur additional model charges. Midscene waits up to 10 seconds for the model and skips successful or cancelled steps. If the model is unconfigured, the screenshot is unavailable, or inference fails, the original error remains available.
+
+Screenshots and error messages can contain sensitive data. Set `analyzeOnFailure: false` on a `playwright` step to skip analysis while keeping its screenshot. To disable analysis for the entire Agent, use `new PlaywrightAgent(page, { testRunner: { analyzeOnFailure: false } })`. Steps cannot override this restriction.
 
 ---
 
