@@ -128,13 +128,9 @@ jobs:
         if: ${{ matrix.platform != 'win32' && steps.pnpm-cache.outputs.cache-hit != 'true' }}
         uses: ./.github/actions/pnpm-cache/save
 
-      - name: Install @midscene/computer native build deps (macOS)
-        if: ${{ matrix.platform == 'darwin' }}
-        run: brew install cmake pkg-config freerdp
-
       - name: Build @midscene/computer native helpers
         if: ${{ matrix.platform == 'darwin' }}
-        run: pnpm --filter @midscene/computer run build:native
+        run: bash apps/studio/scripts/build-macos-helpers.sh ${{ matrix.arch }}
 
       - name: Build appdmg native bindings
         if: ${{ matrix.platform == 'darwin' }}

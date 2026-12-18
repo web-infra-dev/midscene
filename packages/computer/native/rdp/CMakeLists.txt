@@ -24,6 +24,11 @@ if(WIN32)
 
   set(FREERDP_INCLUDE_DIRS ${FREERDP_INCLUDE_DIR} ${WINPR_INCLUDE_DIR})
   set(FREERDP_LIBRARIES ${FREERDP_CLIENT_LIBRARY} ${FREERDP_LIBRARY} ${WINPR_LIBRARY})
+elseif(APPLE AND DEFINED ENV{FreeRDP_ROOT})
+  # The static macOS build exports its OpenSSL and system framework
+  # dependencies through the CMake targets, not the public pkg-config libs.
+  find_package(FreeRDP 3 CONFIG REQUIRED)
+  set(FREERDP_LIBRARIES freerdp winpr)
 else()
   find_package(PkgConfig REQUIRED)
   # winpr3 is listed in Requires.private of freerdp3.pc, so on linux with
