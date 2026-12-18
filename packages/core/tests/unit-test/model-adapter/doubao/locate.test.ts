@@ -55,9 +55,7 @@ describe('doubao standard locate', () => {
       content: [
         {
           type: 'text',
-          text: expect.stringContaining(
-            '## User Instruction: What element matches the following task: the Submit button',
-          ),
+          text: 'Find: the Submit button',
         },
         {
           type: 'image',
