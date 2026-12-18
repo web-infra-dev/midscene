@@ -787,7 +787,7 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
             delayAfterLast: resolvedInputOptions.inputStrategy === 'legacy',
           },
         );
-      } else if (replaceLocated && text !== text.trim()) {
+      } else if (text !== text.trim()) {
         await this.wdaBackend.typeRawKeys([text]);
       } else {
         await this.wdaBackend.typeText(text);
