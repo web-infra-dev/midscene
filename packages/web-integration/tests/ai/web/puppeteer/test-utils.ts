@@ -4,7 +4,7 @@ import { afterEach } from '@rstest/core';
 
 // Agent teardown and Chrome shutdown are intentionally awaited. Saturated AI
 // runners need a larger cleanup budget than Rstest's 10-second hook default.
-const DEFAULT_CLEANUP_TIMEOUT = 60 * 1000;
+export const DEFAULT_CLEANUP_TIMEOUT = 60 * 1000;
 
 /**
  * Path to fixtures directory

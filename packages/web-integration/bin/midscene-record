@@ -1,0 +1,5 @@
+#!/usr/bin/env node
+require('../dist/lib/recorder/cli.js').main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
