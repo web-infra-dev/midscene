@@ -38,7 +38,7 @@ describe('doubao standard locate', () => {
     });
   });
 
-  it('sends the locate message and parses the click point', async () => {
+  it('sends the task before the screenshot and parses the click point', async () => {
     const result = await AiLocateElement({
       uiContext: createFakeContext(),
       targetElementDescription: 'the Submit button',
@@ -54,14 +54,14 @@ describe('doubao standard locate', () => {
       role: 'user',
       content: [
         {
-          type: 'image',
-          url: expect.any(String),
-        },
-        {
           type: 'text',
           text: expect.stringContaining(
             '## User Instruction: What element matches the following task: the Submit button',
           ),
+        },
+        {
+          type: 'image',
+          url: expect.any(String),
         },
       ],
     });
@@ -123,14 +123,14 @@ describe('doubao standard locate', () => {
       role: 'user',
       content: [
         {
-          type: 'image',
-          url: expect.any(String),
-        },
-        {
           type: 'text',
           text: expect.stringContaining(
             'Locate the target and all visible reference elements used to identify it: the edit icon in the row containing Apollo',
           ),
+        },
+        {
+          type: 'image',
+          url: expect.any(String),
         },
       ],
     });
