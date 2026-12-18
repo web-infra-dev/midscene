@@ -20,23 +20,21 @@ const buildElementResponseInstructions = (
 
   return `## Function Definition
 
-You have access to two functions:
-
-1. If the requested element is visible, call \`click\` without any suffix:
-Function:
+- You have access to the following two functions:
 ${JSON.stringify(clickFunctionDefinition)}
-Example:
-${clickToolCallExample}
-
-2. If the requested element is absent or not visible, call \`not_found\` without any suffix. Do not guess coordinates or click a different element:
-Function:
 ${JSON.stringify(notFoundFunctionDefinition)}
-Example:
-${notFoundToolCallExample}
+
+- If the requested element is absent or not visible, return only ${notFoundToolCallExample}. Do not guess coordinates or click a different element.
+- If the requested element is visible, use the following structure without any suffix:
+
+${clickToolCallExample}
 
 ## Important Notes
 - For a click, use the exact XML structure shown above, including the <parameter name="point" string="true"> wrapper.
 - Use integer coordinates following this definition: ${locatePromptSpec.resultValueDescription} The origin is the top-left of the full screenshot.
+
+When no element is found:
+${notFoundToolCallExample}
 `;
 };
 
@@ -51,7 +49,7 @@ export const doubaoElementProtocol: StandardLocateProtocol = {
   ].join('\n'),
   buildResponseInstructions: buildElementResponseInstructions,
   buildUserPrompt: (targetElementDescription: string) =>
-    `## User Instruction: What element matches the following task: ${targetElementDescription}`,
+    `Find: ${targetElementDescription}`,
   expectedJsonObjectResponse: false,
   parseRawResponse: parseDoubaoLocateOutput,
 };
