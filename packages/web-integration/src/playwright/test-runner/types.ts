@@ -1,3 +1,4 @@
+import type { Agent } from '@midscene/core/agent';
 import type { BrowserContext, Page } from 'playwright';
 import type {
   CookieProfileContext,
@@ -42,7 +43,8 @@ export interface PlaywrightTestRunnerOptions
 }
 
 /** The runtime resources used by Playwright Agent Nodes. */
-export interface PlaywrightTestRunnerAgent {
+export interface PlaywrightTestRunnerAgent
+  extends Partial<Pick<Agent, 'act' | 'aiAct' | 'recordToReport'>> {
   interface: { underlyingPage: Page };
   readonly testRunner?: PlaywrightTestRunnerOptions;
 }

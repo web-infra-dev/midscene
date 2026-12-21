@@ -7,6 +7,8 @@ import { getDebug } from '@midscene/shared/logger';
 import type { TransformFailure } from 'esbuild';
 import type { BrowserContext, Page } from 'playwright';
 import { z } from 'zod/v4';
+import { describeActionFailure, recoverAction } from './fallback';
+import type { PlaywrightTestRunnerAgent } from './types';
 import { requirePlaywrightAgent, throwIfAborted } from './utils';
 
 const warn = getDebug('playwright:script', { console: true });
@@ -35,7 +37,13 @@ export const playwrightInputSchema = z
       .min(1)
       .optional()
       .describe(
-        'What this step should accomplish. Shown in the report and screenshot title.',
+        'Step goal for the report, screenshot title and optional AI fallback.',
+      ),
+    aiFallback: z
+      .boolean()
+      .optional()
+      .describe(
+        'On a Playwright UI action failure, let the Agent complete the intent once. Off by default. Recovery returns no script data.',
       ),
     script: z
       .string()
@@ -57,7 +65,11 @@ export const playwrightInputSchema = z
     {
       message: 'Specify exactly one of playwright.script or playwright.file.',
     },
-  );
+  )
+  .refine(({ aiFallback, intent }) => !aiFallback || !!intent, {
+    path: ['intent'],
+    message: 'playwright.aiFallback requires a nonempty playwright.intent.',
+  });
 
 export type PlaywrightNodeInput = z.infer<typeof playwrightInputSchema>;
 
@@ -159,6 +171,47 @@ function scriptError(
   return failure;
 }
 
+function loadScript(compiled: Awaited<ReturnType<typeof compile>>) {
+  try {
+    // Same trust boundary as project configuration. This is not a sandbox.
+    const load = compileFunction(
+      compiled.code,
+      ['module', 'exports', 'require', '__filename', '__dirname'],
+      { filename: 'midscene-playwright.cjs' },
+    );
+    const mod = { exports: {} as { default?: PlaywrightScript } };
+    load(
+      mod,
+      mod.exports,
+      createRequire(compiled.path),
+      compiled.path,
+      dirname(compiled.path),
+    );
+    const run = mod.exports.default;
+    if (typeof run !== 'function')
+      throw new TypeError(
+        'Expected a default export of a Playwright script function.',
+      );
+    return run;
+  } catch (error) {
+    throw scriptError(error, compiled);
+  }
+}
+
+async function record(
+  agent: PlaywrightTestRunnerAgent,
+  title: string,
+  content?: string,
+) {
+  try {
+    if (content) await agent.recordToReport?.(title, { content });
+    else await agent.recordToReport?.(title);
+  } catch {
+    // A failed capture must not replace the script result or mapped error.
+    warn('Unable to capture the Playwright step screenshot.');
+  }
+}
+
 export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> =
   {
     name: 'playwright',
@@ -171,58 +224,59 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
       throwIfAborted(signal, 'playwright');
       const driver = requirePlaywrightAgent(agent);
       const page = driver.interface.underlyingPage;
-      let compiled: Awaited<ReturnType<typeof compile>> | undefined;
+      let reportTitle = input.intent ?? 'Playwright';
       try {
-        const [source, { expect }] = await Promise.all([
+        const [compiled, { expect }] = await Promise.all([
           compile(input, sourceFile),
           import('playwright/test'),
         ]);
-        compiled = source;
         throwIfAborted(signal, 'playwright');
-        // Same trust boundary as project configuration. This is not a sandbox.
-        const load = compileFunction(
-          compiled.code,
-          ['module', 'exports', 'require', '__filename', '__dirname'],
-          { filename: 'midscene-playwright.cjs' },
-        );
-        const mod = { exports: {} as { default?: PlaywrightScript } };
-        load(
-          mod,
-          mod.exports,
-          createRequire(compiled.path),
-          compiled.path,
-          dirname(compiled.path),
-        );
-        const run = mod.exports.default;
-        if (typeof run !== 'function')
-          throw new TypeError(
-            'Expected a default export of a Playwright script function.',
+        const run = loadScript(compiled);
+        const context = page.context();
+        try {
+          const data = await run({ page, context, expect, signal });
+          throwIfAborted(signal, 'playwright');
+          return { summary: input.intent ?? 'Ran Playwright script', data };
+        } catch (error) {
+          throwIfAborted(signal, 'playwright');
+          const failure = scriptError(error, compiled);
+          if (!input.aiFallback || !input.intent) throw failure;
+          const diagnostic = describeActionFailure(error);
+          if (!diagnostic) throw failure;
+
+          // Playwright does not identify the page in the error. Only hand
+          // off when the original page is the sole candidate in its context.
+          const canRecover = () =>
+            !page.isClosed() &&
+            driver.interface.underlyingPage === page &&
+            context.pages().length === 1;
+          if (!canRecover()) throw failure;
+          await record(
+            driver,
+            `Playwright failed: ${input.intent}`,
+            diagnostic.detail,
           );
-        const data = await run({
-          page,
-          context: page.context(),
-          expect,
-          signal,
-        });
-        throwIfAborted(signal, 'playwright');
-        return { summary: input.intent ?? 'Ran Playwright script', data };
-      } catch (error) {
-        throwIfAborted(signal, 'playwright');
-        if (!compiled) throw error;
-        throw scriptError(error, compiled);
+          throwIfAborted(signal, 'playwright');
+          if (!canRecover()) throw failure;
+
+          reportTitle = `AI fallback failed: ${input.intent}`;
+          await recoverAction(
+            driver,
+            input.intent,
+            diagnostic.detail,
+            signal,
+            failure,
+          );
+          reportTitle = `AI fallback succeeded: ${input.intent}`;
+          return { summary: `${reportTitle} (${diagnostic.reason})` };
+        }
       } finally {
-        // Record inside the Step while the Test Runner's trace listener is active.
+        // Keep the capture in this Step and never record an unrelated tab.
         if (
           !signal.aborted &&
-          'recordToReport' in driver &&
-          typeof driver.recordToReport === 'function'
+          (!input.aiFallback || driver.interface.underlyingPage === page)
         ) {
-          try {
-            await driver.recordToReport(input.intent ?? 'Playwright');
-          } catch {
-            // A closed page must not replace the script result or mapped error.
-            warn('Unable to capture the Playwright step screenshot.');
-          }
+          await record(driver, reportTitle);
         }
       }
     },

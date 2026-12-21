@@ -100,6 +100,31 @@ cases:
 
 ---
 
+## Playwright 脚本与 AI 兜底
+
+仅 Playwright 项目支持 `playwright` Node。用 `script` 写内联 JavaScript 或 TypeScript，或用 `file` 引用相对当前 YAML 文件的 `.js` 或 `.ts` 脚本。两者只能选一个。脚本可访问 `page`、`context`、`expect` 和 `signal`，在 Node.js 中执行，请只运行可信脚本。
+
+`intent` 描述步骤目标，显示在报告和截图标题中。`aiFallback` 默认关闭。设为 `true` 时必须填写 `intent`。
+
+```yaml
+steps:
+  - playwright:
+      intent: 在搜索框输入 Midscene 并打开搜索结果
+      aiFallback: true
+      script: |
+        await page.locator('#query').fill('Midscene')
+        await page.locator('#search').click({ timeout: 3000 })
+  - assert: 搜索结果中包含 Midscene
+```
+
+点击、输入等操作超时、匹配多个元素或元素不可操作时，Node 会将目标和错误摘要交给当前 Agent，调用一次 `act`，从当前页面继续。一次调用可能包含多次模型请求。脚本停在出错处，后续语句（包括断言）不会继续执行。兜底与脚本共用 Step 超时预算。报告会记录失败现场和兜底结果。
+
+兜底适用于单页面操作。浏览器上下文中有多个页面、Agent 已切换标签页，或调用日志显示操作可能已发出时，Node 会跳过兜底。对 `trial: true` 这类仅检查元素是否可操作的脚本，请保持关闭。定位超时时，检查和实际点击的错误可能完全相同，Agent 会按目标执行真实操作。
+
+断言失败、脚本加载错误、页面关闭、Step 超时或取消时不会触发兜底。脚本执行成功时保留返回值，AI 兜底成功时没有脚本返回的 `data`。请将结果断言放在独立的 Step 中。后续步骤依赖返回值，或重复操作可能导致重复付款、发送等后果时，请保持关闭。
+
+---
+
 ## 移动端专用预置 Node
 
 移动端测试依赖设备生命周期与系统级交互按键。Midscene 针对 Android、iOS 与 HarmonyOS 提供了标准化的系统动作与底层通信桥梁。
