@@ -128,7 +128,8 @@ export function OverviewCaseFilmstrip({
           <Tooltip
             key={frame.key}
             placement="top"
-            mouseEnterDelay={0.15}
+            mouseEnterDelay={0}
+            mouseLeaveDelay={0}
             overlayClassName="runner-overview-thumb-tooltip"
             title={
               <div className="runner-overview-thumb-popover">

@@ -255,7 +255,7 @@ function FileRows({
           )}
         </td>
         <td className="runner-file-outcomes">
-          {item.hasScopeError ? (
+          {item.hasScopeError && !expanded ? (
             <Tooltip title={attention} trigger={['hover', 'focus']}>
               <button
                 type="button"
@@ -267,7 +267,7 @@ function FileRows({
                 {attentionLabel}
               </button>
             </Tooltip>
-          ) : attentionLabel !== '-' ? (
+          ) : !item.hasScopeError && attentionLabel !== '-' ? (
             <AttentionText label={attentionLabel} details={attention} />
           ) : null}
         </td>
@@ -285,6 +285,7 @@ function FileRows({
                 <ErrorCards
                   issues={item.issues}
                   label={`File ${name} issues`}
+                  variant="row"
                 />
               ) : null}
               {filtered && item.cases.length > 0 && !cases.length ? (

@@ -1,9 +1,10 @@
 import { CopyOutlined } from '@ant-design/icons';
-import { Drawer } from 'antd';
+import { Drawer, Modal } from 'antd';
 import { useRef, useState } from 'react';
 import { ErrorDetails, hasErrorDetails } from './error-details';
 import { getIssuePresentation } from './issue-presentation';
 import { type ReportIssue, sortIssues, splitIssue } from './issues';
+import { StudioIcon } from './studio-primitives';
 import { ReportValue } from './view-primitives';
 
 function ErrorCard({
@@ -113,6 +114,64 @@ function ErrorCard({
   );
 }
 
+function InlineRowIssueDetail({ issue }: { issue: ReportIssue }): JSX.Element {
+  const { title, message, reasons } = getIssuePresentation(issue);
+  const { reasons: _reasons, ...context } = issue.context ?? {};
+  const hasContext = Object.keys(context).length > 0;
+  const summary = `${issue.message}\n${message ?? ''}`;
+  const hasDetails = Boolean(
+    hasContext || (issue.error && hasErrorDetails(issue.error, summary)),
+  );
+  const [copyState, setCopyState] = useState('Copy issue details');
+  const copy = async () => {
+    try {
+      if (!navigator.clipboard?.writeText)
+        throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(JSON.stringify(issue, null, 2));
+      setCopyState('Copied issue details');
+    } catch {
+      setCopyState('Copy issue details failed');
+    }
+  };
+  return (
+    <div className="runner-issue-row-detail">
+      <div className="runner-issue-row-detail-head">
+        <strong>{issue.label ? `${title} · ${issue.label}` : title}</strong>
+        <button
+          type="button"
+          title={copyState}
+          aria-label={copyState}
+          onClick={copy}
+        >
+          <CopyOutlined />
+        </button>
+      </div>
+      {message ? (
+        <p className="runner-issue-row-detail-message">{message}</p>
+      ) : null}
+      {reasons.length ? (
+        <ul className="runner-error-reasons">
+          {reasons.map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
+      ) : null}
+      {hasDetails ? (
+        <div className="runner-issue-row-detail-extra">
+          {issue.error ? (
+            <ErrorDetails
+              error={issue.error}
+              hideMessage
+              summaryMessage={summary}
+            />
+          ) : null}
+          {hasContext ? <ReportValue value={{ value: context }} /> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function ErrorCards({
   issues,
   label,
@@ -124,11 +183,12 @@ export function ErrorCards({
   issues: readonly ReportIssue[];
   label: string;
   compact?: boolean;
-  variant?: 'inline' | 'toast';
+  variant?: 'inline' | 'toast' | 'row';
   navigableStepIds?: ReadonlySet<string>;
   currentStepId?: string;
 }): JSX.Element | null {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const containerRef = useRef<HTMLElement>(null);
   const visibleIssues = sortIssues(issues.flatMap(splitIssue)).filter(
@@ -137,7 +197,9 @@ export function ErrorCards({
   const [first] = visibleIssues;
   if (!first || (variant === 'toast' && dismissed)) return null;
   const summary =
-    compact || variant === 'toast' ? getIssuePresentation(first) : undefined;
+    compact || variant === 'toast' || variant === 'row'
+      ? getIssuePresentation(first)
+      : undefined;
   const renderCard = (issue: ReportIssue, onNavigate?: () => void) => (
     <ErrorCard
       key={issue.id}
@@ -172,6 +234,71 @@ export function ErrorCards({
       </div>
     </Drawer>
   );
+
+  if (variant === 'row' && summary) {
+    return (
+      <section
+        ref={containerRef}
+        className="runner-issue-row"
+        aria-label={label}
+      >
+        <button
+          type="button"
+          className={`runner-issue-row-button is-${first.severity}`}
+          data-issue-code={first.code}
+          aria-haspopup="dialog"
+          aria-expanded={modalOpen}
+          onClick={() => setModalOpen(true)}
+        >
+          <span
+            className={`runner-step-status ${first.severity === 'warning' ? 'is-warning' : 'is-failed'}`}
+            aria-hidden="true"
+          >
+            <StudioIcon name="close" />
+          </span>
+          <span className="runner-issue-row-title" title={summary.title}>
+            ({summary.title})
+          </span>
+          {summary.message ? (
+            <span className="runner-issue-row-message" title={summary.message}>
+              {summary.message}
+            </span>
+          ) : null}
+          {visibleIssues.length > 1 ? (
+            <span className="runner-issue-row-count">
+              +{visibleIssues.length - 1}
+            </span>
+          ) : null}
+        </button>
+        <Modal
+          open={modalOpen}
+          centered
+          footer={null}
+          width={640}
+          title={
+            visibleIssues.length > 1
+              ? `${label} (${visibleIssues.length})`
+              : summary.title
+          }
+          rootClassName="runner-issue-modal"
+          getContainer={() =>
+            containerRef.current?.closest<HTMLElement>('.test-runner-report') ??
+            document.body
+          }
+          onCancel={() => setModalOpen(false)}
+          closeIcon={
+            <span className="runner-issue-drawer-close" aria-hidden="true" />
+          }
+        >
+          <div className="runner-issue-modal-list">
+            {visibleIssues.map((issue) => (
+              <InlineRowIssueDetail key={issue.id} issue={issue} />
+            ))}
+          </div>
+        </Modal>
+      </section>
+    );
+  }
 
   if (variant === 'toast' && summary) {
     const { reasons: _reasons, ...context } = first.context ?? {};

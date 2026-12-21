@@ -1514,6 +1514,15 @@
       background: transparent;
     }
 
+    &.is-not-run {
+      color: var(--runner-subtle);
+
+      svg {
+        width: 11px;
+        height: 11px;
+      }
+    }
+
     svg {
       width: 13px;
       height: 13px;
@@ -1665,10 +1674,6 @@
     overflow: hidden;
     background: var(--runner-bg);
     cursor: pointer;
-    transition:
-      border-color 140ms ease,
-      transform 140ms ease,
-      box-shadow 140ms ease;
 
     img {
       display: block;
@@ -2913,6 +2918,8 @@
 
 .runner-overview-thumb-tooltip {
   max-width: 280px;
+  animation-duration: 0s !important;
+  transition-duration: 0s !important;
 
   .ant-tooltip-inner {
     padding: 6px;
