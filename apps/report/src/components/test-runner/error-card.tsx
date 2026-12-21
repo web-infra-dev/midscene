@@ -117,23 +117,27 @@ export function ErrorCards({
   issues,
   label,
   compact = false,
+  variant = 'inline',
   navigableStepIds,
   currentStepId,
 }: {
   issues: readonly ReportIssue[];
   label: string;
   compact?: boolean;
+  variant?: 'inline' | 'toast';
   navigableStepIds?: ReadonlySet<string>;
   currentStepId?: string;
 }): JSX.Element | null {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const containerRef = useRef<HTMLElement>(null);
   const visibleIssues = sortIssues(issues.flatMap(splitIssue)).filter(
     (issue) => issue.severity !== 'info',
   );
   const [first] = visibleIssues;
-  if (!first) return null;
-  const summary = compact ? getIssuePresentation(first) : undefined;
+  if (!first || (variant === 'toast' && dismissed)) return null;
+  const summary =
+    compact || variant === 'toast' ? getIssuePresentation(first) : undefined;
   const renderCard = (issue: ReportIssue, onNavigate?: () => void) => (
     <ErrorCard
       key={issue.id}
@@ -143,6 +147,97 @@ export function ErrorCards({
       onNavigate={onNavigate}
     />
   );
+  const drawer = (
+    <Drawer
+      title={`${label} (${visibleIssues.length})`}
+      aria-label={`${label} (${visibleIssues.length})`}
+      placement="right"
+      width={800}
+      rootClassName="runner-issue-drawer"
+      rootStyle={{ position: 'fixed' }}
+      getContainer={() =>
+        containerRef.current?.closest<HTMLElement>('.test-runner-report') ??
+        document.body
+      }
+      open={drawerOpen}
+      onClose={() => setDrawerOpen(false)}
+      closeIcon={
+        <span className="runner-issue-drawer-close" aria-hidden="true" />
+      }
+    >
+      <div className="runner-issue-drawer-list">
+        {visibleIssues.map((issue) =>
+          renderCard(issue, () => setDrawerOpen(false)),
+        )}
+      </div>
+    </Drawer>
+  );
+
+  if (variant === 'toast' && summary) {
+    const { reasons: _reasons, ...context } = first.context ?? {};
+    const hasDetails =
+      visibleIssues.length > 1 ||
+      summary.reasons.length > 0 ||
+      Object.keys(context).length > 0 ||
+      Boolean(
+        first.error &&
+          hasErrorDetails(
+            first.error,
+            `${first.message}\n${summary.message ?? ''}`,
+          ),
+      );
+    return (
+      <section
+        ref={containerRef}
+        className="runner-issue-toast"
+        aria-label={label}
+      >
+        <article
+          className={`runner-issue-toast-card is-${first.severity}`}
+          data-issue-code={first.code}
+        >
+          <span className="runner-error-icon" aria-hidden="true" />
+          <div className="runner-issue-toast-body">
+            <div className="runner-issue-toast-title">
+              <strong>{summary.title}</strong>
+              {visibleIssues.length > 1 ? (
+                <span className="runner-issue-toast-count">
+                  +{visibleIssues.length - 1}
+                </span>
+              ) : null}
+            </div>
+            {summary.message ? (
+              <p className="runner-issue-toast-message">{summary.message}</p>
+            ) : null}
+            {hasDetails ? (
+              <button
+                type="button"
+                className="runner-issue-toast-action"
+                aria-haspopup="dialog"
+                aria-expanded={drawerOpen}
+                onClick={() => setDrawerOpen(true)}
+              >
+                {visibleIssues.length > 1
+                  ? `View all ${visibleIssues.length} issues`
+                  : 'View details'}
+              </button>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            className="runner-issue-toast-close"
+            aria-label="Dismiss"
+            title="Dismiss"
+            onClick={() => setDismissed(true)}
+          >
+            <span className="runner-issue-drawer-close" aria-hidden="true" />
+          </button>
+        </article>
+        {drawer}
+      </section>
+    );
+  }
+
   return (
     <section
       ref={containerRef}
@@ -178,30 +273,7 @@ export function ErrorCards({
                 : 'View details'}
             </span>
           </button>
-          <Drawer
-            title={`${label} (${visibleIssues.length})`}
-            aria-label={`${label} (${visibleIssues.length})`}
-            placement="right"
-            width={800}
-            rootClassName="runner-issue-drawer"
-            rootStyle={{ position: 'fixed' }}
-            getContainer={() =>
-              containerRef.current?.closest<HTMLElement>(
-                '.test-runner-report',
-              ) ?? document.body
-            }
-            open={drawerOpen}
-            onClose={() => setDrawerOpen(false)}
-            closeIcon={
-              <span className="runner-issue-drawer-close" aria-hidden="true" />
-            }
-          >
-            <div className="runner-issue-drawer-list">
-              {visibleIssues.map((issue) =>
-                renderCard(issue, () => setDrawerOpen(false)),
-              )}
-            </div>
-          </Drawer>
+          {drawer}
         </>
       ) : null}
     </section>

@@ -86,7 +86,7 @@ export function TokenUsageTooltip({
     () => (open ? getRecordedModelUsage(reports, details) : []),
     [open, reports, details],
   );
-  if (usage.status !== 'unknown' && usage.totalTokens === 0) return null;
+  if (usage.status === 'unknown' || usage.totalTokens === 0) return null;
   return (
     <span>
       <Tooltip

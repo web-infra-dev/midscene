@@ -150,11 +150,6 @@ export function RunOverview({
           onReviewOutcome={focusOutcomeCases}
         />
       </ReportHeader>
-      <ErrorCards
-        issues={getRunIssues(reportIssues)}
-        label="Run issues"
-        navigableStepIds={new Set(reportIssues.nodes.keys())}
-      />
       <section
         ref={breakdownRef}
         className="runner-breakdown-panel"
@@ -246,6 +241,12 @@ export function RunOverview({
           </div>
         </div>
       </section>
+      <ErrorCards
+        issues={getRunIssues(reportIssues)}
+        label="Run issues"
+        variant="toast"
+        navigableStepIds={new Set(reportIssues.nodes.keys())}
+      />
     </div>
   );
 }

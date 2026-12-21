@@ -305,6 +305,147 @@
     display: grid;
     gap: 12px;
   }
+
+  .runner-issue-toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 40;
+    width: min(400px, calc(100vw - 32px));
+    animation: runner-toast-in 180ms ease-out;
+  }
+
+  .runner-issue-toast-card {
+    --issue-color: var(--runner-danger);
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) 24px;
+    align-items: start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--runner-border-strong);
+    border-radius: 12px;
+    background: var(--runner-surface);
+    color: var(--runner-text);
+    box-shadow:
+      0 10px 28px rgba(15, 23, 42, 0.12),
+      0 2px 6px rgba(15, 23, 42, 0.06);
+
+    &.is-warning {
+      --issue-color: var(--runner-warning);
+    }
+
+    &.is-warning .runner-error-icon {
+      background-image: url('./assets/issue-warning.svg');
+    }
+
+    > .runner-error-icon {
+      margin-top: 2px;
+    }
+  }
+
+  .runner-issue-toast-body {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .runner-issue-toast-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    line-height: 20px;
+
+    strong {
+      color: var(--runner-text);
+      font-size: 13px;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .runner-issue-toast-count {
+    flex: none;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--runner-control-bg);
+    color: var(--runner-muted);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 18px;
+  }
+
+  .runner-issue-toast-message {
+    margin: 0;
+    color: var(--runner-muted);
+    font-size: 12px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .runner-issue-toast-action {
+    width: fit-content;
+    margin-top: 2px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--runner-primary);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 18px;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .runner-issue-toast-close {
+    display: inline-flex;
+    width: 24px;
+    height: 24px;
+    align-items: center;
+    justify-content: center;
+    margin-top: -2px;
+    margin-right: -2px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--runner-subtle);
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+
+    &:hover {
+      background: var(--runner-hover);
+      color: var(--runner-text);
+    }
+
+    .runner-issue-drawer-close {
+      width: 14px;
+      height: 14px;
+    }
+  }
+}
+
+.test-runner-report[data-theme='dark'] .runner-issue-toast-card {
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.48),
+    0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+@keyframes runner-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .test-runner-report .runner-issue-information {
@@ -320,5 +461,12 @@
 @media (max-width: 600px) {
   .test-runner-report .runner-issue-drawer .ant-drawer-body {
     padding: 20px 16px;
+  }
+
+  .test-runner-report .runner-issue-toast {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    width: auto;
   }
 }

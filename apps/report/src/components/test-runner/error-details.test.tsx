@@ -160,4 +160,32 @@ describe('error stack details', () => {
     expect(html).toContain('&lt;script&gt;');
     expect(html).not.toContain('<script>');
   });
+
+  it('renders run-level issues as a dismissible floating toast when variant="toast"', () => {
+    const html = renderToStaticMarkup(
+      <ErrorCards
+        label="Run issues"
+        variant="toast"
+        issues={[
+          {
+            id: 'metrics',
+            severity: 'warning',
+            code: 'MODEL_METRICS_UNKNOWN',
+            message: 'Model usage is unknown.',
+          },
+          {
+            id: 'infra',
+            severity: 'error',
+            code: 'run-infrastructure-error',
+            message: 'Runner exited unexpectedly.',
+          },
+        ]}
+      />,
+    );
+    expect(html).toContain('runner-issue-toast');
+    expect(html).toContain('aria-label="Dismiss"');
+    expect(html).toContain('+1');
+    expect(html).toContain('View all 2 issues');
+    expect(html).toContain('The test environment failed');
+  });
 });

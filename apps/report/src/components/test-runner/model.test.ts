@@ -430,7 +430,7 @@ describe('Midscene Test hybrid report model', () => {
     expect(standalone).not.toContain('runner-single-run-info');
     expect(standalone).not.toContain('Run information');
     expect(standalone).not.toContain('run time');
-    expect(standalone).toContain('aria-label="Run model token usage"');
+    expect(standalone).not.toContain('aria-label="Run model token usage"');
     expect(standalone).not.toContain('Run diagnostics');
     expect(standalone).toContain('Browser cleanup failed');
     expect(standalone).toContain('View all 3 issues');
@@ -511,11 +511,12 @@ describe('Midscene Test hybrid report model', () => {
           onBack() {},
         }),
       );
-      expect(markup).toContain(
-        status === 'unknown'
-          ? 'Token usage unavailable'
-          : 'title="1,234 tokens"',
-      );
+      if (status === 'unknown') {
+        expect(markup).not.toContain('Case model token usage');
+        expect(markup).not.toContain('Token usage unavailable');
+      } else {
+        expect(markup).toContain('title="1,234 tokens"');
+      }
       expect(markup.includes('(partial)')).toBe(status === 'partial');
     },
   );
@@ -586,7 +587,8 @@ describe('Midscene Test hybrid report model', () => {
     expect(markup).toContain('1 Not run');
     for (const outcome of ['Failed', 'Not run'])
       expect(markup).toContain(`1 ${outcome}`);
-    expect(markup).toContain('<strong>—</strong>');
+    expect(markup).not.toContain('Run model token usage');
+    expect(markup).not.toContain('<strong>—</strong>');
     expect(markup).not.toContain('runner-overview-outcome-message');
     expect(markup).toContain('Run failed');
     expect(markup).not.toContain('>Run failed</span>');
@@ -614,7 +616,8 @@ describe('Midscene Test hybrid report model', () => {
       }),
     );
     expect(markup).toContain('Review case results: 0 of 0 passed');
-    expect(markup).toContain('<strong>—</strong>');
+    expect(markup).not.toContain('Run model token usage');
+    expect(markup).not.toContain('<strong>—</strong>');
     for (const outcome of ['Passed', 'Failed', 'Not run'])
       expect(markup).toContain(`0 ${outcome}`);
     expect(markup).not.toContain('flex-grow:');
@@ -651,11 +654,12 @@ describe('Midscene Test hybrid report model', () => {
     );
   });
 
-  it('hides zero token totals while retaining unknown and partial usage indicators', () => {
+  it('hides zero and unknown token totals while retaining partial usage indicators', () => {
     for (const [status, totalTokens] of [
       ['complete', 0],
       ['partial', 0],
       ['unknown', 0],
+      ['unknown', 42],
       ['partial', 42],
     ] as const) {
       const markup = renderToStaticMarkup(
@@ -678,10 +682,9 @@ describe('Midscene Test hybrid report model', () => {
           onReviewOutcome() {},
         }),
       );
-      if (status === 'unknown') {
-        expect(markup).toContain('<strong>—</strong>');
-      } else if (totalTokens === 0) {
+      if (status === 'unknown' || totalTokens === 0) {
         expect(markup).not.toContain('Run model token usage');
+        expect(markup).not.toContain('<strong>—</strong>');
       } else {
         expect(markup).toContain('<strong>42</strong>');
         expect(markup).toContain('(partial)');
