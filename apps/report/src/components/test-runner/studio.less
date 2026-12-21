@@ -116,33 +116,134 @@
     border: 0;
     background: none;
   }
+  .runner-outcome-morph {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    flex: none;
+  }
+  .runner-outcome-placeholder {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .runner-outcome-card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    min-width: 100%;
+    max-width: min(328px, calc(100vw - 32px));
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    background: var(--runner-control-bg);
+    box-shadow: 0 0 0 rgba(15, 23, 42, 0);
+    transition:
+      min-width 160ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      background-color 150ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      border-color 150ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      box-shadow 160ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      padding 160ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      border-radius 160ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  .runner-outcome-card-body {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      grid-template-rows 160ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      opacity 120ms ease,
+      margin-top 160ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  .runner-outcome-card-inner {
+    overflow: hidden;
+    min-width: 0;
+    min-height: 0;
+  }
+  .runner-outcome-morph:hover .runner-outcome-card,
+  .runner-outcome-morph:focus-within .runner-outcome-card {
+    min-width: min(320px, calc(100vw - 32px));
+    padding: 12px 14px 14px;
+    border-color: var(--runner-border-strong);
+    border-radius: 14px;
+    background: var(--runner-surface);
+    box-shadow:
+      0 12px 32px rgba(15, 23, 42, 0.14),
+      0 2px 8px rgba(15, 23, 42, 0.06);
+  }
+  &[data-theme='dark'] .runner-outcome-morph:hover .runner-outcome-card,
+  &[data-theme='dark'] .runner-outcome-morph:focus-within .runner-outcome-card {
+    box-shadow:
+      0 14px 36px rgba(0, 0, 0, 0.5),
+      0 2px 8px rgba(0, 0, 0, 0.3);
+  }
+  .runner-outcome-morph:hover .runner-outcome-card-body,
+  .runner-outcome-morph:focus-within .runner-outcome-card-body {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    margin-top: 12px;
+    pointer-events: auto;
+  }
   .runner-pass-pill {
     display: inline-flex;
     align-items: center;
     border: 0;
     border-radius: 20px;
-    height: 24px;
+    height: 22px;
     padding: 0 10px 0 3px;
-    background: var(--runner-control-bg);
+    background: transparent;
     color: var(--runner-subtle);
     white-space: nowrap;
     cursor: pointer;
+    transition:
+      height 160ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      padding 160ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      gap 160ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  .runner-outcome-morph:hover .runner-outcome-card > .runner-pass-pill,
+  .runner-outcome-morph:focus-within .runner-outcome-card > .runner-pass-pill {
+    width: 100%;
+    height: 28px;
+    padding: 0;
+    gap: 10px;
+  }
+  .runner-outcome-morph:hover .runner-outcome-card .runner-pass-ring,
+  .runner-outcome-morph:focus-within .runner-outcome-card .runner-pass-ring {
+    width: 26px;
+    height: 26px;
+  }
+  .runner-pass-pill-ratio,
+  .runner-pass-pill-rate {
+    transition: font-size 150ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  .runner-outcome-morph:hover .runner-outcome-card .runner-pass-pill-ratio,
+  .runner-outcome-morph:focus-within
+    .runner-outcome-card
+    .runner-pass-pill-ratio {
+    font-size: 16px;
+  }
+  .runner-outcome-morph:hover .runner-outcome-card .runner-pass-pill-rate,
+  .runner-outcome-morph:focus-within
+    .runner-outcome-card
+    .runner-pass-pill-rate {
+    margin-left: auto;
+    font-size: 15px;
+    color: var(--runner-text);
   }
   .runner-pass-pill b,
   .runner-pass-pill strong {
     color: var(--runner-muted);
     font-weight: 600;
   }
-  .runner-outcome-popover .ant-popover-inner {
-    padding: 14px;
-    border: 1px solid var(--runner-border);
-    border-radius: 12px;
-    background: var(--runner-surface);
-    box-shadow: 0 8px 28px #1018281a;
-  }
   .runner-outcome-details {
-    width: 280px;
-    max-width: calc(100vw - 56px);
+    width: 100%;
+    min-width: 288px;
+    padding-top: 10px;
+    border-top: 1px solid var(--runner-border);
     color: var(--runner-text);
     font:
       12px/1.5 -apple-system,
@@ -363,6 +464,7 @@
   .runner-project-title h2 {
     font-size: 15px;
     font-weight: 600;
+    line-height: 20px;
     margin: 0;
     white-space: nowrap;
     overflow: hidden;
@@ -373,6 +475,8 @@
   }
   .runner-project-meta {
     font-size: 12px;
+    line-height: 20px;
+    padding-top: 1px;
     color: var(--runner-subtle);
     white-space: nowrap;
   }
@@ -1641,16 +1745,21 @@
 
 .test-runner-report {
   .runner-pass-ring {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 18px;
     height: 18px;
     flex: none;
-    border-radius: 50%;
-    mask: radial-gradient(
-      farthest-side,
-      transparent calc(100% - 3px),
-      #000 calc(100% - 3px)
-    );
+    transition:
+      width 160ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      height 160ms cubic-bezier(0.2, 0.9, 0.25, 1);
+
+    svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
   }
   .runner-pass-pill {
     font-size: 13px;
