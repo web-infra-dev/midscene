@@ -66,9 +66,9 @@ export default defineConfig(async () => {
       // MDX fragments imported by pages. They are not pages themselves.
       exclude: ['**/common/**'],
     },
-    title: 'Midscene.js - AI UI Automation and E2E Testing',
+    title: 'Midscene.js',
     description:
-      'Bring AI vision to E2E testing with a newly designed test framework for web, mobile, and desktop apps.',
+      'Vision-driven E2E testing framework for web, mobile, and desktop.',
     icon: FAVICON_LINK_URL,
     logo: {
       light: '/images/brand/midscene_with_text_light.png',
@@ -733,16 +733,15 @@ export default defineConfig(async () => {
       {
         lang: 'en',
         label: 'English',
-        title: 'Midscene.js - AI UI Automation and E2E Testing',
+        title: 'Midscene.js',
         description:
-          'Bring AI vision to E2E testing with a newly designed test framework for web, mobile, and desktop apps.',
+          'Vision-driven E2E testing framework for web, mobile, and desktop.',
       },
       {
         lang: 'zh',
         label: '简体中文',
-        title: 'Midscene.js - AI UI 自动化与 E2E 测试',
-        description:
-          '将 AI 视觉引入 E2E 测试，配套全新设计的测试框架，支持 Web、移动端和桌面应用。',
+        title: 'Midscene.js',
+        description: '面向 Web、移动端和桌面应用的视觉驱动 E2E 测试框架。',
       },
     ],
     builderConfig: {

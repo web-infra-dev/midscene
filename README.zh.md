@@ -1,7 +1,7 @@
 <p align="center">
   <img alt="Midscene.js" width="180" src="https://github.com/user-attachments/assets/f60de3c1-dd6f-4213-97a1-85bf7c6e79e4"><br />
   <strong>像用户一样使用界面</strong><br />
-  面向 Web、移动端和桌面应用的视觉驱动 E2E 测试与 GUI Agent。
+  面向 Web、移动端和桌面应用的视觉驱动 E2E 测试框架。
 </p>
 
 <p align="center">
