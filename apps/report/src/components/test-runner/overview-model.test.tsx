@@ -83,11 +83,12 @@ describe('Detailed Case summaries', () => {
     };
     const summary = getOverviewCaseSummary(flattenRunnerCases(dump)[0]);
     expect(summary).toMatchObject({
+      label: attempt.steps[0].node,
       message: 'Expected cart count 1, received 0',
       tone: 'danger',
       stepId: attempt.steps[0].id,
     });
-    expect(summary?.label).toContain(attempt.steps[0].node);
+    expect(summary?.label).not.toContain('Step failed');
   });
 
   it('omits earlier failures after a successful retry', () => {
@@ -567,7 +568,7 @@ describe('Project → File → Case overview', () => {
       expect(html).toContain('<small>1 retry</small>');
       expect(html.includes('Open step 1:')).toBe(displayMode === 'detailed');
       expect(html.includes('2 attempts')).toBe(displayMode === 'detailed');
-      expect(html.includes('AI call')).toBe(displayMode === 'detailed');
+      expect(html).not.toContain('AI call');
     },
   );
 

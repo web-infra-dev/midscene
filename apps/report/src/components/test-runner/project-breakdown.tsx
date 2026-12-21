@@ -1,5 +1,5 @@
 import { Tooltip } from 'antd';
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useMemo } from 'react';
 import { ErrorCards } from './error-card';
 import {
   type RunnerCaseView,
@@ -7,7 +7,11 @@ import {
   getCaseFailure,
   getCaseSearchMatch,
 } from './model';
-import { OverviewCaseSteps } from './overview-case-steps';
+import {
+  OverviewCaseFilmstrip,
+  OverviewCaseSteps,
+  getCaseVisualFrames,
+} from './overview-case-steps';
 import { OverviewEmptyState } from './overview-empty-state';
 import {
   type FileBreakdown,
@@ -45,6 +49,7 @@ function AttentionText({ label, details }: { label: string; details: string }) {
 
 function CaseRows({
   item,
+  visualIndex,
   displayMode,
   stepScale,
   query,
@@ -67,77 +72,81 @@ function CaseRows({
     retryCount > 0
       ? `${retryCount} ${retryCount === 1 ? 'retry' : 'retries'}`
       : '';
+  const frames = useMemo(
+    () =>
+      displayMode === 'detailed' ? getCaseVisualFrames(item, visualIndex) : [],
+    [displayMode, item, visualIndex],
+  );
   return (
-    <>
-      <tr
-        className={`runner-file-case-row${displayMode === 'detailed' ? ' is-detailed' : ''}`}
-        data-case-key={item.key}
-      >
-        <th scope="row" colSpan={2}>
-          <button
-            type="button"
-            className="runner-case-open"
-            onClick={() => onOpen(item, failure?.id)}
-            aria-label={`Open ${item.testCase.name} in project ${item.project.name}${failure ? ' at the failed Step' : ''} · ${caseStatusLabel(item.status, !item.firstPass)}`}
-          >
-            <StepStatus
-              status={
-                item.status === 'passed'
-                  ? 'success'
-                  : item.status === 'failed'
-                    ? 'failed'
-                    : 'not-run'
-              }
-            />
-            <span className="runner-case-name" title={item.testCase.name}>
-              {item.testCase.name}
-            </span>
-            {retryLabel ? <small>{retryLabel}</small> : null}
-            {summary ? (
-              <span
-                className={`runner-case-inline-summary is-${summary.tone}`}
-                title={summary.message}
-              >
-                <em>{summary.label}</em> {summary.message}
-              </span>
-            ) : null}
-          </button>
-          {searchMatch &&
-          searchMatch.label !== 'Case name' &&
-          searchMatch.label !== 'Source file' &&
-          searchMatch.label !== 'Project' ? (
+    <tr
+      className={`runner-file-case-row${displayMode === 'detailed' ? ' is-detailed' : ''}`}
+      data-case-key={item.key}
+    >
+      <th scope="row" colSpan={2}>
+        <button
+          type="button"
+          className="runner-case-open"
+          onClick={() => onOpen(item, failure?.id)}
+          aria-label={`Open ${item.testCase.name} in project ${item.project.name}${failure ? ' at the failed Step' : ''} · ${caseStatusLabel(item.status, !item.firstPass)}`}
+        >
+          <StepStatus
+            status={
+              item.status === 'passed'
+                ? 'success'
+                : item.status === 'failed'
+                  ? 'failed'
+                  : 'not-run'
+            }
+          />
+          <span className="runner-case-name" title={item.testCase.name}>
+            {item.testCase.name}
+          </span>
+          {retryLabel ? <small>{retryLabel}</small> : null}
+          {summary ? (
             <span
-              className="runner-case-search-match"
-              title={searchMatch.snippet}
+              className={`runner-case-inline-summary is-${summary.tone}`}
+              title={summary.message}
             >
-              {searchMatch.label}: {searchMatch.snippet}
+              <em>{summary.label}</em> {summary.message}
             </span>
           ) : null}
-        </th>
-        <td>
-          {item.status === 'not-run' ? (
-            <AttentionText
-              label="Not run"
-              details={item.testCase.notRunReason || 'Not run'}
-            />
-          ) : (
-            retryLabel
-          )}
+        </button>
+        {searchMatch &&
+        searchMatch.label !== 'Case name' &&
+        searchMatch.label !== 'Source file' &&
+        searchMatch.label !== 'Project' ? (
+          <span
+            className="runner-case-search-match"
+            title={searchMatch.snippet}
+          >
+            {searchMatch.label}: {searchMatch.snippet}
+          </span>
+        ) : null}
+        {displayMode === 'detailed' ? (
+          <OverviewCaseSteps item={item} onOpen={onOpen} scale={stepScale} />
+        ) : null}
+      </th>
+      <td>
+        {item.status === 'not-run' ? (
+          <AttentionText
+            label="Not run"
+            details={item.testCase.notRunReason || 'Not run'}
+          />
+        ) : (
+          retryLabel
+        )}
+      </td>
+      {displayMode === 'detailed' && frames.length > 0 ? (
+        <td className="runner-case-filmstrip-cell">
+          <OverviewCaseFilmstrip item={item} frames={frames} onOpen={onOpen} />
         </td>
-        <td className="runner-file-duration">
-          {item.testCase.attempts.length > 0 ? (
-            <time>{formatDuration(item.durationMs)}</time>
-          ) : null}
-        </td>
-      </tr>
-      {displayMode === 'detailed' ? (
-        <tr className="runner-case-evidence-row">
-          <td colSpan={4}>
-            <OverviewCaseSteps item={item} onOpen={onOpen} scale={stepScale} />
-          </td>
-        </tr>
       ) : null}
-    </>
+      <td className="runner-file-duration">
+        {item.testCase.attempts.length > 0 ? (
+          <time>{formatDuration(item.durationMs)}</time>
+        ) : null}
+      </td>
+    </tr>
   );
 }
 

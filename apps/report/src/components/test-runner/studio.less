@@ -526,7 +526,7 @@
   .runner-file-path {
     font-family: inherit;
     font-size: 13px;
-    font-weight: 500;
+    font-weight: 600;
   }
   .runner-file-duration:empty {
     display: none;
@@ -1386,6 +1386,17 @@
     width: 11px;
     height: 11px;
   }
+  .runner-file-case-row .runner-step-status {
+    &.is-success,
+    &.is-failed {
+      background: transparent;
+    }
+
+    svg {
+      width: 13px;
+      height: 13px;
+    }
+  }
   .runner-detail-case-header {
     position: sticky;
     top: 0;
@@ -1475,25 +1486,111 @@
     border-top: 1px solid var(--runner-border);
   }
   .runner-file-case-row .runner-file-duration {
-    width: 90px;
+    width: 42px;
     margin-left: 0;
-  }
-  .runner-file-case-row.is-detailed .runner-file-duration {
-    transform: translateY(10px);
+    flex: none;
   }
   .runner-file-case-row.is-detailed {
-    min-height: 29px;
-    padding-top: 7px;
+    min-height: 56px;
+    padding-block: 8px;
+    gap: 8px;
+  }
+  .runner-file-case-row.is-detailed > th {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
   .runner-file-case-row.is-detailed .runner-case-open {
     min-height: 22px;
   }
+  .runner-file-case-row.is-detailed .runner-overview-case-steps {
+    padding-left: calc(16px + var(--file-row-gap));
+  }
   .runner-overview-case-steps {
     display: flex;
     align-items: center;
+    flex-wrap: nowrap;
+    min-width: 0;
     gap: 10px;
     font-size: 12px;
     color: var(--runner-subtle);
+  }
+  .runner-overview-case-meta-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .runner-case-filmstrip-cell {
+    flex: none;
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+  }
+  .runner-overview-filmstrip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .runner-overview-thumb {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    height: 40px;
+    padding: 0;
+    border: 1px solid var(--runner-border);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--runner-bg);
+    cursor: pointer;
+    transition:
+      border-color 140ms ease,
+      transform 140ms ease,
+      box-shadow 140ms ease;
+
+    img {
+      display: block;
+      height: 100%;
+      width: auto;
+      max-width: 72px;
+      object-fit: cover;
+    }
+
+    &:hover {
+      border-color: var(--runner-primary);
+      transform: translateY(-1px);
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.12);
+    }
+
+    &.is-failed {
+      border-color: var(--runner-danger);
+    }
+  }
+  .runner-overview-thumb-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    height: 40px;
+    min-width: 36px;
+    padding: 0 8px;
+    border: 1px dashed var(--runner-border-strong);
+    border-radius: 6px;
+    background: var(--runner-surface-muted);
+    color: var(--runner-muted);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      border-color 140ms ease,
+      background-color 140ms ease,
+      color 140ms ease;
+
+    &:hover {
+      border-color: var(--runner-primary);
+      background: var(--runner-primary-soft);
+      color: var(--runner-primary);
+    }
   }
   .runner-step-bars {
     display: flex;
@@ -2062,8 +2159,8 @@
     height: 16px;
   }
   .runner-file-row > .runner-file-duration {
-    width: auto;
-    margin-left: 8px;
+    width: 42px;
+    margin-left: 0;
   }
 
   // Header left-aligned case title + attempt controls; right-aligned tokens + view controls.
@@ -2676,5 +2773,45 @@
   .test-runner-report .runner-attempt-tabs {
     overflow: auto;
     max-width: 100%;
+  }
+  .test-runner-report .runner-file-case-row.is-detailed {
+    flex-wrap: wrap;
+  }
+  .test-runner-report .runner-case-filmstrip-cell {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
+    padding-left: calc(16px + var(--file-row-gap));
+  }
+}
+
+.runner-overview-thumb-tooltip {
+  max-width: 280px;
+
+  .ant-tooltip-inner {
+    padding: 6px;
+  }
+}
+
+.runner-overview-thumb-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  img {
+    display: block;
+    max-width: 260px;
+    max-height: 220px;
+    width: auto;
+    height: auto;
+    border-radius: 4px;
+    object-fit: contain;
+    margin: 0 auto;
+  }
+
+  span {
+    font-size: 12px;
+    line-height: 16px;
+    opacity: 0.9;
   }
 }
