@@ -2,6 +2,7 @@ import type { TestRunReportOperationEvent } from '../../test-run-report';
 import {
   NodeExecutionError,
   NodeInputValidationError,
+  NodeOutputValidationError,
   StepTimeoutError,
   WorkflowError,
   isNodeExecutionError,
@@ -48,7 +49,7 @@ function validateNodeOutput<TData>(
   }
 
   if (typeof output !== 'object' || output === null || Array.isArray(output)) {
-    throw new NodeExecutionError(
+    throw new NodeOutputValidationError(
       node,
       new TypeError('Node output must be an object or undefined.'),
     );
@@ -59,7 +60,7 @@ function validateNodeOutput<TData>(
     output.summary !== undefined &&
     typeof output.summary !== 'string'
   ) {
-    throw new NodeExecutionError(
+    throw new NodeOutputValidationError(
       node,
       new TypeError('Node output summary must be a string.'),
     );

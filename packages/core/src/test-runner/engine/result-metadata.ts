@@ -2,7 +2,66 @@ import type {
   TestRunReportPhaseResult,
   TestRunReportRetryDecision,
 } from '../../test-run-report';
-import type { StepRunResult } from './types';
+import {
+  isFatalDeviceError,
+  isNonRetryableWorkflowError,
+  isResourceRecoveryError,
+} from '../errors';
+import type {
+  CaseRunResult,
+  StepRunResult,
+  WorkflowDocumentExecutionResult,
+  WorkflowDocumentRunResult,
+} from './types';
+
+export function attemptErrors(
+  result: CaseRunResult | WorkflowDocumentRunResult,
+): unknown[] {
+  const steps =
+    'steps' in result
+      ? [...result.beforeEach, ...result.steps, ...result.afterEach]
+      : [...result.beforeAll, ...result.afterAll];
+  return [
+    ...steps.flatMap((step) => (step.error ? [step.error] : [])),
+    ...('hostErrors' in result
+      ? (result.hostErrors ?? []).map(({ error }) => error)
+      : []),
+    ...(result.executionErrors ?? []),
+    ...(result.teardownErrors ?? []),
+  ];
+}
+
+export function documentRetryFacts(execution: WorkflowDocumentExecutionResult) {
+  const owners = [
+    execution.document,
+    ...execution.cases.flatMap((outcome) => outcome.attempts ?? []),
+  ];
+  const errors = owners.flatMap(attemptErrors);
+  return {
+    status:
+      execution.document.status === 'failed' ||
+      execution.cases.some((item) => item.status !== 'success')
+        ? ('failed' as const)
+        : ('success' as const),
+    errors,
+    cleanupPending: owners.some((owner) => owner.cleanup?.status === 'pending'),
+    operationPending: owners.some((owner) => !!owner.pendingOperations?.length),
+    cleanupFailed: owners.some(
+      (owner) =>
+        owner.cleanup?.status === 'failed' ||
+        !!owner.teardownErrors?.length ||
+        ('hostErrors' in owner &&
+          owner.hostErrors?.some(({ phase }) => phase === 'cleanup')),
+    ),
+    fatalError:
+      errors.some(isFatalDeviceError) ||
+      owners.some(
+        (owner) =>
+          owner.executionErrors?.some(isResourceRecoveryError) ||
+          owner.retryDecision?.reason === 'fatal-error',
+      ),
+  };
+}
 
 export function phaseResult(
   plannedStepCount: number,
@@ -38,6 +97,7 @@ export function decideRetry(options: {
   fatalError?: boolean;
   interrupted?: boolean;
   shouldStop?: boolean;
+  errors?: readonly unknown[];
 }): TestRunReportRetryDecision {
   const reason = options.infrastructureError
     ? 'infrastructure-error'
@@ -55,9 +115,11 @@ export function decideRetry(options: {
                 ? 'bail'
                 : options.status === 'success'
                   ? 'passed'
-                  : options.attemptIndex >= options.retryCount
-                    ? 'budget-exhausted'
-                    : 'attempt-failed';
+                  : options.errors?.some(isNonRetryableWorkflowError)
+                    ? 'non-retryable-error'
+                    : options.attemptIndex >= options.retryCount
+                      ? 'budget-exhausted'
+                      : 'attempt-failed';
   return {
     scope: options.scope,
     retryCount: options.retryCount,

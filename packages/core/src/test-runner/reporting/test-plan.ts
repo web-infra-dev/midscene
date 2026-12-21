@@ -86,7 +86,10 @@ export function buildTestRunReportPlan(
     ...(document.sourceYaml
       ? { sourceYaml: structuredClone(document.sourceYaml) }
       : {}),
-    retry: options.retry ?? { scope: 'case', count: 0 },
+    retry: {
+      scope: options.retry?.scope ?? 'case',
+      count: options.retry?.count ?? 0,
+    },
     beforeAll: steps(document.lifecycle.beforeAll, 'beforeAll', 'document'),
     cases,
     afterAll: steps(document.lifecycle.afterAll, 'afterAll', 'document'),

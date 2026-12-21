@@ -61,6 +61,7 @@ export interface TestRunReportRetryDecision {
     | 'passed'
     | 'attempt-failed'
     | 'budget-exhausted'
+    | 'non-retryable-error'
     | 'cleanup-pending'
     | 'cleanup-failed'
     | 'operation-pending'
@@ -350,6 +351,14 @@ export interface TestRunReportSummary {
   collectionErrors: number;
   documentFailures: number;
   projectFailures: number;
+  firstPassed?: number;
+  passedAfterRetry?: number;
+  firstPassRate?: number;
+  finalPassRate?: number;
+  retryOverhead?: {
+    extraAttempts: number;
+    extraDurationMs: number;
+  };
 }
 
 export interface TestRunReportDump {

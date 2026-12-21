@@ -8,6 +8,7 @@ import {
   isFatalDeviceError,
   normalizeNodeExecutionError,
   observeResourceOperations,
+  resolveRetryPolicy,
   runWorkflowDocument,
   sanitizeReportError,
   trackResourceOperation,
@@ -376,5 +377,102 @@ describe('structured execution diagnostics', () => {
       retryDecision: { reason: 'operation-pending' },
     });
     action.resolve();
+  });
+
+  test('validates retry policy options and stops immediately on non-retryable errors', async () => {
+    expect(resolveRetryPolicy(2)).toEqual({
+      count: 2,
+      scope: 'case',
+      backoffMs: 0,
+      backoffFactor: 1,
+    });
+    expect(
+      resolveRetryPolicy({
+        count: 2,
+        scope: 'document',
+        backoffMs: 100,
+        backoffFactor: 2,
+      }),
+    ).toEqual({
+      count: 2,
+      scope: 'document',
+      backoffMs: 100,
+      backoffFactor: 2,
+    });
+    expect(() => resolveRetryPolicy(-1)).toThrow(/non-negative integer/);
+    expect(() => resolveRetryPolicy({ count: 1, backoffFactor: 0.5 })).toThrow(
+      /backoffFactor/,
+    );
+
+    const authResult = await runWorkflowDocument(document(), {
+      retry: 2,
+      resolveNode: () =>
+        defineNode({
+          name: 'javascript',
+          execute() {
+            throw Object.assign(new Error('Unauthorized'), { status: 401 });
+          },
+        }),
+    });
+    expect(authResult.cases[0].attempts).toHaveLength(1);
+    expect(authResult.cases[0].run?.retryDecision).toMatchObject({
+      decision: 'stop',
+      reason: 'non-retryable-error',
+    });
+
+    const readinessResult = await runWorkflowDocument(document(), {
+      retry: 2,
+      resolveNode: () =>
+        defineNode({
+          name: 'javascript',
+          execute() {
+            throw new WorkflowError('uncertain click', {
+              code: 'ACTION_READINESS_FAILED',
+            });
+          },
+        }),
+    });
+    expect(readinessResult.cases[0].attempts).toHaveLength(1);
+    expect(readinessResult.cases[0].run?.retryDecision?.reason).toBe(
+      'non-retryable-error',
+    );
+  });
+
+  test('retries whole documents with backoff and protects explicit case retry: 0', async () => {
+    let calls = 0;
+    const retried = await runWorkflowDocument(document(), {
+      retry: { count: 2, scope: 'document', backoffMs: 1, backoffFactor: 2 },
+      resolveNode: () =>
+        defineNode({
+          name: 'javascript',
+          execute() {
+            calls += 1;
+            if (calls === 1) throw new Error('transient glitch');
+          },
+        }),
+    });
+    expect(calls).toBe(2);
+    expect(retried.document.status).toBe('success');
+    expect(retried.document.attemptIndex).toBe(1);
+
+    const protectedDoc = document();
+    protectedDoc.cases[0].definition = {
+      ...protectedDoc.cases[0].definition,
+      retry: 0,
+    };
+    let protectedCalls = 0;
+    const stopped = await runWorkflowDocument(protectedDoc, {
+      retry: { count: 2, scope: 'document' },
+      resolveNode: () =>
+        defineNode({
+          name: 'javascript',
+          execute() {
+            protectedCalls += 1;
+            throw new Error('non-idempotent write failed');
+          },
+        }),
+    });
+    expect(protectedCalls).toBe(1);
+    expect(stopped.cases[0].status).toBe('failed');
   });
 });

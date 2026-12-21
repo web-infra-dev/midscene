@@ -1,5 +1,6 @@
 import type {
   CollectedWorkflowDocument,
+  RetryPolicyConfig,
   RunWorkflowDocumentOptions,
   WorkflowDocumentSource,
 } from '@midscene/core/internal/test-runner';
@@ -13,6 +14,7 @@ import type {
 import type { TestProjectCollectionError, TestProjectRunResult } from './types';
 
 export interface TestProjectRunOptions {
+  retry?: number;
   cwd?: string;
   /** SDK project directory for default config discovery; defaults to cwd. */
   projectRoot?: string;
@@ -30,12 +32,13 @@ export interface TestProjectRunOptions {
 export interface PreparedDocumentInvocation {
   plan?: import('@midscene/core').TestRunReportDocumentPlan;
   document: CollectedWorkflowDocument;
-  retry: { scope: 'case' | 'document'; count: number };
+  retry: RetryPolicyConfig & { scope: 'case' | 'document' };
   defaultTimeoutMs?: number;
   reportEnabled: boolean;
   bindings: Pick<
     RunWorkflowDocumentOptions<any>,
     | 'resolveNode'
+    | 'overrideCaseRetry'
     | 'documentSetup'
     | 'onStepResult'
     | 'resolveCaseReportScopeId'
@@ -43,6 +46,7 @@ export interface PreparedDocumentInvocation {
 }
 
 export interface ProjectPreparationOptions {
+  retry?: number;
   /** Standalone input discovery does not change the project/artifact root. */
   discoveryRoot?: string;
   files?: readonly string[];

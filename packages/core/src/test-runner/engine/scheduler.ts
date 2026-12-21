@@ -1,12 +1,43 @@
+import type { RetryPolicyConfig } from '../project';
+
+type RetryBackoff = Pick<RetryPolicyConfig, 'backoffMs' | 'backoffFactor'>;
+
+export async function waitForRetry(
+  { backoffMs = 0, backoffFactor = 1 }: RetryBackoff,
+  attemptIndex: number,
+  signal: AbortSignal,
+): Promise<void> {
+  if (!backoffMs || signal.aborted) return;
+  const delay = Math.min(
+    2_147_483_647,
+    backoffMs * backoffFactor ** attemptIndex,
+  );
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(finish, delay);
+    function finish() {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    }
+    signal.addEventListener('abort', finish, { once: true });
+  });
+}
+
 /** A rejected attempt is an infrastructure failure and is never replayed. */
 export async function runDocumentAttempts(
-  options: { retry: number; signal: AbortSignal; shouldStop(): boolean },
+  options: RetryBackoff & {
+    retry: number;
+    signal: AbortSignal;
+    shouldStop(): boolean;
+  },
   run: (attemptIndex: number) => Promise<'success' | 'failed' | undefined>,
 ): Promise<void> {
   for (let attemptIndex = 0; attemptIndex <= options.retry; attemptIndex++) {
     if (options.signal.aborted || options.shouldStop()) return;
     const status = await run(attemptIndex);
     if (status !== 'failed') return;
+    if (attemptIndex < options.retry && !options.shouldStop())
+      await waitForRetry(options, attemptIndex, options.signal);
   }
 }
 

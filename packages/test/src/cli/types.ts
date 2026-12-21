@@ -1,4 +1,7 @@
-import type { TestRunReportMetrics } from '@midscene/core';
+import type {
+  TestRunReportMetrics,
+  TestRunReportSummary,
+} from '@midscene/core';
 import type {
   CaseRunOutcome,
   ProjectRuntimeResult,
@@ -19,18 +22,10 @@ export interface TestProjectCollectionError {
   error: WorkflowError;
 }
 
-export interface TestProjectRunSummary {
-  total: number;
-  passed: number;
-  failed: number;
-  notRun: number;
+export interface TestProjectRunSummary extends TestRunReportSummary {
   passedAfterRetry: number;
   finalPassRate: number;
   firstPassRate: number;
-  filtered: number;
-  collectionErrors: number;
-  documentFailures: number;
-  projectFailures: number;
 }
 
 export interface TestExecutionProjectRunResult {

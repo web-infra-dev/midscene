@@ -322,7 +322,7 @@ describe('persisted retry decisions', () => {
           ...options,
           markProjectFatal,
         }),
-      ).resolves.toBeUndefined();
+      ).resolves.toMatchObject({ document: { status: 'failed' } });
       expect(calls).toBe(1);
       expect(markProjectFatal).toHaveBeenCalledOnce();
       expect(sinks.documents).toHaveLength(1);

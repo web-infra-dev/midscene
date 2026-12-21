@@ -1,7 +1,11 @@
 import { readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { CollectedWorkflowDocument } from '@midscene/core/internal/test-runner';
-import { buildTestRunReportPlan } from '@midscene/core/internal/test-runner';
+import {
+  buildTestRunReportPlan,
+  resolveDocumentRetryPolicy,
+  resolveRetryPolicy,
+} from '@midscene/core/internal/test-runner';
 import { globSync } from 'tinyglobby';
 import { WorkflowError, WorkflowParseError } from '../errors';
 import { collectWorkflowDocument } from '../parser/collect';
@@ -190,6 +194,18 @@ export async function prepareProject(
   options: ProjectPreparationOptions = {},
 ): Promise<PreparedExecutionProject> {
   const platform = options.platform?.trim();
+  let retry = resolveRetryPolicy({
+    ...project.retryPolicy,
+    count: project.retry,
+  });
+  if (options.retry !== undefined) {
+    retry = resolveRetryPolicy({ ...retry, count: options.retry }, 'Run retry');
+    project = Object.freeze({
+      ...project,
+      retry: retry.count,
+      retryPolicy: retry,
+    });
+  }
   const fileSelection = project.files ?? DEFAULT_TEST_FILE_SELECTION;
   const prerequisiteFile = options.prerequisiteFile
     ? resolve(options.prerequisiteFile)
@@ -256,11 +272,15 @@ export async function prepareProject(
       if (collected) {
         filteredCaseCount += collected.filteredCaseCount;
         if (collected.invocation) {
+          const retry = resolveDocumentRetryPolicy(
+            collected.invocation.document.cases,
+            collected.invocation.retry,
+          );
           const plan = buildTestRunReportPlan(collected.invocation.document, {
             defaultTimeoutMs: collected.invocation.defaultTimeoutMs,
-            retry: collected.invocation.retry,
+            retry,
           });
-          invocations.push({ ...collected.invocation, plan });
+          invocations.push({ ...collected.invocation, retry, plan });
           plans.push(plan);
         }
         continue;
@@ -274,22 +294,28 @@ export async function prepareProject(
         source.absolutePath === prerequisiteFile
           ? { document, filtered: 0 }
           : filterDocumentCases(document, project);
+      const selected = filtered.document;
+      const invocationRetry = resolveDocumentRetryPolicy(
+        selected?.cases ?? [],
+        retry,
+      );
       const plan = buildTestRunReportPlan(document, {
         selectedCaseIds:
           filtered.document?.cases.map((item) => item.caseId) ?? [],
         defaultTimeoutMs,
-        retry: { scope: 'case', count: project.retry },
+        retry: invocationRetry,
       });
       plans.push(plan);
       filteredCaseCount += filtered.filtered;
-      if (filtered.document)
+      if (selected)
         invocations.push({
           plan,
-          document: filtered.document,
-          retry: { scope: 'case', count: project.retry },
+          document: selected,
+          retry: invocationRetry,
           defaultTimeoutMs,
           reportEnabled: true,
           bindings: {
+            overrideCaseRetry: options.retry !== undefined,
             resolveNode: project.nodes.require.bind(project.nodes),
             ...(project.fileSetup
               ? {

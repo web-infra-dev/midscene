@@ -4,6 +4,7 @@ import type {
 } from './engine/types';
 import type { WorkflowError } from './errors';
 import type { NodeDefinition } from './node/types';
+import type { CollectedCase } from './parser/types';
 
 type Awaitable<T> = T | Promise<T>;
 
@@ -23,6 +24,62 @@ export interface TestTagSelection {
   exclude?: readonly string[];
 }
 
+export interface RetryPolicyConfig {
+  readonly count: number;
+  readonly scope?: 'case' | 'document';
+  readonly backoffMs?: number;
+  readonly backoffFactor?: number;
+}
+export type RetryOption = number | RetryPolicyConfig;
+
+export function resolveRetryPolicy(
+  value: unknown = 0,
+  label = 'Workflow document retry',
+): Required<RetryPolicyConfig> {
+  const structured =
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+  const policy: Record<string, unknown> = structured
+    ? (value as Record<string, unknown>)
+    : { count: value };
+  const { count, scope = 'case', backoffMs = 0, backoffFactor = 1 } = policy;
+  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0)
+    throw new TypeError(
+      `${label}${structured ? '.count' : ''} must be a non-negative integer.`,
+    );
+  if (scope !== 'case' && scope !== 'document')
+    throw new TypeError(`${label}.scope must be case or document.`);
+  if (
+    typeof backoffMs !== 'number' ||
+    !Number.isFinite(backoffMs) ||
+    backoffMs < 0
+  )
+    throw new TypeError(
+      `${label}.backoffMs must be a non-negative finite number.`,
+    );
+  if (
+    typeof backoffFactor !== 'number' ||
+    !Number.isFinite(backoffFactor) ||
+    backoffFactor < 1
+  )
+    throw new TypeError(`${label}.backoffFactor must be a finite number >= 1.`);
+  for (const key of Object.keys(policy))
+    if (!['count', 'scope', 'backoffMs', 'backoffFactor'].includes(key))
+      throw new TypeError(`${label}.${key} is not supported.`);
+  return Object.freeze({ count, scope, backoffMs, backoffFactor });
+}
+
+export function resolveDocumentRetryPolicy(
+  cases: readonly CollectedCase[],
+  retry: RetryOption,
+): Required<RetryPolicyConfig> {
+  const policy = resolveRetryPolicy(retry);
+  return policy.scope === 'document' &&
+    policy.count > 0 &&
+    cases.some(({ definition }) => definition.retry === 0)
+    ? { ...policy, count: 0 }
+    : policy;
+}
+
 export interface ExecutionProjectDefinition<TProjectContext = unknown> {
   name: string;
   setup?: ProjectSetupDefinition<TProjectContext>;
@@ -32,7 +89,7 @@ export interface ExecutionProjectDefinition<TProjectContext = unknown> {
   nodes?: readonly NodeDefinition<any, any, TProjectContext>[];
   files?: TestFileSelection;
   tags?: TestTagSelection;
-  retry?: number;
+  retry?: RetryOption;
   variables?: Readonly<Record<string, JsonValue>>;
 }
 
@@ -45,13 +102,14 @@ export interface ResolvedExecutionProject<TProjectContext = unknown> {
   readonly files?: TestFileSelection;
   readonly tags: Readonly<Required<TestTagSelection>>;
   readonly retry: number;
+  readonly retryPolicy?: Required<RetryPolicyConfig>;
   readonly variables: Readonly<Record<string, JsonValue>>;
 }
 
 /** The document kernel does not consume selection rules or host setup. */
 export type WorkflowExecutionProject = Pick<
   ResolvedExecutionProject,
-  'projectId' | 'name' | 'retry'
+  'projectId' | 'name' | 'retry' | 'retryPolicy'
 >;
 
 export interface ProjectSetupContext<TProjectContext = unknown> {

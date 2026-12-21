@@ -1,7 +1,9 @@
 import {
   WorkflowExecutionFailure,
   decideRetry,
+  documentRetryFacts,
   isResourceRecoveryError,
+  resolveDocumentRetryPolicy,
   runDocumentAttempts,
   runWorkflowDocument,
 } from '@midscene/core/internal/test-runner';
@@ -115,12 +117,13 @@ export const isSharedResourceFailure = (error: unknown): boolean => {
 /** Execute prepared document policies through the shared retry boundary. */
 export async function executeDocumentInvocation(
   options: ExecuteDocumentInvocationOptions,
-): Promise<void> {
+): Promise<WorkflowDocumentExecutionResult | undefined> {
   const { invocation, project, sinks } = options;
   const isProjectResourceFailure =
     options.isProjectResourceFailure ?? (() => false);
   const { document } = invocation;
-  const documentRetry = invocation.retry.scope === 'document';
+  const retry = resolveDocumentRetryPolicy(document.cases, invocation.retry);
+  const documentRetry = retry.scope === 'document';
   const attempts: WorkflowDocumentExecutionResult[] = [];
   const fileSetup = invocation.bindings.documentSetup;
   const documentSetup = fileSetup
@@ -165,14 +168,15 @@ export async function executeDocumentInvocation(
 
   await runDocumentAttempts(
     {
-      retry: documentRetry ? invocation.retry.count : 0,
+      ...retry,
+      retry: documentRetry ? retry.count : 0,
       signal: options.signal,
       shouldStop: () => options.shouldBail() || options.isProjectFatal(),
     },
     async (documentAttemptIndex) => {
       if (documentRetry)
         options.onProgress(
-          `    file attempt ${documentAttemptIndex + 1}/${invocation.retry.count + 1}: ${document.sourcePath}`,
+          `    file attempt ${documentAttemptIndex + 1}/${retry.count + 1}: ${document.sourcePath}`,
         );
       const execution = await runWithConsoleLogScope(
         { projectName: project.name, sourcePath: document.sourcePath },
@@ -190,7 +194,9 @@ export async function executeDocumentInvocation(
             teardownTimeoutMs: options.teardownTimeoutMs,
             project,
             projectContext: options.projectContext,
-            retry: documentRetry ? 0 : invocation.retry.count,
+            retry: documentRetry
+              ? { ...retry, scope: 'case', count: 0 }
+              : retry,
             signal: options.signal,
             defaultTimeoutMs: invocation.defaultTimeoutMs,
             shouldStop: () =>
@@ -241,6 +247,7 @@ export async function executeDocumentInvocation(
               });
             },
             onCaseResult: async (attempt) => {
+              const maxAttempts = (attempt.retryDecision?.retryCount ?? 0) + 1;
               await writeCaseAttemptResult(
                 options.runDir,
                 project.projectId,
@@ -248,13 +255,13 @@ export async function executeDocumentInvocation(
                 attempt,
               );
               options.onProgress(
-                `    ${attempt.status === 'success' ? '✓' : '✗'} case attempt ${attempt.attemptIndex + 1}/${documentRetry ? 1 : invocation.retry.count + 1}: ${attempt.name} (${attempt.durationMs} ms)`,
+                `    ${attempt.status === 'success' ? '✓' : '✗'} case attempt ${attempt.attemptIndex + 1}/${maxAttempts}: ${attempt.name} (${attempt.durationMs} ms)`,
               );
               if (!documentRetry)
                 options.onEvent?.({
                   type: 'case-attempt-end',
                   attempt,
-                  maxAttempts: invocation.retry.count + 1,
+                  maxAttempts,
                 });
             },
             onCaseOutcome: (outcome) => {
@@ -313,7 +320,7 @@ export async function executeDocumentInvocation(
           if (documentRetry)
             partial.document.retryDecision = decideRetry({
               scope: 'document',
-              retryCount: invocation.retry.count,
+              retryCount: retry.count,
               attemptIndex: documentAttemptIndex,
               status: 'failed',
               infrastructureError: true,
@@ -362,42 +369,20 @@ export async function executeDocumentInvocation(
         ].some(({ error }) => isProjectResourceFailure(error))
       )
         options.markProjectFatal();
-      const owners = [
-        execution.document,
-        ...execution.cases.flatMap((outcome) => outcome.attempts ?? []),
-      ];
-      const cleanupPending = owners.some(
-        (owner) => owner.cleanup?.status === 'pending',
-      );
-      const operationPending = owners.some(
-        (owner) => !!owner.pendingOperations?.length,
-      );
-      const cleanupFailed = owners.some(
-        (owner) =>
-          owner.cleanup?.status === 'failed' ||
-          !!owner.teardownErrors?.length ||
-          ('hostErrors' in owner &&
-            owner.hostErrors?.some(({ phase }) => phase === 'cleanup')),
-      );
+      const facts = documentRetryFacts(execution);
       // Legacy files reuse their Project context. Isolated files may continue
       // after settled local cleanup failure; unresolved ownership stops dispatch.
-      if (cleanupPending || operationPending) {
+      if (facts.cleanupPending || facts.operationPending) {
         options.markProjectFatal();
         options.onUnresolvedResources?.();
-      } else if (cleanupFailed && !options.isolatedContext)
+      } else if (facts.cleanupFailed && !options.isolatedContext)
         options.markProjectFatal();
-      const failed =
-        execution.document.status === 'failed' ||
-        execution.cases.some((item) => item.status !== 'success');
       const decision = decideRetry({
+        ...facts,
         scope: 'document',
-        retryCount: invocation.retry.count,
+        retryCount: retry.count,
         attemptIndex: documentAttemptIndex,
-        status: failed ? 'failed' : 'success',
-        cleanupPending,
-        cleanupFailed,
-        operationPending,
-        fatalError: options.isProjectFatal(),
+        fatalError: options.isProjectFatal() || facts.fatalError,
         interrupted: options.signal.aborted || options.rootSignal.aborted,
         shouldStop: options.shouldBail(),
       });
@@ -406,7 +391,7 @@ export async function executeDocumentInvocation(
         options.onEvent?.({
           type: 'document-retry',
           document: execution.document,
-          maxAttempts: invocation.retry.count + 1,
+          maxAttempts: retry.count + 1,
         });
       attempts.push(execution);
       sinks.cases.push(
@@ -438,7 +423,7 @@ export async function executeDocumentInvocation(
         if (documentRetry)
           execution.document.retryDecision = decideRetry({
             scope: 'document',
-            retryCount: invocation.retry.count,
+            retryCount: retry.count,
             attemptIndex: documentAttemptIndex,
             status: 'failed',
             infrastructureError: true,
@@ -473,4 +458,5 @@ export async function executeDocumentInvocation(
   if (documentRetry && failedCases) options.addFailedCases(failedCases);
   else if (final.document.status === 'failed' && failedCases === 0)
     options.addFailedCases(Math.max(1, failedCases));
+  return final;
 }
