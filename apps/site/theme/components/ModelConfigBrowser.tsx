@@ -233,18 +233,6 @@ export function ModelConfigBrowser({ children }: { children: ReactNode }) {
 
   return (
     <div id="model-config-browser-top" className="model-config-browser">
-      {/* Keep real Markdown headings in the DOM (visually hidden) so Rspress TOC extracts and tracks them. */}
-      <div className="model-config-toc-anchors" aria-hidden="true">
-        {items.map(({ props, heading }) => (
-          <div key={props.id}>
-            {heading ? heading : <span id={props.id} />}
-            {props.aliases?.map((alias) => (
-              <span key={alias} id={alias} />
-            ))}
-          </div>
-        ))}
-      </div>
-
       <div
         className="model-config-grid"
         role="tablist"
