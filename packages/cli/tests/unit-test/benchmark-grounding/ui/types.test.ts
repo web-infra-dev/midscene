@@ -1,4 +1,5 @@
 import {
+  type EvaluationResult,
   type ModelSummary,
   type TestcaseView,
   emptyFilters,
@@ -36,6 +37,7 @@ function model(
   return {
     model: name,
     modelId: name,
+    midsceneVersions: [],
     snapshotIds: [],
     startTimeRange: null,
     family: 'Other',
@@ -109,9 +111,32 @@ describe('offline testcase navigation', () => {
     ).toEqual([]);
   });
 
+  it('separates wrong answers, execution errors and missing results for the selected model', () => {
+    const cases = [
+      testcase('correct', { groundTruth: 'REFUSAL' }),
+      testcase('wrong'),
+      testcase('error'),
+      testcase('missing'),
+    ];
+    const results = new Map<string, Pick<EvaluationResult, 'output'>>([
+      ['correct', { output: { type: 'REFUSAL', correct: true } }],
+      ['wrong', { output: { type: 'REFUSAL', correct: false } }],
+      ['error', { output: { type: 'ERROR', correct: false } }],
+    ]);
+    const matches = (result: string, outcome = '') =>
+      names(
+        filterTestcases(cases, { ...emptyFilters, result, outcome }, results),
+      );
+    expect(matches('')).toEqual(['correct', 'wrong', 'error', 'missing']);
+    expect(matches('passed')).toEqual(['correct']);
+    expect(matches('failed')).toEqual(['wrong']);
+    expect(matches('error')).toEqual(['error']);
+    expect(matches('failed', 'refusal')).toEqual([]);
+  });
+
   it('preserves filters and unrelated parameters when navigating or switching models', () => {
     const query =
-      '?platform=web&category=Basic+Element&search=%E4%B8%AD%E6%96%87&model=Old&extra=keep';
+      '?platform=web&category=Basic+Element&result=failed&search=%E4%B8%AD%E6%96%87&model=Old&extra=keep';
     const path = testcasePath('WEB #2', 'New model + #', query);
     const params = new URLSearchParams(path.slice(path.indexOf('?')));
     expect(params.get('model')).toBe('New model + #');
@@ -119,6 +144,7 @@ describe('offline testcase navigation', () => {
     expect(params.has('search')).toBe(false);
     expect(params.get('platform')).toBe('web');
     expect(params.get('category')).toBe('Basic Element');
+    expect(params.get('result')).toBe('failed');
     expect(
       new URLSearchParams(
         testcasePath('WEB-3', undefined, query).split('?')[1],

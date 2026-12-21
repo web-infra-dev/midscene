@@ -68,6 +68,7 @@ function failedAttempt(
 function result(name: string, attempts: AttemptResult[]): Result {
   return {
     schemaVersion: 1,
+    midsceneVersion: '1.10.0',
     consistency: { testcaseSha256: 'a'.repeat(64) },
     input: {
       testcase: name,
@@ -98,6 +99,33 @@ describe('precomputed report overview', () => {
   it('rounds Economy down to the number of whole cases', () => {
     expect(formatEconomy(1_234.99)).toBe('1,234 cases / $1');
     expect(formatEconomy(0.99)).toBe('0 cases / $1');
+  });
+
+  it('ranks a zero-second result first for both Family Glory and speed', () => {
+    const { models } = calculateSummary({
+      models: ['slower', 'zero'],
+      testcaseCount: 1,
+      results: [
+        modelResult('slower', 'one', attempt()),
+        modelResult('zero', 'one', attempt({ durationMs: 0 })),
+      ],
+    });
+    const chart = calculateReportChart(models);
+    expect(chart.familyWinners).toEqual(['zero']);
+    expect(
+      chart.scatter.points.find((p) => p.badges.includes('performance'))?.model,
+    ).toBe('zero');
+  });
+
+  it('keeps the 80% divider visible when every model scores 100%', () => {
+    const { models } = calculateSummary({
+      models: ['model'],
+      testcaseCount: 1,
+      results: [modelResult('model', 'one', attempt())],
+    });
+    expect(calculateReportChart(models).scatter.accuracyDomain).toEqual([
+      77, 100,
+    ]);
   });
 
   it('tabulates failed answers, execution errors and missing results distinctly', () => {
@@ -300,6 +328,7 @@ describe('grounding summary', () => {
     const latest = result('latest', [attempt()]);
     latest.profiling.startTime = 1795511356984;
     const earliest = result('earliest', [failedAttempt()]);
+    earliest.midsceneVersion = '1.9.0';
     earliest.profiling.startTime = 1795511258465;
     const summary = calculateSummary({
       models: ['model', 'no-results'],
@@ -310,6 +339,8 @@ describe('grounding summary', () => {
       [1795511258465, 1795511356984],
       null,
     ]);
+    expect(summary.models[0].midsceneVersions).toEqual(['1.9.0', '1.10.0']);
+    expect(summary.models[1].midsceneVersions).toEqual([]);
   });
 
   it('uses arithmetic means, keeps zero samples, and excludes invalid/missing values', () => {

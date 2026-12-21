@@ -17,10 +17,10 @@ import { useHelpPopoverPosition } from './components/MetricHelp';
 import { ResultPanel, ResultStatus } from './components/ResultPanel';
 import { ScreenshotPanel } from './components/ScreenshotPanel';
 import {
+  type EvaluationResult,
   type Filters,
   emptyFilters,
   filterTestcases,
-  resultKey,
   testcasePath,
 } from './types';
 
@@ -74,6 +74,7 @@ function BenchmarkPage({
 }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const isReport = data.mode === 'report';
   const [search, setSearch] = useState('');
   const filters = useMemo(() => {
     const params = new URLSearchParams(location.search);
@@ -83,13 +84,13 @@ function BenchmarkPage({
       category: params.get('category') ?? '',
       dataset: params.get('dataset') ?? '',
       outcome: params.get('outcome') ?? '',
+      result: isReport ? (params.get('result') ?? '') : '',
     };
-  }, [location.search, search]);
+  }, [location.search, search, isReport]);
   const [zoom, setZoom] = useState<'fit' | 'actual'>('fit');
   const [showGT, setShowGT] = useState(true);
   const [showPrediction, setShowPrediction] = useState(true);
   const caseNavigation = useRef<HTMLElement>(null);
-  const isReport = data.mode === 'report';
   const isOverview = isReport && location.pathname === '/overview';
   const datasetLicenses = isReport ? data.datasetLicenses : undefined;
   const isLicenses =
@@ -111,10 +112,6 @@ function BenchmarkPage({
     () => sortBy(data.testcases, ['name']),
     [data.testcases],
   );
-  const filtered = useMemo(
-    () => filterTestcases(testcases, filters),
-    [testcases, filters],
-  );
   const models = useMemo(
     () => [...(data.models ?? [])].sort().reverse(),
     [data.models],
@@ -124,6 +121,21 @@ function BenchmarkPage({
     requestedModel && models.includes(requestedModel)
       ? requestedModel
       : models[0];
+  const resultsByModel = useMemo(() => {
+    const index = new Map(
+      models.map((model) => [model, new Map<string, EvaluationResult>()]),
+    );
+    for (const result of data.results ?? []) {
+      const { displayName, testcase } = result.input;
+      index.get(displayName)?.set(testcase, result);
+    }
+    return index;
+  }, [data.results, models]);
+  const modelResults = resultsByModel.get(selectedModel);
+  const filtered = useMemo(
+    () => filterTestcases(testcases, filters, modelResults),
+    [testcases, filters, modelResults],
+  );
   const unknownCase =
     requestedCase !== undefined &&
     !testcases.some((testcase) => testcase.name === requestedCase);
@@ -136,23 +148,30 @@ function BenchmarkPage({
       : -1;
   const selected = filtered[selectedIndex];
   const selectedName = selected?.name;
-  const byCaseAndModel = useMemo(
-    () =>
-      new Map(
-        data.results?.map((result) => [
-          resultKey(result.input.testcase, result.input.displayName),
-          result,
-        ]),
-      ),
-    [data.results],
-  );
-  const selectedResult =
-    selected && selectedModel
-      ? byCaseAndModel.get(resultKey(selected.name, selectedModel))
-      : undefined;
+  const selectedResult = selected && modelResults?.get(selected.name);
   const previous = filtered[selectedIndex - 1];
   const next = selectedIndex >= 0 ? filtered[selectedIndex + 1] : undefined;
 
+  useEffect(() => {
+    if (
+      isTestcases &&
+      filters.result &&
+      !unknownCase &&
+      selectedName !== requestedCase
+    )
+      navigate(testcasePath(selectedName, selectedModel, location.search), {
+        replace: true,
+      });
+  }, [
+    isTestcases,
+    filters.result,
+    unknownCase,
+    selectedName,
+    requestedCase,
+    selectedModel,
+    location.search,
+    navigate,
+  ]);
   useEffect(() => {
     if (!onShowTestcase) return;
     document.title = isLicenses
@@ -170,7 +189,7 @@ function BenchmarkPage({
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [selectedName, selectedModel, isTestcases]);
   useEffect(() => {
-    if (!isTestcases || !selected) return;
+    if (!isTestcases) return;
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target;
       if (
@@ -202,8 +221,7 @@ function BenchmarkPage({
           models[
             models.indexOf(selectedModel) + (event.key === 'ArrowLeft' ? -1 : 1)
           ];
-        if (model)
-          navigate(testcasePath(selected.name, model, location.search));
+        if (model) navigate(testcasePath(selectedName, model, location.search));
       }
     }
     document.addEventListener('keydown', onKeyDown);
@@ -211,7 +229,7 @@ function BenchmarkPage({
   }, [
     isTestcases,
     isReport,
-    selected,
+    selectedName,
     previous,
     next,
     selectedModel,
@@ -228,7 +246,7 @@ function BenchmarkPage({
       if (value) params.set(key, value);
       else params.delete(key);
     }
-    const matches = filterTestcases(testcases, values);
+    const matches = filterTestcases(testcases, values, modelResults);
     navigate(
       testcasePath(
         matches.some((testcase) => testcase.name === selectedName)
@@ -294,6 +312,7 @@ function BenchmarkPage({
           <FilterBar
             testcases={testcases}
             filters={filters}
+            showResults={isReport}
             onChange={updateFilters}
             onClear={() => updateFilters(emptyFilters)}
           />
@@ -345,11 +364,7 @@ function BenchmarkPage({
             >
               <ol id="case-list" className="case-list">
                 {filtered.map((testcase) => {
-                  const result = selectedModel
-                    ? byCaseAndModel.get(
-                        resultKey(testcase.name, selectedModel),
-                      )
-                    : undefined;
+                  const result = modelResults?.get(testcase.name);
                   return (
                     <li key={testcase.name}>
                       <Link
@@ -404,8 +419,11 @@ function BenchmarkPage({
             </div>
           </aside>
           <main id="main" className="main">
-            {selected ? (
-              <div id="case-detail" className="case-detail">
+            <div
+              id={selected ? 'case-detail' : undefined}
+              className="case-detail"
+            >
+              {selected && (
                 <header className="case-heading">
                   <div className="case-heading-text">
                     <div className="case-eyebrow">
@@ -474,37 +492,37 @@ function BenchmarkPage({
                     </button>
                   </div>
                 </header>
-                {isReport && (
-                  <section
-                    className="case-model-switcher"
-                    aria-label="Model results"
-                  >
-                    <span className="case-model-label">Model</span>
-                    <div className="case-model-options">
-                      {models.map((model) => (
-                        <Link
-                          key={model}
-                          to={testcasePath(
-                            selected.name,
-                            model,
-                            location.search,
-                          )}
-                          className="case-model-option"
-                          aria-current={
-                            selectedModel === model ? 'true' : 'false'
-                          }
-                        >
-                          <span>{model}</span>
+              )}
+              {isReport && (
+                <section
+                  className="case-model-switcher"
+                  aria-label="Model results"
+                >
+                  <span className="case-model-label">Model</span>
+                  <div className="case-model-options">
+                    {models.map((model) => (
+                      <Link
+                        key={model}
+                        to={testcasePath(selectedName, model, location.search)}
+                        className="case-model-option"
+                        aria-current={
+                          selectedModel === model ? 'true' : 'false'
+                        }
+                      >
+                        <span>{model}</span>
+                        {selected && (
                           <ResultStatus
-                            result={byCaseAndModel.get(
-                              resultKey(selected.name, model),
-                            )}
+                            result={resultsByModel
+                              .get(model)
+                              ?.get(selected.name)}
                           />
-                        </Link>
-                      ))}
-                    </div>
-                  </section>
-                )}
+                        )}
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              )}
+              {selected ? (
                 <div className="case-workspace">
                   <ScreenshotPanel
                     key={selected.name}
@@ -526,31 +544,33 @@ function BenchmarkPage({
                     )}
                   </DetailsPanel>
                 </div>
-              </div>
-            ) : (
-              <section className="empty-state">
-                <div className="empty-symbol" aria-hidden="true">
-                  ⌕
-                </div>
-                <h2>
-                  {unknownCase ? 'Testcase not found' : 'No matching testcases'}
-                </h2>
-                <p>
-                  {unknownCase
-                    ? 'Select a testcase from the list.'
-                    : 'Try changing or clearing the filters.'}
-                </p>
-                {Object.values(filters).some(Boolean) && (
-                  <button
-                    className="button"
-                    type="button"
-                    onClick={() => updateFilters(emptyFilters)}
-                  >
-                    Clear filters
-                  </button>
-                )}
-              </section>
-            )}
+              ) : (
+                <section className="empty-state">
+                  <div className="empty-symbol" aria-hidden="true">
+                    ⌕
+                  </div>
+                  <h2>
+                    {unknownCase
+                      ? 'Testcase not found'
+                      : 'No matching testcases'}
+                  </h2>
+                  <p>
+                    {unknownCase
+                      ? 'Select a testcase from the list.'
+                      : 'Try changing or clearing the filters.'}
+                  </p>
+                  {Object.values(filters).some(Boolean) && (
+                    <button
+                      className="button"
+                      type="button"
+                      onClick={() => updateFilters(emptyFilters)}
+                    >
+                      Clear filters
+                    </button>
+                  )}
+                </section>
+              )}
+            </div>
           </main>
         </div>
       )}

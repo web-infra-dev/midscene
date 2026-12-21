@@ -148,6 +148,7 @@ function collectModelTally(items: Result[], configured?: ModelMetadata) {
   );
   return {
     modelId: items[0]?.input.model,
+    midsceneVersions: items.map((item) => item.midsceneVersion),
     snapshotIds: items.flatMap(({ profiling }) => profiling.snapshotIds ?? []),
     firstStart: startTimes.length
       ? Math.min(...startTimes)
@@ -249,6 +250,9 @@ function finishSummary(
     return {
       model,
       modelId: configured?.name ?? stats.modelId,
+      midsceneVersions: [...new Set(stats.midsceneVersions)].sort((a, b) =>
+        a.localeCompare(b, 'en', { numeric: true }),
+      ),
       snapshotIds: [...new Set(stats.snapshotIds)].sort(),
       startTimeRange: Number.isFinite(stats.firstStart)
         ? [stats.firstStart, stats.lastStart]
