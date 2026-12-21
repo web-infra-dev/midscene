@@ -90,7 +90,7 @@ export const EN_US = {
   heroTitle:
     'Use the UI like a user\nVision-driven E2E testing in natural language',
   heroSubtitle:
-    'A GUI Agent and E2E testing framework for web, mobile, and desktop.',
+    'A vision-driven E2E testing framework for web, mobile, and desktop.',
 
   openSource: 'Fully open source',
 
