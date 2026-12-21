@@ -100,20 +100,19 @@ const parseSearchAreaToolCalls = (content: string): ParsedLocateResponse => {
       role: roleFromToolCall(toolCall),
     }),
   );
-  const targets = locatedPoints.filter(({ role }) => role === 'target');
-  if (targets.length !== 1) {
+  const [target, ...references] = [
+    ...locatedPoints.filter(({ role }) => role === 'target'),
+    ...locatedPoints.filter(({ role }) => role === 'reference'),
+  ].map(({ point }) => point);
+  if (target === undefined) {
     throw new Error(
-      'Doubao search-area response requires exactly one target click function',
+      'Doubao search-area response requires at least one target or reference click function',
     );
   }
 
-  const references = locatedPoints
-    .filter(({ role }) => role === 'reference')
-    .map(({ point }) => point);
-
   return {
     kind: 'located',
-    target: targets[0].point,
+    target,
     ...(references.length > 0 ? { references } : {}),
   };
 };

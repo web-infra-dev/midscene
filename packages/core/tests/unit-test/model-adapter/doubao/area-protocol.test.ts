@@ -1,4 +1,5 @@
 import { doubaoSearchAreaProtocol } from '@/ai-model/models/doubao/area-protocol';
+import { buildClickToolCallExample } from '@/ai-model/models/doubao/locate-shared';
 import { createLocateResultPromptSpec } from '@/ai-model/shared/model-locate-result/prompt-spec';
 import { describe, expect, it } from '@rstest/core';
 
@@ -123,7 +124,29 @@ describe('doubao search-area locate protocol', () => {
     });
   });
 
-  it('rejects missing or duplicate roles and duplicate targets', () => {
+  it('uses the first target as the anchor and keeps extra targets as references', () => {
+    expect(
+      parseSearchAreaResponse(
+        buildClickToolCallExample({ role: 'reference', point: '100 460' }) +
+          buildClickToolCallExample({ role: 'target', point: '320 460' }) +
+          buildClickToolCallExample({ role: 'target', point: '510 460' }),
+      ),
+    ).toEqual({
+      kind: 'located',
+      target: '<point>320 460</point>',
+      references: ['<point>510 460</point>', '<point>100 460</point>'],
+    });
+  });
+
+  it('uses a reference as the anchor when there are no targets', () => {
+    expect(
+      parseSearchAreaResponse(
+        buildClickToolCallExample({ role: 'reference', point: '320 460' }),
+      ),
+    ).toEqual({ kind: 'located', target: '<point>320 460</point>' });
+  });
+
+  it('rejects missing or duplicate roles', () => {
     expect(() =>
       parseSearchAreaResponse(
         '<function name="click"><parameter name="point" string="true"><point>320 460</point></parameter></function>',
@@ -134,12 +157,12 @@ describe('doubao search-area locate protocol', () => {
         '<function name="click"><parameter name="role" string="true">target</parameter><parameter name="role" string="true">reference</parameter><parameter name="point" string="true"><point>320 460</point></parameter></function>',
       ),
     ).toThrow('requires exactly one role parameter');
-    expect(() =>
-      parseSearchAreaResponse(
-        '<function name="click"><parameter name="role" string="true">target</parameter><parameter name="point" string="true"><point>320 460</point></parameter></function>' +
-          '<function name="click"><parameter name="role" string="true">target</parameter><parameter name="point" string="true"><point>510 460</point></parameter></function>',
-      ),
-    ).toThrow('requires exactly one target click function');
+  });
+
+  it('rejects an empty response', () => {
+    expect(() => parseSearchAreaResponse('')).toThrow(
+      'requires at least one target or reference click function',
+    );
   });
 
   it('preserves the raw Seed tool call when its inner XML is malformed', () => {
