@@ -420,7 +420,7 @@ export const EN_US = {
   // Grounding Benchmark Footer inside Model Showcase
   groundingCardTitle: 'Find a balanced model for your tests',
   groundingCardDesc:
-    'See how 35 vision models perform across accuracy, speed, and cost in our 200-case E2E grounding benchmark report.',
+    'See how {count} vision models perform across accuracy, speed, and cost in our 200-case E2E grounding benchmark report.',
   groundingCardCta: 'View benchmark report',
 
   // View All APIs

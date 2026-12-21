@@ -7,6 +7,7 @@ import { deepFreeze, isPlainObject, sortBy, sum, sumBy } from 'es-toolkit';
 import PQueue from 'p-queue';
 import pRetry, { AbortError } from 'p-retry';
 import { z } from 'zod';
+import { version as midsceneVersion } from '../../../package.json';
 import { mergeReportMeta } from './metadata';
 import {
   type AttemptResult,
@@ -608,6 +609,7 @@ export async function runBenchmark({
     }
     const result = resultSchema.parse({
       schemaVersion: 1,
+      midsceneVersion,
       consistency: { testcaseSha256: record.testcaseSha256 },
       input: {
         testcase: record.testcase.name,

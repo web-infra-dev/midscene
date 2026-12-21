@@ -6,6 +6,8 @@ type ModelSummary = ReportSummary['models'][number];
 
 export type ModelBadge = 'accuracy' | 'performance' | 'economy' | 'balance';
 
+export const scatterThresholds = { performance: 2, accuracy: 80 } as const;
+
 export type ReportScatterPoint = {
   model: string;
   performance: number;
@@ -138,8 +140,8 @@ function familyWinners(models: ModelSummary[]) {
     const best = family?.[0];
     const comparison = best
       ? model.accuracy - (best.accuracy ?? Number.NEGATIVE_INFINITY) ||
-        (model.casesPerMinute ?? Number.NEGATIVE_INFINITY) -
-          (best.casesPerMinute ?? Number.NEGATIVE_INFINITY) ||
+        (best.performance.average ?? Number.POSITIVE_INFINITY) -
+          (model.performance.average ?? Number.POSITIVE_INFINITY) ||
         economyForSorting(model) - economyForSorting(best)
       : 1;
     if (comparison > 0) winners.set(model.family, [model]);
@@ -223,7 +225,9 @@ export function calculateReportChart(models: ModelSummary[]) {
         accuracy <= 100,
     );
   const accuracyDomain: [number, number] = [
-    accuracies.length ? Math.max(0, Math.min(...accuracies) - 3) : 0,
+    accuracies.length
+      ? Math.max(0, Math.min(scatterThresholds.accuracy, ...accuracies) - 3)
+      : 0,
     100,
   ];
   const dollarRates = models.flatMap(({ economy }) =>

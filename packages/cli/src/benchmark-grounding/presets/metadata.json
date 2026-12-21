@@ -114,25 +114,6 @@
         "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
       }
     },
-    "step-5": {
-      "displayFamily": "StepFun",
-      "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/stepfun/step-5",
-        "observedAt": "2026-12-01T01:42:35Z",
-        "pricing": {
-          "inputPerToken": 1e-6,
-          "outputPerToken": 2.7e-6
-        },
-        "performance": {
-          "observedAt": "2026-12-01T01:42:35Z",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=stepfun%2Fstep-5-20261130&variant=standard&reasoningEffort=low",
-          "timeToFirstTokenMs": 3509.5,
-          "outputTokensPerSecond": 52
-        },
-        "note": "Uncached prices and StepFun FP8 P50 statistics from OpenRouter at the lowest reasoning setting (Low). TTFT uses the 30-minute window and throughput uses OpenRouter's 24-hour fallback window."
-      }
-    },
     "step-3.7-flash": {
       "displayFamily": "StepFun",
       "reference": {
@@ -551,23 +532,23 @@
         "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers at the lowest available reasoning setting (Low)."
       }
     },
-    "gemini-4-argon": {
+    "gemini-helium": {
       "displayFamily": "Gemini",
       "reference": {
         "source": "OpenRouter",
-        "url": "https://openrouter.ai/google/gemini-4-argon",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "url": "https://openrouter.ai/google/gemini-helium",
+        "observedAt": "2026-12-21T08:31:33.354Z",
         "pricing": {
-          "inputPerToken": 2e-6,
-          "outputPerToken": 1e-5
+          "inputPerToken": 1.5e-6,
+          "outputPerToken": 7.5e-6
         },
         "performance": {
-          "observedAt": "2026-11-25T02:33:11.143Z",
-          "url": "https://openrouter.ai/google/gemini-4-argon?reasoningEffort=low#performance",
-          "timeToFirstTokenMs": 4651,
-          "outputTokensPerSecond": 44
+          "observedAt": "2026-12-21T08:31:33.565Z",
+          "url": "https://openrouter.ai/google/gemini-helium?reasoningEffort=minimal#performance",
+          "timeToFirstTokenMs": 1058,
+          "outputTokensPerSecond": 128
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers at the lowest available reasoning setting (Low)."
+        "note": "Uncached input and output token prices from OpenRouter. Best 30-minute P50 TTFT and throughput across standard-price endpoints at the lowest available reasoning setting (Minimal)."
       }
     },
     "gemini-3.8-flash": {
@@ -613,18 +594,37 @@
       "reference": {
         "source": "Volcengine Ark",
         "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
-        "observedAt": "2026-11-25T02:28:51.229Z",
+        "observedAt": "2026-12-21T08:10:50Z",
         "pricing": {
-          "inputPerToken": 8.940412153000254e-7,
-          "outputPerToken": 4.470206076500127e-6
+          "inputPerToken": 4.472071910916327e-7,
+          "outputPerToken": 2.2360359554581635e-6
         },
         "performance": {
+          "observedAt": "2026-12-21T08:08:00Z",
           "url": "https://console.volcengine.com/ark/region:cn-beijing/model/leaderboard",
-          "observedAt": "2026-11-25T02:28:51.229Z",
-          "timeToFirstTokenMs": 2197.2,
-          "outputTokensPerSecond": 43.31
+          "timeToFirstTokenMs": 1379,
+          "outputTokensPerSecond": 84.03
         },
-        "note": "Standard online inference at non-audio, uncached rates. Ark performance for latest uses 10k input tokens with reasoning disabled and shows mean TTFT and mean time per output token over the preceding six hours. Throughput is derived from the reported time per output token. Prices were converted to USD at 6.7111 CNY per USD (Bank of China reference rate, 2026-11-24)."
+        "note": "Standard uncached non-audio rates converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Ark reports six-hour mean TTFT and time per output token for the latest version with 10k input tokens and thinking disabled. Throughput is derived from the reported 11.9 ms per output token."
+      }
+    },
+    "seed-2.2-turbo": {
+      "displayFamily": "Doubao",
+      "reference": {
+        "source": "Volcengine Ark",
+        "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
+        "observedAt": "2026-12-21T08:10:50Z",
+        "pricing": {
+          "inputPerToken": 4.472071910916327e-7,
+          "outputPerToken": 2.2360359554581635e-6
+        },
+        "performance": {
+          "observedAt": "2026-12-21T08:10:16.185Z",
+          "url": "https://console.volcengine.com/ark/region:cn-beijing/model/detail?name=doubao-seed-2-2-turbo",
+          "timeToFirstTokenMs": 1641.43,
+          "outputTokensPerSecond": 128.98
+        },
+        "note": "Standard uncached non-audio rates converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Performance is the local P50 of five synthetic-image streaming requests to doubao-seed-2-2-turbo-261215 on Ark Beijing with thinking disabled. TTFT includes network latency. Throughput excludes the first token."
       }
     },
     "seed-2.1-turbo": {
@@ -632,18 +632,18 @@
       "reference": {
         "source": "Volcengine Ark",
         "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
-        "observedAt": "2026-11-25T02:28:51.229Z",
+        "observedAt": "2026-12-21T08:10:50Z",
         "pricing": {
-          "inputPerToken": 4.470206076500127e-7,
-          "outputPerToken": 2.2351030382500634e-6
+          "inputPerToken": 4.472071910916327e-7,
+          "outputPerToken": 2.2360359554581635e-6
         },
         "performance": {
+          "observedAt": "2026-12-21T08:08:00Z",
           "url": "https://console.volcengine.com/ark/region:cn-beijing/model/leaderboard",
-          "observedAt": "2026-11-25T02:28:51.229Z",
-          "timeToFirstTokenMs": 2152.944,
-          "outputTokensPerSecond": 47.059
+          "timeToFirstTokenMs": 2162,
+          "outputTokensPerSecond": 49.02
         },
-        "note": "Standard online inference at non-audio, uncached rates. Ark performance for 260628 uses 10k input tokens with reasoning disabled and shows mean TTFT and mean time per output token over the preceding six hours. Throughput is derived from the reported time per output token. Prices were converted to USD at 6.7111 CNY per USD (Bank of China reference rate, 2026-11-24)."
+        "note": "Standard uncached non-audio rates converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Ark reports six-hour mean TTFT and time per output token for 260628 with 10k input tokens and thinking disabled. Throughput is derived from the reported 20.4 ms per output token."
       }
     },
     "seed-2.1-pro": {
@@ -651,18 +651,18 @@
       "reference": {
         "source": "Volcengine Ark",
         "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
-        "observedAt": "2026-11-25T02:28:51.229Z",
+        "observedAt": "2026-12-21T08:10:50Z",
         "pricing": {
-          "inputPerToken": 8.940412153000254e-7,
-          "outputPerToken": 4.470206076500127e-6
+          "inputPerToken": 8.944143821832654e-7,
+          "outputPerToken": 4.472071910916327e-6
         },
         "performance": {
           "url": "https://console.volcengine.com/ark/region:cn-beijing/model/leaderboard",
-          "observedAt": "2026-11-25T02:28:51.229Z",
-          "timeToFirstTokenMs": 1742.397,
-          "outputTokensPerSecond": 43.504
+          "observedAt": "2026-12-21T08:08:00Z",
+          "timeToFirstTokenMs": 2250,
+          "outputTokensPerSecond": 48.08
         },
-        "note": "Standard online inference at non-audio, uncached rates. Ark performance for 260915 uses 10k input tokens with reasoning disabled and shows mean TTFT and mean time per output token over the preceding six hours. Throughput is derived from the reported time per output token. Prices were converted to USD at 6.7111 CNY per USD (Bank of China reference rate, 2026-11-24)."
+        "note": "Standard uncached non-audio rates converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Ark reports six-hour mean TTFT and time per output token for 260915 with 10k input tokens and thinking disabled. Throughput is derived from the reported 20.8 ms per output token."
       }
     },
     "seed-2.1-lite": {
@@ -670,56 +670,75 @@
       "reference": {
         "source": "Volcengine Ark",
         "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
-        "observedAt": "2026-11-25T02:28:51.229Z",
+        "observedAt": "2026-12-21T08:10:50Z",
         "pricing": {
-          "inputPerToken": 1.192054953733367e-7,
-          "outputPerToken": 4.023185468850114e-7
+          "inputPerToken": 1.1925525095776874e-7,
+          "outputPerToken": 4.024864719824695e-7
         },
         "performance": {
           "url": "https://console.volcengine.com/ark/region:cn-beijing/model/leaderboard",
-          "observedAt": "2026-11-25T02:28:51.229Z",
-          "timeToFirstTokenMs": 907.819,
-          "outputTokensPerSecond": 59.637
+          "observedAt": "2026-12-21T08:08:00Z",
+          "timeToFirstTokenMs": 961,
+          "outputTokensPerSecond": 57.47
         },
-        "note": "Standard online inference at non-audio, uncached rates. Ark performance for 260915 uses 10k input tokens with reasoning disabled and shows mean TTFT and mean time per output token over the preceding six hours. Throughput is derived from the reported time per output token. Prices were converted to USD at 6.7111 CNY per USD (Bank of China reference rate, 2026-11-24)."
+        "note": "Standard uncached non-audio rates converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Ark reports six-hour mean TTFT and time per output token for 260915 with 10k input tokens and thinking disabled. Throughput is derived from the reported 17.4 ms per output token."
       }
     },
     "seed-2.0-mini": {
       "displayFamily": "Doubao",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/bytedance-seed/seed-2.0-mini",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Volcengine Ark",
+        "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
+        "observedAt": "2026-12-21T08:10:50Z",
         "pricing": {
-          "inputPerToken": 1e-7,
-          "outputPerToken": 4e-7
+          "inputPerToken": 2.9813812739442185e-8,
+          "outputPerToken": 2.981381273944218e-7
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:57+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=bytedance-seed%2Fseed-2.0-mini-20260224&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 239,
-          "outputTokensPerSecond": 46.5
+          "observedAt": "2026-12-21T08:08:00Z",
+          "url": "https://console.volcengine.com/ark/region:cn-beijing/model/leaderboard",
+          "timeToFirstTokenMs": 552,
+          "outputTokensPerSecond": 101.01
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Standard uncached non-audio rates for inputs up to 32k tokens converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Ark reports six-hour mean TTFT and time per output token for 260428 with 10k input tokens and thinking disabled. Throughput is derived from the reported 9.9 ms per output token."
       }
     },
     "seed-2.0-lite": {
       "displayFamily": "Doubao",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/bytedance-seed/seed-2.0-lite",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Volcengine Ark",
+        "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
+        "observedAt": "2026-12-21T08:10:50Z",
         "pricing": {
-          "inputPerToken": 2.5e-7,
-          "outputPerToken": 2e-6
+          "inputPerToken": 8.944143821832654e-8,
+          "outputPerToken": 5.366486293099593e-7
         },
         "performance": {
-          "observedAt": "2026-11-25T02:27:47.030Z",
-          "url": "https://openrouter.ai/bytedance-seed/seed-2.0-lite?reasoningEffort=none#performance",
-          "timeToFirstTokenMs": 1745.5,
-          "outputTokensPerSecond": 44
+          "observedAt": "2026-12-21T08:08:00Z",
+          "url": "https://console.volcengine.com/ark/region:cn-beijing/model/leaderboard",
+          "timeToFirstTokenMs": 1502,
+          "outputTokensPerSecond": 60.61
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Standard uncached non-audio rates for inputs up to 32k tokens converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Ark reports six-hour mean TTFT and time per output token for 260428 with 10k input tokens and thinking disabled. Throughput is derived from the reported 16.5 ms per output token."
+      }
+    },
+    "coze-2.2-turbo": {
+      "displayFamily": "Coze",
+      "reference": {
+        "source": "Volcengine Ark",
+        "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
+        "observedAt": "2026-12-21T08:10:50Z",
+        "pricing": {
+          "inputPerToken": 4.472071910916327e-7,
+          "outputPerToken": 2.2360359554581635e-6
+        },
+        "performance": {
+          "observedAt": "2026-12-21T08:10:16.186Z",
+          "url": "https://console.volcengine.com/ark/region:cn-beijing/model/detail?name=coze-2-2-turbo",
+          "timeToFirstTokenMs": 2247.37,
+          "outputTokensPerSecond": 149.72
+        },
+        "note": "Standard uncached non-audio rates converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Performance is the local P50 of five synthetic-image streaming requests to coze-2-2-turbo-261215 on Ark Beijing with thinking disabled. TTFT includes network latency. Throughput excludes the first token."
       }
     },
     "deepseek-v4.1-flash": {
@@ -754,6 +773,10 @@
     "Doubao": {
       "color": "#0d9488",
       "logo": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/doubao-color.svg"
+    },
+    "Coze": {
+      "color": "#0d9488",
+      "logo": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/coze.svg"
     },
     "Kimi": {
       "color": "#487f9e",

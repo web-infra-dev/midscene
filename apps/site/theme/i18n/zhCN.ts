@@ -389,7 +389,7 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   // Grounding Benchmark Footer inside Model Showcase
   groundingCardTitle: '找到准确率、速度与成本更均衡的模型',
   groundingCardDesc:
-    '查看基于 200 个真实 E2E 用例的评测报告，了解 35 个主流模型在准确率、速度与成本上的实际表现。',
+    '查看基于 200 个真实 E2E 用例的评测报告，了解 {count} 个主流模型在准确率、速度与成本上的实际表现。',
   groundingCardCta: '查看评测报告',
 
   // View All APIs

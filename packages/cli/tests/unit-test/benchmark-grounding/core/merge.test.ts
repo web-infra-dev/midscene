@@ -63,6 +63,7 @@ function result(record: LoadedTestcase, model = 'model'): Result {
   };
   return {
     schemaVersion: 1,
+    midsceneVersion: '1.18.2',
     consistency: { testcaseSha256: record.testcaseSha256 },
     input: {
       testcase: record.testcase.name,
@@ -213,15 +214,21 @@ describe('report bundle merging', () => {
   it('reports the observed revisions of retained results across reruns', async () => {
     const records = [testcase('one'), testcase('two')];
     const earlier = records.map((record) => result(record));
+    earlier[0].midsceneVersion = '1.17.0';
     earlier[0].profiling.snapshotIds = ['replaced-release'];
     earlier[1].profiling.snapshotIds = ['retained-release'];
     const latest = result(records[0]);
+    latest.midsceneVersion = '1.21.0';
     latest.profiling.snapshotIds = ['latest-retained-revision'];
     const first = await report({ records, results: earlier });
     const second = await report({ records: [records[0]], results: [latest] });
     const merged = payload(
       await mergeReports({ reportFiles: [first.filename, second.filename] }),
     );
+    expect(merged.summaries.models[0].midsceneVersions).toEqual([
+      '1.18.2',
+      '1.21.0',
+    ]);
     expect(merged.summaries.models[0].snapshotIds).toEqual([
       'latest-retained-revision',
       'retained-release',

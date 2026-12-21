@@ -70,8 +70,8 @@ const screenshotTokenMetrics: Record<
 // Featured family representatives, ordered from highest to lowest report Economy.
 const featured = [
   'deepseek-v4.1-flash',
-  'hy4-flash',
   'seed-2.0-mini',
+  'hy4-flash',
   'mimo-v2.6-flash',
   'ling-3.2-flash',
   'gpt-6-luna',
@@ -588,7 +588,7 @@ export function GroundingModelShowcase({
               <strong>{t('groundingCardTitle')}</strong>
             </div>
             <p className="grounding-showcase__benchmark-desc">
-              {t('groundingCardDesc')}
+              {t('groundingCardDesc').replace('{count}', String(models.length))}
             </p>
           </div>
           <Link className="grounding-showcase__benchmark-cta" href={reportUrl}>
