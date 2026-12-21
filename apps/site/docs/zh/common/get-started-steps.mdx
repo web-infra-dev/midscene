@@ -6,17 +6,8 @@ import {
   GetStartedStep,
   GetStartedSwitch,
   GetStartedWhen,
+  ModelConfigCard,
 } from '@theme';
-import DoubaoSeedModelCard from './model-cards/doubao-seed-model.mdx';
-import QwenModelCard from './model-cards/qwen.mdx';
-import DeepseekModelCard from './model-cards/deepseek.mdx';
-import GeminiModelCard from './model-cards/gemini.mdx';
-import GptModelCard from './model-cards/gpt.mdx';
-import KimiModelCard from './model-cards/kimi.mdx';
-import XiaomiMimoModelCard from './model-cards/xiaomi-mimo.mdx';
-import GlmVModelCard from './model-cards/glm-v.mdx';
-import AntLingModelCard from './model-cards/ant-ling.mdx';
-import TencentHyModelCard from './model-cards/tencent-hy.mdx';
 import AndroidConnect from './android-connect.mdx';
 import IosConnect from './ios-connect.mdx';
 import HarmonyosConnect from './harmonyos-connect.mdx';
@@ -130,7 +121,7 @@ cp .env.example .env
 
 <GetStartedWhen llm="doubao-seed-model">
 
-<DoubaoSeedModelCard purposes={["default"]} />
+<ModelConfigCard preset="doubao-seed-model" purposes={["default"]} />
 
 其他版本与使用说明请参阅[豆包 Seed 系列](../model-api-setup#doubao-seed-model)。
 
@@ -138,7 +129,7 @@ cp .env.example .env
 
 <GetStartedWhen llm="qwen">
 
-<QwenModelCard purposes={["default"]} />
+<ModelConfigCard preset="qwen" purposes={["default"]} />
 
 其他版本与使用说明请参阅[千问 Qwen 系列](../model-api-setup#qwen)。
 
@@ -146,7 +137,7 @@ cp .env.example .env
 
 <GetStartedWhen llm="deepseek">
 
-<DeepseekModelCard purposes={["default"]} />
+<ModelConfigCard preset="deepseek" purposes={["default"]} />
 
 其他版本与使用说明请参阅[深度求索 DeepSeek 系列](../model-api-setup#deepseek)。
 
@@ -154,7 +145,7 @@ cp .env.example .env
 
 <GetStartedWhen llm="gemini">
 
-<GeminiModelCard purposes={["default"]} />
+<ModelConfigCard preset="gemini" purposes={["default"]} />
 
 其他版本与使用说明请参阅[Google Gemini 系列](../model-api-setup#gemini)。
 
@@ -162,7 +153,7 @@ cp .env.example .env
 
 <GetStartedWhen llm="gpt">
 
-<GptModelCard purposes={["default"]} />
+<ModelConfigCard preset="gpt" purposes={["default"]} />
 
 其他版本与使用说明请参阅[OpenAI GPT 系列](../model-api-setup#gpt)。
 
@@ -170,7 +161,7 @@ cp .env.example .env
 
 <GetStartedWhen llm="kimi">
 
-<KimiModelCard purposes={["default"]} />
+<ModelConfigCard preset="kimi" purposes={["default"]} />
 
 其他版本与使用说明请参阅[月之暗面 Kimi 系列](../model-api-setup#kimi)。
 
@@ -178,7 +169,7 @@ cp .env.example .env
 
 <GetStartedWhen llm="xiaomi-mimo">
 
-<XiaomiMimoModelCard purposes={["default"]} />
+<ModelConfigCard preset="xiaomi-mimo" purposes={["default"]} />
 
 其他版本与使用说明请参阅[小米 MiMo 系列](../model-api-setup#xiaomi-mimo)。
 
@@ -186,7 +177,7 @@ cp .env.example .env
 
 <GetStartedWhen llm="glm-v">
 
-<GlmVModelCard purposes={["default"]} />
+<ModelConfigCard preset="glm-v" purposes={["default"]} />
 
 其他版本与使用说明请参阅[智谱 GLM-V 系列](../model-api-setup#glm-v)。
 
@@ -194,7 +185,7 @@ cp .env.example .env
 
 <GetStartedWhen llm="ant-ling">
 
-<AntLingModelCard purposes={["default"]} />
+<ModelConfigCard preset="ant-ling" purposes={["default"]} />
 
 其他版本与使用说明请参阅[蚂蚁百灵 Ant Ling](../model-api-setup#ant-ling)。
 
@@ -202,7 +193,7 @@ cp .env.example .env
 
 <GetStartedWhen llm="tencent-hy">
 
-<TencentHyModelCard purposes={["default"]} />
+<ModelConfigCard preset="tencent-hy" purposes={["default"]} />
 
 使用说明请参阅[腾讯混元 Tencent HY](../model-api-setup#tencent-hy)。
 
