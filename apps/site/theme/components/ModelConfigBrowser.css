@@ -1,0 +1,299 @@
+.model-config-browser {
+  margin: 1rem 0 2rem;
+  scroll-margin-top: 96px;
+}
+
+.model-config-toc-anchors {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.model-config-toc-anchors :is(h1, h2, h3, h4, h5, h6, span) {
+  scroll-margin-top: 96px;
+}
+
+/* Compact multi-column selector grid */
+.model-config-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 8px;
+}
+
+.model-grid-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 10px;
+  background: var(--rp-c-bg);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow
+    0.15s ease;
+}
+
+.model-grid-card:hover {
+  border-color: color-mix(in srgb, var(--rp-c-brand) 42%, var(--rp-c-divider));
+  background: var(--rp-c-bg-soft);
+}
+
+.model-grid-card:focus-visible {
+  outline: 2px solid var(--rp-c-brand);
+  outline-offset: 2px;
+}
+
+.model-grid-card.is-active {
+  border-color: var(--rp-c-brand);
+  background: color-mix(in srgb, var(--rp-c-brand) 6%, var(--rp-c-bg));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--rp-c-brand) 22%, transparent);
+}
+
+.model-grid-card-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 7px;
+  background: var(--rp-c-bg);
+}
+
+.model-grid-card-logo img {
+  display: block;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.model-grid-card-logo.is-fallback {
+  color: var(--rp-c-text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.model-grid-card-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--rp-c-text-1);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-grid-card.is-active .model-grid-card-name {
+  color: var(--rp-c-brand);
+  font-weight: 600;
+}
+
+.model-grid-card-tag {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--rp-c-bg-mute);
+  color: var(--rp-c-text-2);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* Open, borderless detail panel below the grid */
+.model-detail-panel {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rp-c-divider);
+  scroll-margin-top: 96px;
+}
+
+.model-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.model-detail-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.model-detail-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 10px;
+  background: var(--rp-c-bg-soft);
+}
+
+.model-detail-logo img {
+  display: block;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.model-detail-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rp-doc .model-detail-title {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--rp-c-text-1);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.model-detail-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--rp-c-bg-mute);
+  color: var(--rp-c-text-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.model-detail-subtitle {
+  margin-top: 2px;
+  color: var(--rp-c-text-2);
+  font-size: 13.5px;
+}
+
+.rp-doc .model-detail-benchmark-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid
+    color-mix(in srgb, var(--rp-c-brand) 28%, var(--rp-c-divider));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rp-c-brand) 7%, var(--rp-c-bg));
+  color: var(--rp-c-brand);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rp-doc .model-detail-benchmark-link:hover {
+  border-color: var(--rp-c-brand);
+  background: color-mix(in srgb, var(--rp-c-brand) 12%, var(--rp-c-bg));
+  text-decoration: none;
+}
+
+.rp-doc .model-config-example-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0 0 14px;
+  padding: 1px 8px;
+  border: var(--rp-code-block-border);
+  border-radius: 999px;
+  background: var(--rp-c-bg);
+  color: var(--rp-c-text-2);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  vertical-align: bottom;
+  transform: translateY(50%);
+}
+
+.rp-doc .model-config-example-label + .model-config-card {
+  margin-top: 0;
+}
+
+.rp-doc .model-config-example-label + .model-config-card .model-config-toolbar {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.rp-doc
+  .model-config-example-label
+  + .model-config-card
+  .model-config-segmented-track
+  button {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.rp-doc .model-siblings-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0.75rem 0 0;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: var(--rp-c-bg-soft);
+  color: var(--rp-c-text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.rp-doc .model-siblings-note > span:first-child {
+  color: var(--rp-c-text-1);
+  font-weight: 600;
+}
+
+.rp-doc .model-siblings-note code {
+  font-size: 12.5px;
+  background: var(--rp-c-bg);
+}
+
+.rp-doc .model-extra-notes {
+  margin-top: 14px;
+}
+
+.rp-doc .model-extra-notes > :first-child {
+  margin-top: 0;
+}
+
+.rp-doc .model-extra-notes > :last-child {
+  margin-bottom: 0;
+}
+
+.rp-doc .model-detail-body > :first-child {
+  margin-top: 0;
+}
+
+.rp-doc .model-detail-body > :last-child {
+  margin-bottom: 0;
+}
+
+/* Responsive grid breakpoints */
+@media (max-width: 520px) {
+  .model-config-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

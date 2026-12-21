@@ -1,9 +1,22 @@
 .rp-doc details.model-config-section {
-  margin: 1rem 0;
+  margin: 0.875rem 0;
   padding: 0;
-  border: 0;
-  background: transparent;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 14px;
+  background: var(--rp-c-bg);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  overflow: hidden;
   scroll-margin-top: 96px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.rp-doc details.model-config-section:hover {
+  border-color: var(--rp-c-divider-light);
+}
+
+.rp-doc details.model-config-section[open] {
+  border-color: color-mix(in srgb, var(--rp-c-brand) 38%, var(--rp-c-divider));
+  box-shadow: 0 4px 16px rgb(15 23 42 / 0.06);
 }
 
 .rp-doc .model-config-section > summary {
@@ -11,12 +24,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 20px;
-  border: 1px solid var(--rp-c-divider);
-  border-radius: 12px;
+  padding: 15px 18px;
+  border: 0;
   background: var(--rp-c-bg-soft);
   cursor: pointer;
   list-style: none;
+  transition: background-color 0.16s ease;
+}
+
+.rp-doc details.model-config-section[open] > summary {
+  border-bottom: 1px solid var(--rp-c-divider);
+}
+
+.rp-doc .model-config-section > summary:hover {
+  background: var(--rp-c-bg-mute);
 }
 
 .model-config-section > summary::-webkit-details-marker {
@@ -29,34 +50,91 @@
 
 .model-config-section > summary:focus-visible {
   outline: 2px solid var(--rp-c-brand);
-  outline-offset: 3px;
+  outline-offset: -2px;
 }
 
-.rp-doc .model-config-section-heading h3 {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  font-size: 18px;
+.model-config-section-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.model-config-section-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 10px;
+  background: var(--rp-c-bg);
+}
+
+.model-config-section-logo img {
+  display: block;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
 }
 
 .model-config-section-heading {
   min-width: 0;
 }
 
+.model-config-section-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.rp-doc .model-config-section-heading h3 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.rp-doc .model-config-section-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid
+    color-mix(in srgb, var(--rp-c-brand) 28%, var(--rp-c-divider));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rp-c-brand) 8%, var(--rp-c-bg));
+  color: var(--rp-c-brand);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rp-doc .model-config-section-badge:hover {
+  border-color: var(--rp-c-brand);
+  background: color-mix(in srgb, var(--rp-c-brand) 14%, var(--rp-c-bg));
+  text-decoration: none;
+}
+
 .model-config-section-description {
   display: block;
-  margin-top: 4px;
+  margin-top: 2px;
   color: var(--rp-c-text-2);
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .model-config-section-action {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
   color: var(--rp-c-brand);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -74,10 +152,11 @@
 
 .model-config-section-chevron {
   display: block;
-  width: 20px;
-  height: 20px;
-  flex: 0 0 20px;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
   transform-origin: center;
+  transition: transform 0.16s ease;
 }
 
 .model-config-section-hide,
@@ -94,18 +173,140 @@
 }
 
 .model-config-section-content {
-  padding: 4px 0 16px;
+  padding: 18px 20px 20px;
   min-width: 0;
+  background: var(--rp-c-bg);
+}
+
+.rp-doc .model-config-section-content > :first-child {
+  margin-top: 0;
+}
+
+.rp-doc .model-config-section-content > :last-child {
+  margin-bottom: 0;
+}
+
+/* Flatten the embedded series table so it clearly sits inside the card. */
+.rp-doc .model-config-section-content .model-series-table {
+  margin: 0 0 1rem;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 10px;
+  overflow-x: auto;
+}
+
+.rp-doc .model-config-section-content .model-series-table table {
+  margin: 0;
+  border: 0;
+  font-size: 13.5px;
+}
+
+.rp-doc .model-config-section-content .model-series-table thead tr {
+  background: var(--rp-c-bg-soft);
+}
+
+.rp-doc .model-config-section-content .model-series-table th,
+.rp-doc .model-config-section-content .model-series-table td {
+  padding: 10px 12px;
+  border-left: 0;
+  border-right: 0;
+}
+
+.rp-doc
+  .model-config-section-content
+  .model-series-table
+  tbody
+  tr:last-child
+  td {
+  border-bottom: 0;
+}
+
+.rp-doc .model-config-section-content .model-series-table th {
+  border-top: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--rp-c-text-2);
+}
+
+/* Self-contained collapsible legacy-model block inside a panel. */
+.rp-doc details.model-legacy-details {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--rp-c-bg-soft);
+  overflow: hidden;
+}
+
+.rp-doc details.model-legacy-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--rp-c-text-2);
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
+  list-style: none;
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+
+.rp-doc details.model-legacy-details > summary::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-right: 1.8px solid currentColor;
+  border-bottom: 1.8px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.16s ease;
+  flex-shrink: 0;
+}
+
+.rp-doc details.model-legacy-details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.rp-doc details.model-legacy-details > summary:hover {
+  color: var(--rp-c-text-1);
+  background: var(--rp-c-bg-mute);
+}
+
+.rp-doc details.model-legacy-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.rp-doc .model-legacy-details > :not(summary) {
+  margin: 0;
+  padding: 2px 16px 16px 30px;
+  color: var(--rp-c-text-2);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.rp-doc .model-legacy-details > ul {
+  margin: 0;
+  padding: 2px 16px 16px 32px;
+  list-style: disc;
+}
+
+.rp-doc .model-legacy-details li + li {
+  margin-top: 8px;
 }
 
 @media (max-width: 640px) {
   .rp-doc .model-config-section > summary {
     flex-wrap: wrap;
-    gap: 8px;
-    padding: 16px;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .model-config-section-logo {
+    width: 34px;
+    height: 34px;
   }
 
   .model-config-section-content {
-    padding: 4px 0 12px;
+    padding: 14px;
   }
 }

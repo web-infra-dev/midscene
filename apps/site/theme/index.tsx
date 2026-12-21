@@ -54,10 +54,7 @@ export { GroundingModelShowcase } from './components/GroundingModelShowcase';
 export { ModelConfigSection } from './components/ModelConfigSection';
 export {
   ModelConfigBrowser,
-  ModelConfigExample,
   ModelConfigItem,
-  ModelLegacyModels,
-  ModelOtherRecommended,
 } from './components/ModelConfigBrowser';
 
 export {

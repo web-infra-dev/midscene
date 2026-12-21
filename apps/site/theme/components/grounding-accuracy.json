@@ -3,7 +3,7 @@
   "models": [
     {
       "model": "coze-2.2-turbo",
-      "series": "Coze",
+      "series": "Doubao",
       "accuracy": 91.0
     },
     {

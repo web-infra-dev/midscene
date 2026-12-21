@@ -12,8 +12,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
-  padding: 8px 12px;
+  gap: 0 16px;
+  padding: 0 14px;
+  min-height: 44px;
   border-bottom: var(--rp-code-block-border);
   font-size: 13px;
 }
@@ -26,11 +27,37 @@
   min-width: 0;
 }
 
+.model-config-toolbar-tabs {
+  align-self: stretch;
+}
+
+.model-config-toolbar-actions {
+  align-self: stretch;
+  padding: 0;
+}
+
+.model-config-protocol-tabs {
+  align-self: stretch;
+  margin-right: 4px;
+}
+
+.model-config-protocol-tabs .model-config-segmented-track {
+  align-self: stretch;
+}
+
+.model-config-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--rp-c-divider);
+}
+
 .model-config-label {
-  float: left;
   margin-right: 6px;
   padding: 0;
   color: var(--rp-c-text-2);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
 }
 
 .model-config-visually-hidden {
@@ -43,29 +70,46 @@
 }
 
 .model-config-segmented {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 2px;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.model-config-segmented button {
-  padding: 3px 8px;
-  border-radius: var(--rp-radius-small);
-  color: var(--rp-c-text-2);
-  cursor: pointer;
+.model-config-segmented-track {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
-.model-config-segmented button:hover {
+.model-config-segmented-track button {
+  margin-bottom: -1px;
+  padding: 11px 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--rp-c-text-2);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+
+.model-config-segmented-track button:hover {
   color: var(--rp-c-text-1);
 }
 
-.model-config-segmented button[aria-pressed="true"] {
+.model-config-segmented-track button[aria-pressed="true"] {
   color: var(--rp-c-brand);
-  background: var(--rp-c-bg);
+  border-bottom-color: var(--rp-c-brand);
   font-weight: 600;
 }
 
@@ -76,6 +120,8 @@
 
 .model-config-provider-link {
   color: var(--rp-c-brand);
+  font-size: 13px;
+  line-height: 1.4;
   text-decoration: none;
 }
 
@@ -84,21 +130,33 @@
 }
 
 .model-config-purpose {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  gap: 2px;
+}
+
+.model-config-purpose .model-config-label {
+  margin-right: 2px;
 }
 
 .model-config-purpose select {
-  padding: 3px 24px 3px 8px;
-  border: 1px solid var(--rp-c-divider);
-  border-radius: var(--rp-radius-small);
+  padding: 4px 22px 4px 9px;
+  border: 0;
+  border-radius: 6px;
   color: var(--rp-c-text-1);
   background: var(--rp-c-bg)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23888' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E")
-    no-repeat right 8px center;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5L5 5l3.5-3.5'/%3E%3C/svg%3E")
+    no-repeat right 7px center;
   font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
   cursor: pointer;
   appearance: none;
+  transition: background-color 0.14s ease;
+}
+
+.model-config-purpose select:hover {
+  background-color: color-mix(in srgb, var(--rp-c-brand) 6%, var(--rp-c-bg));
 }
 
 .model-config-segmented button:focus-visible,
@@ -113,18 +171,18 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
-  margin-left: 6px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  color: var(--rp-c-text-2);
-  font-size: 11px;
+  width: 22px;
+  height: 22px;
+  margin-left: 2px;
+  border-radius: 6px;
+  color: var(--rp-c-text-3);
   text-decoration: none;
+  transition: color 0.14s ease, background-color 0.14s ease;
 }
 
 .model-config-help:hover {
-  color: var(--rp-c-brand);
+  color: var(--rp-c-text-1);
+  background: var(--rp-c-bg-mute);
 }
 
 /* The card owns the frame; flatten the inner code block. */
