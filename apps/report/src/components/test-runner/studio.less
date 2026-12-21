@@ -580,18 +580,36 @@
     white-space: nowrap;
   }
   .runner-case-inline-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     min-width: 0;
     flex: 1;
     text-align: left;
     color: var(--runner-subtle);
     font-size: 12px;
+  }
+  .runner-case-inline-summary > span {
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .runner-case-inline-summary em {
-    font-style: normal;
+    flex: none;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: var(--runner-danger-soft);
     color: var(--runner-danger);
+    font-family: var(--runner-font-mono);
+    font-style: normal;
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+  .runner-case-inline-summary.is-muted em {
+    background: var(--runner-control-bg);
+    color: var(--runner-muted);
   }
   .runner-file-content-anchor > td {
     width: 100%;
@@ -1685,8 +1703,7 @@
     font-weight: 400;
   }
   .runner-case-inline-summary em {
-    font-weight: 400;
-    margin-right: 8px;
+    font-weight: 500;
   }
   .runner-overview-case-steps {
     line-height: 18px;

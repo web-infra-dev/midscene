@@ -107,7 +107,8 @@ function CaseRows({
               className={`runner-case-inline-summary is-${summary.tone}`}
               title={summary.message}
             >
-              <em>{summary.label}</em> {summary.message}
+              <em>{summary.label}</em>
+              <span>{summary.message}</span>
             </span>
           ) : null}
         </button>
