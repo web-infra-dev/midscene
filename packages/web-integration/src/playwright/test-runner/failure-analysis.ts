@@ -37,17 +37,24 @@ async function recordFrame(
   agent: PlaywrightTestRunnerAgent,
   title: string,
   frame?: UIContext,
+  abortSignal?: AbortSignal,
 ) {
+  if (abortSignal?.aborted) return;
   try {
     if (frame) {
       await agent.recordToReport?.(title, {
         screenshotBase64: frame.screenshot.base64,
+        ...(abortSignal ? { abortSignal } : {}),
       });
+    } else if (abortSignal) {
+      await agent.recordToReport?.(title, { abortSignal });
     } else {
       await agent.recordToReport?.(title);
     }
   } catch {
-    warn('Unable to capture the Playwright step screenshot.');
+    if (!abortSignal?.aborted) {
+      warn('Unable to capture the Playwright step screenshot.');
+    }
   }
 }
 
@@ -82,7 +89,7 @@ async function captureAndAnalyze(
     !agent.getUIContext ||
     !hasInsightModel(agent)
   ) {
-    return recordFrame(agent, title);
+    return recordFrame(agent, title, undefined, signal);
   }
   let frame: UIContext;
   try {
@@ -90,10 +97,10 @@ async function captureAndAnalyze(
   } catch {
     if (signal.aborted) return;
     warn('Playwright failure analysis skipped: could not capture the page.');
-    return recordFrame(agent, title);
+    return recordFrame(agent, title, undefined, signal);
   }
   signal.throwIfAborted();
-  await recordFrame(agent, title, frame);
+  await recordFrame(agent, title, frame, signal);
   signal.throwIfAborted();
   const answer = await agent.taskExecutor._runFailureAnalysis({
     title: /[\u4e00-\u9fff]/.test(title)

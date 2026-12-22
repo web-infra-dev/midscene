@@ -78,7 +78,6 @@ Web 平台模板基于 Playwright 或 Puppeteer 实现，在通用能力基础�
 
 | Node | 字符串简写 | 描述 | 主要参数 |
 | --- | --- | --- | --- |
-| `playwright` | `script` | 在 Playwright 项目中执行脚本，失败时可在报告中查看 AI 分析。 | `intent`、`script` 或 `file`、`analyzeOnFailure` |
 | `gotoUrl` | `url` | 控制当前浏览器页面跳转至目标 URL，支持绝对地址或基于 `baseURL` 的相对路径。 | `url`（目标地址）、`waitUntil`（`domcontentloaded`、`load`、`networkidle`、`commit`）、`timeoutMs`（超时毫秒，默认 60000） |
 | `setViewportSize` | 否 | 设置当前浏览器窗口视口的分辨率大小。 | `width`（视口宽度，CSS 像素）、`height`（视口高度，CSS 像素） |
 | `setCookies` | 否 | 将 Cookie 注入当前浏览器上下文。值可来源于环境变量、配置 Profile 或存储文件，敏感内容不落地至用例文本与日志。 | `cookiesEnv`（环境变量名）、`profile`、`storageStatePath`（文件路径） |
@@ -98,33 +97,6 @@ cases:
       - act: 在输入框输入“购买牛奶”，按下回车
       - assert: 列表中出现“购买牛奶”
 ```
-
-### Playwright 失败分析
-
-Playwright 脚本失败时，Midscene 会保留截图和原始错误。AI 分析默认关闭。要为整个项目启用分析，在创建 Agent 时配置一次即可，已有的 YAML 用例无需修改。
-
-```ts
-const agent = new PlaywrightAgent(page, {
-  testRunner: { analyzeOnFailure: true },
-})
-```
-
-也可以只为某个步骤启用分析。用 `intent` 描述预期结果，内联脚本和通过 `file` 引用的脚本都支持这个字段。
-
-```yaml
-steps:
-  - playwright:
-      intent: 回复下方应有三条推荐追问
-      analyzeOnFailure: true
-      script: |
-        await expect(page.getByTestId('suggest_message_item')).toHaveCount(3)
-```
-
-启用后，脚本执行时抛出错误，Midscene 会把 `intent`、精简后的错误信息和失败截图发送给 Insight 模型。未单独配置 Insight 模型时使用默认模型。点击报告中的失败步骤，可在右侧栏查看 AI 分析和原始报错。分析只提供排查建议，不决定用例结果。
-
-分析会产生额外的模型调用。截图和自定义错误内容可能包含敏感信息。可在步骤中设置 `analyzeOnFailure: false` 跳过分析并保留截图。若在 Agent 上显式设置为 `false`，所有步骤都禁止分析。
-
-失败现场采集和分析合计最多等待 10 秒，受步骤剩余时间限制。成功、取消、脚本加载或编译失败时会跳过分析。模型未配置、截图不可用或模型请求失败时，仍保留原始报错。
 
 ---
 

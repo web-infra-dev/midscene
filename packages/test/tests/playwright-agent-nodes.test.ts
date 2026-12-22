@@ -107,6 +107,7 @@ describe('Playwright failure analysis', () => {
     expect(agent.getUIContext).toHaveBeenCalledTimes(1);
     expect(agent.recordToReport).toHaveBeenNthCalledWith(2, intent, {
       screenshotBase64: frame.screenshot.base64,
+      abortSignal: expect.any(AbortSignal),
     });
     expect(request).toHaveBeenCalledTimes(1);
     const [body] = request.mock.calls[0];
@@ -163,7 +164,9 @@ describe('Playwright failure analysis', () => {
       const { aiAnalysis } = await run({ analyzeOnFailure: reason !== 'step' });
       expect(agent.getUIContext).not.toHaveBeenCalled();
       expect(request).not.toHaveBeenCalled();
-      expect(agent.recordToReport).toHaveBeenLastCalledWith(intent);
+      expect(agent.recordToReport).toHaveBeenLastCalledWith(intent, {
+        abortSignal: expect.any(AbortSignal),
+      });
       expect(aiAnalysis).toBeUndefined();
     },
   );
@@ -188,7 +191,9 @@ describe('Playwright failure analysis', () => {
     const { agent, run, request } = fixture({});
     expect((await run()).aiAnalysis).toBeUndefined();
     expect(request).not.toHaveBeenCalled();
-    expect(agent.recordToReport).toHaveBeenLastCalledWith(intent);
+    expect(agent.recordToReport).toHaveBeenLastCalledWith(intent, {
+      abortSignal: expect.any(AbortSignal),
+    });
     expect((await run({ analyzeOnFailure: true })).aiAnalysis).toBe(analysis);
     expect(request).toHaveBeenCalledTimes(1);
   });
@@ -252,6 +257,76 @@ describe('Playwright failure analysis', () => {
         expect(request.mock.calls[0][1].signal.aborted).toBe(true);
     },
   );
+
+  it('does not attribute a late failure screenshot to the next step after diagnostic timeout', async () => {
+    const { agent, record, registry } = fixture({ analyzeOnFailure: false });
+    record.mockRestore();
+    let releaseLateCapture: ((base64: string) => void) | undefined;
+    let captureCount = 0;
+    rs.spyOn(agent.interface, 'screenshotBase64').mockImplementation(() => {
+      captureCount += 1;
+      if (captureCount === 1) {
+        return new Promise<string>((resolve) => {
+          releaseLateCapture = resolve;
+        });
+      }
+      return Promise.resolve('data:image/png;base64,bmV4dA==');
+    });
+    // Release Step 1's slow screenshot while Step 2 is actively running and listening.
+    rs.spyOn(agent.interface.underlyingPage, 'title').mockImplementation(
+      async () => {
+        expect(releaseLateCapture).toBeDefined();
+        releaseLateCapture?.('data:image/png;base64,bGF0ZQ==');
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        return 'Example';
+      },
+    );
+
+    const result = await runCollectedCase(
+      collected([
+        {
+          ...step('playwright', {
+            intent: 'Late failing step',
+            script: "throw new Error('Missing item')",
+          }),
+          meta: { continueOnError: true, timeoutMs: 250 },
+        },
+        step('playwright', {
+          intent: 'Next step after continue-on-error',
+          script: `
+            await page.title();
+            return 'next-ok';
+          `,
+        }),
+      ]),
+      {
+        resolveNode: registry.require.bind(registry),
+        context: undefined,
+      },
+    );
+
+    expect(result.steps[0].status).toBe('failed');
+    expect(sanitizeReportError(result.steps[0].error).cause?.message).toContain(
+      'Missing item',
+    );
+    expect(result.steps[1].status).toBe('success');
+    expect(result.steps[1].output?.data).toBe('next-ok');
+    const step2ExecutionIds = (result.steps[1].report?.traces ?? []).map(
+      (trace) => trace.executionId,
+    );
+    expect(step2ExecutionIds).toHaveLength(1);
+    const step2Execution = agent.dump.executions.find(
+      (exec) => exec.id === step2ExecutionIds[0],
+    );
+    expect(step2Execution?.name).toBe(
+      'Log - Next step after continue-on-error',
+    );
+    expect(
+      agent.dump.executions.some(
+        (exec) => exec.name === 'Log - Late failing step',
+      ),
+    ).toBe(false);
+  });
 });
 
 describe('Playwright Agent Node registration', () => {

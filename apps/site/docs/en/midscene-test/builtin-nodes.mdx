@@ -78,7 +78,6 @@ Web project templates run on Playwright or Puppeteer and provide browser session
 
 | Node | String shorthand | Description | Key parameters |
 | --- | --- | --- | --- |
-| `playwright` | `script` | Runs a script in a Playwright project and can explain failures in the report. | `intent`, `script` or `file`, `analyzeOnFailure` |
 | `gotoUrl` | `url` | Navigates the current page to an absolute URL or a path relative to `baseURL`. | `url` (target URL), `waitUntil` (`domcontentloaded`, `load`, `networkidle`, `commit`), `timeoutMs` (defaults to 60000) |
 | `setViewportSize` | No | Sets the viewport dimensions of the current browser window. | `width` (CSS pixels), `height` (CSS pixels) |
 | `setCookies` | No | Loads cookies into the current browser context from an environment variable, profile, or storage-state file without leaking sensitive values into logs. | `cookiesEnv` (env var name), `profile`, `storageStatePath` (file path) |
@@ -98,33 +97,6 @@ cases:
       - act: Type "Buy milk" into the input box and press enter
       - assert: '"Buy milk" appears in the list'
 ```
-
-### Playwright failure analysis
-
-When a Playwright script fails, Midscene keeps its screenshot and the original error. AI analysis is off by default. To enable it across existing workflows, configure the Agent once.
-
-```ts
-const agent = new PlaywrightAgent(page, {
-  testRunner: { analyzeOnFailure: true },
-})
-```
-
-You can also enable analysis for an individual step. Use `intent` to describe the expected outcome for an inline script or a script referenced by `file`.
-
-```yaml
-steps:
-  - playwright:
-      intent: Three suggested questions should appear below the reply
-      analyzeOnFailure: true
-      script: |
-        await expect(page.getByTestId('suggest_message_item')).toHaveCount(3)
-```
-
-When enabled, a script runtime error sends the intent, abbreviated errors and failure screenshot to the Insight model. This falls back to the default model if no separate Insight model is configured. Select the failed step in the report to see the suggested explanation alongside the original error in the right sidebar. The model does not determine the test outcome.
-
-Analysis can incur additional model charges. Screenshots and custom errors can contain sensitive data. Set `analyzeOnFailure: false` on a step to skip analysis and keep the screenshot. Setting it explicitly to `false` on the Agent disables analysis for every step.
-
-Failure capture and analysis share a 10-second limit within the remaining step time. Successful steps, cancellations and script loading or compilation errors skip analysis. If a model is unavailable, capture fails or inference times out, the original error remains available.
 
 ---
 

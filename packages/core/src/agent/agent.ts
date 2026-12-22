@@ -1940,6 +1940,8 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     title?: string,
     opt?: RecordToReportOptions,
   ) {
+    const abortSignal = opt?.abortSignal;
+    if (abortSignal?.aborted) return;
     const now = Date.now();
     const screenshots = opt?.screenshots;
     const screenshotBase64 = opt?.screenshotBase64;
@@ -1968,6 +1970,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       (hasScreenshotBase64
         ? [{ base64: screenshotBase64 }]
         : [{ base64: await this.interface.screenshotBase64() }]);
+    if (abortSignal?.aborted) return;
 
     // 1. build recorder
     const recorder: ExecutionRecorderItem[] = screenshotInputs.map(
@@ -2018,6 +2021,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
 
     this.writeOutActionDumps(executionDump);
     await this.reportManager.flushPendingWrites();
+    if (abortSignal?.aborted) return;
 
     // Call all registered dump update listeners
     this.notifyDumpUpdateListeners(executionDump);
