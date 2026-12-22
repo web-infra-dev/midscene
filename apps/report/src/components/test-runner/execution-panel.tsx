@@ -198,7 +198,7 @@ export function RunnerExecutionPanel({
                 if (sidebarMode === 'rail') setPeek(true);
               }}
               onMouseLeave={() => {
-                peekTimer.current = setTimeout(() => setPeek(false), 180);
+                peekTimer.current = setTimeout(() => setPeek(false), 60);
               }}
               onFocusCapture={() => {
                 if (sidebarMode === 'rail') setPeek(true);

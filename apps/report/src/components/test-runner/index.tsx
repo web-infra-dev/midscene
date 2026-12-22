@@ -59,7 +59,7 @@ export default function TestRunnerReport({
   );
   const visualIndex = useMemo(() => buildRunnerVisualIndex(reports), [reports]);
   const [caseDisplayMode, setCaseDisplayMode] =
-    useState<RunnerCaseDisplayMode>('compact');
+    useState<RunnerCaseDisplayMode>('detailed');
   const [overviewState, setOverviewState] = useState(() =>
     createOverviewState(projects),
   );

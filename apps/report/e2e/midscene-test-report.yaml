@@ -15,10 +15,16 @@ cases:
           value: Verify cart summary
       - aiAssert: Verify cart summary is the only visible Case. checkout.yaml retains its aggregate 2 of 2 passed result.
       - aiTap: Clear breakdown search, the clear button inside the report search input
-      - aiTap: Detailed in the view switch above the File list
-      - aiAssert: Beneath the Checkout with retry name, a step timeline and a count line containing steps, 2 attempts and AI call are visible. The 1 retry badge is visible and the earlier failure message is hidden.
+      - aiAssert: The default Detailed view shows a step timeline, 4 steps, 2 attempts and screenshot thumbnails for Checkout with retry. The 1 retry badge is visible and the earlier failure message is hidden.
+      - aiTap: the first screenshot thumbnail in the Checkout with retry row
+      - aiAssert: A screenshot preview is open for aiAct with the first screenshot and an Open step button.
+      - aiTap: Open step in the screenshot preview
+      - aiAssert: Checkout with retry is open on Attempt 2 with aiAct selected.
+      - aiTap: the Overview back link
       - aiTap: Compact in the view switch above the File list
-      - aiAssert: Checkout with retry and Verify cart summary are both visible. Neither Case has a step timeline or a count line with steps and AI call beneath its name. The File pass-rate bar, Case durations and Retry badge remain visible.
+      - aiAssert: Both Cases are visible without step timelines, step counts or screenshot thumbnails. The File pass-rate bar, Case durations and Retry badge remain visible.
+      - aiTap: Detailed in the view switch above the File list
+      - aiAssert: The Checkout with retry step timeline and screenshots are visible again.
 
       # Browser history navigates between overview and Case.
       - aiTap: the Verify cart summary Case

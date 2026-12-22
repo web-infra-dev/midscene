@@ -1,9 +1,10 @@
 import { CopyOutlined } from '@ant-design/icons';
-import { Drawer } from 'antd';
+import { Drawer, Modal } from 'antd';
 import { useRef, useState } from 'react';
 import { ErrorDetails, hasErrorDetails } from './error-details';
 import { getIssuePresentation } from './issue-presentation';
 import { type ReportIssue, sortIssues, splitIssue } from './issues';
+import { StudioIcon } from './studio-primitives';
 import { ReportValue } from './view-primitives';
 
 function ErrorCard({
@@ -117,23 +118,30 @@ export function ErrorCards({
   issues,
   label,
   compact = false,
+  variant = 'inline',
   navigableStepIds,
   currentStepId,
 }: {
   issues: readonly ReportIssue[];
   label: string;
   compact?: boolean;
+  variant?: 'inline' | 'toast' | 'row';
   navigableStepIds?: ReadonlySet<string>;
   currentStepId?: string;
 }): JSX.Element | null {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const containerRef = useRef<HTMLElement>(null);
   const visibleIssues = sortIssues(issues.flatMap(splitIssue)).filter(
     (issue) => issue.severity !== 'info',
   );
   const [first] = visibleIssues;
   if (!first) return null;
-  const summary = compact ? getIssuePresentation(first) : undefined;
+  const summary =
+    compact || variant === 'toast' || variant === 'row'
+      ? getIssuePresentation(first)
+      : undefined;
   const renderCard = (issue: ReportIssue, onNavigate?: () => void) => (
     <ErrorCard
       key={issue.id}
@@ -143,6 +151,163 @@ export function ErrorCards({
       onNavigate={onNavigate}
     />
   );
+  const drawer = (
+    <Drawer
+      title={`${label} (${visibleIssues.length})`}
+      aria-label={`${label} (${visibleIssues.length})`}
+      placement="right"
+      width={800}
+      rootClassName="runner-issue-drawer"
+      rootStyle={{ position: 'fixed' }}
+      getContainer={() =>
+        containerRef.current?.closest<HTMLElement>('.test-runner-report') ??
+        document.body
+      }
+      open={drawerOpen}
+      onClose={() => setDrawerOpen(false)}
+      closeIcon={
+        <span className="runner-issue-drawer-close" aria-hidden="true" />
+      }
+    >
+      <div className="runner-issue-drawer-list">
+        {visibleIssues.map((issue) =>
+          renderCard(issue, () => setDrawerOpen(false)),
+        )}
+      </div>
+    </Drawer>
+  );
+
+  if (variant === 'row' && summary) {
+    return (
+      <section
+        ref={containerRef}
+        className="runner-issue-row"
+        aria-label={label}
+      >
+        <button
+          type="button"
+          className={`runner-issue-row-button is-${first.severity}`}
+          data-issue-code={first.code}
+          aria-haspopup="dialog"
+          aria-expanded={modalOpen}
+          onClick={() => setModalOpen(true)}
+        >
+          <span
+            className={`runner-step-status ${first.severity === 'warning' ? 'is-warning' : 'is-failed'}`}
+            aria-hidden="true"
+          >
+            <StudioIcon name="close" />
+          </span>
+          <span className="runner-issue-row-title" title={summary.title}>
+            ({summary.title})
+          </span>
+          {summary.message ? (
+            <span className="runner-issue-row-message" title={summary.message}>
+              {summary.message}
+            </span>
+          ) : null}
+          {visibleIssues.length > 1 ? (
+            <span className="runner-issue-row-count">
+              +{visibleIssues.length - 1}
+            </span>
+          ) : null}
+        </button>
+        <Modal
+          open={modalOpen}
+          centered
+          footer={null}
+          width={640}
+          title={
+            visibleIssues.length > 1
+              ? `${label} (${visibleIssues.length})`
+              : summary.title
+          }
+          rootClassName="runner-issue-modal"
+          getContainer={() =>
+            containerRef.current?.closest<HTMLElement>('.test-runner-report') ??
+            document.body
+          }
+          onCancel={() => setModalOpen(false)}
+          closeIcon={
+            <span className="runner-issue-drawer-close" aria-hidden="true" />
+          }
+        >
+          <div className="runner-issue-modal-list">
+            {visibleIssues.map((issue) =>
+              renderCard(issue, () => setModalOpen(false)),
+            )}
+          </div>
+        </Modal>
+      </section>
+    );
+  }
+
+  if (variant === 'toast' && summary) {
+    const count = visibleIssues.length;
+    return (
+      <section ref={containerRef} aria-label={label}>
+        <button
+          type="button"
+          className={`runner-issue-trigger is-${first.severity}`}
+          aria-haspopup="dialog"
+          aria-expanded={drawerOpen}
+          onClick={() => setDrawerOpen(true)}
+        >
+          {count} {count === 1 ? 'issue' : 'issues'}
+        </button>
+        {!dismissed && (
+          <div className="runner-issue-toast">
+            <article
+              className={`runner-issue-toast-card is-${first.severity}`}
+              data-issue-code={first.code}
+            >
+              <span className="runner-error-icon" aria-hidden="true" />
+              <div className="runner-issue-toast-body">
+                <div className="runner-issue-toast-title">
+                  <strong>{summary.title}</strong>
+                  {visibleIssues.length > 1 ? (
+                    <span className="runner-issue-toast-count">
+                      +{visibleIssues.length - 1}
+                    </span>
+                  ) : null}
+                </div>
+                {summary.message ? (
+                  <p className="runner-issue-toast-message">
+                    {summary.message}
+                  </p>
+                ) : null}
+                <button
+                  type="button"
+                  className="runner-issue-toast-action"
+                  aria-haspopup="dialog"
+                  aria-expanded={drawerOpen}
+                  onClick={() => setDrawerOpen(true)}
+                >
+                  {visibleIssues.length > 1
+                    ? `View all ${visibleIssues.length} issues`
+                    : 'View details'}
+                </button>
+              </div>
+              <button
+                type="button"
+                className="runner-issue-toast-close"
+                aria-label="Dismiss"
+                title="Dismiss"
+                onClick={() => setDismissed(true)}
+              >
+                <span
+                  className="runner-issue-drawer-close"
+                  aria-hidden="true"
+                />
+              </button>
+            </article>
+          </div>
+        )}
+        {drawer}
+      </section>
+    );
+  }
+
   return (
     <section
       ref={containerRef}
@@ -178,30 +343,7 @@ export function ErrorCards({
                 : 'View details'}
             </span>
           </button>
-          <Drawer
-            title={`${label} (${visibleIssues.length})`}
-            aria-label={`${label} (${visibleIssues.length})`}
-            placement="right"
-            width={800}
-            rootClassName="runner-issue-drawer"
-            rootStyle={{ position: 'fixed' }}
-            getContainer={() =>
-              containerRef.current?.closest<HTMLElement>(
-                '.test-runner-report',
-              ) ?? document.body
-            }
-            open={drawerOpen}
-            onClose={() => setDrawerOpen(false)}
-            closeIcon={
-              <span className="runner-issue-drawer-close" aria-hidden="true" />
-            }
-          >
-            <div className="runner-issue-drawer-list">
-              {visibleIssues.map((issue) =>
-                renderCard(issue, () => setDrawerOpen(false)),
-              )}
-            </div>
-          </Drawer>
+          {drawer}
         </>
       ) : null}
     </section>

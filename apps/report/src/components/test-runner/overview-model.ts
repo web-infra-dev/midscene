@@ -149,6 +149,13 @@ export function getSelectedOverviewProject(
   );
 }
 
+const overviewStepPhaseLabel = {
+  beforeAll: 'Document setup',
+  beforeEach: 'Case setup',
+  afterEach: 'Case teardown',
+  afterAll: 'Document teardown',
+} as const;
+
 export function getOverviewCaseSummary(item: RunnerCaseView) {
   if (item.status === 'passed') return undefined;
   if (item.status === 'not-run') {
@@ -172,8 +179,22 @@ export function getOverviewCaseSummary(item: RunnerCaseView) {
     attempt?.cleanup?.error ??
     attempt?.teardownErrors?.[0];
   const error = issue?.error ?? scopeError;
+  let label = presentation?.title ?? 'Case failed';
+  if (issue && step) {
+    const phaseLabel =
+      step.phase === 'steps' ? undefined : overviewStepPhaseLabel[step.phase];
+    const isTimeout = step.error?.code === 'STEP_TIMEOUT';
+    const prefix = phaseLabel
+      ? isTimeout
+        ? `${phaseLabel} timed out`
+        : phaseLabel
+      : isTimeout
+        ? 'Timed out'
+        : undefined;
+    label = prefix ? `${prefix} · ${step.node}` : step.node;
+  }
   return {
-    label: `${presentation?.title ?? 'Case failed'}${issue && step ? ` · ${step.node}` : ''}`,
+    label,
     message:
       presentation?.message ??
       error?.cause?.message ??
