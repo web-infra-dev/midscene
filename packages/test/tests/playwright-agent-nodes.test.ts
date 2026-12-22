@@ -541,6 +541,105 @@ export default async function checkTitle({ page, expect }) {
   });
 });
 
+it('keeps the failed file script, recovery and final screenshot in the same YAML Step', async () => {
+  const { page } = createPage();
+  const agent = createMockMidsceneAgent();
+  const events: string[] = [];
+  let listener:
+    | Parameters<NonNullable<MidsceneUIAgent['addDumpUpdateListener']>>[0]
+    | undefined;
+  const emit = (id: string) => {
+    events.push(id);
+    listener?.('', { id });
+  };
+  agent.aiAct.mockImplementation(async () => {
+    emit('act');
+    return 'not script data';
+  });
+  agent.recordToReport.mockImplementation(async (title) => emit(title!));
+  const driver = {
+    ...agent,
+    interface: {
+      underlyingPage: Object.assign(page, {
+        context: () => ({ pages: () => [page] }),
+        isClosed: () => false,
+        async click() {
+          throw new Error('page.click: Timeout 100ms exceeded.');
+        },
+      }),
+    },
+    addDumpUpdateListener(fn: NonNullable<typeof listener>) {
+      listener = fn;
+      return () => {
+        listener = undefined;
+      };
+    },
+  };
+  const registry = new NodeRegistry(
+    createMidsceneNodes({
+      agentClass: PlaywrightAgent,
+      getAgent: () => driver,
+    }),
+  );
+  const resolveNode = registry.require.bind(registry);
+  const directory = mkdtempSync(
+    fileURLToPath(new URL('./pw-script-', import.meta.url)),
+  );
+  try {
+    const absolutePath = join(directory, 'flow.yaml');
+    writeFileSync(
+      join(directory, 'click.ts'),
+      "export default async ({ page }) => {\n  await page.click('#old-button');\n};",
+    );
+    writeFileSync(
+      absolutePath,
+      `cases:
+  - name: recovery
+    steps:
+      - playwright:
+          intent: Open search
+          aiFallback: true
+          file: ./click.ts
+      - playwright: "export default async ({ page }) => await page.title()"
+`,
+    );
+    const document = collectWorkflowDocument(
+      { projectId: 'project', sourcePath: 'flow.yaml', absolutePath },
+      { resolveNode },
+    );
+    const result = await runCollectedCase(document.cases[0], {
+      resolveNode,
+      context: undefined,
+    });
+    expect(result.status).toBe('success');
+    expect(agent.aiAct).toHaveBeenCalledTimes(1);
+    expect(agent.recordToReport).toHaveBeenNthCalledWith(
+      1,
+      'Playwright failed: Open search',
+      {
+        content: 'page.click: Timeout 100ms exceeded.',
+      },
+    );
+    expect(events).toEqual([
+      'Playwright failed: Open search',
+      'act',
+      'AI fallback succeeded: Open search',
+      'Playwright',
+    ]);
+    expect(result.steps[0].report?.traces.map((t) => t.executionId)).toEqual(
+      events.slice(0, 3),
+    );
+    expect(result.steps[0].output).toEqual({
+      summary:
+        'AI fallback succeeded: Open search (page.click: Timeout 100ms exceeded.)',
+    });
+    expect(result.steps[1].output?.data).toBe('Example');
+    expect(listener).toBeUndefined();
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 it.each(['js', 'ts'])(
   'runs the same .%s module inline and relative to its YAML file',
   async (extension) => {

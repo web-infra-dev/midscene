@@ -50,7 +50,10 @@ export interface PlaywrightTestRunnerOptions
 /** The runtime resources used by Playwright Agent Nodes. */
 export interface PlaywrightTestRunnerAgent
   extends Partial<
-    Pick<Agent, 'getUIContext' | 'recordToReport' | 'modelConfigManager'>
+    Pick<
+      Agent,
+      'act' | 'aiAct' | 'getUIContext' | 'recordToReport' | 'modelConfigManager'
+    >
   > {
   taskExecutor?: Pick<Agent['taskExecutor'], '_runFailureAnalysis'>;
   interface: { underlyingPage: Page };

@@ -2,7 +2,7 @@ import {
   gotoUrlInputSchema as puppeteerGotoUrlInputSchema,
   setCookiesInputSchema as puppeteerSetCookiesInputSchema,
 } from '@/puppeteer/test-runner';
-import { describe, expect, it } from '@rstest/core';
+import { describe, expect, it, rs } from '@rstest/core';
 import type { Page } from 'playwright';
 import { PlaywrightBrowserAgent } from '../../src/playwright/browser-agent';
 import { PlaywrightPageAgent } from '../../src/playwright/page-agent';
@@ -138,6 +138,9 @@ describe('playwright script Node', () => {
       { intent: 'Check the title' },
       { intent: '  ', file: 'check.ts' },
       { intent: 123, script: 'return 1' },
+      { aiFallback: true, script: 'return 1' },
+      { aiFallback: true, file: 'check.ts' },
+      { aiFallback: 'true', intent: 'Click', script: 'return 1' },
       { script: 'return 1', file: 'check.js' },
     ]) {
       expect(playwrightInputSchema.safeParse(input).success).toBe(false);
@@ -158,6 +161,13 @@ describe('playwright script Node', () => {
         ...input,
         intent: 'Sign in',
       });
+      expect(
+        playwrightInputSchema.parse({
+          ...input,
+          intent: 'Sign in',
+          aiFallback: true,
+        }),
+      ).toMatchObject({ aiFallback: true });
     }
   });
 
@@ -194,6 +204,192 @@ describe('playwright script Node', () => {
     await expect(
       run('export default ({ params }) => params'),
     ).resolves.toMatchObject({ data: {} });
+  });
+
+  describe('AI fallback', () => {
+    const intent = 'Open the search panel';
+    const timeout = [
+      '\u001b[31mlocator.click: Timeout 200ms exceeded.\u001b[39m',
+      'Call log:',
+      "  - waiting for getByRole('button', { name: 'Search' })",
+    ].join('\n');
+    const setup = () => {
+      const controller = new AbortController();
+      const page = {
+        context: () => ({ pages: () => [page] }),
+        isClosed: () => false,
+        click: rs.fn(async () => {
+          throw new Error(timeout);
+        }),
+      };
+      const agent = {
+        interface: { underlyingPage: page },
+        act: rs.fn(async (_prompt: string, _options: unknown) => 'AI output'),
+        recordToReport: rs.fn(async () => {}),
+      };
+      const execute = (
+        script = 'export default async ({ page }) => { await page.click(); }',
+        aiFallback = true,
+      ) =>
+        node.execute(
+          agent,
+          { script, aiFallback, intent },
+          { signal: controller.signal },
+        );
+      return { controller, agent, page, execute };
+    };
+
+    it('leaves successful scripts and disabled fallback alone', async () => {
+      const { agent, execute } = setup();
+      await expect(execute('export default () => 42')).resolves.toEqual({
+        summary: intent,
+        data: 42,
+      });
+      await expect(
+        execute(
+          'export default async ({ page }) => { await page.click(); }',
+          false,
+        ),
+      ).rejects.toThrow('Timeout 200ms exceeded.');
+      expect(agent.act).not.toHaveBeenCalled();
+    });
+
+    it('hands off a runtime failure once without replaying or returning AI text as data', async () => {
+      const { agent, execute, controller, page } = setup();
+      await expect(
+        execute(
+          'export default async ({ page }) => { await page.click(); } // private-source',
+        ),
+      ).resolves.toEqual({
+        summary:
+          'AI fallback succeeded: Open the search panel (locator.click: Timeout 200ms exceeded.)',
+      });
+      expect(page.click).toHaveBeenCalledTimes(1);
+      expect(agent.act).toHaveBeenCalledTimes(1);
+      const [[prompt, options]] = agent.act.mock.calls;
+      expect(prompt).toContain(intent);
+      expect(prompt).toContain('locator.click: Timeout 200ms exceeded.');
+      expect(prompt).toContain(
+        "waiting for getByRole('button', { name: 'Search' })",
+      );
+      expect(prompt).not.toContain('\u001b[');
+      expect(prompt).not.toContain('private-source');
+      expect(options).toEqual({
+        abortSignal: controller.signal,
+        cacheable: false,
+      });
+      expect(agent.recordToReport).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      'locator.click: Error: strict mode violation: locator("button") resolved to 2 elements:',
+      'page.fill: Timeout 100ms exceeded.',
+      'locator.click: Element is not visible',
+      'page.goto: Timeout 200ms exceeded.',
+      'custom helper failed to find submit button',
+    ])('recovers from runtime failure: %s', async (message) => {
+      const { page, execute, agent } = setup();
+      page.click.mockRejectedValue(new Error(message));
+      await execute();
+      expect(agent.act).toHaveBeenCalledTimes(1);
+      const [[prompt]] = agent.act.mock.calls;
+      expect(prompt).toContain(message);
+    });
+
+    it('truncates oversized failure messages before handing off to AI', async () => {
+      const { page, execute, agent } = setup();
+      page.click.mockRejectedValue(new Error('x'.repeat(3000)));
+      const result = await execute();
+      expect(agent.act).toHaveBeenCalledTimes(1);
+      const [[prompt]] = agent.act.mock.calls;
+      expect(prompt.length).toBeLessThan(2600);
+      expect(result?.summary).toBeDefined();
+      expect(result?.summary?.length).toBeLessThan(300);
+    });
+
+    it('handles circular error cause chains during fallback classification', async () => {
+      const { page, execute, agent } = setup();
+      const circular = new Error('circular failure') as Error & {
+        cause?: unknown;
+      };
+      circular.cause = circular;
+      page.click.mockRejectedValue(circular);
+      await execute();
+      expect(agent.act).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      'export default ({ expect }) => { expect(1).toBe(2); }',
+      'export default ({ expect }) => { try { expect(1).toBe(2); } catch (cause) { throw new Error("校验失败", { cause }); } }',
+      'export default ({ expect }) => { try { expect(1).toBe(2); } catch (err) { throw new AggregateError([new Error("other"), err], "checks failed"); } }',
+      'const x: = 1',
+      'export default 42',
+      'throw new Error("locator.click: Timeout 200ms exceeded."); export default () => {}',
+    ])(
+      'preserves assertion and script loading failures from %s',
+      async (script) => {
+        const { agent, execute } = setup();
+        await expect(execute(script)).rejects.toThrow();
+        expect(agent.act).not.toHaveBeenCalled();
+      },
+    );
+
+    it('preserves the reason even if report capture is unavailable', async () => {
+      const { agent, execute } = setup();
+      agent.recordToReport.mockRejectedValue(new Error('capture failed'));
+      await expect(execute()).resolves.toEqual({
+        summary: expect.stringContaining(
+          'locator.click: Timeout 200ms exceeded.',
+        ),
+      });
+      expect(agent.act).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not hand off a closed page', async () => {
+      const { page, execute, agent } = setup();
+      page.isClosed = () => true;
+      await expect(execute()).rejects.toThrow('Timeout 200ms exceeded.');
+      expect(agent.act).not.toHaveBeenCalled();
+    });
+
+    it('does not act on a tab opened during the failure screenshot', async () => {
+      const { agent, page, execute } = setup();
+      agent.recordToReport.mockImplementation(async () => {
+        agent.interface.underlyingPage = { ...page };
+      });
+      await expect(execute()).rejects.toThrow('Timeout 200ms exceeded.');
+      expect(agent.act).not.toHaveBeenCalled();
+      expect(agent.recordToReport).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the mapped script failure and the AI failure together', async () => {
+      const { agent, execute } = setup();
+      agent.act.mockRejectedValue(new Error('model offline'));
+      await expect(execute()).rejects.toMatchObject({
+        message: expect.stringMatching(
+          /model offline[\s\S]*midscene-playwright\.ts:1:[\s\S]*Timeout 200ms/,
+        ),
+        cause: expect.objectContaining({
+          message: expect.stringContaining('Timeout 200ms exceeded.'),
+        }),
+      });
+      expect(agent.act).toHaveBeenCalledTimes(1);
+    });
+
+    it('honors cancellation before and during handoff', async () => {
+      const { agent, controller, execute } = setup();
+      agent.recordToReport.mockImplementation(async () =>
+        controller.abort(new Error('stopped')),
+      );
+      await expect(execute()).rejects.toThrow('stopped');
+      expect(agent.act).not.toHaveBeenCalled();
+      const next = setup();
+      next.agent.act.mockImplementation(async () => {
+        next.controller.abort(new Error('cancelled'));
+        return 'done';
+      });
+      await expect(next.execute()).rejects.toThrow('cancelled');
+    });
   });
 
   it('points syntax errors to the original block', async () => {
