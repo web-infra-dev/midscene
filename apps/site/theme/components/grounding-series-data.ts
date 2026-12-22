@@ -18,6 +18,15 @@ export function isMonochromeLogo(url?: string): boolean {
   );
 }
 
+export interface GroundingModelBenchmark {
+  model: string;
+  series: string;
+  accuracy: number;
+  performance: number;
+  economy: number;
+  balance: number;
+}
+
 export interface GroundingAccuracyHighlight {
   model: string;
   accuracy: string;
@@ -25,31 +34,57 @@ export interface GroundingAccuracyHighlight {
   logo?: string;
 }
 
-const topAccuracyBySeries = new Map<
-  string,
-  { model: string; accuracy: number }
->();
+const modelsBySeries = new Map<string, GroundingModelBenchmark[]>();
 
-for (const entry of groundingAccuracyData.models) {
-  const current = topAccuracyBySeries.get(entry.series);
-  if (!current || entry.accuracy > current.accuracy) {
-    topAccuracyBySeries.set(entry.series, {
-      model: entry.model,
-      accuracy: entry.accuracy,
-    });
+for (const entry of groundingAccuracyData.models as GroundingModelBenchmark[]) {
+  const list = modelsBySeries.get(entry.series);
+  if (list) {
+    list.push(entry);
+  } else {
+    modelsBySeries.set(entry.series, [entry]);
   }
+}
+
+for (const list of modelsBySeries.values()) {
+  list.sort((a, b) => b.accuracy - a.accuracy || a.performance - b.performance);
+}
+
+export function getGroundingSeriesModels(
+  name?: ModelLogoSeries,
+): GroundingModelBenchmark[] {
+  if (!name) return [];
+  return modelsBySeries.get(name) ?? [];
 }
 
 export function getGroundingAccuracyHighlight(
   name?: ModelLogoSeries,
 ): GroundingAccuracyHighlight | undefined {
-  if (!name) return undefined;
-  const top = topAccuracyBySeries.get(name);
+  const top = getGroundingSeriesModels(name)[0];
   if (!top) return undefined;
   return {
     model: top.model,
     accuracy: `${top.accuracy.toFixed(1)}%`,
     accuracyValue: top.accuracy,
-    logo: getGroundingSeriesLogo(name),
+    logo: name ? getGroundingSeriesLogo(name) : undefined,
   };
+}
+
+function normalizeModelIdentifier(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/^(doubao|tencent)[\s-]+/, '')
+    .replace(/[\s_]+/g, '-')
+    .replace(/\.0$/, '');
+}
+
+export function isRecommendedBenchmarkModel(
+  benchmarkModel: string,
+  recommendedLabel?: string,
+): boolean {
+  if (!recommendedLabel) return false;
+  return (
+    normalizeModelIdentifier(benchmarkModel) ===
+    normalizeModelIdentifier(recommendedLabel)
+  );
 }
