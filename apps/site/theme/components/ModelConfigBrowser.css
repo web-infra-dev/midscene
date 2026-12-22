@@ -1,6 +1,5 @@
 .model-config-browser {
   margin: 1rem 0 2rem;
-  scroll-margin-top: 96px;
 }
 
 /* Compact multi-column selector grid */
@@ -10,6 +9,7 @@
   gap: 8px;
 }
 
+.rp-doc .model-grid-card,
 .model-grid-card {
   display: flex;
   align-items: center;
@@ -19,15 +19,19 @@
   border: 1px solid var(--rp-c-divider);
   border-radius: 10px;
   background: var(--rp-c-bg);
+  color: inherit;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow
     0.15s ease;
 }
 
+.rp-doc .model-grid-card:hover,
 .model-grid-card:hover {
   border-color: color-mix(in srgb, var(--rp-c-brand) 42%, var(--rp-c-divider));
   background: var(--rp-c-bg-soft);
+  text-decoration: none;
 }
 
 .model-grid-card:focus-visible {
@@ -107,7 +111,6 @@
   margin-top: 18px;
   padding-top: 18px;
   border-top: 1px solid var(--rp-c-divider);
-  scroll-margin-top: 96px;
 }
 
 .model-detail-header {

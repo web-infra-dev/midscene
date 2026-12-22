@@ -15,6 +15,7 @@ interface LocalizedProviderConfig
 
 interface ModelManifestEntry
   extends Omit<ModelConfigCardProps, 'providers' | 'modelFamily'> {
+  title: Record<Locale, string>;
   recommendedLabel: string;
   modelFamily: string;
   providers: LocalizedProviderConfig[];
@@ -38,6 +39,7 @@ function resolveProvider(
 
 export const modelManifest = {
   'doubao-seed-model': {
+    title: { zh: '豆包 Seed', en: 'Doubao Seed' },
     recommendedLabel: 'Doubao-Seed-Evolving',
     providers: [
       {
@@ -50,6 +52,7 @@ export const modelManifest = {
     modelFamily: 'doubao-seed',
   },
   qwen: {
+    title: { zh: '千问 Qwen', en: 'Qwen' },
     recommendedLabel: 'Qwen4 Max',
     providers: [
       {
@@ -69,6 +72,7 @@ export const modelManifest = {
     modelFamily: 'qwen4',
   },
   deepseek: {
+    title: { zh: '深度求索 DeepSeek', en: 'DeepSeek' },
     recommendedLabel: 'DeepSeek V4.1 Flash',
     providers: [
       {
@@ -82,6 +86,7 @@ export const modelManifest = {
     modelFamily: 'deepseek',
   },
   gemini: {
+    title: { zh: 'Google Gemini', en: 'Google Gemini' },
     recommendedLabel: 'Gemini 4 Hydrogen',
     providers: [
       {
@@ -95,6 +100,7 @@ export const modelManifest = {
     modelFamily: 'gemini',
   },
   gpt: {
+    title: { zh: 'OpenAI GPT', en: 'OpenAI GPT' },
     recommendedLabel: 'GPT-6.2 Sol',
     providers: [
       {
@@ -109,6 +115,7 @@ export const modelManifest = {
     modelFamily: 'gpt-6',
   },
   kimi: {
+    title: { zh: '月之暗面 Kimi', en: 'Moonshot Kimi' },
     recommendedLabel: 'Kimi K3',
     providers: [
       {
@@ -122,6 +129,7 @@ export const modelManifest = {
     modelFamily: 'kimi3',
   },
   'xiaomi-mimo': {
+    title: { zh: '小米 MiMo', en: 'Xiaomi MiMo' },
     recommendedLabel: 'MiMo V2.6 Flash',
     providers: [
       {
@@ -135,6 +143,7 @@ export const modelManifest = {
     modelFamily: 'xiaomi-mimo',
   },
   'muse-ember': {
+    title: { zh: 'Meta Muse Ember', en: 'Meta Muse Ember' },
     recommendedLabel: 'Muse Ember 1.1',
     providers: [
       {
@@ -148,6 +157,7 @@ export const modelManifest = {
     modelFamily: 'muse-ember',
   },
   'glm-v': {
+    title: { zh: '智谱 GLM-V', en: 'Zhipu GLM-V' },
     recommendedLabel: 'GLM-5V-Turbo',
     providers: [
       {
@@ -167,6 +177,7 @@ export const modelManifest = {
     modelFamily: 'glm-v',
   },
   stepfun: {
+    title: { zh: '阶跃星辰 Step', en: 'StepFun' },
     recommendedLabel: 'Step 3.7 Flash',
     providers: [
       {
@@ -186,6 +197,7 @@ export const modelManifest = {
     modelFamily: 'step',
   },
   'ant-ling': {
+    title: { zh: '蚂蚁百灵 Ling', en: 'Ant Ling' },
     recommendedLabel: 'Ling-3.2-flash',
     providers: [
       {
@@ -199,6 +211,7 @@ export const modelManifest = {
     modelFamily: 'ant-ling',
   },
   'tencent-hy': {
+    title: { zh: '腾讯混元 HY', en: 'Tencent HY' },
     recommendedLabel: 'Tencent HY4 Flash',
     providers: [
       {
@@ -212,6 +225,7 @@ export const modelManifest = {
     modelFamily: 'tencent-hy',
   },
   jev: {
+    title: { zh: 'Jev', en: 'Jev' },
     recommendedLabel: 'Jev 1.14.0',
     providers: [
       {
@@ -230,12 +244,29 @@ export const modelManifest = {
 
 export type ModelManifestId = keyof typeof modelManifest;
 
+export const modelManifestIds = Object.keys(modelManifest) as ModelManifestId[];
+
+export function modelApiSetupRoute(lang: string, id?: ModelManifestId): string {
+  const base = lang === 'zh' ? '/zh/model-api-setup' : '/model-api-setup';
+  return id ? `${base}/${id}` : base;
+}
+
+export function isModelApiSetupPathPage(pathname: string): boolean {
+  const normalized = pathname.replace(/\.html$/, '').replace(/\/$/, '');
+  return /^(\/zh)?\/model-api-setup\/[^/]+$/.test(normalized);
+}
+
 export function getModelCardConfig(
   id: ModelManifestId,
   lang: string,
 ): ModelConfigCardProps {
   const locale: Locale = lang === 'zh' ? 'zh' : 'en';
-  const { recommendedLabel: _label, providers, ...rest } = modelManifest[id];
+  const {
+    title: _title,
+    recommendedLabel: _label,
+    providers,
+    ...rest
+  } = modelManifest[id];
   return {
     ...rest,
     providers: providers.map((provider) => resolveProvider(provider, locale)),

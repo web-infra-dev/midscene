@@ -7,6 +7,7 @@ import { pluginClientRedirects } from '@rspress/plugin-client-redirects';
 import { isAnchorOutsideMarkdown } from './plugins/anchor-excludes';
 import { pluginGetStartedPages } from './plugins/get-started-pages';
 import { pluginMarkdownOutput } from './plugins/markdown-output';
+import { pluginModelApiSetupPages } from './plugins/model-api-setup-pages';
 import { getGitHubStars } from './scripts/github-stars';
 
 const SITE_URL = 'https://www.midscenejs.com';
@@ -783,6 +784,7 @@ export default defineConfig(async () => {
     lang: 'en',
     plugins: [
       pluginGetStartedPages(),
+      pluginModelApiSetupPages(),
       pluginMarkdownOutput(),
       pluginClientRedirects({
         redirects: [
