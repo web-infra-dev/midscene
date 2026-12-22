@@ -7,6 +7,7 @@ import { runBenchmark, runTestcase } from '@/benchmark-grounding/core/runner';
 import type { ModelCallConfig } from '@/benchmark-grounding/core/schemas';
 import { loadTestcases } from '@/benchmark-grounding/core/testcase';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { version } from '../../../../package.json';
 import { fixture } from '../fixture';
 
 const mocks = rs.hoisted(() => ({
@@ -761,6 +762,7 @@ describe('runBenchmark', () => {
     });
     const result = await readResult(directory);
     expect(result.attempts).toHaveLength(2);
+    expect(result.midsceneVersion).toBe(version);
     expect(result.profiling.startTime).toBe(
       result.attempts[0].profiling.startTime,
     );

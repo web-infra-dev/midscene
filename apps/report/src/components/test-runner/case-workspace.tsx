@@ -224,7 +224,12 @@ export function CaseWorkspace({
               ]}
               onChange={(value) => setExecutionView(value as 'visual' | 'yaml')}
             />
-            <Tooltip title={timelineHint} trigger={['hover', 'focus']}>
+            <Tooltip
+              title={timelineHint}
+              trigger={['hover', 'focus']}
+              mouseEnterDelay={0}
+              mouseLeaveDelay={0}
+            >
               <span>
                 <button
                   type="button"

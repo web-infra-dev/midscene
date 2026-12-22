@@ -29,6 +29,9 @@ describe('Playwright failure analysis', () => {
   const analysis = '截图中只有两条追问，第三条未出现。';
   function fixture(
     testRunner: { analyzeOnFailure?: boolean } = { analyzeOnFailure: true },
+    agentOpts: {
+      onTaskStartTip?: (tip: string) => Promise<void> | void;
+    } = {},
   ) {
     const request = rs.fn(
       async (
@@ -41,6 +44,7 @@ describe('Playwright failure analysis', () => {
     );
     const agent = new PlaywrightAgent(createPage().page, {
       testRunner,
+      ...agentOpts,
       generateReport: false,
       forceChromeSelectRendering: false,
       forceSameTabNavigation: false,
@@ -77,11 +81,11 @@ describe('Playwright failure analysis', () => {
     ) => {
       const result = await runCollectedCase(
         collected([
-          step('playwright', { script: 'return 1' }),
+          step('playwright', { script: 'export default () => 1' }),
           step('playwright', {
             intent,
             script:
-              "const privateValue = 'never-send'; throw new Error('Missing item at https://example.com/?code=123', { cause: new Error('nth(2) timed out, token=private-token') })",
+              "export default () => { const privateValue = 'never-send'; throw new Error('Missing item at https://example.com/?code=123', { cause: new Error('nth(2) timed out, token=private-token') }); }",
             ...options,
           }),
         ]),
@@ -217,7 +221,9 @@ describe('Playwright failure analysis', () => {
         frame.screenshot,
       ],
     });
-    await run({ script: `throw new Error(${JSON.stringify(message)})` });
+    await run({
+      script: `export default () => { throw new Error(${JSON.stringify(message)}); }`,
+    });
     const prompt = JSON.stringify(request.mock.calls[0][0].messages);
     expect(prompt).not.toMatch(/private-text|private-path|other-secret/);
     expect(prompt).toContain('nth(2)');
@@ -287,16 +293,16 @@ describe('Playwright failure analysis', () => {
         {
           ...step('playwright', {
             intent: 'Late failing step',
-            script: "throw new Error('Missing item')",
+            script: "export default () => { throw new Error('Missing item'); }",
           }),
           meta: { continueOnError: true, timeoutMs: 250 },
         },
         step('playwright', {
           intent: 'Next step after continue-on-error',
-          script: `
+          script: `export default async ({ page }) => {
             await page.title();
             return 'next-ok';
-          `,
+          }`,
         }),
       ]),
       {
@@ -326,6 +332,78 @@ describe('Playwright failure analysis', () => {
         (exec) => exec.name === 'Log - Late failing step',
       ),
     ).toBe(false);
+  });
+
+  it('does not attribute a late FailureAnalysis runner update to the next step when onTaskStartTip exceeds the diagnostic budget', async () => {
+    let releaseStartTip: (() => void) | undefined;
+    const { agent, record, registry, request } = fixture(
+      { analyzeOnFailure: true },
+      {
+        onTaskStartTip: () =>
+          new Promise<void>((resolve) => {
+            releaseStartTip = resolve;
+          }),
+      },
+    );
+    record.mockRestore();
+    rs.spyOn(agent.interface, 'screenshotBase64').mockResolvedValue(
+      'data:image/png;base64,bmV4dA==',
+    );
+    // Release the stalled FailureAnalysis onTaskStartTip while Step 2 is active and listening.
+    rs.spyOn(agent.interface.underlyingPage, 'title').mockImplementation(
+      async () => {
+        expect(releaseStartTip).toBeDefined();
+        releaseStartTip?.();
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        return 'Example';
+      },
+    );
+
+    const result = await runCollectedCase(
+      collected([
+        {
+          ...step('playwright', {
+            intent: 'Late failing analysis step',
+            script: "export default () => { throw new Error('Missing item'); }",
+          }),
+          meta: { continueOnError: true, timeoutMs: 250 },
+        },
+        step('playwright', {
+          intent: 'Next step after late onTaskStartTip',
+          script: `export default async ({ page }) => {
+            await page.title();
+            return 'next-ok';
+          }`,
+        }),
+      ]),
+      {
+        resolveNode: registry.require.bind(registry),
+        context: undefined,
+      },
+    );
+
+    expect(result.steps[0].status).toBe('failed');
+    expect(sanitizeReportError(result.steps[0].error).cause?.message).toContain(
+      'Missing item',
+    );
+    expect(result.steps[0].report?.aiAnalysis).toBeUndefined();
+    expect(request).not.toHaveBeenCalled();
+    expect(result.steps[1].status).toBe('success');
+    expect(result.steps[1].output?.data).toBe('next-ok');
+    const step2ExecutionIds = (result.steps[1].report?.traces ?? []).map(
+      (trace) => trace.executionId,
+    );
+    expect(step2ExecutionIds).toHaveLength(1);
+    const step2Execution = agent.dump.executions.find(
+      (exec) => exec.id === step2ExecutionIds[0],
+    );
+    expect(step2Execution?.name).toBe(
+      'Log - Next step after late onTaskStartTip',
+    );
+    const step2Tasks = step2Execution?.tasks ?? [];
+    expect(step2Tasks.some((task) => task.subType === 'FailureAnalysis')).toBe(
+      false,
+    );
   });
 });
 
@@ -428,16 +506,20 @@ it('runs TypeScript and preserves Playwright assertion failures in the Step', as
     collected([
       step('playwright', {
         intent: 'Read the page title',
-        script: `const title: string = await page.title()
-expect(context).toBe(page.context())
-expect(signal.aborted).toBe(false)
-return title`,
+        script: `export default async ({ page, context, expect, signal }) => {
+  const title: string = await page.title()
+  expect(context).toBe(page.context())
+  expect(signal.aborted).toBe(false)
+  return title
+}`,
       }),
       step('playwright', {
         intent: 'Check the page title',
         script: `type Label = string
-const label: Label = 'Wrong'
-expect(await page.title()).toBe(label)`,
+export default async function checkTitle({ page, expect }) {
+  const label: Label = 'Wrong'
+  expect(await page.title()).toBe(label)
+}`,
       }),
     ]),
     { resolveNode: registry.require.bind(registry), context: undefined },
@@ -453,9 +535,9 @@ expect(await page.title()).toBe(label)`,
   expect(result.steps[1].status).toBe('failed');
   expect(result.steps[1].error?.cause).toMatchObject({
     message: expect.stringMatching(
-      /midscene-playwright\.ts:3:[\s\S]*Wrong[\s\S]*Example/,
+      /midscene-playwright\.ts:4:[\s\S]*Wrong[\s\S]*Example/,
     ),
-    stack: expect.stringContaining('at playwright (midscene-playwright.ts:3:'),
+    stack: expect.stringContaining('at checkTitle (midscene-playwright.ts:4:'),
   });
 });
 

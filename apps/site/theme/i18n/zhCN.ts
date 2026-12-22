@@ -88,7 +88,7 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
 
   // Banner - Title
   heroTitle: '像用户一样使用界面\n视觉驱动的自然语言 E2E 测试',
-  heroSubtitle: '面向 Web、移动端和桌面应用的 GUI Agent 与 E2E 测试框架。',
+  heroSubtitle: '面向 Web、移动端和桌面应用的视觉驱动 E2E 测试框架。',
 
   openSource: '完全开源',
 
@@ -389,7 +389,7 @@ export const ZH_CN: Record<keyof typeof EN_US, string> = {
   // Grounding Benchmark Footer inside Model Showcase
   groundingCardTitle: '找到准确率、速度与成本更均衡的模型',
   groundingCardDesc:
-    '查看基于 200 个真实 E2E 用例的评测报告，了解 35 个主流模型在准确率、速度与成本上的实际表现。',
+    '查看基于 200 个真实 E2E 用例的评测报告，了解 {count} 个主流模型在准确率、速度与成本上的实际表现。',
   groundingCardCta: '查看评测报告',
 
   // View All APIs

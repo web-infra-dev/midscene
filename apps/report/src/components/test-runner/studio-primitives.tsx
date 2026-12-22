@@ -72,22 +72,62 @@ export function DisclosureChevron() {
   );
 }
 
+const PASS_RING_RADIUS = 9;
+const PASS_RING_CIRCUMFERENCE = 2 * Math.PI * PASS_RING_RADIUS;
+
 export function PassRing({
   passed,
   failed,
   notRun,
 }: { passed: number; failed: number; notRun: number }) {
   const total = passed + failed + notRun;
-  const failedEnd = total ? (failed / total) * 100 : 0;
-  const notRunEnd = total ? ((failed + notRun) / total) * 100 : 100;
+  const segments =
+    total > 0
+      ? [
+          { key: 'failed', value: failed, color: 'var(--runner-danger)' },
+          { key: 'not-run', value: notRun, color: 'var(--runner-subtle)' },
+          { key: 'passed', value: passed, color: 'var(--runner-success)' },
+        ].filter((segment) => segment.value > 0)
+      : [];
+
+  let offset = 0;
+
   return (
     <span
       className="runner-pass-ring"
       role="img"
       aria-label={`${passed}/${total} passed, ${failed} failed, ${notRun} not run`}
-      style={{
-        background: `conic-gradient(var(--runner-danger) 0% ${failedEnd}%, var(--runner-subtle) ${failedEnd}% ${notRunEnd}%, var(--runner-success) ${notRunEnd}% 100%)`,
-      }}
-    />
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle
+          cx="12"
+          cy="12"
+          r={PASS_RING_RADIUS}
+          fill="none"
+          stroke={total === 0 ? 'var(--runner-subtle)' : 'var(--runner-border)'}
+          strokeWidth="3.2"
+        />
+        {segments.map((segment) => {
+          const length = (segment.value / total) * PASS_RING_CIRCUMFERENCE;
+          const dashOffset = -offset;
+          offset += length;
+          return (
+            <circle
+              key={segment.key}
+              data-segment={segment.key}
+              cx="12"
+              cy="12"
+              r={PASS_RING_RADIUS}
+              fill="none"
+              stroke={segment.color}
+              strokeWidth="3.2"
+              strokeDasharray={`${length.toFixed(2)} ${PASS_RING_CIRCUMFERENCE.toFixed(2)}`}
+              strokeDashoffset={dashOffset.toFixed(2)}
+              transform="rotate(-90 12 12)"
+            />
+          );
+        })}
+      </svg>
+    </span>
   );
 }

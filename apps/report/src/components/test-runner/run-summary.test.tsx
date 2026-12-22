@@ -5,20 +5,26 @@ import { RunOutcomeDetails } from './run-summary';
 import { PassRing } from './studio-primitives';
 
 describe('Case result ring', () => {
-  it('allocates separate segments for failed, unrun and passed cases', () => {
+  it('allocates separate SVG segments for failed, unrun and passed cases', () => {
     const html = renderToStaticMarkup(
       <PassRing passed={3} failed={1} notRun={1} />,
     );
-    expect(html).toContain('var(--runner-danger) 0% 20%');
-    expect(html).toContain('var(--runner-subtle) 20% 40%');
-    expect(html).toContain('var(--runner-success) 40% 100%');
+    expect(html).toContain('<svg');
+    expect(html).toContain('data-segment="failed"');
+    expect(html).toContain('stroke="var(--runner-danger)"');
+    expect(html).toContain('data-segment="not-run"');
+    expect(html).toContain('stroke="var(--runner-subtle)"');
+    expect(html).toContain('data-segment="passed"');
+    expect(html).toContain('stroke="var(--runner-success)"');
   });
 
   it('keeps unrun cases neutral when no case failed', () => {
     const html = renderToStaticMarkup(
       <PassRing passed={4} failed={0} notRun={1} />,
     );
-    expect(html).toContain('var(--runner-subtle) 0% 20%');
+    expect(html).not.toContain('data-segment="failed"');
+    expect(html).toContain('data-segment="not-run"');
+    expect(html).toContain('data-segment="passed"');
   });
 });
 

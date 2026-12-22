@@ -1,5 +1,12 @@
 import { Tooltip } from 'antd';
-import { type ReactNode, useId } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { ErrorCards } from './error-card';
 import {
   type RunnerCaseView,
@@ -7,7 +14,11 @@ import {
   getCaseFailure,
   getCaseSearchMatch,
 } from './model';
-import { OverviewCaseSteps } from './overview-case-steps';
+import {
+  OverviewCaseFilmstrip,
+  OverviewCaseSteps,
+  getCaseVisualFrames,
+} from './overview-case-steps';
 import { OverviewEmptyState } from './overview-empty-state';
 import {
   type FileBreakdown,
@@ -31,6 +42,8 @@ function AttentionText({ label, details }: { label: string; details: string }) {
     <Tooltip
       title={details === '-' ? undefined : details}
       trigger={['hover', 'focus']}
+      mouseEnterDelay={0}
+      mouseLeaveDelay={0}
     >
       <span
         className="runner-file-attention"
@@ -45,6 +58,7 @@ function AttentionText({ label, details }: { label: string; details: string }) {
 
 function CaseRows({
   item,
+  visualIndex,
   displayMode,
   stepScale,
   query,
@@ -67,77 +81,114 @@ function CaseRows({
     retryCount > 0
       ? `${retryCount} ${retryCount === 1 ? 'retry' : 'retries'}`
       : '';
+  const row = useRef<HTMLTableRowElement>(null);
+  const [nearViewport, setNearViewport] = useState(false);
+  useEffect(() => {
+    if (displayMode !== 'detailed' || !row.current) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setNearViewport(true);
+      return;
+    }
+    // Parsing an Agent dump is synchronous. Defer it until the row approaches the viewport.
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setNearViewport(true);
+        observer.disconnect();
+      },
+      { root: row.current.closest('.runner-main'), rootMargin: '200px 0px' },
+    );
+    observer.observe(row.current);
+    return () => observer.disconnect();
+  }, [displayMode]);
+  const frames = useMemo(
+    () =>
+      displayMode === 'detailed' && nearViewport
+        ? getCaseVisualFrames(item, visualIndex)
+        : [],
+    [displayMode, nearViewport, item, visualIndex],
+  );
   return (
-    <>
-      <tr
-        className={`runner-file-case-row${displayMode === 'detailed' ? ' is-detailed' : ''}`}
-        data-case-key={item.key}
-      >
-        <th scope="row" colSpan={2}>
-          <button
-            type="button"
-            className="runner-case-open"
-            onClick={() => onOpen(item, failure?.id)}
-            aria-label={`Open ${item.testCase.name} in project ${item.project.name}${failure ? ' at the failed Step' : ''} · ${caseStatusLabel(item.status, !item.firstPass)}`}
-          >
-            <StepStatus
-              status={
-                item.status === 'passed'
-                  ? 'success'
-                  : item.status === 'failed'
-                    ? 'failed'
-                    : 'not-run'
-              }
-            />
-            <span className="runner-case-name" title={item.testCase.name}>
-              {item.testCase.name}
-            </span>
-            {retryLabel ? <small>{retryLabel}</small> : null}
-            {summary ? (
-              <span
-                className={`runner-case-inline-summary is-${summary.tone}`}
-                title={summary.message}
-              >
-                <em>{summary.label}</em> {summary.message}
-              </span>
-            ) : null}
-          </button>
-          {searchMatch &&
-          searchMatch.label !== 'Case name' &&
-          searchMatch.label !== 'Source file' &&
-          searchMatch.label !== 'Project' ? (
+    <tr
+      className={`runner-file-case-row${displayMode === 'detailed' ? ' is-detailed' : ''}`}
+      ref={row}
+      data-case-key={item.key}
+      onClick={(event) => {
+        if (
+          !(event.target instanceof Element) ||
+          !event.currentTarget.contains(event.target) ||
+          event.target.closest('button, a')
+        )
+          return;
+        onOpen(item, failure?.id);
+      }}
+    >
+      <th scope="row" colSpan={2}>
+        <button
+          type="button"
+          className="runner-case-open"
+          onClick={() => onOpen(item, failure?.id)}
+          aria-label={`Open ${item.testCase.name} in project ${item.project.name}${failure ? ' at the failed Step' : ''} · ${caseStatusLabel(item.status, !item.firstPass)}`}
+        >
+          <StepStatus
+            status={
+              item.status === 'passed'
+                ? 'success'
+                : item.status === 'failed'
+                  ? 'failed'
+                  : 'not-run'
+            }
+          />
+          <span className="runner-case-name" title={item.testCase.name}>
+            {item.testCase.name}
+          </span>
+          {retryLabel ? <small>{retryLabel}</small> : null}
+          {summary ? (
             <span
-              className="runner-case-search-match"
-              title={searchMatch.snippet}
+              className={`runner-case-inline-summary is-${summary.tone}`}
+              title={summary.message}
             >
-              {searchMatch.label}: {searchMatch.snippet}
+              <em>{summary.label}</em>
+              <span>{summary.message}</span>
             </span>
           ) : null}
-        </th>
-        <td>
-          {item.status === 'not-run' ? (
-            <AttentionText
-              label="Not run"
-              details={item.testCase.notRunReason || 'Not run'}
-            />
-          ) : (
-            retryLabel
-          )}
+        </button>
+        {searchMatch &&
+        searchMatch.label !== 'Case name' &&
+        searchMatch.label !== 'Source file' &&
+        searchMatch.label !== 'Project' ? (
+          <span
+            className="runner-case-search-match"
+            title={searchMatch.snippet}
+          >
+            {searchMatch.label}: {searchMatch.snippet}
+          </span>
+        ) : null}
+        {displayMode === 'detailed' ? (
+          <OverviewCaseSteps item={item} onOpen={onOpen} scale={stepScale} />
+        ) : null}
+      </th>
+      <td>
+        {item.status === 'not-run' ? (
+          <AttentionText
+            label="Not run"
+            details={item.testCase.notRunReason || 'Not run'}
+          />
+        ) : (
+          retryLabel
+        )}
+      </td>
+      {displayMode === 'detailed' && frames.length > 0 ? (
+        <td className="runner-case-filmstrip-cell">
+          <OverviewCaseFilmstrip item={item} frames={frames} onOpen={onOpen} />
         </td>
-        <td className="runner-file-duration">
-          {item.testCase.attempts.length > 0 ? (
-            <time>{formatDuration(item.durationMs)}</time>
-          ) : null}
-        </td>
-      </tr>
-      {displayMode === 'detailed' ? (
-        <tr className="runner-case-evidence-row">
-          <td colSpan={4}>
-            <OverviewCaseSteps item={item} onOpen={onOpen} scale={stepScale} />
-          </td>
-        </tr>
       ) : null}
-    </>
+      <td className="runner-file-duration">
+        {item.testCase.attempts.length > 0 ? (
+          <time>{formatDuration(item.durationMs)}</time>
+        ) : null}
+      </td>
+    </tr>
   );
 }
 
@@ -245,8 +296,13 @@ function FileRows({
           )}
         </td>
         <td className="runner-file-outcomes">
-          {item.hasScopeError ? (
-            <Tooltip title={attention} trigger={['hover', 'focus']}>
+          {item.hasScopeError && !expanded ? (
+            <Tooltip
+              title={attention}
+              trigger={['hover', 'focus']}
+              mouseEnterDelay={0}
+              mouseLeaveDelay={0}
+            >
               <button
                 type="button"
                 className="runner-file-error-toggle"
@@ -257,7 +313,7 @@ function FileRows({
                 {attentionLabel}
               </button>
             </Tooltip>
-          ) : attentionLabel !== '-' ? (
+          ) : !item.hasScopeError && attentionLabel !== '-' ? (
             <AttentionText label={attentionLabel} details={attention} />
           ) : null}
         </td>
@@ -275,6 +331,7 @@ function FileRows({
                 <ErrorCards
                   issues={item.issues}
                   label={`File ${name} issues`}
+                  variant="row"
                 />
               ) : null}
               {filtered && item.cases.length > 0 && !cases.length ? (

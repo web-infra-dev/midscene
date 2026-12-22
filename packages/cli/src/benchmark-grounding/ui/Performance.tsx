@@ -307,6 +307,11 @@ export function Performance({
                           .join(' ~ ')}
                       </small>
                     )}
+                    {model.midsceneVersions.length > 0 && (
+                      <small>
+                        Midscene v{model.midsceneVersions.join(', v')}
+                      </small>
+                    )}
                   </th>
                   <td>
                     <strong

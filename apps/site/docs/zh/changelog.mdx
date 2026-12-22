@@ -2,6 +2,55 @@
 
 {/* release-notes:start */}
 
+## v1.21.1
+
+### 完整变更
+
+#### 新特性 🎉
+* feat(report): improve test runner overview and screenshot navigation by @ottomao in https://github.com/web-infra-dev/midscene/pull/3528
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.21.0...v1.21.1
+
+## v1.21.0
+
+### 亮点
+
+#### 优化豆包的模型效果
+
+本次更新优化了对豆包最新模型的适配。实测中，`coze-2.2-turbo` 和 `seed-evolving` 的界面定位准确率均超过 Midscene 榜单中所有的国产模型，与 GPT-6 Sol 相当。更多成绩见 [Midscene 模型测评榜单](https://www.midscenejs.com/zh/model-comparison)。
+
+#### 支持 Meta 的 Muse Ember 1.1 模型
+
+新增对 Meta 的 Muse Ember 1.1 模型的支持，model family 为 `muse-ember`。配置示例见[模型 API Key 指南](https://www.midscenejs.com/zh/model-api-setup#muse-ember)。
+
+#### Midscene Test 支持跨步骤引用
+
+在 YAML 中，用 `$.name` 为步骤命名，后续步骤即可通过 `${{ steps.<name>.data }}` 引用它的输出。例如，先从页面提取订单号，再把它传给后续步骤做校验。
+
+环境变量和项目变量也统一使用 `${{ ... }}` 语法，分别写作 `${{ env.NAME }}` 和 `${{ vars.name }}`。旧的变量写法仍可使用，建议迁移到新语法。详见 [Midscene Test 编写指南](https://www.midscenejs.com/zh/midscene-test/writing)。
+
+### 完整变更
+
+#### 新特性 🎉
+* feat(cli): refresh the grounding benchmark for DeepSeek V4.1 Flash 1214 by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3512
+* feat(test): unify `${{ env/vars/steps }}` syntax and cross-step data references by @codeestX in https://github.com/web-infra-dev/midscene/pull/3495
+* feat(web-integration): add a Playwright script node to Midscene Test by @ottomao in https://github.com/web-infra-dev/midscene/pull/3514
+* feat(core): support Meta Muse Ember by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3525
+* feat(core): improve Doubao grounding and refresh benchmark reports by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3515
+
+#### 问题修复 🐞
+* fix(core): share an in-memory report manifest per test session by @quanru in https://github.com/web-infra-dev/midscene/pull/3521
+* fix(studio): drop Intel Mac builds and target Apple Silicon by @quanru in https://github.com/web-infra-dev/midscene/pull/3522
+
+#### 重构 ♻️
+* refactor(core): improve model response handling by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3072
+
+#### 文档 📖
+* docs(site): align site title and tagline with E2E testing positioning by @yuyutaotao in https://github.com/web-infra-dev/midscene/pull/3527
+* docs(workflow): add v1.21.0 release highlights by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3526
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.20.1...v1.21.0
+
 ## v1.20.1
 
 ### 完整变更

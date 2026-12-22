@@ -46,14 +46,14 @@ export const playwrightInputSchema = z
       .regex(/\S/)
       .optional()
       .describe(
-        'Inline JavaScript or TypeScript with page, context, expect and signal.',
+        'Inline JavaScript or TypeScript module exporting a default function receiving { page, context, expect, signal }.',
       ),
     file: z
       .string()
       .regex(/\.[jt]s$/i)
       .optional()
       .describe(
-        'Path to a .js or .ts script, relative to the workflow YAML file.',
+        'Path to a .js or .ts module exporting a default function, relative to the workflow YAML file.',
       ),
   })
   .refine(
@@ -80,45 +80,30 @@ async function compile(input: PlaywrightNodeInput, sourceFile?: string) {
   }
   const name = basename(path);
   const { transform } = await import('esbuild');
-  // Let the parser distinguish a function body from a module. A string or
-  // comment containing "export default" must not change the execution mode.
-  const body = `export default async function playwright({ page, context, expect, signal }) {\n${script}\n}`;
   const displayPath = input.file ? path : inlineName;
-  // Only transpile the entry script. Node resolves imports via createRequire.
-  const transpile = async (contents: string, offset: number) => {
-    try {
-      const { code, map } = await transform(contents, {
-        sourcefile: name,
-        loader: name.toLowerCase().endsWith('.js') ? 'js' : 'ts',
-        target: 'node20',
-        platform: 'node',
-        format: 'cjs',
-        tsconfigRaw: {},
-        sourcemap: 'external',
-        logLevel: 'silent',
-      });
-      return { code, map, path, offset, displayPath };
-    } catch (cause) {
-      const diagnostic = (cause as TransformFailure).errors?.[0];
-      if (!diagnostic?.location) {
-        throw cause;
-      }
-      const { line, column, lineText } = diagnostic.location;
-      const originalLine = Math.max(1, line - offset);
-      throw new SyntaxError(
-        `${diagnostic.text}\n${frame(displayPath, lineText, originalLine, column + 1)}`,
-      );
+  // Only transpile the entry module. Node resolves imports via createRequire.
+  try {
+    const { code, map } = await transform(script, {
+      sourcefile: name,
+      loader: name.toLowerCase().endsWith('.js') ? 'js' : 'ts',
+      target: 'node20',
+      platform: 'node',
+      format: 'cjs',
+      tsconfigRaw: {},
+      sourcemap: 'external',
+      logLevel: 'silent',
+    });
+    return { code, map, path, displayPath };
+  } catch (cause) {
+    const diagnostic = (cause as TransformFailure).errors?.[0];
+    if (!diagnostic?.location) {
+      throw cause;
     }
-  };
-  return transpile(body, 1).catch((error) => {
-    if (
-      !(error instanceof SyntaxError) ||
-      !/\b(import|export)\b/.test(script)
-    ) {
-      throw error;
-    }
-    return transpile(script, 0);
-  });
+    const { line, column, lineText } = diagnostic.location;
+    throw new SyntaxError(
+      `${diagnostic.text}\n${frame(displayPath, lineText, Math.max(1, line), column + 1)}`,
+    );
+  }
 }
 
 function scriptError(
@@ -136,7 +121,7 @@ function scriptError(
       if (!('originalLine' in entry) || source === undefined) {
         return match;
       }
-      const row = entry.originalLine + 1 - compiled.offset;
+      const row = entry.originalLine + 1;
       const col = entry.originalColumn + 1;
       const path = compiled.displayPath;
       location ??= frame(
@@ -203,7 +188,7 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
         const run = mod.exports.default;
         if (typeof run !== 'function')
           throw new TypeError(
-            'Expected a default export of a Playwright script function.',
+            'Playwright script must export a default function (for example: export default async ({ page, context, expect, signal }) => { ... }).',
           );
         executingScript = true;
         const data = await run({

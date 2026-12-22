@@ -505,7 +505,8 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
         onExecutionCreated: (runner) => {
           this.reportManager.bindRunner(runner);
         },
-        onSnapshotChange: async (runner) => {
+        onSnapshotChange: async (runner, _error, options) => {
+          if (options?.abortSignal?.aborted) return;
           this.reportManager.assertRunnerCurrent(runner);
           const executionDump = runner.dump();
           this.appendExecutionDump(executionDump, runner);
@@ -515,6 +516,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
           // payloads can be released from memory and serialized as references.
           this.writeOutActionDumps(executionDump);
           await this.reportManager.flushPendingWrites();
+          if (options?.abortSignal?.aborted) return;
           this.reportManager.notifyDumpUpdateListeners(executionDump);
         },
         onProgress: this.progressBus.publish,

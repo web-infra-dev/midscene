@@ -16,8 +16,8 @@ const FAVICON_LINK_URL = `${FAVICON_URL}?v=20260929`;
 const OG_IMAGE_URL = `${SITE_URL}/og-image.png`;
 const GROUNDING_REPORT_BASE_URL =
   'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466';
-const GROUNDING_BRIEF_URL = `${GROUNDING_REPORT_BASE_URL}/brief-15296d0e0963042cf318f86036a9118e244090031814ec049ae03f8a9425f88b.html`;
-const GROUNDING_REPORT_URL = `${GROUNDING_REPORT_BASE_URL}/index-9244df0a809230f13dc6957388a405966225e124c80bd711231a32e496c4ec0c.html`;
+const GROUNDING_BRIEF_URL = `${GROUNDING_REPORT_BASE_URL}/brief-77059fc54c3eba81ef315d268acb24d192f127b9559466cfa13483a180e7e728.html`;
+const GROUNDING_REPORT_URL = `${GROUNDING_REPORT_BASE_URL}/index-e5228d85ebfe7424ee493be9a2f6abbf8082f436bcb64b9f08d635b37787bc78.html`;
 
 const SEARCH_IDENTITY_JSON_LD = JSON.stringify({
   '@context': 'https://schema.org',
@@ -66,9 +66,9 @@ export default defineConfig(async () => {
       // MDX fragments imported by pages. They are not pages themselves.
       exclude: ['**/common/**'],
     },
-    title: 'Midscene.js - AI UI Automation and E2E Testing',
+    title: 'Midscene.js',
     description:
-      'Bring AI vision to E2E testing with a newly designed test framework for web, mobile, and desktop apps.',
+      'Vision-driven E2E testing framework for web, mobile, and desktop.',
     icon: FAVICON_LINK_URL,
     logo: {
       light: '/images/brand/midscene_with_text_light.png',
@@ -733,16 +733,15 @@ export default defineConfig(async () => {
       {
         lang: 'en',
         label: 'English',
-        title: 'Midscene.js - AI UI Automation and E2E Testing',
+        title: 'Midscene.js',
         description:
-          'Bring AI vision to E2E testing with a newly designed test framework for web, mobile, and desktop apps.',
+          'Vision-driven E2E testing framework for web, mobile, and desktop.',
       },
       {
         lang: 'zh',
         label: '简体中文',
-        title: 'Midscene.js - AI UI 自动化与 E2E 测试',
-        description:
-          '将 AI 视觉引入 E2E 测试，配套全新设计的测试框架，支持 Web、移动端和桌面应用。',
+        title: 'Midscene.js',
+        description: '面向 Web、移动端和桌面应用的视觉驱动 E2E 测试框架。',
       },
     ],
     builderConfig: {

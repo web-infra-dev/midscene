@@ -74,6 +74,7 @@ function result(record: LoadedTestcase, displayName = 'model'): Result {
   };
   return {
     schemaVersion: 1,
+    midsceneVersion: '1.18.2',
     consistency: { testcaseSha256: record.testcaseSha256 },
     input: {
       testcase: record.testcase.name,

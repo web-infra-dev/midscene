@@ -1,7 +1,7 @@
 <p align="center">
   <img alt="Midscene.js" width="180" src="https://github.com/user-attachments/assets/f60de3c1-dd6f-4213-97a1-85bf7c6e79e4"><br />
   <strong>像用户一样使用界面</strong><br />
-  面向 Web、移动端和桌面应用的视觉驱动 E2E 测试与 GUI Agent。
+  面向 Web、移动端和桌面应用的视觉驱动 E2E 测试框架。
 </p>
 
 <p align="center">
@@ -31,12 +31,12 @@ Midscene 不绑定厂商，支持豆包 Seed、千问 Qwen、DeepSeek、Gemini�
 | 模型 | 每 $1 界面定位次数 | 约合完整测试（按 10 步/次） |
 | --- | --- | --- |
 | `deepseek-v4.1-flash` | ≈ 29,543 | ≈ 2,954 次 |
+| `seed-2.0-mini` | ≈ 14,235 | ≈ 1,423 次 |
 | `gpt-6-luna` | ≈ 4,901 | ≈ 490 次 |
-| `seed-2.0-mini` | ≈ 4,640 | ≈ 464 次 |
 | `qwen3.8-flash` | ≈ 4,141 | ≈ 414 次 |
 | `gemini-3.8-flash` | ≈ 729 | ≈ 72 次 |
 
-根据截图像素数与公开参考单价估算。查看 38 个主流模型的[完整对比评测报告](https://www.midscenejs.com/zh/model-comparison)，了解真实 E2E 场景下的准确率、速度与成本。
+根据截图像素数与公开参考单价估算。查看 40 个主流模型的[完整对比评测报告](https://www.midscenejs.com/zh/model-comparison)，了解真实 E2E 场景下的准确率、速度与成本。
 
 ## 多种集成方式，适配你的工程
 

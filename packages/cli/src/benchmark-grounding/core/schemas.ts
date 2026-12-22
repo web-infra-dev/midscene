@@ -209,6 +209,7 @@ export type AttemptResult = z.infer<typeof attemptResultSchema>;
 export const resultSchema = z
   .object({
     schemaVersion: z.literal(1),
+    midsceneVersion: text,
     consistency: z.object({ testcaseSha256: sha256Schema }).strict(),
     input: z
       .object({

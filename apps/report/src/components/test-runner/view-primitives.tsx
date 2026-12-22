@@ -100,7 +100,7 @@ export function StepStatus({
   if (status === 'not-run')
     return (
       <ClockCircleOutlined
-        className="runner-step-status"
+        className="runner-step-status is-not-run"
         aria-label="Not run"
       />
     );
