@@ -22,8 +22,10 @@ test('Playwright fallback completes a partial edit without repeating it', async 
       intent: 'Set the cart quantity to one mug and save the cart.',
       aiFallback: true,
       script: `
-        await page.locator('#add').click()
-        await page.locator('#old-save').click({ timeout: 300 })
+        export default async ({ page }) => {
+          await page.locator('#add').click()
+          await page.locator('#old-save').click({ timeout: 300 })
+        }
       `,
     },
     { signal: AbortSignal.timeout(90_000) },
@@ -52,7 +54,7 @@ test('does not trigger AI fallback on Playwright assertion failures', async ({
         intent: 'Verify status is Saved',
         aiFallback: true,
         script:
-          "await expect(page.locator('#status')).toHaveText('Saved', { timeout: 300 })",
+          "export default async ({ page, expect }) => { await expect(page.locator('#status')).toHaveText('Saved', { timeout: 300 }); }",
       },
       { signal: AbortSignal.timeout(10_000) },
     ),

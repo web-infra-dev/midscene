@@ -5,13 +5,39 @@ import { throwIfAborted } from './utils';
 const MAX_DIAGNOSTIC_LENGTH = 2000;
 const MAX_REASON_LENGTH = 200;
 
+function containsAssertionError(
+  error: unknown,
+  seen = new Set<unknown>(),
+): boolean {
+  if (!error || typeof error !== 'object' || seen.has(error)) return false;
+  seen.add(error);
+  if ('matcherResult' in error) return true;
+  if (
+    'cause' in error &&
+    containsAssertionError((error as { cause?: unknown }).cause, seen)
+  ) {
+    return true;
+  }
+  if ('errors' in error) {
+    const errors = (error as { errors?: unknown }).errors;
+    if (
+      Array.isArray(errors) &&
+      errors.some((item) => containsAssertionError(item, seen))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Format a runtime script failure for AI fallback.
- * Returns undefined for Playwright `expect(...)` assertion failures so real
- * product regressions are not hidden by AI recovery.
+ * Returns undefined for Playwright `expect(...)` assertion failures (including
+ * ones wrapped in `cause` or `AggregateError.errors`) so real product
+ * regressions are not hidden by AI recovery.
  */
 export function describeScriptFailure(error: unknown) {
-  if (error instanceof Error && 'matcherResult' in error) return;
+  if (containsAssertionError(error)) return;
   const raw = stripVTControlCharacters(
     error instanceof Error ? error.message : String(error),
   ).trim();

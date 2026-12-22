@@ -113,16 +113,20 @@ it('runs TypeScript and preserves Playwright assertion failures in the Step', as
     collected([
       step('playwright', {
         intent: 'Read the page title',
-        script: `const title: string = await page.title()
-expect(context).toBe(page.context())
-expect(signal.aborted).toBe(false)
-return title`,
+        script: `export default async ({ page, context, expect, signal }) => {
+  const title: string = await page.title()
+  expect(context).toBe(page.context())
+  expect(signal.aborted).toBe(false)
+  return title
+}`,
       }),
       step('playwright', {
         intent: 'Check the page title',
         script: `type Label = string
-const label: Label = 'Wrong'
-expect(await page.title()).toBe(label)`,
+export default async function checkTitle({ page, expect }) {
+  const label: Label = 'Wrong'
+  expect(await page.title()).toBe(label)
+}`,
       }),
     ]),
     { resolveNode: registry.require.bind(registry), context: undefined },
@@ -138,9 +142,9 @@ expect(await page.title()).toBe(label)`,
   expect(result.steps[1].status).toBe('failed');
   expect(result.steps[1].error?.cause).toMatchObject({
     message: expect.stringMatching(
-      /midscene-playwright\.ts:3:[\s\S]*Wrong[\s\S]*Example/,
+      /midscene-playwright\.ts:4:[\s\S]*Wrong[\s\S]*Example/,
     ),
-    stack: expect.stringContaining('at playwright (midscene-playwright.ts:3:'),
+    stack: expect.stringContaining('at checkTitle (midscene-playwright.ts:4:'),
   });
 });
 
@@ -192,7 +196,7 @@ it('keeps the failed file script, recovery and final screenshot in the same YAML
     const absolutePath = join(directory, 'flow.yaml');
     writeFileSync(
       join(directory, 'click.ts'),
-      "await page.click('#old-button')",
+      "export default async ({ page }) => {\n  await page.click('#old-button');\n};",
     );
     writeFileSync(
       absolutePath,
@@ -203,7 +207,7 @@ it('keeps the failed file script, recovery and final screenshot in the same YAML
           intent: Open search
           aiFallback: true
           file: ./click.ts
-      - playwright: return await page.title()
+      - playwright: "export default async ({ page }) => await page.title()"
 `,
     );
     const document = collectWorkflowDocument(
@@ -269,9 +273,9 @@ it.each(['js', 'ts'])(
       const script = [
         "import { definePlaywrightScript } from '@midscene/web/playwright/test';",
         "import { title } from './helper.cjs';",
-        'export default definePlaywrightScript(async ({ page, expect }) => {',
+        'export default definePlaywrightScript(async ({ page, expect, params }) => {',
         '  expect(await page.title()).toBe(title);',
-        '  return title;',
+        '  return { title, params };',
         '});',
       ].join('\n');
       writeFileSync(
@@ -287,6 +291,12 @@ it.each(['js', 'ts'])(
       - playwright:
           intent: Verify the example page
           file: ./check.${extension}
+          params:
+            expectedMin: 2
+      - playwright:
+          file: ./check.${extension}
+          params:
+            exactCount: 4
       - playwright: |
           ${script.replaceAll('\n', '\n          ')}
 `,
@@ -301,7 +311,7 @@ it.each(['js', 'ts'])(
           context: undefined,
         });
       const result = await run();
-      expect(agent.recordToReport).toHaveBeenCalledTimes(2);
+      expect(agent.recordToReport).toHaveBeenCalledTimes(3);
       expect(agent.recordToReport).toHaveBeenNthCalledWith(
         1,
         'Verify the example page',
@@ -310,10 +320,12 @@ it.each(['js', 'ts'])(
       expect(result.steps.map((step) => step.output?.summary)).toEqual([
         'Verify the example page',
         'Ran Playwright script',
+        'Ran Playwright script',
       ]);
       expect(result.steps.map((step) => step.output?.data)).toEqual([
-        'Example',
-        'Example',
+        { title: 'Example', params: { expectedMin: 2 } },
+        { title: 'Example', params: { exactCount: 4 } },
+        { title: 'Example', params: {} },
       ]);
       writeFileSync(
         join(directory, `check.${extension}`),

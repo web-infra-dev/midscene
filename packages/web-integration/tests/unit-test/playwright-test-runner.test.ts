@@ -132,6 +132,9 @@ describe('playwright script Node', () => {
     for (const input of [
       {},
       { file: 'check.yaml' },
+      { file: 'check.ts', params: null },
+      { script: 'return 1', params: 'invalid' },
+      { file: 'check.ts', params: [1, 2] },
       { intent: 'Check the title' },
       { intent: '  ', file: 'check.ts' },
       { intent: 123, script: 'return 1' },
@@ -168,6 +171,41 @@ describe('playwright script Node', () => {
     }
   });
 
+  it('passes cloned step params through the script context and defaults to an empty object', async () => {
+    const params = {
+      page: 'value',
+      filters: [false, 0, null],
+      nested: { count: 1 },
+    };
+    const input = playwrightInputSchema.parse({
+      script:
+        'export default ({ page, context, expect, params }) => { expect(context).toBe(page.context()); params.filters.push(1); params.nested.count = 2; return params; }',
+      params,
+    });
+    const context = {};
+    await expect(
+      node.execute(
+        { interface: { underlyingPage: { context: () => context } } },
+        input,
+        { signal: new AbortController().signal },
+      ),
+    ).resolves.toMatchObject({
+      data: {
+        page: 'value',
+        filters: [false, 0, null, 1],
+        nested: { count: 2 },
+      },
+    });
+    expect(input.params).toEqual({
+      page: 'value',
+      filters: [false, 0, null],
+      nested: { count: 1 },
+    });
+    await expect(
+      run('export default ({ params }) => params'),
+    ).resolves.toMatchObject({ data: {} });
+  });
+
   describe('AI fallback', () => {
     const intent = 'Open the search panel';
     const timeout = [
@@ -189,7 +227,10 @@ describe('playwright script Node', () => {
         act: rs.fn(async (_prompt: string, _options: unknown) => 'AI output'),
         recordToReport: rs.fn(async () => {}),
       };
-      const execute = (script = 'await page.click()', aiFallback = true) =>
+      const execute = (
+        script = 'export default async ({ page }) => { await page.click(); }',
+        aiFallback = true,
+      ) =>
         node.execute(
           agent,
           { script, aiFallback, intent },
@@ -200,20 +241,25 @@ describe('playwright script Node', () => {
 
     it('leaves successful scripts and disabled fallback alone', async () => {
       const { agent, execute } = setup();
-      await expect(execute('return 42')).resolves.toEqual({
+      await expect(execute('export default () => 42')).resolves.toEqual({
         summary: intent,
         data: 42,
       });
-      await expect(execute('await page.click()', false)).rejects.toThrow(
-        'Timeout 200ms exceeded.',
-      );
+      await expect(
+        execute(
+          'export default async ({ page }) => { await page.click(); }',
+          false,
+        ),
+      ).rejects.toThrow('Timeout 200ms exceeded.');
       expect(agent.act).not.toHaveBeenCalled();
     });
 
     it('hands off a runtime failure once without replaying or returning AI text as data', async () => {
       const { agent, execute, controller, page } = setup();
       await expect(
-        execute('await page.click() // private-source'),
+        execute(
+          'export default async ({ page }) => { await page.click(); } // private-source',
+        ),
       ).resolves.toEqual({
         summary:
           'AI fallback succeeded: Open the search panel (locator.click: Timeout 200ms exceeded.)',
@@ -261,8 +307,21 @@ describe('playwright script Node', () => {
       expect(result?.summary?.length).toBeLessThan(300);
     });
 
+    it('handles circular error cause chains during fallback classification', async () => {
+      const { page, execute, agent } = setup();
+      const circular = new Error('circular failure') as Error & {
+        cause?: unknown;
+      };
+      circular.cause = circular;
+      page.click.mockRejectedValue(circular);
+      await execute();
+      expect(agent.act).toHaveBeenCalledTimes(1);
+    });
+
     it.each([
-      'expect(1).toBe(2)',
+      'export default ({ expect }) => { expect(1).toBe(2); }',
+      'export default ({ expect }) => { try { expect(1).toBe(2); } catch (cause) { throw new Error("校验失败", { cause }); } }',
+      'export default ({ expect }) => { try { expect(1).toBe(2); } catch (err) { throw new AggregateError([new Error("other"), err], "checks failed"); } }',
       'const x: = 1',
       'export default 42',
       'throw new Error("locator.click: Timeout 200ms exceeded."); export default () => {}',
@@ -334,9 +393,9 @@ describe('playwright script Node', () => {
   });
 
   it('points syntax errors to the original block', async () => {
-    await expect(run('type X = number;\nconst x: = 1')).rejects.toThrow(
-      'midscene-playwright.ts:2:10\n| const x: = 1',
-    );
+    await expect(
+      run('type X = number;\nexport default () => {\n  const x: = 1\n}'),
+    ).rejects.toThrow('midscene-playwright.ts:3:12\n|   const x: = 1');
   });
 
   it('maps nested async frames after TypeScript transformation', async () => {
@@ -348,13 +407,15 @@ describe('playwright script Node', () => {
           '  await Promise.resolve();',
           '  throw new Error("failed");',
           '}',
-          'await check(1);',
+          'export default async () => {',
+          '  await check(1);',
+          '};',
         ].join('\n'),
       ),
     ).rejects.toMatchObject({
       message: expect.stringContaining('throw new Error("failed")'),
       stack: expect.stringMatching(
-        /midscene-playwright\.ts:4:9[\s\S]*midscene-playwright\.ts:6:/,
+        /midscene-playwright\.ts:4:9[\s\S]*midscene-playwright\.ts:7:/,
       ),
     });
   });
@@ -371,32 +432,38 @@ describe('playwright script Node', () => {
         { script },
         { signal: new AbortController().signal },
       );
-    await expect(execute('return 42')).resolves.toMatchObject({ data: 42 });
-    await expect(execute('throw new Error("script failure")')).rejects.toThrow(
-      'script failure',
-    );
+    await expect(execute('export default () => 42')).resolves.toMatchObject({
+      data: 42,
+    });
+    await expect(
+      execute('export default () => { throw new Error("script failure") }'),
+    ).rejects.toThrow('script failure');
   });
 
   it('stops before executing an aborted script', async () => {
     const before = captures;
     await expect(
       run(
-        'throw new Error("unexpected")',
+        'export default () => { throw new Error("unexpected") }',
         AbortSignal.abort(new Error('cancelled')),
       ),
     ).rejects.toThrow('cancelled');
     expect(captures).toBe(before);
   });
 
-  it('distinguishes inline modules from code containing module-like text', async () => {
-    await expect(
-      run('return `line one\nexport default`'),
-    ).resolves.toMatchObject({ data: 'line one\nexport default' });
+  it('requires a default exported function and rejects bare script bodies', async () => {
     await expect(
       run('const value = 2; export default () => value'),
     ).resolves.toMatchObject({ data: 2 });
     await expect(run('export default 42')).rejects.toThrow(
-      'Expected a default export',
+      'Playwright script must export a default function',
     );
+    await expect(run('const value = 42')).rejects.toThrow(
+      'Playwright script must export a default function',
+    );
+    await expect(run('return 42')).rejects.toThrow(
+      'Playwright script must export a default function',
+    );
+    await expect(run('await Promise.resolve()')).rejects.toThrow(SyntaxError);
   });
 });
