@@ -38,6 +38,7 @@ export {
   generateDumpScriptTag,
   extractImageByIdSync,
   extractImageByIdAsync,
+  streamDumpScriptsSync,
   streamInlineReportImagesAsync,
   decodeDumpTagContent,
   DUMP_ENCODING_GZIP_BASE64,
