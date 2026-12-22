@@ -81,6 +81,14 @@ function CaseRows({
     <tr
       className={`runner-file-case-row${displayMode === 'detailed' ? ' is-detailed' : ''}`}
       data-case-key={item.key}
+      onClick={(event) => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest('button, a')
+        )
+          return;
+        onOpen(item, failure?.id);
+      }}
     >
       <th scope="row" colSpan={2}>
         <button
