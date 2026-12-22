@@ -28,6 +28,10 @@ export interface NodeReportTrace {
 /** Collects report references produced while the current Step is executing. */
 export interface NodeReportCollector {
   addTrace(trace: NodeReportTrace): void;
+  /** Step timeout in epoch milliseconds. Absent when the Step has no deadline. */
+  readonly deadlineAt?: number;
+  /** Attach a model suggestion to this Step only. Ignored for successful Steps. */
+  setFailureAnalysis?(analysis: string): void;
   /** Read-only capture after the Step settles, independently of resource cleanup.
    * Immutable dumps must freeze inputs before I/O. Other sources must be marked
    * partial. Capture should honor its dedicated cancellation signal.

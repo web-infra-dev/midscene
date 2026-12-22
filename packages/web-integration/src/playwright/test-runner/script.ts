@@ -7,6 +7,7 @@ import { getDebug } from '@midscene/shared/logger';
 import type { TransformFailure } from 'esbuild';
 import type { BrowserContext, Page } from 'playwright';
 import { z } from 'zod/v4';
+import { recordPlaywrightStep } from './failure-analysis';
 import { describeScriptFailure, recoverAction } from './fallback';
 import type { PlaywrightTestRunnerAgent } from './types';
 import { requirePlaywrightAgent, throwIfAborted } from './utils';
@@ -46,6 +47,12 @@ export const playwrightInputSchema = z
       .optional()
       .describe(
         'On a Playwright script runtime failure, let the Agent complete the intent once. Off by default. Recovery returns no script data.',
+      ),
+    analyzeOnFailure: z
+      .boolean()
+      .optional()
+      .describe(
+        'Send the intent, error and screenshot to the configured model on runtime failure. Off unless enabled here or on the Agent.',
       ),
     params: z
       .record(z.string(), z.unknown())
@@ -213,11 +220,13 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
       'Run trusted Playwright actions and assertions. Supply exactly one of script or file.',
     stringInputKey: 'script',
     inputSchema: playwrightInputSchema,
-    async execute(agent, input, { signal, sourceFile }) {
+    async execute(agent, input, executionContext) {
+      const { signal, sourceFile } = executionContext;
       throwIfAborted(signal, 'playwright');
       const driver = requirePlaywrightAgent(agent);
       const page = driver.interface.underlyingPage;
-      let reportTitle = input.intent ?? 'Playwright';
+      let reportTitle = input.intent;
+      let runtimeError: Error | undefined;
       try {
         const [compiled, { expect }] = await Promise.all([
           compile(input, sourceFile),
@@ -238,6 +247,7 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
           return { summary: input.intent ?? 'Ran Playwright script', data };
         } catch (error) {
           throwIfAborted(signal, 'playwright');
+          if (error instanceof Error) runtimeError = error;
           const failure = scriptError(error, compiled);
           if (!input.aiFallback || !input.intent) throw failure;
           const diagnostic = describeScriptFailure(error);
@@ -262,6 +272,7 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
             signal,
             failure,
           );
+          runtimeError = undefined;
           reportTitle = `AI fallback succeeded: ${input.intent}`;
           return { summary: `${reportTitle} (${diagnostic.reason})` };
         }
@@ -271,7 +282,12 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
           !signal.aborted &&
           (!input.aiFallback || driver.interface.underlyingPage === page)
         ) {
-          await record(driver, reportTitle);
+          await recordPlaywrightStep(
+            driver,
+            reportTitle ? { ...input, intent: reportTitle } : input,
+            runtimeError,
+            executionContext,
+          );
         }
       }
     },

@@ -268,6 +268,9 @@ const buildStep = (
         }
       : {}),
     ...(step.error ? { error: sanitizeReportError(step.error) } : {}),
+    ...(step.status === 'failed' && step.report?.aiAnalysis
+      ? { aiAnalysis: sanitizeReportText(step.report.aiAnalysis, 1200) }
+      : {}),
     ...(details.length > 0 ? { agentDetails: details } : {}),
     ...(agentDetailDiagnostic ? { agentDetailDiagnostic } : {}),
     ...(usage.length || missingUsage.length

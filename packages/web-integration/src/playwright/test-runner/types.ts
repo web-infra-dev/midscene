@@ -22,6 +22,11 @@ export type PlaywrightCookieProfileContext<TContext> =
 export interface PlaywrightTestRunnerOptions
   extends WebTestRunnerOptions<PlaywrightTestRunnerAgent> {
   /**
+   * Send runtime failures, intent and screenshots to the insight model.
+   * Unset by default (only opted-in steps). Explicit false blocks all steps.
+   */
+  analyzeOnFailure?: boolean;
+  /**
    * Return the environment used by setCookies. Defaults to process.env when
    * omitted.
    */
@@ -44,7 +49,13 @@ export interface PlaywrightTestRunnerOptions
 
 /** The runtime resources used by Playwright Agent Nodes. */
 export interface PlaywrightTestRunnerAgent
-  extends Partial<Pick<Agent, 'act' | 'aiAct' | 'recordToReport'>> {
+  extends Partial<
+    Pick<
+      Agent,
+      'act' | 'aiAct' | 'getUIContext' | 'recordToReport' | 'modelConfigManager'
+    >
+  > {
+  taskExecutor?: Pick<Agent['taskExecutor'], '_runFailureAnalysis'>;
   interface: { underlyingPage: Page };
   readonly testRunner?: PlaywrightTestRunnerOptions;
 }
