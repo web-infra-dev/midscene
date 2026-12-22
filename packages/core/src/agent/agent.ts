@@ -578,8 +578,11 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     const maxRetries = Agent.CONTEXT_RETRY_MAX;
     for (let attempt = 0; ; attempt++) {
       try {
+        const encoderContext = this.reportManager.getImageEncoderContext();
         return await commonContextParser(this.interface, {
           screenshotShrinkFactor: this.opts.screenshotShrinkFactor,
+          imageEncoder: encoderContext?.imageEncoder,
+          isRefAvailable: encoderContext?.isRefAvailable,
         });
       } catch (error) {
         if (attempt < maxRetries && this.isRetryableContextError(error)) {

@@ -1,12 +1,32 @@
 import type { TestRunReportDump } from '@midscene/core';
 import { antiEscapeScriptTag } from '@midscene/shared/utils';
+import { gunzipSync } from 'fflate';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+function decodeTestRunDumpContent(content: string): string {
+  const unescaped = antiEscapeScriptTag(content).trim();
+  if (!unescaped || unescaped.startsWith('{') || unescaped.startsWith('[')) {
+    return unescaped;
+  }
+  try {
+    const bytes =
+      typeof Buffer !== 'undefined'
+        ? Uint8Array.from(Buffer.from(unescaped, 'base64'))
+        : Uint8Array.from(atob(unescaped), (c) => c.charCodeAt(0));
+    if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+      return new TextDecoder().decode(gunzipSync(bytes));
+    }
+  } catch {
+    // Fall through to JSON.parse for normal error reporting
+  }
+  return unescaped;
+}
+
 /** Parse and minimally validate the UI-facing Midscene Test report snapshot. */
 export function parseTestRunReportDump(content: string): TestRunReportDump {
-  const parsed: unknown = JSON.parse(antiEscapeScriptTag(content));
+  const parsed: unknown = JSON.parse(decodeTestRunDumpContent(content));
   if (!isRecord(parsed)) {
     throw new Error('Midscene Test report dump must be a JSON object.');
   }

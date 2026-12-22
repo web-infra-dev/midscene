@@ -13,7 +13,7 @@ import {
 import * as fsAsync from 'node:fs/promises';
 import * as path from 'node:path';
 import { getMidsceneRunSubDir } from '@midscene/shared/common';
-import { antiEscapeScriptTag, logMsg, uuid } from '@midscene/shared/utils';
+import { logMsg, uuid } from '@midscene/shared/utils';
 import { getReportFileName } from './agent/report-file-name';
 import {
   DATA_SCREENSHOT_MODE_ATTR,
@@ -119,9 +119,7 @@ export async function exportReportArtifact(
     );
     const id = attributes['data-group-id'];
     if (!id) throw new Error('Report execution group is missing its ID.');
-    const dump = ReportActionDump.fromSerializedString(
-      manifest ? source.content : antiEscapeScriptTag(source.content),
-    );
+    const dump = ReportActionDump.fromSerializedString(source.content);
     const previous = groups.get(id);
     dump.executions = dedupeExecutionsKeepLatest([
       ...(previous?.dump.executions ?? []),
@@ -384,20 +382,18 @@ export class ReportMergingTool {
    * If there's only one dump, return it as-is. If multiple, merge
    * all executions into the first dump's group structure.
    */
-  private mergeDumpScripts(contents: string[], external: boolean): string {
-    const unescaped = contents
-      .map((c) => (external ? c : antiEscapeScriptTag(c)))
-      .filter((c) => c.length > 0);
-    if (unescaped.length === 0) return '';
-    if (unescaped.length === 1) return unescaped[0];
+  private mergeDumpScripts(contents: string[]): string {
+    const cleaned = contents.filter((c) => c.length > 0);
+    if (cleaned.length === 0) return '';
+    if (cleaned.length === 1) return cleaned[0];
 
     // Parse all dumps and collect executions, deduplicating by id (keep last).
     // Only executions with a stable id are deduped; old-format entries without
     // id are always kept (they may be distinct despite sharing the same name).
-    const base = ReportActionDump.fromSerializedString(unescaped[0]);
+    const base = ReportActionDump.fromSerializedString(cleaned[0]);
     const allExecutions = [...base.executions];
-    for (let i = 1; i < unescaped.length; i++) {
-      const other = ReportActionDump.fromSerializedString(unescaped[i]);
+    for (let i = 1; i < cleaned.length; i++) {
+      const other = ReportActionDump.fromSerializedString(cleaned[i]);
       allExecutions.push(...other.executions);
     }
     base.executions = dedupeExecutionsKeepLatest(allExecutions);
@@ -492,10 +488,7 @@ export class ReportMergingTool {
           )
             groupId = decodeURIComponent(originalId);
           serialized = dumps.length
-            ? this.mergeDumpScripts(
-                dumps.map((dump) => dump.content),
-                Boolean(readReportArtifactManifest(info.reportFilePath)),
-              )
+            ? this.mergeDumpScripts(dumps.map((dump) => dump.content))
             : (extractLastDumpScriptSync(info.reportFilePath) ?? serialized);
         }
         if (groupIds.has(groupId)) groupId = `merged-group-${uuid()}`;
@@ -1078,7 +1071,7 @@ export function collectDedupedExecutions(
       return false;
     }
     const groupedDump = ReportActionDump.fromSerializedString(
-      antiEscapeScriptTag(dumpScript.content),
+      dumpScript.content,
     );
     for (const execution of groupedDump.executions) {
       executionSerial += 1;
@@ -1097,7 +1090,7 @@ export function collectDedupedExecutions(
     }
 
     const groupedDump = ReportActionDump.fromSerializedString(
-      antiEscapeScriptTag(dumpScript.content),
+      dumpScript.content,
     );
     if (!baseDump) {
       baseDump = groupedDump;
@@ -1174,6 +1167,44 @@ export function splitReportHtmlByExecution(
 
   const executionJsonFiles: string[] = [];
   const images = new ReportImageExporter(htmlPath, screenshotsDir);
+  return writeSplitReportExecutions(
+    htmlPath,
+    outputDir,
+    images,
+    executionJsonFiles,
+  );
+}
+
+/**
+ * Async variant of `splitReportHtmlByExecution` that also decodes delta-encoded
+ * inline screenshots before writing externalized files.
+ */
+export async function splitReportHtmlByExecutionAsync(
+  options: SplitReportHtmlOptions,
+): Promise<SplitReportHtmlResult> {
+  const { htmlPath, outputDir } = options;
+  const screenshotsDir = path.join(outputDir, 'screenshots');
+
+  mkdirSync(outputDir, { recursive: true });
+  mkdirSync(screenshotsDir, { recursive: true });
+
+  const executionJsonFiles: string[] = [];
+  const images = new ReportImageExporter(htmlPath, screenshotsDir);
+  await images.prepareAsync();
+  return writeSplitReportExecutions(
+    htmlPath,
+    outputDir,
+    images,
+    executionJsonFiles,
+  );
+}
+
+function writeSplitReportExecutions(
+  htmlPath: string,
+  outputDir: string,
+  images: ReportImageExporter,
+  executionJsonFiles: string[],
+): SplitReportHtmlResult {
   const { baseDump, executions } = collectDedupedExecutions(htmlPath);
 
   let fileIndex = 0;

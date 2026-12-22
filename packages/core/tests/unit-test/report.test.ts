@@ -673,7 +673,8 @@ describe('reportMergingTool', () => {
           // Generate image script tags
           let imageScripts = '';
           for (let i = 0; i < imagesPerReport; i++) {
-            const fakeBase64 = `data:image/png;base64,${'A'.repeat(imageSize)}`;
+            const marker = Buffer.from(`img-${r}-${i}-`).toString('base64');
+            const fakeBase64 = `data:image/png;base64,${marker}${'A'.repeat(imageSize)}`;
             const tag = generateImageScriptTag(`img-${r}-${i}`, fakeBase64);
             imageScripts += `${tag}\n`;
             expectedTotalImageBytes += tag.length;

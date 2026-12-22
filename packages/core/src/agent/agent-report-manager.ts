@@ -107,6 +107,10 @@ export class AgentReportManager {
     this.reportState.fileName = value;
   }
 
+  getImageEncoderContext() {
+    return this.reportState.generator.getImageEncoderContext?.();
+  }
+
   /** @internal Runner snapshots retain immutable data and shared image files. */
   async _prepareForTestRunner(): Promise<void> {
     const report = this.reportState;

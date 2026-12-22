@@ -14,6 +14,7 @@ import {
   normalizeStoredImageRef,
 } from './image-reference';
 import { writeReportArtifactFile } from './report-artifact-store';
+import { TileDeltaImageEncoder } from './report-image-codec';
 
 export type {
   ImageUrlRef,
@@ -122,7 +123,8 @@ export function resolveImageSource(
     }
   }
 
-  const inlineDataUri = extractImageByIdSync(options.reportPath, id);
+  const inlineAssetId = ref?.assetId ?? id;
+  const inlineDataUri = extractImageByIdSync(options.reportPath, inlineAssetId);
   if (inlineDataUri) {
     return {
       type: 'data-uri',
@@ -189,6 +191,7 @@ export class ReportImageStore {
   private readonly writeInlineImage?: (
     id: string,
     base64: string,
+    encoding?: 'delta',
   ) => void | Promise<void>;
   private alsoWriteFileCopy: boolean;
   private readonly writtenInlineIds = new Set<string>();
@@ -203,17 +206,24 @@ export class ReportImageStore {
   >();
   private readonly shouldReuseExistingInlineReport: boolean;
   private existingInlineImageIdsPromise?: Promise<void>;
+  private readonly inlineEncoder?: TileDeltaImageEncoder;
 
   constructor(options: {
     mode: 'inline' | 'directory';
     reportPath: string;
     screenshotsDir?: string;
-    writeInlineImage?: (id: string, base64: string) => void | Promise<void>;
+    writeInlineImage?: (
+      id: string,
+      base64: string,
+      encoding?: 'delta',
+    ) => void | Promise<void>;
     alsoWriteFileCopy?: boolean;
     /** @deprecated Use alsoWriteFileCopy instead. */
     ensureFileCopy?: boolean;
     /** Reuse inline image assets already present in reportPath. */
     reuseExistingReport?: boolean;
+    /** Optional shared encoder for inline image compression. */
+    imageEncoder?: TileDeltaImageEncoder;
   }) {
     this.mode = options.mode;
     this.reportPath = options.reportPath;
@@ -224,6 +234,24 @@ export class ReportImageStore {
     this.shouldReuseExistingInlineReport = Boolean(
       options.reuseExistingReport && this.mode === 'inline',
     );
+    if (this.mode === 'inline') {
+      this.inlineEncoder = options.imageEncoder ?? new TileDeltaImageEncoder();
+    }
+  }
+
+  /** Expose the inline image encoder so screenshot preparation can share the exact same encoded pixels. */
+  getImageEncoder(): TileDeltaImageEncoder | undefined {
+    return this.inlineEncoder;
+  }
+
+  /** Predicate checking whether an inline image ID is already persisted to this report. */
+  isInlineImageWritten(id: string): boolean {
+    return this.writtenInlineIds.has(id);
+  }
+
+  /** Release cached reference frames after report finalization. */
+  clearEncoder(): void {
+    this.inlineEncoder?.clear();
   }
 
   enableFileCopies(): void {
@@ -261,11 +289,56 @@ export class ReportImageStore {
           'ReportImageStore: writeInlineImage is required in inline mode',
         );
       }
-      if (!this.writtenInlineIds.has(screenshot.id)) {
-        await this.writeInlineImage(screenshot.id, screenshot.base64);
-        this.writtenInlineIds.add(screenshot.id);
+
+      if (this.writtenInlineIds.has(screenshot.id)) {
+        return screenshot.markPersistedInline(this.reportPath);
       }
-      return screenshot.markPersistedInline(this.reportPath);
+
+      const preEncoded = screenshot.encodedInlineAsset;
+      const canUsePreEncoded =
+        preEncoded &&
+        this.inlineEncoder &&
+        preEncoded.encoderId === this.inlineEncoder.encoderId &&
+        (!preEncoded.baseId || this.writtenInlineIds.has(preEncoded.baseId)) &&
+        (!preEncoded.reused || this.writtenInlineIds.has(preEncoded.id));
+
+      const encoded = canUsePreEncoded
+        ? preEncoded
+        : this.inlineEncoder
+          ? await this.inlineEncoder.encodeDataUri(
+              screenshot.id,
+              screenshot.base64,
+              {
+                isRefAvailable: (id) => this.writtenInlineIds.has(id),
+              },
+            )
+          : {
+              id: screenshot.id,
+              reused: false,
+              content: screenshot.base64,
+              mimeType: (screenshot.format === 'jpeg'
+                ? 'image/jpeg'
+                : 'image/png') as ScreenshotRef['mimeType'],
+              encoderId: '',
+            };
+
+      if (!encoded.reused && !this.writtenInlineIds.has(encoded.id)) {
+        if (encoded.encoding) {
+          await this.writeInlineImage(
+            encoded.id,
+            encoded.content,
+            encoded.encoding,
+          );
+        } else {
+          await this.writeInlineImage(encoded.id, encoded.content);
+        }
+        this.writtenInlineIds.add(encoded.id);
+      }
+      return screenshot.markPersistedInline(
+        this.reportPath,
+        encoded.id,
+        encoded.mimeType,
+      );
     }
 
     if (!fileRef) {
@@ -456,6 +529,7 @@ export class ReportImageStore {
     this.fileLocations.clear();
     this.pendingFiles.clear();
     this.existingInlineImageIdsPromise = undefined;
+    this.inlineEncoder?.clear();
   }
 }
 

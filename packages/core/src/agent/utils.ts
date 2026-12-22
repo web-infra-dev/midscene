@@ -24,6 +24,7 @@ import {
 import { getDebug, logReport } from '@midscene/shared/logger';
 import { _keyDefinitions } from '@midscene/shared/us-keyboard-layout';
 import { assert, ifInBrowser } from '@midscene/shared/utils';
+import type { TileDeltaImageEncoder } from '../dump/report-image-codec';
 import { prepareRawScreenshot } from './screenshot-preparation';
 import type { TaskCache } from './task-cache';
 import { debug as cacheDebug } from './task-cache';
@@ -80,6 +81,8 @@ export async function commonContextParser(
   interfaceInstance: AbstractInterface,
   _opt: {
     screenshotShrinkFactor?: number;
+    imageEncoder?: TileDeltaImageEncoder;
+    isRefAvailable?: (id: string) => boolean;
   },
 ): Promise<UIContext> {
   const debug = getDebug('commonContextParser');
@@ -124,6 +127,8 @@ export async function commonContextParser(
   debug('will get screenshot dimensions');
   const preparedScreenshot = await prepareRawScreenshot(screenshotBase64, {
     shrinkFactor: userShrinkFactor,
+    imageEncoder: _opt.imageEncoder,
+    isRefAvailable: _opt.isRefAvailable,
   });
   const { width: imgWidth, height: imgHeight } =
     preparedScreenshot.originalSize;
@@ -165,6 +170,7 @@ export async function commonContextParser(
     screenshot: ScreenshotItem.create(
       preparedScreenshot.base64,
       screenshotCapturedAt,
+      preparedScreenshot.encodedAsset,
     ),
     shrunkShotToLogicalRatio,
   };

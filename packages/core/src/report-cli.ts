@@ -12,6 +12,7 @@ import {
   collectDedupedExecutions,
   exportReportArtifact,
   splitReportHtmlByExecution,
+  splitReportHtmlByExecutionAsync,
 } from './report';
 import { reportToMarkdown } from './report-markdown';
 import { collectReportSummary } from './report-stats';
@@ -87,6 +88,7 @@ async function markdownFromReport(
   });
 
   const images = new ReportImageExporter(htmlPath, screenshotsDir);
+  await images.prepareAsync();
   const result = reportToMarkdown(mergedReport, {
     resolveScreenshotFileName: (attachment) =>
       images.write(
@@ -459,8 +461,8 @@ const reportCommandDefinition: ReportCliCommandDefinition = {
       };
     }
 
-    const result = splitReportFile({
-      htmlPath,
+    const result = await splitReportHtmlByExecutionAsync({
+      htmlPath: resolveReportHtmlPath(htmlPath),
       outputDir,
     });
 

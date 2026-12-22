@@ -273,7 +273,7 @@ describe('ReportGenerator — append-only model', () => {
 
       for (let i = 0; i < rounds; i++) {
         const newScreenshot = ScreenshotItem.create(
-          fakeBase64(screenshotSize),
+          `data:image/png;base64,${String.fromCharCode(65 + i).repeat(screenshotSize)}`,
           Date.now(),
         );
         const execution = buildIncrementalExecution(
@@ -287,9 +287,10 @@ describe('ReportGenerator — append-only model', () => {
       const html = readFileSync(reportPath, 'utf-8');
       const imageMap = parseImageScripts(html);
 
-      for (const s of allScreenshots) {
+      for (let i = 0; i < allScreenshots.length; i++) {
+        const s = allScreenshots[i];
         expect(imageMap[s.id]).toBeDefined();
-        expect(imageMap[s.id]).toContain('AAAA');
+        expect(imageMap[s.id]).toContain(String.fromCharCode(65 + i).repeat(4));
       }
     });
 

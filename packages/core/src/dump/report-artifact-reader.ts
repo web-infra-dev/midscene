@@ -2,7 +2,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { parseReportArtifactManifest } from '@midscene/shared/report-artifact';
-import { antiEscapeScriptTag } from '@midscene/shared/utils';
 import type { TestRunReportDump } from '../test-run-report';
 import type { IExecutionDump, IReportActionDump } from '../types';
 import {
@@ -60,7 +59,7 @@ export async function readReportActionDump(
     }
   } else {
     await streamDumpScriptsAsync(reportPath, ({ content }) => {
-      collect(antiEscapeScriptTag(content));
+      collect(content);
       return false;
     });
   }

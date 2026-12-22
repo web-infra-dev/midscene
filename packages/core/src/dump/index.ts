@@ -36,7 +36,23 @@ export {
   parseDumpScriptAttributes,
   generateImageScriptTag,
   generateDumpScriptTag,
+  extractImageByIdSync,
+  extractImageByIdAsync,
+  streamInlineReportImagesAsync,
+  decodeDumpTagContent,
+  DUMP_ENCODING_GZIP_BASE64,
+  IMAGE_ENCODING_DELTA,
 } from './html-utils';
+export {
+  TileDeltaImageEncoder,
+  decodeInlineImageEntryAsync,
+  resolveReportImageCompressionConfig,
+  type DeltaImagePayload,
+  type EncodedInlineImage,
+  type ReportImageCompressionConfig,
+  type ReportImageCompressionMode,
+  type ReportImageCodecFormat,
+} from './report-image-codec';
 export { getTaskSearchArea, getTaskServiceDump } from './task-service-dump';
 export {
   deriveTaskStatus,
