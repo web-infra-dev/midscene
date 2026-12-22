@@ -161,11 +161,15 @@ describe('playwright script Node', () => {
     }
   });
 
-  it('keeps inline params separate from the Playwright bindings', async () => {
-    const params = { page: 'value', filters: [false, 0, null] };
+  it('passes cloned step params through the script context and defaults to an empty object', async () => {
+    const params = {
+      page: 'value',
+      filters: [false, 0, null],
+      nested: { count: 1 },
+    };
     const input = playwrightInputSchema.parse({
       script:
-        'expect(context).toBe(page.context()); params.filters.push(1); return params;',
+        'export default ({ page, context, expect, params }) => { expect(context).toBe(page.context()); params.filters.push(1); params.nested.count = 2; return params; }',
       params,
     });
     const context = {};
@@ -176,19 +180,26 @@ describe('playwright script Node', () => {
         { signal: new AbortController().signal },
       ),
     ).resolves.toMatchObject({
-      data: { page: 'value', filters: [false, 0, null, 1] },
+      data: {
+        page: 'value',
+        filters: [false, 0, null, 1],
+        nested: { count: 2 },
+      },
     });
-    expect(input.params?.filters).toEqual([false, 0, null]);
-    await expect(run('return params')).resolves.toMatchObject({ data: {} });
+    expect(input.params).toEqual({
+      page: 'value',
+      filters: [false, 0, null],
+      nested: { count: 1 },
+    });
     await expect(
-      run('const params = 42; return params'),
-    ).resolves.toMatchObject({ data: 42 });
+      run('export default ({ params }) => params'),
+    ).resolves.toMatchObject({ data: {} });
   });
 
   it('points syntax errors to the original block', async () => {
-    await expect(run('type X = number;\nconst x: = 1')).rejects.toThrow(
-      'midscene-playwright.ts:2:10\n| const x: = 1',
-    );
+    await expect(
+      run('type X = number;\nexport default () => {\n  const x: = 1\n}'),
+    ).rejects.toThrow('midscene-playwright.ts:3:12\n|   const x: = 1');
   });
 
   it('maps nested async frames after TypeScript transformation', async () => {
@@ -200,13 +211,15 @@ describe('playwright script Node', () => {
           '  await Promise.resolve();',
           '  throw new Error("failed");',
           '}',
-          'await check(1);',
+          'export default async () => {',
+          '  await check(1);',
+          '};',
         ].join('\n'),
       ),
     ).rejects.toMatchObject({
       message: expect.stringContaining('throw new Error("failed")'),
       stack: expect.stringMatching(
-        /midscene-playwright\.ts:4:9[\s\S]*midscene-playwright\.ts:6:/,
+        /midscene-playwright\.ts:4:9[\s\S]*midscene-playwright\.ts:7:/,
       ),
     });
   });
@@ -223,32 +236,38 @@ describe('playwright script Node', () => {
         { script },
         { signal: new AbortController().signal },
       );
-    await expect(execute('return 42')).resolves.toMatchObject({ data: 42 });
-    await expect(execute('throw new Error("script failure")')).rejects.toThrow(
-      'script failure',
-    );
+    await expect(execute('export default () => 42')).resolves.toMatchObject({
+      data: 42,
+    });
+    await expect(
+      execute('export default () => { throw new Error("script failure") }'),
+    ).rejects.toThrow('script failure');
   });
 
   it('stops before executing an aborted script', async () => {
     const before = captures;
     await expect(
       run(
-        'throw new Error("unexpected")',
+        'export default () => { throw new Error("unexpected") }',
         AbortSignal.abort(new Error('cancelled')),
       ),
     ).rejects.toThrow('cancelled');
     expect(captures).toBe(before);
   });
 
-  it('distinguishes inline modules from code containing module-like text', async () => {
-    await expect(
-      run('return `line one\nexport default`'),
-    ).resolves.toMatchObject({ data: 'line one\nexport default' });
+  it('requires a default exported function and rejects bare script bodies', async () => {
     await expect(
       run('const value = 2; export default () => value'),
     ).resolves.toMatchObject({ data: 2 });
     await expect(run('export default 42')).rejects.toThrow(
-      'Expected a default export',
+      'Playwright script must export a default function',
     );
+    await expect(run('const value = 42')).rejects.toThrow(
+      'Playwright script must export a default function',
+    );
+    await expect(run('return 42')).rejects.toThrow(
+      'Playwright script must export a default function',
+    );
+    await expect(run('await Promise.resolve()')).rejects.toThrow(SyntaxError);
   });
 });

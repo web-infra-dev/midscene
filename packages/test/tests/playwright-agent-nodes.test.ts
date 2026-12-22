@@ -113,16 +113,20 @@ it('runs TypeScript and preserves Playwright assertion failures in the Step', as
     collected([
       step('playwright', {
         intent: 'Read the page title',
-        script: `const title: string = await page.title()
-expect(context).toBe(page.context())
-expect(signal.aborted).toBe(false)
-return title`,
+        script: `export default async ({ page, context, expect, signal }) => {
+  const title: string = await page.title()
+  expect(context).toBe(page.context())
+  expect(signal.aborted).toBe(false)
+  return title
+}`,
       }),
       step('playwright', {
         intent: 'Check the page title',
         script: `type Label = string
-const label: Label = 'Wrong'
-expect(await page.title()).toBe(label)`,
+export default async function checkTitle({ page, expect }) {
+  const label: Label = 'Wrong'
+  expect(await page.title()).toBe(label)
+}`,
       }),
     ]),
     { resolveNode: registry.require.bind(registry), context: undefined },
@@ -138,9 +142,9 @@ expect(await page.title()).toBe(label)`,
   expect(result.steps[1].status).toBe('failed');
   expect(result.steps[1].error?.cause).toMatchObject({
     message: expect.stringMatching(
-      /midscene-playwright\.ts:3:[\s\S]*Wrong[\s\S]*Example/,
+      /midscene-playwright\.ts:4:[\s\S]*Wrong[\s\S]*Example/,
     ),
-    stack: expect.stringContaining('at playwright (midscene-playwright.ts:3:'),
+    stack: expect.stringContaining('at checkTitle (midscene-playwright.ts:4:'),
   });
 });
 
