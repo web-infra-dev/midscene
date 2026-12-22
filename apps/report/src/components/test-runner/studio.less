@@ -409,6 +409,9 @@
     background: var(--runner-list-active-bg);
     box-shadow: none;
   }
+  .runner-project-nav-item.is-selected .runner-project-nav-name strong {
+    font-weight: 500;
+  }
   .runner-project-nav-item > img,
   .runner-project-nav-item > .runner-step-status {
     order: -1;
@@ -430,7 +433,7 @@
   }
   .runner-project-nav-name strong {
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 400;
     color: var(--runner-text);
   }
   .runner-project-nav-copy small {
@@ -961,6 +964,12 @@
     background: var(--runner-list-active-bg);
     box-shadow: none;
   }
+  .runner-detail-step-list
+    > button.is-selected
+    .runner-detail-step-copy
+    strong {
+    font-weight: 500;
+  }
   .runner-detail-step-list > button:hover {
     background: var(--runner-hover);
   }
@@ -989,7 +998,7 @@
     gap: 4px;
     flex: none;
     max-width: 100%;
-    font: 500 14px/20px var(--runner-font-sans);
+    font: 400 14px/20px var(--runner-font-sans);
     color: var(--runner-text);
   }
   .runner-detail-step-copy small {
