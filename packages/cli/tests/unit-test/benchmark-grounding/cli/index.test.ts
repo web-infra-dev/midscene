@@ -1037,7 +1037,7 @@ describe('CLI inputs', () => {
     const directory = await runDirectory();
     const models = [
       { ...model, name: 'different-api-id', displayName: 'qwen3.8-flash' },
-      { ...model, name: 'jev-api-id', family: 'jev', displayName: 'jev-1.14' },
+      { ...model, name: 'jev-api-id', family: 'jev', displayName: 'jev-1.16' },
       model,
     ];
     const meta = { models: { [model.name]: modelMeta } };

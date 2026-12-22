@@ -54,7 +54,6 @@ function model(
     totalTokens: metric,
     performance: { ...metric, average: performance },
     economyCount: economy === null ? 0 : 2,
-    casesPerMinute: null,
     economy,
     usage: { complete: 0, partial: 0, missing: 0 },
   };

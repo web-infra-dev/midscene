@@ -69,16 +69,16 @@ const screenshotTokenMetrics: Record<
 > = metrics.screenshotTokenSamples;
 // Featured family representatives, ordered from highest to lowest report Economy.
 const featured = [
-  'deepseek-v4.1-flash',
   'seed-2.0-mini',
+  'deepseek-v4.1-flash',
   'hy4-flash',
-  'mimo-v2.6-flash',
   'ling-3.2-flash',
   'gpt-6-luna',
+  'mimo-v2.6-flash',
   'qwen3.8-flash',
   'step-3.7-flash',
-  'kimi-k3',
   'gemini-3.8-flash',
+  'kimi-k3',
 ].flatMap((name) => models.filter(({ model }) => model === name));
 
 const modelsByFamily = new Map<string, Model[]>();
@@ -104,6 +104,7 @@ const modelFamilies: Record<string, { setupAnchor: string; prefix?: string }> =
     Jev: { setupAnchor: 'jev', prefix: 'jev-' },
     Kimi: { setupAnchor: 'kimi', prefix: 'kimi-' },
     Ling: { setupAnchor: 'ant-ling', prefix: 'ling-' },
+    Meta: { setupAnchor: 'muse-ember' },
     MiMo: { setupAnchor: 'xiaomi-mimo', prefix: 'mimo-' },
     Qwen: { setupAnchor: 'qwen', prefix: 'qwen' },
     StepFun: { setupAnchor: 'stepfun', prefix: 'step-' },

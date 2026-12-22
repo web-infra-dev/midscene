@@ -1,6 +1,5 @@
-import { mean, meanBy, orderBy } from 'es-toolkit';
+import { clamp, mean, meanBy, orderBy } from 'es-toolkit';
 import type { ReportSummary, Result } from './schemas';
-import { median } from './summary';
 
 type ModelSummary = ReportSummary['models'][number];
 
@@ -42,59 +41,32 @@ function economyForSorting({ economy }: Pick<ModelSummary, 'economy'>) {
 }
 
 function buildModelRadar(models: ModelSummary[]) {
-  const dimensions = [
-    { label: 'Accuracy', key: 'accuracy' as const },
-    { label: 'Economy', key: 'economy' as const },
-    { label: 'Performance', key: 'casesPerMinute' as const },
-  ].map((dimension) => {
-    const values = models
-      .map((model) => model[dimension.key])
-      .filter(
-        (value): value is number =>
-          typeof value === 'number' &&
-          Number.isFinite(value) &&
-          (dimension.key === 'accuracy'
-            ? value >= 0 && value <= 100
-            : value > 0),
-      )
-      .sort((a, b) => a - b);
-    return {
-      ...dimension,
-      minimum: dimension.key === 'accuracy' ? 60 : values[0],
-      maximum: dimension.key === 'accuracy' ? 100 : values.at(-1),
-      p50: median(values),
-    };
-  });
   const radarModels = models.map((model) => {
-    const free = model.economy === 'free';
-    const data = dimensions.map(({ label, key, minimum, maximum, p50 }) => {
-      const [value, reference] = [model[key], p50].map((value) =>
-        typeof value !== 'number' ||
-        !Number.isFinite(value) ||
-        maximum === undefined ||
-        minimum === undefined ||
-        (key !== 'accuracy' && value <= 0)
-          ? null
-          : key === 'accuracy'
-            ? Math.min(
-                100,
-                Math.max(0, ((value - minimum) / (maximum - minimum)) * 100),
-              )
-            : maximum === minimum
-              ? 100
-              : ((Math.log10(value) - Math.log10(minimum)) /
-                  (Math.log10(maximum) - Math.log10(minimum))) *
-                100,
-      );
-      return {
-        metric: label,
-        value: key === 'economy' && free ? 100 : value,
-        p50: reference,
-      };
-    });
-    const [accuracy, economy, performance] = data.map(({ value }) =>
-      Number.isFinite(value) ? value : null,
-    );
+    const { accuracy: percent, economy: casesPerDollar } = model;
+    const seconds = model.performance.average;
+    const free = casesPerDollar === 'free';
+    const accuracy =
+      percent === null || !Number.isFinite(percent)
+        ? null
+        : ((clamp(percent, 65, 100) - 65) / 35) * 100;
+    const economy = free
+      ? 100
+      : casesPerDollar === null ||
+          !Number.isFinite(casesPerDollar) ||
+          casesPerDollar <= 0
+        ? null
+        : (Math.log10(clamp(casesPerDollar, 15, 10_000) / 15) /
+            Math.log10(10_000 / 15)) *
+          100;
+    const performance =
+      seconds === null || !Number.isFinite(seconds) || seconds < 0
+        ? null
+        : 100 * (1 - ((clamp(seconds, 0.1, 5) - 0.1) / 4.9) ** 2);
+    const data = [
+      { metric: 'Accuracy', value: accuracy },
+      { metric: 'Economy', value: economy },
+      { metric: 'Performance', value: performance },
+    ];
     // All three axis gaps are 120°, so the sine factor cancels in the
     // ratio of the filled triangle to the full-scale triangle.
     const balance =
@@ -107,29 +79,23 @@ function buildModelRadar(models: ModelSummary[]) {
     const available = balance !== null;
     const title = [
       model.model,
-      `Accuracy: ${model.accuracy === null ? 'Unavailable' : `${model.accuracy.toFixed(1)}%`}`,
-      `Performance: ${model.performance.average === null ? 'Unavailable' : `${model.performance.average.toFixed(2)} s`}`,
-      `Economy: ${formatEconomy(model.economy)}`,
+      `Accuracy: ${percent === null ? 'Unavailable' : `${percent.toFixed(1)}%`}`,
+      `Performance: ${seconds === null ? 'Unavailable' : `${seconds.toFixed(2)} s`}`,
+      `Economy: ${formatEconomy(casesPerDollar)}`,
       `Balance: ${balance?.toFixed(1) ?? 'Unavailable'}`,
       ...(!available
         ? [
-            model.performance.average === 0
-              ? 'A zero-second duration cannot be used for Balance'
-              : !model.reference
-                ? 'Missing pricing and performance data'
-                : model.usage.complete === 0
-                  ? 'No complete token usage'
-                  : 'Economy or Performance estimate unavailable',
+            !model.reference
+              ? 'Missing pricing and performance data'
+              : model.usage.complete === 0
+                ? 'No complete token usage'
+                : 'Economy or Performance estimate unavailable',
           ]
         : []),
     ].join('\n');
     return { ...model, data, available, title, free, balance };
   });
-  return {
-    models: radarModels,
-    accuracyP50: dimensions[0].p50,
-    hasReference: dimensions.every(({ p50 }) => p50 !== null),
-  };
+  return { models: radarModels };
 }
 
 function familyWinners(models: ModelSummary[]) {
@@ -215,21 +181,7 @@ export function calculateReportChart(models: ModelSummary[]) {
   if (highestBalance && highestBalance.balance !== null)
     highestBalance.badges.push('balance');
 
-  const accuracies = models
-    .map(({ accuracy }) => accuracy)
-    .filter(
-      (accuracy): accuracy is number =>
-        accuracy !== null &&
-        Number.isFinite(accuracy) &&
-        accuracy >= 0 &&
-        accuracy <= 100,
-    );
-  const accuracyDomain: [number, number] = [
-    accuracies.length
-      ? Math.max(0, Math.min(scatterThresholds.accuracy, ...accuracies) - 3)
-      : 0,
-    100,
-  ];
+  const accuracyDomain: [number, number] = [63, 100];
   const dollarRates = models.flatMap(({ economy }) =>
     typeof economy === 'number' && Number.isFinite(economy) && economy > 0
       ? [economy]
@@ -243,12 +195,7 @@ export function calculateReportChart(models: ModelSummary[]) {
     : [0, 0];
   return {
     radar,
-    scatter: {
-      points,
-      performanceP50: median(points.map(({ performance }) => performance)),
-      accuracyP50: radar.accuracyP50,
-      accuracyDomain,
-    },
+    scatter: { points, accuracyDomain },
     families: [...new Set(models.map(({ family }) => family))].sort((a, b) =>
       a.localeCompare(b, 'en'),
     ),

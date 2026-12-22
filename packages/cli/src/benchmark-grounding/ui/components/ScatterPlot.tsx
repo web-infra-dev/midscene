@@ -1,4 +1,4 @@
-import { partition, sumBy } from 'es-toolkit';
+import { clamp, partition, sumBy } from 'es-toolkit';
 import {
   type CSSProperties,
   type ComponentPropsWithoutRef,
@@ -96,7 +96,8 @@ function measureScatterLabel(
 }
 
 type ScatterPoint = ReportScatterPoint & {
-  axisValue: number;
+  plotX: number;
+  plotY: number;
   label: string;
   width: number;
   textOffsetX: number;
@@ -122,200 +123,30 @@ const briefScatterMargin = {
 };
 const scatterYAxisWidth = 64;
 
-function createPerformanceAxis(
-  points: Pick<ScatterPoint, 'performance' | 'width' | 'badges'>[],
-  plotWidth: number,
-) {
-  // Keep the quadrant boundary in range and out of folded intervals.
-  const anchors = [
-    ...new Set([
-      scatterThresholds.performance,
-      ...points.map((p) => p.performance),
-    ]),
-  ].sort((a, b) => a - b);
-  const minimum = anchors[0];
-  const maximum = anchors.at(-1)!;
-  const foldFrom = anchors.filter((value) => value < 3).at(-1) ?? minimum;
-  const breaks = anchors.slice(1).flatMap((end, index) => {
-    const start = anchors[index];
-    // Converting to seconds can round an exact threshold gap down.
-    return start >= foldFrom && end - start >= 0.64 - Number.EPSILON * end
-      ? [{ start, end }]
-      : [];
-  });
-  const intervals = breaks.flatMap((gap, index) => [
-    { start: breaks[index - 1]?.end ?? minimum, end: gap.start, folded: false },
-    { ...gap, folded: true },
-  ]);
-  intervals.push({
-    start: breaks.at(-1)?.end ?? minimum,
-    end: maximum,
-    folded: false,
-  });
-  const retainedSpan = sumBy(intervals, (interval) =>
-    interval.folded ? 0 : interval.end - interval.start,
-  );
-  const largestGap = Math.max(
-    0,
-    ...breaks.map(({ start, end }) => end - start),
-  );
-  const foldedWeight = sumBy(
-    breaks,
-    ({ start, end }) => (end - start) / largestGap,
-  );
-  const minFoldWidth = 45;
-  const minDataWidth = Math.max(
-    32,
-    breaks.length * minFoldWidth + (retainedSpan ? 32 : 0),
-  );
-  const projectAt = (width: number) => {
-    // Reserve every fold's minimum before distributing extra width.
-    const maxFoldWidth = foldedWeight
-      ? Math.min(65, minFoldWidth + (width - minDataWidth) / foldedWeight)
-      : 0;
-    const foldWidth = (size: number) =>
-      Math.max(minFoldWidth, (size / largestGap) * maxFoldWidth);
-    const retainedWidth = Math.max(
-      0,
-      width - sumBy(breaks, ({ start, end }) => foldWidth(end - start)),
-    );
-    let position = retainedSpan ? 0 : retainedWidth / 2;
-    const pieces = intervals.map((interval) => {
-      const size = interval.end - interval.start;
-      const pieceWidth = interval.folded
-        ? foldWidth(size)
-        : retainedSpan
-          ? (size / retainedSpan) * retainedWidth
-          : 0;
-      const piece = { ...interval, position, width: pieceWidth };
-      position += pieceWidth;
-      return piece;
-    });
-    return (value: number) => {
-      const piece = pieces.find(({ end }) => value <= end) ?? pieces.at(-1)!;
-      return Math.min(
-        width,
-        piece.position +
-          (piece.end === piece.start
-            ? 0
-            : ((value - piece.start) / (piece.end - piece.start)) *
-              piece.width),
-      );
-    };
-  };
-  const capsulePadding = (
-    project: (value: number) => number,
-    width: number,
-  ) => {
-    let left = 0;
-    let right = 0;
-    for (const point of points) {
-      const x = project(point.performance);
-      const halfWidth = (point.width * activeLabelScale) / 2 + 2;
-      left = Math.max(
-        left,
-        Math.ceil(
-          halfWidth +
-            (point.badges.length ? badgeLeftInset * activeLabelScale : 0) -
-            x,
-        ),
-      );
-      right = Math.max(right, Math.ceil(x + halfWidth - width));
-    }
-    return { left, right };
-  };
-  const minimumPadding = capsulePadding(projectAt(minDataWidth), minDataWidth);
-  const minPlotWidth =
-    minDataWidth + minimumPadding.left + minimumPadding.right;
-  const available = Math.max(minPlotWidth, plotWidth);
+const maxPerformance = 5;
+
+function capsulePadding(points: ScatterPoint[], plotWidth: number) {
+  const minDataWidth = 32;
   const padding = { left: 0, right: 0 };
-  let width = available;
-  let project = projectAt(width);
-  // Each added pixel of padding reduces the space between capsule centers.
-  // Reproject until neither side needs any more room.
+  let width = Math.max(minDataWidth, plotWidth);
+  // Adding padding moves capsule centers closer together. Include the
+  // enlarged label and badge until both edges fit.
   for (;;) {
-    const needed = capsulePadding(project, width);
-    if (needed.left <= padding.left && needed.right <= padding.right) break;
-    padding.left = Math.max(padding.left, needed.left);
-    padding.right = Math.max(padding.right, needed.right);
-    width = available - padding.left - padding.right;
-    project = projectAt(width);
+    for (const point of points) {
+      const x = (point.plotX / maxPerformance) * width;
+      const halfWidth = (point.width * activeLabelScale) / 2 + 2;
+      const badge = point.badges.length ? badgeLeftInset * activeLabelScale : 0;
+      padding.left = Math.max(padding.left, Math.ceil(halfWidth + badge - x));
+      padding.right = Math.max(padding.right, Math.ceil(x + halfWidth - width));
+    }
+    const nextWidth = Math.max(
+      minDataWidth,
+      plotWidth - padding.left - padding.right,
+    );
+    if (nextWidth >= width) break;
+    width = nextWidth;
   }
-  const domain = [0, width];
-  const targetStep = Math.max(
-    (retainedSpan || maximum - minimum || 1) / 8,
-    Number.MIN_VALUE,
-  );
-  const magnitude =
-    10 ** Math.floor(Math.log10(targetStep)) || Number.MIN_VALUE;
-  const step =
-    ([1, 2, 5, 10].find((factor) => factor * magnitude >= targetStep) ?? 10) *
-    magnitude;
-  const candidates = [
-    ...new Set([
-      ...anchors.slice(0, 1),
-      ...anchors.slice(-1),
-      ...intervals
-        .filter((interval) => !interval.folded)
-        .flatMap(({ start, end }) => {
-          const first = Math.ceil(start / step) * step;
-          const count = Math.min(
-            10,
-            Math.max(0, Math.floor((end - first) / step) + 1),
-          );
-          const regular = Array.from(
-            { length: count },
-            (_, i) => first + i * step,
-          ).filter((value) => value >= start && value <= end);
-          return regular.length
-            ? regular
-            : [
-                anchors.find((value) => value >= start && value <= end) ??
-                  start + (end - start) / 2,
-              ];
-        })
-        .filter((value) => Number.isFinite(value) && value >= 0),
-    ]),
-  ]
-    .map((value) => ({ value, position: project(value) }))
-    .sort((a, b) => a.position - b.position);
-  // Keep tick work and label density bounded even with many isolated clusters.
-  const ticks =
-    candidates.length <= 9
-      ? candidates
-      : [
-          ...new Set(
-            Array.from({ length: 9 }, (_, i) => {
-              const target = (width * i) / 8;
-              return candidates.reduce((best, tick) =>
-                Math.abs(tick.position - target) <
-                Math.abs(best.position - target)
-                  ? tick
-                  : best,
-              );
-            }),
-          ),
-        ];
-  const tickMagnitude = Math.log10(step);
-  const digits = Math.min(12, Math.max(2, -Math.floor(tickMagnitude)));
-  const formatTick = (value: number) =>
-    value !== 0 && (Math.abs(value) < 1e-6 || Math.abs(value) >= 1e9)
-      ? value.toExponential(
-          Math.min(
-            16,
-            Math.max(2, Math.ceil(Math.log10(Math.abs(value)) - tickMagnitude)),
-          ),
-        )
-      : value.toLocaleString('en-US', { maximumFractionDigits: digits });
-  return {
-    breaks,
-    project,
-    ticks,
-    domain,
-    formatTick,
-    padding,
-    minPlotWidth,
-  };
+  return { padding, minPlotWidth: minDataWidth + padding.left + padding.right };
 }
 
 const quadrants = [
@@ -341,35 +172,24 @@ const quadrants = [
   },
 ];
 
-function ScatterQuadrants({
-  x,
-  y,
-  axis,
-  points,
-}: {
-  x: number;
-  y: number;
-  axis: ReturnType<typeof createPerformanceAxis>;
-  points: ScatterPoint[];
-}) {
+function ScatterQuadrants({ points }: { points: ScatterPoint[] }) {
   const plot = usePlotArea();
   const xScale = useXAxisScale();
   const yScale = useYAxisScale();
   const fade = useId();
   if (!plot?.width || !plot.height || !xScale || !yScale) return null;
 
-  // The scales include capsule padding and horizontal axis breaks.
-  const centerX = xScale(x);
-  const centerY = yScale(y);
+  const centerX = xScale(scatterThresholds.performance);
+  const centerY = yScale(scatterThresholds.accuracy);
   if (centerX === undefined || centerY === undefined) return null;
   const left = centerX - plot.x;
   const top = centerY - plot.y;
   const right = plot.width - left;
   const bottom = plot.height - top;
   if (left < 0 || top < 0 || right < 0 || bottom < 0) return null;
-  const obstacles = points.flatMap(({ axisValue, accuracy, width, badges }) => {
-    const cx = xScale(axisValue)! - plot.x;
-    const cy = yScale(accuracy)! - plot.y;
+  const obstacles = points.flatMap(({ plotX, plotY, width, badges }) => {
+    const cx = xScale(plotX)! - plot.x;
+    const cy = yScale(plotY)! - plot.y;
     const half = (width * activeLabelScale) / 2;
     const badge = badges.length ? badgeLeftInset * activeLabelScale : 0;
     const halfHeight = (labelHeight * activeLabelScale) / 2;
@@ -385,15 +205,6 @@ function ScatterQuadrants({
       },
     ];
   });
-  for (const { start, end } of axis.breaks) {
-    obstacles.push({
-      left: xScale(axis.project(start))! - plot.x,
-      right: xScale(axis.project(end))! - plot.x,
-      top: 0,
-      bottom: plot.height,
-    });
-  }
-
   const requestedLang = new URLSearchParams(window.location.search).get('lang');
   const lang =
     requestedLang === 'zh' || (requestedLang || navigator.language) === 'zh-CN'
@@ -521,73 +332,6 @@ function ScatterQuadrants({
   );
 }
 
-function PerformanceAxisBreaks({
-  axis,
-}: { axis: ReturnType<typeof createPerformanceAxis> }) {
-  const plot = usePlotArea();
-  const scale = useXAxisScale();
-  if (!plot || !scale) return null;
-  const [axisStart, axisEnd] = axis.domain;
-  const leftEdge = scale(axisStart);
-  const rightEdge = scale(axisEnd);
-  // Wait for Recharts to apply the new pixel scale after a resize.
-  if (
-    leftEdge === undefined ||
-    rightEdge === undefined ||
-    Math.abs(rightEdge - leftEdge - (axisEnd - axisStart)) > 0.01
-  )
-    return null;
-  return (
-    <ZIndexLayer zIndex={550}>
-      <g className="performance-axis-breaks" pointerEvents="none">
-        {axis.breaks.map(({ start, end }) => {
-          const left = scale(axis.project(start));
-          const right = scale(axis.project(end));
-          if (left === undefined || right === undefined) return null;
-          const center = (left + right) / 2;
-          const markScale = Math.min(1, (right - left) / 18);
-          return (
-            <g key={start} data-break-start={start} data-break-end={end}>
-              <title>
-                Axis break: {axis.formatTick(start)}–{axis.formatTick(end)} s
-              </title>
-              <rect
-                x={left}
-                y={plot.y - 1}
-                width={right - left}
-                height={plot.height + 2}
-                fill="#fff"
-                fillOpacity={1}
-              />
-              {[left, right].map((x) => (
-                <line
-                  key={x}
-                  x1={x}
-                  x2={x}
-                  y1={plot.y}
-                  y2={plot.y + plot.height}
-                  stroke="#cbd5e1"
-                  strokeDasharray="2 5"
-                />
-              ))}
-              {[plot.y, plot.y + plot.height].map((y) => (
-                <path
-                  key={y}
-                  d="M -7 5 l 6 -10 M 1 5 l 6 -10"
-                  transform={`translate(${center} ${y}) scale(${markScale} 1)`}
-                  stroke="#64748b"
-                  strokeWidth={1.5}
-                  fill="none"
-                />
-              ))}
-            </g>
-          );
-        })}
-      </g>
-    </ZIndexLayer>
-  );
-}
-
 export type ScatterLinkProps = ComponentPropsWithoutRef<'a'> & { href: string };
 
 type PlottedMarker = { point: ScatterPoint; x: number; y: number; id: string };
@@ -595,14 +339,12 @@ type PlottedMarker = { point: ScatterPoint; x: number; y: number; id: string };
 const ModelScatterLayer = memo(function ModelScatterLayer({
   points,
   container,
-  formatPerformance,
   firstTestcase,
   onOpenTestcase,
   LinkComponent,
 }: {
   points: ScatterPoint[];
   container: { readonly current: HTMLDivElement | null };
-  formatPerformance: (value: number) => string;
   firstTestcase?: string;
   onOpenTestcase?: () => void;
   LinkComponent: ComponentType<ScatterLinkProps>;
@@ -629,8 +371,8 @@ const ModelScatterLayer = memo(function ModelScatterLayer({
   const plotted = useMemo(
     () =>
       points.flatMap<PlottedMarker>((point, index) => {
-        const x = xScale?.(point.axisValue);
-        const y = yScale?.(point.accuracy);
+        const x = xScale?.(point.plotX);
+        const y = yScale?.(point.plotY);
         return x === undefined || y === undefined
           ? []
           : [{ point, x, y, id: `${markId}-${index}` }];
@@ -903,7 +645,10 @@ const ModelScatterLayer = memo(function ModelScatterLayer({
                   {tooltipBadge('performance')}
                 </dt>
                 <dd>
-                  {formatPerformance(active.point.performance)} <span>s</span>
+                  {active.point.performance.toLocaleString('en-US', {
+                    maximumFractionDigits: 2,
+                  })}{' '}
+                  <span>s</span>
                 </dd>
               </div>
               <div>
@@ -981,14 +726,17 @@ function ScatterPlotContent({
   viewport,
 }: ScatterPlotProps & { viewport: ScatterViewport }) {
   const scatterContainer = useRef<HTMLDivElement | null>(null);
-  const plotted = useMemo(() => {
+  const points = useMemo(() => {
     const context = document.createElement('canvas').getContext('2d');
     if (context) context.font = '600 11px system-ui, sans-serif';
     return reportPoints.map((point) => ({
       ...point,
       ...measureScatterLabel(point.model, point.icon, context),
+      // Keep outliers visible without changing the values shown in the tooltip.
+      plotX: clamp(point.performance, 0, maxPerformance),
+      plotY: clamp(point.accuracy, ...accuracyDomain),
     }));
-  }, [reportPoints]);
+  }, [reportPoints, accuracyDomain]);
 
   const margin = brief ? briefScatterMargin : scatterMargin;
   const reservedWidth = margin.left + scatterYAxisWidth + margin.right;
@@ -998,10 +746,13 @@ function ScatterPlotContent({
     ? viewport.width / briefScale
     : Math.max(
         viewport.width,
-        Math.min(800, sumBy(plotted, (p) => p.width) / 5),
+        Math.min(800, sumBy(points, (p) => p.width) / 5),
       );
-  const axis = createPerformanceAxis(plotted, availableWidth - reservedWidth);
-  const minWidth = reservedWidth + axis.minPlotWidth;
+  const { padding, minPlotWidth } = capsulePadding(
+    points,
+    availableWidth - reservedWidth,
+  );
+  const minWidth = reservedWidth + minPlotWidth;
   const scale = brief ? Math.min(briefScale, viewport.width / minWidth) : 1;
   const size = {
     width: Math.max(availableWidth, minWidth),
@@ -1015,16 +766,11 @@ function ScatterPlotContent({
         transformOrigin: 'top left',
       }
     : size;
-  const points = plotted.map((point) => ({
-    ...point,
-    axisValue: axis.project(point.performance),
-  }));
-  const thresholdX = axis.project(scatterThresholds.performance);
   const references = points.length
     ? [
         {
           axis: 'x',
-          value: thresholdX,
+          value: scatterThresholds.performance,
           label: `${scatterThresholds.performance} s`,
         },
         {
@@ -1047,16 +793,9 @@ function ScatterPlotContent({
           data={points}
           margin={margin}
           accessibilityLayer
-          aria-label={`Model Performance Overview: Performance in seconds${axis.breaks.length ? ' with breaks across large empty intervals' : ''}, and Accuracy from ${accuracyDomain[0]}% to ${accuracyDomain[1]}%.`}
+          aria-label={`Model Performance Overview: Performance from 0 to ${maxPerformance} seconds and Accuracy from ${accuracyDomain[0]}% to ${accuracyDomain[1]}%.`}
         >
-          {points.length > 0 && (
-            <ScatterQuadrants
-              x={thresholdX}
-              y={scatterThresholds.accuracy}
-              axis={axis}
-              points={points}
-            />
-          )}
+          {points.length > 0 && <ScatterQuadrants points={points} />}
           <CartesianGrid
             stroke="#64748b"
             strokeOpacity={0.13}
@@ -1064,20 +803,14 @@ function ScatterPlotContent({
           />
           <XAxis
             type="number"
-            dataKey="axisValue"
+            dataKey="plotX"
             scale="linear"
-            domain={axis.domain}
+            domain={[0, maxPerformance]}
             allowDataOverflow
-            padding={axis.padding}
-            ticks={axis.ticks.map(({ position }) => position)}
+            padding={padding}
+            ticks={[0, 1, 2, 3, 4, 5]}
             interval="preserveStartEnd"
             tick={{ fill: '#748195', fontSize: 11, pointerEvents: 'none' }}
-            tickFormatter={(position: number) =>
-              axis.formatTick(
-                axis.ticks.find((tick) => tick.position === position)?.value ??
-                  position,
-              )
-            }
             tickLine={false}
             axisLine={{ stroke: '#dce4ee' }}
             tickMargin={16}
@@ -1127,25 +860,13 @@ function ScatterPlotContent({
           <YAxis
             orientation="left"
             type="number"
-            dataKey="accuracy"
+            dataKey="plotY"
             scale="linear"
             domain={accuracyDomain}
             allowDataOverflow
-            ticks={(() => {
-              const [minimum, maximum] = accuracyDomain;
-              const step = maximum - minimum <= 10 ? 1 : 5;
-              const first = Math.ceil((minimum + step / 2) / step) * step;
-              return [
-                minimum,
-                ...Array.from(
-                  { length: Math.floor((maximum - first) / step) + 1 },
-                  (_, index) => first + index * step,
-                ),
-              ];
-            })()}
+            ticks={[63, 65, 70, 75, 80, 85, 90, 95, 100]}
             interval="preserveStartEnd"
             tick={{ fill: '#748195', fontSize: 11 }}
-            tickFormatter={(value: number) => value.toLocaleString('en-US')}
             tickLine={false}
             axisLine={false}
             tickMargin={8}
@@ -1213,11 +934,9 @@ function ScatterPlotContent({
               }}
             />
           ))}
-          <PerformanceAxisBreaks axis={axis} />
           <ModelScatterLayer
             points={points}
             container={scatterContainer}
-            formatPerformance={axis.formatTick}
             firstTestcase={firstTestcase}
             onOpenTestcase={onOpenTestcase}
             LinkComponent={LinkComponent}

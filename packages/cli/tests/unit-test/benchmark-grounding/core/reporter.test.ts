@@ -235,7 +235,7 @@ describe('grounding HTML assembly', () => {
       accuracy: 100,
       performance: 0.1,
       economy: 1 / 14,
-      balance: 100,
+      balance: 100 / 3,
       badges: ['performance', 'accuracy', 'economy', 'balance'],
     });
     expect(data.overview.chart.scatter.points[0]).not.toHaveProperty('cost');

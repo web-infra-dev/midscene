@@ -504,7 +504,7 @@ describe('runTestcase', () => {
   it('retains verified Jev usage while missing usage and failed attempts remain unknown', async () => {
     mocks.locate.mockImplementation(async (_prompt, agent) => {
       agent.options.onLLMUsage({
-        response_model_name: 'typesafe/jev-1.14-20261014',
+        response_model_name: 'typesafe/jev-1.16-20261216',
         prompt_tokens: 0,
         completion_tokens: 2,
         total_tokens: 2,
@@ -520,7 +520,7 @@ describe('runTestcase', () => {
       calls: 1,
       totalPromptTokens: 0,
       totalCompletionTokens: 2,
-      snapshotIds: ['typesafe/jev-1.14-20261014'],
+      snapshotIds: ['typesafe/jev-1.16-20261216'],
     });
   });
 });

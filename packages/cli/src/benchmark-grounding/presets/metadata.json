@@ -3,761 +3,799 @@
     "qwen4-max": {
       "displayFamily": "Qwen",
       "reference": {
-        "source": "Alibaba Cloud Model Studio (Beijing)",
+        "source": "Alibaba Cloud Model Studio",
         "url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
-        "observedAt": "2026-12-04T03:29:16Z",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 1.413e-6,
-          "outputPerToken": 4.24e-6
+          "inputPerToken": 1.5e-6,
+          "outputPerToken": 4.5e-6
         },
         "performance": {
-          "observedAt": "2026-12-04T03:29:16Z",
-          "url": "https://help.aliyun.com/zh/model-studio/model-telemetry",
-          "timeToFirstTokenMs": 1867.64,
-          "outputTokensPerSecond": 95.02
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/qwen/qwen4-max?reasoningEffort=none#performance",
+          "timeToFirstTokenMs": 810,
+          "outputTokensPerSecond": 57
         },
-        "note": "Official Beijing standard uncached on-demand prices in USD. Performance is a local P50 from five synthetic-image streaming requests to the official Beijing API with thinking explicitly disabled. TTFT includes client network latency."
+        "note": "Virginia list prices excluding the 5% discount. Performance uses the past week’s daily P50 averages from OpenRouter (alibaba/us-east-1, standard tier, all locations, reasoning disabled)."
       }
     },
     "qwen4-35b": {
       "displayFamily": "Qwen",
       "reference": {
-        "source": "Alibaba Cloud Model Studio (Beijing)",
+        "source": "Alibaba Cloud Model Studio",
         "url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
-        "observedAt": "2026-12-04T03:12:14Z",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 5.7e-8,
-          "outputPerToken": 4.52e-7
+          "inputPerToken": 6e-8,
+          "outputPerToken": 3.6e-7
         },
         "performance": {
-          "observedAt": "2026-12-04T03:12:14Z",
-          "url": "https://help.aliyun.com/zh/model-studio/qwen4-35b-a3b",
-          "timeToFirstTokenMs": 551.46,
-          "outputTokensPerSecond": 255.65
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/qwen/qwen4-35b-a3b?reasoningEffort=none#performance",
+          "timeToFirstTokenMs": 660,
+          "outputTokensPerSecond": 91
         },
-        "note": "Official Beijing uncached on-demand prices in USD. Performance is the median of five local streaming calls to the official Beijing API with synthetic images and thinking disabled, including client network latency in TTFT."
+        "note": "International list prices for qwen4-35b-a3b. Performance uses the past week’s daily P50 averages from OpenRouter (alibaba, standard tier, all locations, reasoning disabled)."
       }
     },
     "qwen3.8-max": {
       "displayFamily": "Qwen",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/qwen/qwen3.8-max-0902",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Alibaba Cloud Model Studio",
+        "url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 2e-6,
           "outputPerToken": 6e-6
         },
         "performance": {
-          "observedAt": "2026-11-25T02:33:09.293Z",
+          "observedAt": "2026-12-23",
           "url": "https://openrouter.ai/qwen/qwen3.8-max-0902?reasoningEffort=minimal#performance",
-          "timeToFirstTokenMs": 1291,
-          "outputTokensPerSecond": 44
+          "timeToFirstTokenMs": 1180,
+          "outputTokensPerSecond": 64
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers at the lowest available reasoning setting (Minimal)."
+        "note": "United States list prices for qwen3.8-max. Performance uses the past week’s daily P50 averages from OpenRouter (alibaba/us-east-1, standard tier, all locations, minimal reasoning)."
       }
     },
     "qwen3.8-flash": {
       "displayFamily": "Qwen",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/qwen/qwen3.8-flash",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Alibaba Cloud Model Studio",
+        "url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 1.5e-7,
           "outputPerToken": 4.7e-7
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:54+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=qwen%2Fqwen3.8-flash-20260826&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 863,
-          "outputTokensPerSecond": 41
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/qwen/qwen3.8-flash#performance",
+          "timeToFirstTokenMs": 1030,
+          "outputTokensPerSecond": 72
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "International list prices for qwen3.8-flash. Performance uses the past week’s daily P50 averages from OpenRouter (alibaba, standard tier, all locations)."
       }
     },
     "qwen3.7-plus": {
       "displayFamily": "Qwen",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/qwen/qwen3.7-plus",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Alibaba Cloud Model Studio",
+        "url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 3.2e-7,
-          "outputPerToken": 1.28e-6
+          "inputPerToken": 4e-7,
+          "outputPerToken": 1.6e-6
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:54+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=qwen%2Fqwen3.7-plus-20260602&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 1232,
-          "outputTokensPerSecond": 38
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/qwen/qwen3.7-plus#performance",
+          "timeToFirstTokenMs": 1070,
+          "outputTokensPerSecond": 40
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "United States list prices for inputs up to 256K tokens, excluding the 20% promotion. Performance uses the past week’s daily P50 averages from OpenRouter (alibaba/us-east-1, standard tier, all locations)."
       }
     },
     "qwen3.6-plus": {
       "displayFamily": "Qwen",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/qwen/qwen3.6-plus",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Alibaba Cloud Model Studio",
+        "url": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 3.25e-7,
-          "outputPerToken": 1.95e-6
+          "inputPerToken": 5e-7,
+          "outputPerToken": 3e-6
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:54+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=qwen%2Fqwen3.6-plus-04-02&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 1271,
-          "outputTokensPerSecond": 35
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/qwen/qwen3.6-plus#performance",
+          "timeToFirstTokenMs": 1150,
+          "outputTokensPerSecond": 47
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Alibaba Cloud International list prices for inputs up to 256K tokens. OpenRouter lists different rates for this endpoint. Performance uses the past week’s daily P50 averages from OpenRouter (alibaba, standard tier, all locations)."
       }
     },
     "step-3.7-flash": {
       "displayFamily": "StepFun",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/stepfun/step-3.7-flash",
-        "observedAt": "2026-11-25T09:27:29.000Z",
+        "source": "StepFun",
+        "url": "https://platform.stepfun.ai/docs/en/guides/pricing/details",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 2e-7,
           "outputPerToken": 1.15e-6
         },
         "performance": {
-          "observedAt": "2026-11-25T09:27:29.000Z",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=stepfun%2Fstep-3.7-flash-20260528&variant=standard&reasoningEffort=low",
-          "timeToFirstTokenMs": 1702.5,
-          "outputTokensPerSecond": 134
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/stepfun/step-3.7-flash?reasoningEffort=low#performance",
+          "timeToFirstTokenMs": 2300,
+          "outputTokensPerSecond": 115
         },
-        "note": "Uncached input and output prices and StepFun-hosted OpenRouter P50 TTFT and throughput at the lowest reasoning setting (Low)."
+        "note": "Standard uncached list prices. Performance uses the past week’s daily P50 averages from OpenRouter (stepfun/fp8, standard tier, all locations, low reasoning)."
       }
     },
     "ling-3.2-flash": {
       "displayFamily": "Ling",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/inclusionai/ling-3.2-flash",
-        "observedAt": "2026-12-01",
+        "source": "Ant Ling",
+        "url": "https://developer.ant-ling.com/zh-CN/docs/models/price",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 3e-7,
           "outputPerToken": 9e-7
         },
         "performance": {
-          "observedAt": "2026-12-01",
-          "url": "https://openrouter.ai/compare/inclusionai/ling-3.2-air/inclusionai/ling-3.2-flash",
-          "timeToFirstTokenMs": 1820,
-          "outputTokensPerSecond": 68
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/inclusionai/ling-3.2-flash#performance",
+          "timeToFirstTokenMs": 780,
+          "outputTokensPerSecond": 78
         },
-        "note": "Historical OpenRouter paid-route uncached prices and P50 performance from 2026-12-01 before that route was withdrawn. Reasoning mode was unspecified in the snapshot. Evaluation uses the official Ant Ling API with thinking disabled."
+        "note": "Ant Ling’s published OpenRouter list prices. Performance uses DeepInfra (deepinfra/fp4, standard tier) as an exception to the first-party rule. Both metrics average the past week’s daily P50s across all locations without a reasoning filter."
       }
     },
     "mimo-v2.6-flash": {
       "displayFamily": "MiMo",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/xiaomi/mimo-v2.6-flash",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Xiaomi MiMo",
+        "url": "https://mimo.mi.com/docs/en-US/price/pay-as-you-go",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 1e-7,
+          "inputPerToken": 1.4e-7,
           "outputPerToken": 2.8e-7
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:54+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=xiaomi%2Fmimo-v2.6-flash-20260921&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 451,
-          "outputTokensPerSecond": 177
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/xiaomi/mimo-v2.6-flash#performance",
+          "timeToFirstTokenMs": 2330,
+          "outputTokensPerSecond": 31
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Standard real-time API rates for uncached requests. Performance uses the past week’s daily P50 averages from OpenRouter (xiaomi/fp8, standard tier, all locations)."
+      }
+    },
+    "mimo-v2.6-pro": {
+      "displayFamily": "MiMo",
+      "reference": {
+        "source": "Xiaomi MiMo",
+        "url": "https://mimo.mi.com/docs/en-US/price/pay-as-you-go",
+        "observedAt": "2026-12-23",
+        "pricing": {
+          "inputPerToken": 4.35e-7,
+          "outputPerToken": 8.7e-7
+        },
+        "performance": {
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/xiaomi/mimo-v2.6-pro#performance",
+          "timeToFirstTokenMs": 2140,
+          "outputTokensPerSecond": 44
+        },
+        "note": "Standard real-time API rates for uncached requests. Performance uses the past week’s daily P50 averages from OpenRouter (xiaomi/fp8, standard tier, all locations)."
+      }
+    },
+    "muse-ember-1.1": {
+      "displayFamily": "Meta",
+      "reference": {
+        "source": "Meta",
+        "url": "https://dev.meta.ai/docs/pricing-rate-limits",
+        "observedAt": "2026-12-23",
+        "pricing": {
+          "inputPerToken": 7e-8,
+          "outputPerToken": 3.5e-7
+        },
+        "performance": {
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/meta/muse-ember-1.1?reasoningEffort=minimal#performance",
+          "timeToFirstTokenMs": 1310,
+          "outputTokensPerSecond": 198
+        },
+        "note": "Standard uncached list prices. Performance uses the past week’s daily P50 averages from OpenRouter (meta, standard tier, all locations, minimal reasoning)."
       }
     },
     "kimi-k3.1-pro": {
       "displayFamily": "Kimi",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/moonshotai/kimi-k3.1-pro",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Kimi",
+        "url": "https://platform.kimi.ai/docs/pricing/chat",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 2.403e-7,
-          "outputPerToken": 8.4023e-6
+          "inputPerToken": 2e-6,
+          "outputPerToken": 1e-5
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:54+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=moonshotai%2Fkimi-k3.1-pro-20261023&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 281.5,
-          "outputTokensPerSecond": 107
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/moonshotai/kimi-k3.1-pro?reasoningEffort=none#performance",
+          "timeToFirstTokenMs": 1810,
+          "outputTokensPerSecond": 26
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Standard uncached list prices. Performance uses the past week’s daily P50 averages from OpenRouter (moonshotai/mxfp4, standard tier, all locations, reasoning disabled)."
       }
     },
     "kimi-k3": {
       "displayFamily": "Kimi",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/moonshotai/kimi-k3",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Kimi",
+        "url": "https://platform.kimi.ai/docs/pricing/chat",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 1.824e-7,
-          "outputPerToken": 1.10055e-5
+          "inputPerToken": 3e-6,
+          "outputPerToken": 1.5e-5
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:55+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=moonshotai%2Fkimi-k3-20260715&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 268,
-          "outputTokensPerSecond": 161
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/moonshotai/kimi-k3?reasoningEffort=none#performance",
+          "timeToFirstTokenMs": 2140,
+          "outputTokensPerSecond": 34
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Standard uncached list prices. Performance uses the past week’s daily P50 averages from OpenRouter (moonshotai, standard tier, all locations, reasoning disabled)."
       }
     },
-    "jev-1.14": {
+    "jev-1.16": {
       "displayFamily": "Jev",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/typesafe/jev-1.14",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "TypeSafe",
+        "url": "https://help.typesafe.ai/articles/5187202169-how-much-does-jev-cost",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 4.2e-8,
           "outputPerToken": 0
         },
         "performance": {
-          "observedAt": "2026-11-25T02:41:24.931Z",
-          "url": "https://openrouter.ai/typesafe/jev-1.14#performance",
-          "timeToFirstTokenMs": 77,
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/typesafe/jev-1.16#performance",
+          "timeToFirstTokenMs": 90,
           "outputTokensPerSecond": "INFINITY"
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page."
+        "note": "Standard input rate excluding the 50% promotion through December 31, 2026. Output tokens are free. TTFT uses the weekly mean of daily P50 decision times from OpenRouter (typesafe, standard tier). Throughput is infinite."
       }
     },
     "hy4-flash": {
       "displayFamily": "Hunyuan",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/tencent/hy4-flash",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Tencent Cloud",
+        "url": "https://www.tencentcloud.com/document/product/1300/78937",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 3.5e-8,
-          "outputPerToken": 1.405e-7
+          "inputPerToken": 7e-8,
+          "outputPerToken": 2.81e-7
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:55+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=tencent%2Fhy4-flash-20261116&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 1909,
-          "outputTokensPerSecond": 53.5
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/tencent/hy4-flash#performance",
+          "timeToFirstTokenMs": 2720,
+          "outputTokensPerSecond": 67
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Standard uncached list prices. Performance uses the past week’s daily P50 averages from OpenRouter (tencent/fp8, standard tier, all locations)."
       }
     },
     "hy4": {
       "displayFamily": "Hunyuan",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/tencent/hy4",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Tencent Cloud",
+        "url": "https://www.tencentcloud.com/document/product/1300/78937",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 4.17e-7,
-          "outputPerToken": 1.2505e-6
+          "inputPerToken": 8.34e-7,
+          "outputPerToken": 2.501e-6
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:55+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=tencent%2Fhy4-20261104&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 655,
-          "outputTokensPerSecond": 62
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/tencent/hy4?reasoningEffort=none#performance",
+          "timeToFirstTokenMs": 1920,
+          "outputTokensPerSecond": 35
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Standard uncached prices excluding the 50% promotion through December 31, 2026. Performance uses the past week’s daily P50 averages from OpenRouter (tencent/fp4, standard tier, all locations, reasoning disabled)."
       }
     },
     "gpt-6.3-astra": {
       "displayFamily": "GPT",
       "reference": {
         "source": "OpenAI",
-        "url": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
-        "observedAt": "2026-12-14T02:53:43.041Z",
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 8e-6,
           "outputPerToken": 4e-5
         },
         "performance": {
-          "observedAt": "2026-12-14T02:53:43.041Z",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=openai%2Fgpt-6.3-astra-20261211&variant=standard&reasoningEffort=low",
-          "timeToFirstTokenMs": 2190,
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/openai/gpt-6.3-astra?reasoningEffort=low#performance",
+          "timeToFirstTokenMs": 1620,
           "outputTokensPerSecond": 38
         },
-        "note": "OpenAI Standard uncached rates for prompts up to 272,000 tokens. OpenRouter P50 latency and throughput for the standard OpenAI endpoint (openai) at the lowest supported reasoning effort (low)."
+        "note": "Standard uncached rates for short contexts (up to 272K tokens). Performance uses the past week’s daily P50 averages from OpenRouter (openai, standard tier, all locations, low reasoning)."
       }
     },
     "gpt-6.2-astra": {
       "displayFamily": "GPT",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/openai/gpt-6.2-astra",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "OpenAI",
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 8e-6,
           "outputPerToken": 4e-5
         },
         "performance": {
-          "observedAt": "2026-11-25T02:33:09.441Z",
+          "observedAt": "2026-12-23",
           "url": "https://openrouter.ai/openai/gpt-6.2-astra?reasoningEffort=low#performance",
-          "timeToFirstTokenMs": 1391,
-          "outputTokensPerSecond": 56.5
+          "timeToFirstTokenMs": 1250,
+          "outputTokensPerSecond": 47
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. The base rates apply up to 272,000 prompt tokens. Best P50 TTFT and throughput across OpenRouter providers at the lowest available reasoning setting (Low)."
+        "note": "Standard uncached rates for short contexts (up to 272K tokens). Performance uses the past week’s daily P50 averages from OpenRouter (openai, standard tier, all locations, low reasoning)."
       }
     },
     "gpt-6.2-sol": {
       "displayFamily": "GPT",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/openai/gpt-6.2-sol",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "OpenAI",
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 2e-6,
           "outputPerToken": 1e-5
         },
         "performance": {
-          "observedAt": "2026-11-25T02:33:09.629Z",
+          "observedAt": "2026-12-23",
           "url": "https://openrouter.ai/openai/gpt-6.2-sol?reasoningEffort=low#performance",
-          "timeToFirstTokenMs": 573,
-          "outputTokensPerSecond": 91
+          "timeToFirstTokenMs": 1090,
+          "outputTokensPerSecond": 54
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. The base rates apply up to 272,000 prompt tokens. Best P50 TTFT and throughput across OpenRouter providers at the lowest available reasoning setting (Low)."
+        "note": "Standard uncached rates for short contexts (up to 272K tokens). Performance uses the past week’s daily P50 averages from OpenRouter (openai, standard tier, all locations, low reasoning)."
       }
     },
     "gpt-6.1-terra": {
       "displayFamily": "GPT",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/openai/gpt-6.1-terra",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "OpenAI",
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 1e-6,
           "outputPerToken": 5e-6
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:55+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=openai%2Fgpt-6.1-terra-20261026&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 798,
-          "outputTokensPerSecond": 137
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/openai/gpt-6.1-terra?reasoningEffort=none#performance",
+          "timeToFirstTokenMs": 1250,
+          "outputTokensPerSecond": 46
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Standard uncached rates for short contexts (up to 272K tokens). Performance uses the past week’s daily P50 averages from OpenRouter (openai, standard tier, all locations, reasoning disabled)."
       }
     },
     "gpt-6.1-sol": {
       "displayFamily": "GPT",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/openai/gpt-6.1-sol",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "OpenAI",
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 2e-6,
           "outputPerToken": 1e-5
         },
         "performance": {
-          "observedAt": "2026-11-25T02:33:09.432Z",
+          "observedAt": "2026-12-23",
           "url": "https://openrouter.ai/openai/gpt-6.1-sol?reasoningEffort=low#performance",
-          "timeToFirstTokenMs": 895,
-          "outputTokensPerSecond": 73
+          "timeToFirstTokenMs": 1830,
+          "outputTokensPerSecond": 34
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers at the lowest available reasoning setting (Low)."
+        "note": "Standard uncached rates for short contexts (up to 272K tokens). Performance uses the past week’s daily P50 averages from OpenRouter (openai, standard tier, all locations, low reasoning)."
       }
     },
     "gpt-6-sol": {
       "displayFamily": "GPT",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/openai/gpt-6-sol",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "OpenAI",
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 2e-6,
           "outputPerToken": 1e-5
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:55+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=openai%2Fgpt-6-sol-20260922&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 510,
-          "outputTokensPerSecond": 89
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/openai/gpt-6-sol?reasoningEffort=none#performance",
+          "timeToFirstTokenMs": 650,
+          "outputTokensPerSecond": 92
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Standard uncached rates for short contexts (up to 272K tokens). Performance uses the past week’s daily P50 averages from OpenRouter (openai, standard tier, all locations, reasoning disabled)."
       }
     },
     "gpt-6-luna": {
       "displayFamily": "GPT",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/openai/gpt-6-luna",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "OpenAI",
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 1e-7,
           "outputPerToken": 5e-7
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:55+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=openai%2Fgpt-6-luna-20260922&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 367,
-          "outputTokensPerSecond": 205
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/openai/gpt-6-luna?reasoningEffort=none#performance",
+          "timeToFirstTokenMs": 660,
+          "outputTokensPerSecond": 106
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Standard uncached rates for short contexts (up to 272K tokens). Performance uses the past week’s daily P50 averages from OpenRouter (openai, standard tier, all locations, reasoning disabled)."
       }
     },
     "gpt-6-astra": {
       "displayFamily": "GPT",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/openai/gpt-6-astra",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "OpenAI",
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 1e-5,
           "outputPerToken": 5e-5
         },
         "performance": {
-          "observedAt": "2026-11-25T02:33:10.410Z",
+          "observedAt": "2026-12-23",
           "url": "https://openrouter.ai/openai/gpt-6-astra?reasoningEffort=low#performance",
-          "timeToFirstTokenMs": 1624,
-          "outputTokensPerSecond": 29
+          "timeToFirstTokenMs": 1350,
+          "outputTokensPerSecond": 40
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers at the lowest available reasoning setting (Low)."
+        "note": "Standard uncached rates for short contexts (up to 272K tokens). Performance uses the past week’s daily P50 averages from OpenRouter (openai, standard tier, all locations, low reasoning)."
       }
     },
     "gpt-5.6-terra": {
       "displayFamily": "GPT",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/openai/gpt-5.6-terra",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "OpenAI",
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 2e-6,
           "outputPerToken": 1.2e-5
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:56+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=openai%2Fgpt-5.6-terra-20260709&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 713,
-          "outputTokensPerSecond": 60
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/openai/gpt-5.6-terra?reasoningEffort=none#performance",
+          "timeToFirstTokenMs": 650,
+          "outputTokensPerSecond": 61
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Standard uncached rates for short contexts (up to 272K tokens). Performance uses the past week’s daily P50 averages from OpenRouter (openai, standard tier, all locations, reasoning disabled)."
       }
     },
     "gpt-5.6-sol": {
       "displayFamily": "GPT",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/openai/gpt-5.6-sol",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "OpenAI",
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 4e-6,
-          "outputPerToken": 2e-5
+          "inputPerToken": 5e-6,
+          "outputPerToken": 3e-5
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:56+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=openai%2Fgpt-5.6-sol-20260709&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 1043,
-          "outputTokensPerSecond": 128
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/openai/gpt-5.6-sol?reasoningEffort=none#performance",
+          "timeToFirstTokenMs": 690,
+          "outputTokensPerSecond": 83
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Standard uncached rates for short contexts (up to 272K tokens). Performance uses the past week’s daily P50 averages from OpenRouter (openai, standard tier, all locations, reasoning disabled)."
       }
     },
     "gpt-5.6-luna": {
       "displayFamily": "GPT",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/openai/gpt-5.6-luna",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "OpenAI",
+        "url": "https://developers.openai.com/api/docs/pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 2e-7,
           "outputPerToken": 1.2e-6
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:56+00:00",
-          "url": "https://openrouter.ai/api/frontend/v1/public/stats/endpoint?latencyMetric=latency&perfWorkload=text_generation&permaslug=openai%2Fgpt-5.6-luna-20260709&variant=standard&reasoningEffort=none",
-          "timeToFirstTokenMs": 422.5,
-          "outputTokensPerSecond": 126
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/openai/gpt-5.6-luna?reasoningEffort=none#performance",
+          "timeToFirstTokenMs": 790,
+          "outputTokensPerSecond": 77
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Standard uncached rates for short contexts (up to 272K tokens). Performance uses the past week’s daily P50 averages from OpenRouter (openai, standard tier, all locations, reasoning disabled)."
       }
     },
     "gemini-4-hydrogen": {
       "displayFamily": "Gemini",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/google/gemini-4-hydrogen",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Google AI Studio",
+        "url": "https://ai.google.dev/gemini-api/docs/pricing#gemini-4-hydrogen",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 1.5e-6,
           "outputPerToken": 7.5e-6
         },
         "performance": {
-          "observedAt": "2026-11-25T02:33:10.333Z",
+          "observedAt": "2026-12-23",
           "url": "https://openrouter.ai/google/gemini-4-hydrogen?reasoningEffort=low#performance",
-          "timeToFirstTokenMs": 1391,
-          "outputTokensPerSecond": 134
+          "timeToFirstTokenMs": 1770,
+          "outputTokensPerSecond": 163
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers at the lowest available reasoning setting (Low)."
+        "note": "Standard uncached list prices. Performance uses the past week’s daily P50 averages from OpenRouter (google-ai-studio, standard tier, all locations, low reasoning)."
       }
     },
     "gemini-4-neon": {
       "displayFamily": "Gemini",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/google/gemini-4-neon",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Google Cloud",
+        "url": "https://cloud.google.com/model-garden/pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 3e-6,
-          "outputPerToken": 1.5e-5
+          "inputPerToken": 3.3e-6,
+          "outputPerToken": 1.65e-5
         },
         "performance": {
-          "observedAt": "2026-11-25T02:33:10.250Z",
+          "observedAt": "2026-12-23",
           "url": "https://openrouter.ai/google/gemini-4-neon?reasoningEffort=low#performance",
-          "timeToFirstTokenMs": 1623,
-          "outputTokensPerSecond": 74
+          "timeToFirstTokenMs": 3130,
+          "outputTokensPerSecond": 76
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers at the lowest available reasoning setting (Low)."
+        "note": "Vertex AI US standard non-global list prices. Performance uses the past week’s daily P50 averages from OpenRouter (google-vertex/us, standard tier, all locations, low reasoning)."
       }
     },
     "gemini-4-carbon": {
       "displayFamily": "Gemini",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/google/gemini-4-carbon",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Google AI Studio",
+        "url": "https://ai.google.dev/gemini-api/docs/pricing#gemini-4-carbon",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 2e-6,
-          "outputPerToken": 1e-5
+          "inputPerToken": 4e-6,
+          "outputPerToken": 2e-5
         },
         "performance": {
-          "observedAt": "2026-11-25T02:33:10.586Z",
+          "observedAt": "2026-12-23",
           "url": "https://openrouter.ai/google/gemini-4-carbon?reasoningEffort=low#performance",
-          "timeToFirstTokenMs": 1667,
-          "outputTokensPerSecond": 42
+          "timeToFirstTokenMs": 3290,
+          "outputTokensPerSecond": 38
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers at the lowest available reasoning setting (Low)."
+        "note": "Standard uncached list prices. Performance uses the past week’s daily P50 averages from OpenRouter (google-ai-studio, standard tier, all locations, low reasoning)."
       }
     },
     "gemini-helium": {
       "displayFamily": "Gemini",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/google/gemini-helium",
-        "observedAt": "2026-12-21T08:31:33.354Z",
+        "source": "Google Cloud",
+        "url": "https://cloud.google.com/model-garden/pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 1.5e-6,
-          "outputPerToken": 7.5e-6
+          "inputPerToken": 1.65e-6,
+          "outputPerToken": 8.25e-6
         },
         "performance": {
-          "observedAt": "2026-12-21T08:31:33.565Z",
+          "observedAt": "2026-12-23",
           "url": "https://openrouter.ai/google/gemini-helium?reasoningEffort=minimal#performance",
-          "timeToFirstTokenMs": 1058,
-          "outputTokensPerSecond": 128
+          "timeToFirstTokenMs": 650,
+          "outputTokensPerSecond": 78
         },
-        "note": "Uncached input and output token prices from OpenRouter. Best 30-minute P50 TTFT and throughput across standard-price endpoints at the lowest available reasoning setting (Minimal)."
+        "note": "Vertex AI US standard non-global list prices. Performance uses the past week’s daily P50 averages from OpenRouter (google-vertex/us, standard tier, all locations, minimal reasoning). TTFT covers 4 dates and throughput covers 3."
       }
     },
     "gemini-3.8-flash": {
       "displayFamily": "Gemini",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/google/gemini-3.8-flash",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Google Cloud",
+        "url": "https://cloud.google.com/model-garden/pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 7.5e-7,
-          "outputPerToken": 3.75e-6
+          "inputPerToken": 1.65e-6,
+          "outputPerToken": 8.25e-6
         },
         "performance": {
-          "observedAt": "2026-11-25T02:33:11.358Z",
+          "observedAt": "2026-12-23",
           "url": "https://openrouter.ai/google/gemini-3.8-flash?reasoningEffort=low#performance",
-          "timeToFirstTokenMs": 1651,
-          "outputTokensPerSecond": 96
+          "timeToFirstTokenMs": 1600,
+          "outputTokensPerSecond": 48
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers at the lowest available reasoning setting (Low)."
+        "note": "Vertex AI US standard non-global list prices, excluding the 50% promotion through December 31, 2026. Performance uses the past week’s daily P50 averages from OpenRouter (google-vertex/us, standard tier, all locations, low reasoning)."
       }
     },
     "gemini-3.5-flash": {
       "displayFamily": "Gemini",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/google/gemini-3.5-flash",
-        "observedAt": "2026-11-25T02:26:13.765Z",
+        "source": "Google Cloud",
+        "url": "https://cloud.google.com/model-garden/pricing",
+        "observedAt": "2026-12-23",
         "pricing": {
           "inputPerToken": 1.5e-6,
           "outputPerToken": 9e-6
         },
         "performance": {
-          "observedAt": "2026-11-25T02:29:56+00:00",
+          "observedAt": "2026-12-23",
           "url": "https://openrouter.ai/google/gemini-3.5-flash?reasoningEffort=minimal#performance",
-          "timeToFirstTokenMs": 878,
-          "outputTokensPerSecond": 122
+          "timeToFirstTokenMs": 960,
+          "outputTokensPerSecond": 80
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers at the lowest available reasoning setting (Minimal)."
+        "note": "Global Standard rates for uncached Gemini 3.5 Flash requests. Performance uses the past week’s daily P50 averages from OpenRouter (google-vertex/global, standard tier, all locations, minimal reasoning)."
       }
     },
     "seed-evolving": {
       "displayFamily": "Doubao",
       "reference": {
         "source": "Volcengine Ark",
-        "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
-        "observedAt": "2026-12-21T08:10:50Z",
+        "url": "https://docs.volcengine.com/docs/ark/model-pricing?__ssrDirect=true&lang=zh",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 4.472071910916327e-7,
-          "outputPerToken": 2.2360359554581635e-6
+          "inputPerToken": 4.47e-7,
+          "outputPerToken": 2.236e-6
         },
         "performance": {
-          "observedAt": "2026-12-21T08:08:00Z",
+          "observedAt": "2026-12-23",
           "url": "https://console.volcengine.com/ark/region:cn-beijing/model/leaderboard",
-          "timeToFirstTokenMs": 1379,
-          "outputTokensPerSecond": 84.03
+          "timeToFirstTokenMs": 1440,
+          "outputTokensPerSecond": 78
         },
-        "note": "Standard uncached non-audio rates converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Ark reports six-hour mean TTFT and time per output token for the latest version with 10k input tokens and thinking disabled. Throughput is derived from the reported 11.9 ms per output token."
+        "note": "For inputs up to 1024K tokens, uncached non-audio rates are CNY 3 in and CNY 15 out per 1M tokens. Conversion uses 6.7081 CNY per USD (Bank of China, 2026-12-23). Ark Beijing standard endpoint for doubao-seed-evolving (latest). Six-hour means (08:00–14:00 UTC+8) with 10K input tokens and thinking disabled. Throughput is 1,000 divided by mean time per output token in ms."
       }
     },
     "seed-2.2-turbo": {
       "displayFamily": "Doubao",
       "reference": {
         "source": "Volcengine Ark",
-        "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
-        "observedAt": "2026-12-21T08:10:50Z",
+        "url": "https://docs.volcengine.com/docs/ark/model-pricing?__ssrDirect=true&lang=zh",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 4.472071910916327e-7,
-          "outputPerToken": 2.2360359554581635e-6
+          "inputPerToken": 4.47e-7,
+          "outputPerToken": 2.236e-6
         },
         "performance": {
           "observedAt": "2026-12-21T08:10:16.185Z",
           "url": "https://console.volcengine.com/ark/region:cn-beijing/model/detail?name=doubao-seed-2-2-turbo",
-          "timeToFirstTokenMs": 1641.43,
-          "outputTokensPerSecond": 128.98
+          "timeToFirstTokenMs": 1640,
+          "outputTokensPerSecond": 128
         },
-        "note": "Standard uncached non-audio rates converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Performance is the local P50 of five synthetic-image streaming requests to doubao-seed-2-2-turbo-261215 on Ark Beijing with thinking disabled. TTFT includes network latency. Throughput excludes the first token."
+        "note": "For inputs up to 1024K tokens, uncached non-audio rates are CNY 3 in and CNY 15 out per 1M tokens. Conversion uses 6.7081 CNY per USD (Bank of China, 2026-12-23). Local P50 of five streaming requests with synthetic images to doubao-seed-2-2-turbo-261215 on Ark Beijing with thinking disabled. TTFT includes network latency. Throughput excludes the first token."
       }
     },
     "seed-2.1-turbo": {
       "displayFamily": "Doubao",
       "reference": {
-        "source": "Volcengine Ark",
-        "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
-        "observedAt": "2026-12-21T08:10:50Z",
+        "source": "BytePlus ModelArk",
+        "url": "https://ai.byteplus.com/ark/region%3Aap-southeast-1/docs/model-pricing?lang=en",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 4.472071910916327e-7,
-          "outputPerToken": 2.2360359554581635e-6
+          "inputPerToken": 5e-7,
+          "outputPerToken": 2.5e-6
         },
         "performance": {
-          "observedAt": "2026-12-21T08:08:00Z",
-          "url": "https://console.volcengine.com/ark/region:cn-beijing/model/leaderboard",
-          "timeToFirstTokenMs": 2162,
-          "outputTokensPerSecond": 49.02
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/bytedance-seed/seed-2-1-turbo#performance",
+          "timeToFirstTokenMs": 1980,
+          "outputTokensPerSecond": 41
         },
-        "note": "Standard uncached non-audio rates converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Ark reports six-hour mean TTFT and time per output token for 260628 with 10k input tokens and thinking disabled. Throughput is derived from the reported 20.4 ms per output token."
+        "note": "BytePlus ModelArk standard uncached rates for dola-seed-2-1-turbo-260628, up to 256K input tokens. Performance uses the past week’s daily P50 averages from OpenRouter (seed/fp8, standard tier, all locations)."
       }
     },
     "seed-2.1-pro": {
       "displayFamily": "Doubao",
       "reference": {
         "source": "Volcengine Ark",
-        "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
-        "observedAt": "2026-12-21T08:10:50Z",
+        "url": "https://docs.volcengine.com/docs/ark/model-pricing?__ssrDirect=true&lang=zh",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 8.944143821832654e-7,
-          "outputPerToken": 4.472071910916327e-6
+          "inputPerToken": 8.94e-7,
+          "outputPerToken": 4.472e-6
         },
         "performance": {
+          "observedAt": "2026-12-23",
           "url": "https://console.volcengine.com/ark/region:cn-beijing/model/leaderboard",
-          "observedAt": "2026-12-21T08:08:00Z",
-          "timeToFirstTokenMs": 2250,
-          "outputTokensPerSecond": 48.08
+          "timeToFirstTokenMs": 2310,
+          "outputTokensPerSecond": 48
         },
-        "note": "Standard uncached non-audio rates converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Ark reports six-hour mean TTFT and time per output token for 260915 with 10k input tokens and thinking disabled. Throughput is derived from the reported 20.8 ms per output token."
+        "note": "For inputs up to 1024K tokens, uncached non-audio rates are CNY 6 in and CNY 30 out per 1M tokens. Conversion uses 6.7081 CNY per USD (Bank of China, 2026-12-23). Ark Beijing standard endpoint for doubao-seed-2-1-pro-260915. Six-hour means (08:00–14:00 UTC+8) with 10K input tokens and thinking disabled. Throughput is 1,000 divided by mean time per output token in ms."
       }
     },
     "seed-2.1-lite": {
       "displayFamily": "Doubao",
       "reference": {
         "source": "Volcengine Ark",
-        "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
-        "observedAt": "2026-12-21T08:10:50Z",
+        "url": "https://docs.volcengine.com/docs/ark/model-pricing?__ssrDirect=true&lang=zh",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 1.1925525095776874e-7,
-          "outputPerToken": 4.024864719824695e-7
+          "inputPerToken": 1.19e-7,
+          "outputPerToken": 4.02e-7
         },
         "performance": {
+          "observedAt": "2026-12-23",
           "url": "https://console.volcengine.com/ark/region:cn-beijing/model/leaderboard",
-          "observedAt": "2026-12-21T08:08:00Z",
-          "timeToFirstTokenMs": 961,
-          "outputTokensPerSecond": 57.47
+          "timeToFirstTokenMs": 1010,
+          "outputTokensPerSecond": 55
         },
-        "note": "Standard uncached non-audio rates converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Ark reports six-hour mean TTFT and time per output token for 260915 with 10k input tokens and thinking disabled. Throughput is derived from the reported 17.4 ms per output token."
+        "note": "For inputs up to 1024K tokens, uncached non-audio rates are CNY 0.8 in and CNY 2.7 out per 1M tokens. Conversion uses 6.7081 CNY per USD (Bank of China, 2026-12-23). Ark Beijing standard endpoint for doubao-seed-2-1-lite-260915. Six-hour means (08:00–14:00 UTC+8) with 10K input tokens and thinking disabled. Throughput is 1,000 divided by mean time per output token in ms."
       }
     },
     "seed-2.0-mini": {
       "displayFamily": "Doubao",
       "reference": {
-        "source": "Volcengine Ark",
-        "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
-        "observedAt": "2026-12-21T08:10:50Z",
+        "source": "BytePlus ModelArk",
+        "url": "https://ai.byteplus.com/ark/region%3Aap-southeast-1/docs/model-pricing?lang=en",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 2.9813812739442185e-8,
-          "outputPerToken": 2.981381273944218e-7
+          "inputPerToken": 1e-7,
+          "outputPerToken": 4e-7
         },
         "performance": {
-          "observedAt": "2026-12-21T08:08:00Z",
-          "url": "https://console.volcengine.com/ark/region:cn-beijing/model/leaderboard",
-          "timeToFirstTokenMs": 552,
-          "outputTokensPerSecond": 101.01
+          "observedAt": "2026-12-23",
+          "url": "https://openrouter.ai/bytedance-seed/seed-2.0-mini?reasoningEffort=none#performance",
+          "timeToFirstTokenMs": 590,
+          "outputTokensPerSecond": 79
         },
-        "note": "Standard uncached non-audio rates for inputs up to 32k tokens converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Ark reports six-hour mean TTFT and time per output token for 260428 with 10k input tokens and thinking disabled. Throughput is derived from the reported 9.9 ms per output token."
+        "note": "BytePlus ModelArk standard uncached rates for seed-2-0-mini-260428, up to 128K input tokens. Performance uses the past week’s daily P50 averages from OpenRouter (seed/fp8, standard tier, all locations, reasoning disabled)."
       }
     },
     "seed-2.0-lite": {
       "displayFamily": "Doubao",
       "reference": {
         "source": "Volcengine Ark",
-        "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
-        "observedAt": "2026-12-21T08:10:50Z",
+        "url": "https://docs.volcengine.com/docs/ark/model-pricing?__ssrDirect=true&lang=zh",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 8.944143821832654e-8,
-          "outputPerToken": 5.366486293099593e-7
+          "inputPerToken": 8.9e-8,
+          "outputPerToken": 5.37e-7
         },
         "performance": {
-          "observedAt": "2026-12-21T08:08:00Z",
+          "observedAt": "2026-12-23",
           "url": "https://console.volcengine.com/ark/region:cn-beijing/model/leaderboard",
-          "timeToFirstTokenMs": 1502,
-          "outputTokensPerSecond": 60.61
+          "timeToFirstTokenMs": 1530,
+          "outputTokensPerSecond": 64
         },
-        "note": "Standard uncached non-audio rates for inputs up to 32k tokens converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Ark reports six-hour mean TTFT and time per output token for 260428 with 10k input tokens and thinking disabled. Throughput is derived from the reported 16.5 ms per output token."
+        "note": "For inputs up to 32K tokens, uncached non-audio rates are CNY 0.6 in and CNY 3.6 out per 1M tokens. Conversion uses 6.7081 CNY per USD (Bank of China, 2026-12-23). Ark Beijing standard endpoint for doubao-seed-2-0-lite-260428. Six-hour means (08:00–14:00 UTC+8) with 10K input tokens and thinking disabled. Throughput is 1,000 divided by mean time per output token in ms."
       }
     },
     "coze-2.2-turbo": {
       "displayFamily": "Coze",
       "reference": {
         "source": "Volcengine Ark",
-        "url": "https://console.volcengine.com/ark/region:cn-beijing/docs/model-pricing#standard-online-inference",
-        "observedAt": "2026-12-21T08:10:50Z",
+        "url": "https://docs.volcengine.com/docs/ark/model-pricing?__ssrDirect=true&lang=zh",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 4.472071910916327e-7,
-          "outputPerToken": 2.2360359554581635e-6
+          "inputPerToken": 4.47e-7,
+          "outputPerToken": 2.236e-6
         },
         "performance": {
           "observedAt": "2026-12-21T08:10:16.186Z",
           "url": "https://console.volcengine.com/ark/region:cn-beijing/model/detail?name=coze-2-2-turbo",
-          "timeToFirstTokenMs": 2247.37,
-          "outputTokensPerSecond": 149.72
+          "timeToFirstTokenMs": 2250,
+          "outputTokensPerSecond": 149
         },
-        "note": "Standard uncached non-audio rates converted at 6.7083 CNY per USD (Bank of China reference rate, 2026-12-21). Performance is the local P50 of five synthetic-image streaming requests to coze-2-2-turbo-261215 on Ark Beijing with thinking disabled. TTFT includes network latency. Throughput excludes the first token."
+        "note": "For inputs up to 1024K tokens, uncached non-audio rates are CNY 3 in and CNY 15 out per 1M tokens. Conversion uses 6.7081 CNY per USD (Bank of China, 2026-12-23). Local P50 of five streaming requests with synthetic images to coze-2-2-turbo-261215 on Ark Beijing with thinking disabled. TTFT includes network latency. Throughput excludes the first token."
       }
     },
     "deepseek-v4.1-flash": {
       "displayFamily": "DeepSeek",
       "reference": {
-        "source": "OpenRouter",
-        "url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash-1214",
-        "observedAt": "2026-12-15T01:40:53.000Z",
+        "source": "DeepSeek",
+        "url": "https://api-docs.deepseek.com/quick_start/pricing/",
+        "observedAt": "2026-12-23",
         "pricing": {
-          "inputPerToken": 1.8e-8,
-          "outputPerToken": 4.5e-7
+          "inputPerToken": 1.5e-7,
+          "outputPerToken": 6e-7
         },
         "performance": {
-          "observedAt": "2026-12-15T01:41:51.000Z",
+          "observedAt": "2026-12-23",
           "url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash-1214?reasoningEffort=none#performance",
-          "timeToFirstTokenMs": 214,
-          "outputTokensPerSecond": 265
+          "timeToFirstTokenMs": 550,
+          "outputTokensPerSecond": 149
         },
-        "note": "Uncached input and output token prices from the OpenRouter model page. Best P50 TTFT and throughput across OpenRouter providers with reasoning disabled."
+        "note": "Off-peak rates for DeepSeek V4.1 Flash 1214 with a cache miss. Peak rates are twice as high. Performance uses the past week’s daily P50 averages from OpenRouter (deepseek, standard tier, all locations, reasoning disabled)."
       }
     }
   },
@@ -797,6 +835,10 @@
     "MiMo": {
       "color": "#e86a17",
       "logo": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/xiaomimimo.svg"
+    },
+    "Meta": {
+      "color": "#374b93",
+      "logo": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/meta-color.svg"
     },
     "Ling": {
       "color": "#1677ff",

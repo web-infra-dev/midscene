@@ -15,7 +15,7 @@ This page focuses on comparing models' **UI grounding** performance—how accura
 
 ## Accuracy and performance
 
-> This round of testing was conducted from November 23 to December 21, 2026, using 200 test cases and covering 40 models. <GroundingBenchmarkReportLink><strong>View the full report.</strong></GroundingBenchmarkReportLink>
+> This round of testing was conducted from November 23 to December 22, 2026, using 200 test cases and covering 42 models. <GroundingBenchmarkReportLink><strong>View the full report.</strong></GroundingBenchmarkReportLink>
 
 The chart below compares models across two dimensions: Accuracy and Performance. To factor in pricing as well, check the cost estimator below or open the <GroundingBenchmarkReportLink><strong>full report</strong></GroundingBenchmarkReportLink>.
 
@@ -78,11 +78,11 @@ pnpm dlx @midscene/cli model benchmark-grounding viewer
 Before testing your own model, gather its metadata and pass it to the Midscene CLI through an environment variable so the new model can be evaluated using the same metrics as the other models in the Midscene Grounding Benchmark. Consider using your AI agent to gather this information quickly.
 
 - **Connection settings** allow Midscene to call the model. Use the Base URL, API Key, model name, and model family from your Midscene configuration. Choose a display name that is absent from the official report to add a separate entry to the merged report. See the provider examples in [Use a model API key](./model-api-setup).
-- **Pricing** is applied to cumulative token usage to calculate Economy. Provide uncached input and output prices in US dollars per token. Free models can use `0` for both prices.
+- **Pricing** is applied to cumulative token usage to calculate Economy. Use the model developer’s published uncached input and output prices for standard, short-context requests in US dollars per token. Exclude temporary discounts. For DeepSeek, use the official off-peak rates. Free models can use `0` for both prices.
 - **Performance data** supplies the reference values for the Performance metric. Provide both `timeToFirstTokenMs` in milliseconds and `outputTokensPerSecond` in tokens per second, preferably as P50 values. Use measurements taken with reasoning disabled where supported, or at the lowest available reasoning effort. If you use `"INFINITY"` as the throughput, provide a positive first-token latency.
 - **Family logo** is shown in the report. Set `displayFamily` to a built-in family with a logo or provide a matching `meta.families` entry with `color` and `logo`.
 
-Use pricing and performance data for the same model and provider configuration. Include the source, its URL, and the date of observation. You can reuse a built-in preset if it matches the model's display name. The CLI validates the selected models and reports missing or invalid metadata before preparing test cases or calling models.
+By default, presets compare the model developer’s standard endpoints across all regions and use the performance and pricing of the one with the lowest time to first token (TTFT). Ling-3.2-Flash uses performance data from DeepInfra’s standard endpoint and Ant Ling’s list prices. Record the official pricing source, URL, and observation date in `reference`. Record the performance URL and observation date separately in `reference.performance`. You can reuse a built-in preset if it matches the model's display name. The CLI validates the selected models and reports missing or invalid metadata before preparing test cases or calling models.
 
 <details className="grounding-config-example">
 <summary><code>.env</code> configuration example</summary>
@@ -103,11 +103,16 @@ MIDSCENE_GROUNDING_EVALUATION_CONFIG='{
       "<YOUR_MODEL>": {
         "displayFamily": "<YOUR_FAMILY>",
         "reference": {
-          "source": "<YOUR_REFERENCE_SOURCE>",
-          "url": "<YOUR_REFERENCE_URL>",
+          "source": "<MODEL_DEVELOPER>",
+          "url": "<OFFICIAL_PRICING_URL>",
           "observedAt": "<YYYY-MM-DD>",
           "pricing": { "inputPerToken": 0.000001, "outputPerToken": 0.000004 },
-          "performance": { "timeToFirstTokenMs": 300, "outputTokensPerSecond": 100 }
+          "performance": {
+            "url": "<PERFORMANCE_URL>",
+            "observedAt": "<YYYY-MM-DD>",
+            "timeToFirstTokenMs": 300,
+            "outputTokensPerSecond": 100
+          }
         }
       }
     },
@@ -142,7 +147,7 @@ pnpm dlx @midscene/cli model benchmark-grounding run --models '<YOUR_MODEL>'
 After running the full test set, run the following command to combine the existing results from the official report and your local report into a new comparison report.
 
 ```sh wrapCode
-pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-e5228d85ebfe7424ee493be9a2f6abbf8082f436bcb64b9f08d635b37787bc78.html' '<local-report-path>' --output ./comparison-report
+pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-ab61d67e6ea6a3765e2d2b75dd4203eb02ee1edf96f4f432124caa0b6e96e9b9.html' '<local-report-path>' --output ./comparison-report
 ```
 
 ## More

@@ -8,6 +8,23 @@ const mimoAdapter = new ResolvedModelAdapter(
 );
 
 describe('mimo model adapter', () => {
+  it('accepts bbox_2d as a fallback without overriding bbox or a refusal', () => {
+    const { locate } = mimoAdapter;
+    if (locate.kind !== 'standard') throw new Error('Expected standard locate');
+    const { protocol, resultCodec } = locate.element;
+    const parse = (content: string) =>
+      protocol.parseRawResponse(content, resultCodec.promptSpec);
+
+    expect(parse('{"bbox_2d":[100,200,300,400]}')).toEqual({
+      kind: 'located',
+      target: [100, 200, 300, 400],
+    });
+    expect(parse('{"bbox_2d":[]}')).toEqual({ kind: 'not-found' });
+    expect(parse('{"bbox":[],"bbox_2d":[100,200,300,400]}')).toEqual({
+      kind: 'not-found',
+    });
+  });
+
   describe.each([
     { baseURL: 'https://api.xiaomimimo.com/v1', openRouter: false },
     { baseURL: 'https://openrouter.ai/api/v1', openRouter: true },

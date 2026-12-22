@@ -117,14 +117,14 @@ describe('precomputed report overview', () => {
     ).toBe('zero');
   });
 
-  it('keeps the 80% divider visible when every model scores 100%', () => {
+  it('keeps the scatter accuracy range fixed when every model scores 100%', () => {
     const { models } = calculateSummary({
       models: ['model'],
       testcaseCount: 1,
       results: [modelResult('model', 'one', attempt())],
     });
     expect(calculateReportChart(models).scatter.accuracyDomain).toEqual([
-      77, 100,
+      63, 100,
     ]);
   });
 
@@ -184,7 +184,31 @@ describe('precomputed report overview', () => {
     expect(matrix.accuracyDeviation).toBeCloseTo((50 - 100 / 3) / 2);
   });
 
-  it('precomputes plot eligibility, cohort guides, radar, and ranking badges', () => {
+  it.each([
+    [60, 6, 10, 0],
+    [65, 5, 15, 0],
+    [82.5, 0.1 + 4.9 / Math.sqrt(2), Math.sqrt(15 * 10_000), 50],
+    [100, 0.1, 10_000, 100],
+    [100, 0.05, 20_000, 100],
+  ])(
+    'uses fixed radar scales at %s%% accuracy, %s seconds and %s cases per dollar',
+    (accuracy, seconds, economy, score) => {
+      const { models } = calculateSummary({
+        models: ['model'],
+        testcaseCount: 1,
+        results: [result('one', [attempt({ durationMs: seconds * 1000 })])],
+      });
+      const { radar } = calculateReportChart([
+        { ...models[0], accuracy, economy },
+      ]);
+      for (const axis of radar.models[0].data) {
+        expect(axis.value).toBeCloseTo(score);
+      }
+      expect(radar.models[0].balance).toBeCloseTo((score * score) / 100);
+    },
+  );
+
+  it('precomputes plot eligibility, radar, and ranking badges', () => {
     const paid = meta.models!.model.reference!;
     const completeMeta: ReportMeta = {
       models: {
@@ -227,7 +251,7 @@ describe('precomputed report overview', () => {
           performance: 3,
           accuracy: 50,
           economy: 'free',
-          balance: 0,
+          balance: chart.radar.models[1].balance,
           badges: ['economy'],
         },
         {
@@ -243,17 +267,15 @@ describe('precomputed report overview', () => {
           performance: 1,
           accuracy: 100,
           economy: 2.5,
-          balance: 100,
+          balance: chart.radar.models[0].balance,
           badges: ['performance', 'accuracy', 'balance'],
         },
       ],
-      accuracyDomain: [0, 100],
-      accuracyP50: 50,
-      performanceP50: 2,
+      accuracyDomain: [63, 100],
     });
-    expect(chart.radar.models.map(({ balance }) => balance)).toEqual([
-      100,
-      0,
+    expect(chart.radar.models[0].balance).toBeCloseTo(32.21);
+    expect(chart.radar.models[1].balance).toBeCloseTo(21.66);
+    expect(chart.radar.models.slice(2).map(({ balance }) => balance)).toEqual([
       null,
       null,
       null,
@@ -267,7 +289,7 @@ describe('precomputed report overview', () => {
       chart.radar.models.map(
         ({ data }) => data.find(({ metric }) => metric === 'Economy')?.value,
       ),
-    ).toEqual([100, 100, null, null, null]);
+    ).toEqual([0, 100, null, null, null]);
     expect(chart.families).toEqual(['Family', 'Other']);
     expect(chart.familyWinners).toEqual(['model', 'timed-out']);
     expect(chart.budgetBounds).toEqual([0, 1000]);
@@ -383,7 +405,6 @@ describe('grounding summary', () => {
     expect(model.outputTokens.average).toBe(10);
     expect(model.totalTokens.average).toBe(40);
     expect(model.performance.average).toBe(0.8);
-    expect(model.casesPerMinute).toBeCloseTo(60 / 0.8);
     expect(model.economyCount).toBe(1);
     expect(model.economy).toBeCloseTo(1 / 0.9);
     expect(model).toMatchObject({ modelId: 'api-model', total: 2, missing: 1 });
@@ -612,7 +633,7 @@ describe('grounding summary', () => {
     expect(paid).toMatchObject({ economy: null, economyCount: 0 });
   });
 
-  it('preserves captured model identities without results and never turns a zero denominator into infinity', () => {
+  it('distinguishes missing performance from a valid zero-second result', () => {
     const empty = calculateSummary({
       models: ['model', 'other-model'],
       testcaseCount: 2,
@@ -630,7 +651,6 @@ describe('grounding summary', () => {
       missing: 2,
       accuracy: null,
       performance: { count: 0, average: null, total: 0 },
-      casesPerMinute: null,
       economy: null,
       economyCount: 0,
     });
@@ -657,7 +677,8 @@ describe('grounding summary', () => {
       meta: custom,
     }).models[0];
     expect(zero.performance.average).toBe(0);
-    expect(zero.casesPerMinute).toBeNull();
     expect(zero).toMatchObject({ economy: 'free', economyCount: 1 });
+    const { radar } = calculateReportChart([empty.models[0], zero]);
+    expect(radar.models.map(({ balance }) => balance)).toEqual([null, 100]);
   });
 });

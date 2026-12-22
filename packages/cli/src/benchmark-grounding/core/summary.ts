@@ -55,16 +55,6 @@ export function summarizeMetric(values: (number | null | undefined)[]) {
   return finishMetric(tallyMetric(values));
 }
 
-/** Model-equally-weighted median, before display rounding or chart transforms. */
-export function median(values: (number | null | undefined)[]): number | null {
-  const sorted = values.filter(nonnegative).sort((a, b) => a - b);
-  if (!sorted.length) return null;
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2
-    ? sorted[middle]
-    : sorted[middle - 1] / 2 + sorted[middle] / 2;
-}
-
 function sumKnown(profiles: Profile[], key: keyof Profile): number | undefined {
   const values = profiles.map((profile) => profile[key]).filter(nonnegative);
   return values.length ? Math.min(Number.MAX_VALUE, sum(values)) : undefined;
@@ -273,7 +263,6 @@ function finishSummary(
       totalTokens: finishMetric(stats.totalTokens),
       performance,
       ...finishEconomy(stats.economy, reference?.pricing),
-      casesPerMinute: ratio(60_000, performanceMs.average),
       usage: stats.usage,
     };
   });
