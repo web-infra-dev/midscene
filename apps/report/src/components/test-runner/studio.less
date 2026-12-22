@@ -142,12 +142,12 @@
     background: var(--runner-control-bg);
     box-shadow: 0 0 0 rgba(15, 23, 42, 0);
     transition:
-      min-width 160ms cubic-bezier(0.2, 0.9, 0.25, 1),
-      background-color 150ms cubic-bezier(0.2, 0.9, 0.25, 1),
-      border-color 150ms cubic-bezier(0.2, 0.9, 0.25, 1),
-      box-shadow 160ms cubic-bezier(0.2, 0.9, 0.25, 1),
-      padding 160ms cubic-bezier(0.2, 0.9, 0.25, 1),
-      border-radius 160ms cubic-bezier(0.2, 0.9, 0.25, 1);
+      min-width 110ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      background-color 100ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      border-color 100ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      box-shadow 110ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      padding 110ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      border-radius 110ms cubic-bezier(0.2, 0.9, 0.25, 1);
   }
   .runner-outcome-card-body {
     display: grid;
@@ -155,9 +155,9 @@
     opacity: 0;
     pointer-events: none;
     transition:
-      grid-template-rows 160ms cubic-bezier(0.2, 0.9, 0.25, 1),
-      opacity 120ms ease,
-      margin-top 160ms cubic-bezier(0.2, 0.9, 0.25, 1);
+      grid-template-rows 110ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      opacity 80ms ease,
+      margin-top 110ms cubic-bezier(0.2, 0.9, 0.25, 1);
   }
   .runner-outcome-card-inner {
     overflow: hidden;
@@ -804,7 +804,7 @@
     align-items: center;
     height: 27px;
     width: auto;
-    padding: 3px 6px;
+    padding: 3px 6px 3px 0;
   }
   .runner-case-browse svg {
     width: 12px;
@@ -965,9 +965,9 @@
     font-variant-numeric: tabular-nums;
   }
   .runner-detail-step-list .runner-step-number {
-    width: 18px;
+    min-width: 18px;
     line-height: 20px;
-    text-align: left;
+    text-align: center;
   }
   .runner-detail-step-copy {
     display: flex;
@@ -2057,8 +2057,8 @@
     width: 44px;
     z-index: 10;
     transition:
-      width 0.2s ease,
-      box-shadow 0.2s ease;
+      width 110ms cubic-bezier(0.2, 0.9, 0.25, 1),
+      box-shadow 110ms ease;
   }
   .is-rail.is-peeking .runner-detail-step-scroll {
     width: var(--runner-step-sidebar-width, 300px);
@@ -2067,7 +2067,7 @@
   .is-rail .runner-steps-heading {
     width: var(--runner-step-sidebar-width, 300px);
     margin-left: -4px;
-    padding-left: 8px;
+    padding-left: 7px;
     justify-content: start;
   }
   .is-rail .runner-steps-heading > button:last-child {
@@ -2082,7 +2082,7 @@
   .is-rail .runner-detail-step-group h3 span {
     display: revert;
     opacity: 0;
-    transition: opacity 0.12s ease;
+    transition: opacity 70ms ease;
   }
   .is-rail .runner-detail-step-copy {
     display: flex;
@@ -2094,22 +2094,29 @@
   .is-rail.is-peeking .runner-detail-step-tail,
   .is-rail.is-peeking .runner-detail-step-group h3 span {
     opacity: 1;
-    transition: opacity 0.16s ease 0.08s;
+    transition: opacity 80ms ease;
+  }
+  .is-rail .runner-detail-step-group h3 > button {
+    padding-left: 9px;
+  }
+  .is-rail .runner-detail-step-group h3 > button > svg {
+    width: 16px;
+    flex: none;
   }
   .is-rail .runner-detail-step-list > button {
     width: calc(var(--runner-step-sidebar-width, 300px) - 8px);
-    padding-left: 10px;
+    padding-left: 9px;
   }
   .is-rail .runner-detail-step-list .runner-step-status {
     order: -1;
     flex: none;
   }
+  .is-rail:not(.is-peeking) .runner-detail-step-list > button {
+    width: 35px;
+    overflow: hidden;
+  }
   .is-rail:not(.is-peeking) .runner-detail-step-list > button.is-selected {
-    background: linear-gradient(
-      to right,
-      var(--runner-list-active-bg) 36px,
-      transparent 36px
-    );
+    background: var(--runner-list-active-bg);
   }
   .runner-filmstrip {
     position: relative;
@@ -2258,7 +2265,7 @@
     max-width: none;
   }
   .runner-case-heading-inline .runner-case-browse {
-    padding: 3px 6px;
+    padding: 3px 6px 3px 0;
     border-radius: 7px;
   }
   .runner-case-browse .runner-case-trigger-title {

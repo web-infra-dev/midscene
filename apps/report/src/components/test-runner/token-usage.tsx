@@ -92,6 +92,8 @@ export function TokenUsageTooltip({
       <Tooltip
         title={<TokenUsageDetails usage={usage} models={models} />}
         trigger={['hover', 'focus', 'click']}
+        mouseEnterDelay={0}
+        mouseLeaveDelay={0.05}
         open={open}
         onOpenChange={setOpen}
         overlayClassName="runner-token-tooltip"

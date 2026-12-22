@@ -61,14 +61,15 @@
     cursor: col-resize;
     touch-action: none;
     user-select: none;
+    outline: none;
   }
 
   .runner-execution-resize-handle::before {
     position: absolute;
-    inset: 8px 3px;
-    border-radius: 2px;
+    inset: 0 3px;
+    border-radius: 0;
     background: transparent;
-    transition: background-color 120ms ease;
+    transition: background-color 60ms ease;
     content: '';
   }
 

@@ -35,6 +35,8 @@ function AttentionText({ label, details }: { label: string; details: string }) {
     <Tooltip
       title={details === '-' ? undefined : details}
       trigger={['hover', 'focus']}
+      mouseEnterDelay={0}
+      mouseLeaveDelay={0}
     >
       <span
         className="runner-file-attention"
@@ -264,7 +266,12 @@ function FileRows({
         </td>
         <td className="runner-file-outcomes">
           {item.hasScopeError && !expanded ? (
-            <Tooltip title={attention} trigger={['hover', 'focus']}>
+            <Tooltip
+              title={attention}
+              trigger={['hover', 'focus']}
+              mouseEnterDelay={0}
+              mouseLeaveDelay={0}
+            >
               <button
                 type="button"
                 className="runner-file-error-toggle"
