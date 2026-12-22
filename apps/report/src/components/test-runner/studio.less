@@ -4,7 +4,7 @@
   --runner-list-row-height: 40px;
   --runner-chevron-width: 14px;
   font-family: var(--runner-font-sans);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
 
   .runner-main {
@@ -231,7 +231,7 @@
     .runner-outcome-card
     .runner-pass-pill-rate {
     margin-left: auto;
-    font-size: 15px;
+    font-size: 16px;
     color: var(--runner-text);
   }
   .runner-pass-pill b,
@@ -258,8 +258,8 @@
       gap: 12px;
     }
     header strong {
-      font-size: 13px;
-      font-weight: 500;
+      font-size: 14px;
+      font-weight: 600;
     }
     header span {
       color: var(--runner-subtle);
@@ -281,6 +281,7 @@
     }
     dd {
       margin: 2px 0 0;
+      font-family: var(--runner-font-mono);
       font-size: 20px;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
@@ -376,11 +377,13 @@
     border: 0;
   }
   .runner-project-group-toggle {
-    height: 28px;
-    min-height: 28px;
-    padding: 6px 10px 0;
+    display: flex;
+    align-items: center;
+    height: 32px;
+    min-height: 32px;
+    padding: 0 10px;
     font-size: 12px;
-    font-weight: 500;
+    font-weight: 400;
     text-transform: uppercase;
   }
   .runner-project-group-toggle > img {
@@ -394,8 +397,8 @@
     padding: 0;
   }
   .runner-project-nav-item {
-    min-height: 34px;
-    height: 34px;
+    min-height: var(--runner-list-row-height);
+    height: var(--runner-list-row-height);
     padding: 0 10px;
     border: 0;
     border-radius: 8px;
@@ -405,6 +408,9 @@
   .runner-project-nav-item.is-selected {
     background: var(--runner-list-active-bg);
     box-shadow: none;
+  }
+  .runner-project-nav-item.is-selected .runner-project-nav-name strong {
+    font-weight: 500;
   }
   .runner-project-nav-item > img,
   .runner-project-nav-item > .runner-step-status {
@@ -426,11 +432,12 @@
     min-width: 0;
   }
   .runner-project-nav-name strong {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 400;
     color: var(--runner-text);
   }
   .runner-project-nav-copy small {
+    font-family: var(--runner-font-mono);
     font-size: 12px;
     font-weight: 400;
     font-variant-numeric: tabular-nums;
@@ -462,9 +469,9 @@
     min-width: 0;
   }
   .runner-project-title h2 {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
-    line-height: 20px;
+    line-height: 22px;
     margin: 0;
     white-space: nowrap;
     overflow: hidden;
@@ -509,7 +516,7 @@
     background: var(--runner-control-bg);
   }
   .runner-breakdown-view-switch button {
-    font-size: 13px;
+    font-size: 12px;
     height: 24px;
     min-height: 24px;
     padding: 0 10px;
@@ -620,7 +627,7 @@
     height: var(--runner-list-row-height);
     gap: var(--file-row-gap);
     padding: 0;
-    font-size: 13px;
+    font-size: 14px;
   }
   .runner-file-toggle:focus-visible,
   .runner-events-disclosure > summary:focus-visible {
@@ -629,7 +636,7 @@
   }
   .runner-file-path {
     font-family: inherit;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
   }
   .runner-file-duration:empty {
@@ -639,6 +646,8 @@
     margin-left: 24px;
     width: 72px;
     text-align: right;
+    font-family: var(--runner-font-mono);
+    font-variant-numeric: tabular-nums;
   }
   .runner-file-row > td:nth-child(3) {
     order: -1;
@@ -672,8 +681,8 @@
     padding: 0;
   }
   .runner-case-name {
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 400;
     max-width: 44%;
     flex: 0 1 auto;
   }
@@ -955,11 +964,18 @@
     background: var(--runner-list-active-bg);
     box-shadow: none;
   }
+  .runner-detail-step-list
+    > button.is-selected
+    .runner-detail-step-copy
+    strong {
+    font-weight: 500;
+  }
   .runner-detail-step-list > button:hover {
     background: var(--runner-hover);
   }
   .runner-step-number {
-    font-size: 13px;
+    font-family: var(--runner-font-mono);
+    font-size: 12px;
     color: var(--runner-subtle);
     flex: none;
     font-variant-numeric: tabular-nums;
@@ -982,7 +998,7 @@
     gap: 4px;
     flex: none;
     max-width: 100%;
-    font: 400 13px/20px var(--runner-font-sans);
+    font: 400 14px/20px var(--runner-font-sans);
     color: var(--runner-text);
   }
   .runner-detail-step-copy small {
@@ -1003,7 +1019,9 @@
     display: block;
     line-height: 20px;
     color: var(--runner-subtle);
+    font-family: var(--runner-font-mono);
     font-size: 12px;
+    font-variant-numeric: tabular-nums;
   }
   .runner-detail-recording-icon {
     display: none;
@@ -1041,25 +1059,29 @@
   .runner-detail-evidence-title {
     gap: 8px;
     flex-wrap: wrap;
+    align-items: center;
+  }
+  .runner-detail-evidence-title .runner-step-number {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 24px;
   }
   .runner-detail-evidence-title h2 {
-    font:
-      600 16px/24px 'SF Mono',
-      ui-monospace,
-      Menlo,
-      monospace;
+    font: 600 16px/24px var(--runner-font-sans);
+    letter-spacing: -0.01em;
     color: var(--runner-text);
   }
   .runner-detail-evidence-heading .runner-detail-step-description {
-    margin: var(--runner-step-text-gap) 0 0;
-    font-size: 13px;
-    line-height: 20px;
-    color: var(--runner-text);
-  }
-  .runner-step-metrics {
-    font-size: 13px;
+    margin: 6px 0 0;
+    font-size: 14px;
     line-height: 20px;
     color: var(--runner-muted);
+  }
+  .runner-step-metrics {
+    font-family: var(--runner-font-mono);
+    font-size: 12px;
+    line-height: 20px;
+    color: var(--runner-subtle);
     font-variant-numeric: tabular-nums;
   }
   .runner-step-navigation {
@@ -1124,7 +1146,7 @@
     border: 0;
     height: auto;
     font-family: var(--runner-font-sans);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     line-height: 20px;
     color: var(--runner-text);
@@ -1172,14 +1194,14 @@
   .runner-studio-card-body {
     padding: 12px 16px;
     font-family: var(--runner-font-sans);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.55;
     color: var(--runner-text);
   }
   .runner-step-prose {
     margin: 0;
     font-family: var(--runner-font-sans);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.6;
     color: var(--runner-text);
     white-space: pre-wrap;
@@ -1601,6 +1623,8 @@
     display: flex;
     align-items: center;
     gap: 20px;
+    font-family: var(--runner-font-mono);
+    font-variant-numeric: tabular-nums;
   }
   .runner-file-pass-rate > .runner-file-bar {
     display: flex;
@@ -1618,7 +1642,7 @@
     border-top: 1px solid var(--runner-border);
   }
   .runner-file-case-row .runner-file-duration {
-    width: 42px;
+    width: 52px;
     margin-left: 0;
     flex: none;
   }
@@ -1768,8 +1792,10 @@
     }
   }
   .runner-pass-pill {
-    font-size: 13px;
-    line-height: 1.4285714;
+    font-family: var(--runner-font-mono);
+    font-size: 12px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
     gap: 8px;
   }
   .runner-pass-pill b {
@@ -1872,7 +1898,7 @@
     width: 542px;
     max-width: calc(100vw - 32px);
     color: var(--runner-text);
-    font: 400 13px/20px var(--runner-font-sans);
+    font: 400 14px/20px var(--runner-font-sans);
     padding: 0;
     margin: 0;
     border: 0;
@@ -1955,7 +1981,9 @@
   .runner-switcher-list time {
     flex: none;
     color: var(--runner-subtle);
+    font-family: var(--runner-font-mono);
     font-size: 12px;
+    font-variant-numeric: tabular-nums;
   }
   .runner-switcher-empty {
     padding: 10px;
@@ -2003,8 +2031,8 @@
   }
   .is-table .runner-detail-step-copy strong {
     display: block;
-    font-size: 13px;
-    line-height: 18px;
+    font-size: 14px;
+    line-height: 20px;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -2034,6 +2062,8 @@
   }
   .runner-step-tokens {
     color: var(--runner-muted);
+    font-family: var(--runner-font-mono);
+    font-variant-numeric: tabular-nums;
   }
   .runner-step-shot {
     width: 48px;
@@ -2387,6 +2417,7 @@
   }
   .runner-attempt-picker-trigger time {
     color: var(--runner-subtle);
+    font-family: var(--runner-font-mono);
     font-weight: 400;
     font-variant-numeric: tabular-nums;
   }
@@ -2395,6 +2426,7 @@
     border-radius: 10px;
     background: var(--runner-surface);
     color: var(--runner-muted);
+    font-family: var(--runner-font-mono);
     font-size: 12px;
     font-weight: 400;
     font-variant-numeric: tabular-nums;
@@ -2439,7 +2471,7 @@
     background: transparent;
     color: var(--runner-text);
     font-family: var(--runner-font-sans);
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 400;
     text-align: left;
     cursor: pointer;
@@ -2458,6 +2490,7 @@
   }
   .runner-attempt-menu time {
     color: var(--runner-subtle);
+    font-family: var(--runner-font-mono);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
     flex: none;
@@ -2523,20 +2556,20 @@
     padding: 12px 16px;
     border-radius: 10px;
     font-family: var(--runner-font-sans);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.55;
   }
   .runner-detail-evidence-panel .runner-error-content {
     min-height: 0;
   }
   .runner-detail-evidence-panel .runner-error-content strong {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
   }
   .runner-detail-evidence-panel .runner-error-body {
     margin-left: 0;
     padding-left: 24px;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.55;
   }
   .runner-detail-evidence-panel .runner-error-card > button {
@@ -2566,13 +2599,13 @@
   .runner-step-details .runner-issue-information h4 {
     margin: 0 0 4px;
     font-family: var(--runner-font-sans);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--runner-text);
   }
   .runner-step-details .runner-information-body {
     font-family: var(--runner-font-sans);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.55;
     color: var(--runner-muted);
   }
@@ -2592,7 +2625,7 @@
     gap: var(--runner-step-text-gap) 20px;
     margin: 0;
     padding: 0;
-    font: 13px/20px var(--runner-font-sans);
+    font: 12px/18px var(--runner-font-sans);
   }
   .runner-step-meta-strip > div {
     display: inline-flex;
@@ -2600,18 +2633,19 @@
     gap: 6px;
   }
   .runner-step-meta-strip dt {
-    color: var(--runner-muted);
+    color: var(--runner-subtle);
   }
   .runner-step-meta-strip dd {
     margin: 0;
-    color: var(--runner-text);
+    color: var(--runner-muted);
+    font-family: var(--runner-font-mono);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
   .runner-step-empty {
     margin: 0;
     color: var(--runner-muted);
-    font: 13px/20px var(--runner-font-sans);
+    font: 14px/20px var(--runner-font-sans);
   }
 
   // Collapsible compact execution events.
@@ -2624,7 +2658,7 @@
     list-style: none;
     cursor: pointer;
     font-family: var(--runner-font-sans);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--runner-text);
     user-select: none;
@@ -2639,6 +2673,7 @@
   .runner-events-disclosure > summary small {
     margin-left: auto;
     color: var(--runner-subtle);
+    font-family: var(--runner-font-mono);
     font-size: 12px;
     font-weight: 400;
     font-variant-numeric: tabular-nums;
@@ -2658,7 +2693,7 @@
   .runner-events-disclosure .runner-events-empty p {
     margin: 0;
     font-family: var(--runner-font-sans);
-    font-size: 13px;
+    font-size: 12px;
     color: var(--runner-subtle);
   }
   .runner-events-capture {
@@ -2719,8 +2754,8 @@
     min-width: 0;
     color: var(--runner-text);
     font-family: var(--runner-font-sans);
-    font-size: 13px;
-    line-height: 20px;
+    font-size: 12px;
+    line-height: 18px;
     font-weight: 400;
     white-space: nowrap;
     overflow: hidden;
