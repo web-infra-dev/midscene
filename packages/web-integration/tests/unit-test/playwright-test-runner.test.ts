@@ -132,6 +132,9 @@ describe('playwright script Node', () => {
     for (const input of [
       {},
       { file: 'check.yaml' },
+      { file: 'check.ts', params: null },
+      { script: 'return 1', params: 'invalid' },
+      { file: 'check.ts', params: [1, 2] },
       { intent: 'Check the title' },
       { intent: '  ', file: 'check.ts' },
       { intent: 123, script: 'return 1' },
@@ -156,6 +159,41 @@ describe('playwright script Node', () => {
         intent: 'Sign in',
       });
     }
+  });
+
+  it('passes cloned step params through the script context and defaults to an empty object', async () => {
+    const params = {
+      page: 'value',
+      filters: [false, 0, null],
+      nested: { count: 1 },
+    };
+    const input = playwrightInputSchema.parse({
+      script:
+        'export default ({ page, context, expect, params }) => { expect(context).toBe(page.context()); params.filters.push(1); params.nested.count = 2; return params; }',
+      params,
+    });
+    const context = {};
+    await expect(
+      node.execute(
+        { interface: { underlyingPage: { context: () => context } } },
+        input,
+        { signal: new AbortController().signal },
+      ),
+    ).resolves.toMatchObject({
+      data: {
+        page: 'value',
+        filters: [false, 0, null, 1],
+        nested: { count: 2 },
+      },
+    });
+    expect(input.params).toEqual({
+      page: 'value',
+      filters: [false, 0, null],
+      nested: { count: 1 },
+    });
+    await expect(
+      run('export default ({ params }) => params'),
+    ).resolves.toMatchObject({ data: {} });
   });
 
   it('points syntax errors to the original block', async () => {

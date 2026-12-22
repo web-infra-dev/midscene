@@ -16,6 +16,8 @@ export interface PlaywrightScriptContext {
   context: BrowserContext;
   expect: typeof import('playwright/test').expect;
   signal: AbortSignal;
+  /** Step-specific values from YAML. Empty when the step omits params. */
+  params: Record<string, unknown>;
 }
 
 export type PlaywrightScript = (ctx: PlaywrightScriptContext) => unknown;
@@ -37,12 +39,18 @@ export const playwrightInputSchema = z
       .describe(
         'What this step should accomplish. Shown in the report and screenshot title.',
       ),
+    params: z
+      .record(z.string(), z.unknown())
+      .optional()
+      .describe(
+        'Step-specific values available to the Playwright script as params.',
+      ),
     script: z
       .string()
       .regex(/\S/)
       .optional()
       .describe(
-        'Inline JavaScript or TypeScript module exporting a default function receiving { page, context, expect, signal }.',
+        'Inline JavaScript or TypeScript module exporting a default function receiving { page, context, expect, signal, params }.',
       ),
     file: z
       .string()
@@ -181,11 +189,12 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
         const run = mod.exports.default;
         if (typeof run !== 'function')
           throw new TypeError(
-            'Playwright script must export a default function (for example: export default async ({ page, context, expect, signal }) => { ... }).',
+            'Playwright script must export a default function (for example: export default async ({ page, context, expect, signal, params }) => { ... }).',
           );
         const data = await run({
           page,
           context: page.context(),
+          params: input.params ? structuredClone(input.params) : {},
           expect,
           signal,
         });
