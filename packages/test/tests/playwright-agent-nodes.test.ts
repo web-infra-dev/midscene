@@ -567,9 +567,9 @@ it.each(['js', 'ts'])(
       const script = [
         "import { definePlaywrightScript } from '@midscene/web/playwright/test';",
         "import { title } from './helper.cjs';",
-        'export default definePlaywrightScript(async ({ page, expect }) => {',
+        'export default definePlaywrightScript(async ({ page, expect, params }) => {',
         '  expect(await page.title()).toBe(title);',
-        '  return title;',
+        '  return { title, params };',
         '});',
       ].join('\n');
       writeFileSync(
@@ -585,6 +585,12 @@ it.each(['js', 'ts'])(
       - playwright:
           intent: Verify the example page
           file: ./check.${extension}
+          params:
+            expectedMin: 2
+      - playwright:
+          file: ./check.${extension}
+          params:
+            exactCount: 4
       - playwright: |
           ${script.replaceAll('\n', '\n          ')}
 `,
@@ -599,7 +605,7 @@ it.each(['js', 'ts'])(
           context: undefined,
         });
       const result = await run();
-      expect(agent.recordToReport).toHaveBeenCalledTimes(2);
+      expect(agent.recordToReport).toHaveBeenCalledTimes(3);
       expect(agent.recordToReport).toHaveBeenNthCalledWith(
         1,
         'Verify the example page',
@@ -608,10 +614,12 @@ it.each(['js', 'ts'])(
       expect(result.steps.map((step) => step.output?.summary)).toEqual([
         'Verify the example page',
         'Ran Playwright script',
+        'Ran Playwright script',
       ]);
       expect(result.steps.map((step) => step.output?.data)).toEqual([
-        'Example',
-        'Example',
+        { title: 'Example', params: { expectedMin: 2 } },
+        { title: 'Example', params: { exactCount: 4 } },
+        { title: 'Example', params: {} },
       ]);
       writeFileSync(
         join(directory, `check.${extension}`),
