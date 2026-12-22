@@ -98,6 +98,36 @@ cases:
       - assert: 列表中出现“购买牛奶”
 ```
 
+### 给同一个 Playwright 脚本传入不同参数
+
+在 `playwright` Node 中，用 `file` 引用相对于 YAML 文件的脚本，或用 `script` 编写内联脚本。通过可选的 `params` 对象为每一步传入参数。例如，以下两步复用同一段脚本检查页面上的两个区域。
+
+```yaml filename=dashboard.yaml
+cases:
+  - name: Check dashboard headings
+    steps:
+      - playwright:
+          file: ./check-heading.ts
+          params:
+            heading: Orders
+      - playwright:
+          file: ./check-heading.ts
+          params:
+            heading: Returns
+```
+
+```ts filename=check-heading.ts
+import { definePlaywrightScript } from '@midscene/web/playwright/test';
+
+export default definePlaywrightScript(async ({ page, expect, params }) => {
+  const { heading } = params;
+  if (typeof heading !== 'string') throw new Error('Expected a heading');
+  await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+});
+```
+
+内联脚本可以直接读取 `params`，省略时默认为 `{}`。只运行可信脚本。报告可能展示步骤入参，请勿在 `params` 中填写密钥。
+
 ---
 
 ## 移动端专用预置 Node

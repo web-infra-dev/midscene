@@ -98,6 +98,36 @@ cases:
       - assert: '"Buy milk" appears in the list'
 ```
 
+### Reuse a Playwright script with different parameters
+
+The `playwright` Node accepts either a `file` path relative to the YAML file or an inline `script`. Use the optional `params` object to pass values to each step. For example, these steps check two sections of a page with the same script.
+
+```yaml filename=dashboard.yaml
+cases:
+  - name: Check dashboard headings
+    steps:
+      - playwright:
+          file: ./check-heading.ts
+          params:
+            heading: Orders
+      - playwright:
+          file: ./check-heading.ts
+          params:
+            heading: Returns
+```
+
+```ts filename=check-heading.ts
+import { definePlaywrightScript } from '@midscene/web/playwright/test';
+
+export default definePlaywrightScript(async ({ page, expect, params }) => {
+  const { heading } = params;
+  if (typeof heading !== 'string') throw new Error('Expected a heading');
+  await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+});
+```
+
+In an inline script, read `params` directly. When omitted, it defaults to `{}`. Only run trusted scripts and keep secrets out of `params` because step inputs can appear in reports.
+
 ---
 
 ## Mobile built-in Nodes

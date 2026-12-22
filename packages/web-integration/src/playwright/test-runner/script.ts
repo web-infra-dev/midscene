@@ -16,6 +16,8 @@ export interface PlaywrightScriptContext {
   context: BrowserContext;
   expect: typeof import('playwright/test').expect;
   signal: AbortSignal;
+  /** Step-specific values from YAML. Empty when the step omits params. */
+  params: Record<string, unknown>;
 }
 
 export type PlaywrightScript = (ctx: PlaywrightScriptContext) => unknown;
@@ -37,12 +39,18 @@ export const playwrightInputSchema = z
       .describe(
         'What this step should accomplish. Shown in the report and screenshot title.',
       ),
+    params: z
+      .record(z.string(), z.unknown())
+      .optional()
+      .describe(
+        'Step-specific values available to the Playwright script as params.',
+      ),
     script: z
       .string()
       .regex(/\S/)
       .optional()
       .describe(
-        'Inline JavaScript or TypeScript with page, context, expect and signal.',
+        'Inline JavaScript or TypeScript with page, context, expect, signal and params.',
       ),
     file: z
       .string()
@@ -78,7 +86,8 @@ async function compile(input: PlaywrightNodeInput, sourceFile?: string) {
   const { transform } = await import('esbuild');
   // Let the parser distinguish a function body from a module. A string or
   // comment containing "export default" must not change the execution mode.
-  const body = `export default async function playwright({ page, context, expect, signal }) {\n${script}\n}`;
+  // The inner scope lets existing scripts keep a local `const params`.
+  const body = `export default async function playwright({ page, context, expect, signal, params }) { {\n${script}\n} }`;
   const displayPath = input.file ? path : inlineName;
   // Only transpile the entry script. Node resolves imports via createRequire.
   const transpile = async (contents: string, offset: number) => {
@@ -201,6 +210,7 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
         const data = await run({
           page,
           context: page.context(),
+          params: input.params ? structuredClone(input.params) : {},
           expect,
           signal,
         });

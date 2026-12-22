@@ -132,6 +132,9 @@ describe('playwright script Node', () => {
     for (const input of [
       {},
       { file: 'check.yaml' },
+      { file: 'check.ts', params: null },
+      { script: 'return 1', params: 'invalid' },
+      { file: 'check.ts', params: [1, 2] },
       { intent: 'Check the title' },
       { intent: '  ', file: 'check.ts' },
       { intent: 123, script: 'return 1' },
@@ -156,6 +159,30 @@ describe('playwright script Node', () => {
         intent: 'Sign in',
       });
     }
+  });
+
+  it('keeps inline params separate from the Playwright bindings', async () => {
+    const params = { page: 'value', filters: [false, 0, null] };
+    const input = playwrightInputSchema.parse({
+      script:
+        'expect(context).toBe(page.context()); params.filters.push(1); return params;',
+      params,
+    });
+    const context = {};
+    await expect(
+      node.execute(
+        { interface: { underlyingPage: { context: () => context } } },
+        input,
+        { signal: new AbortController().signal },
+      ),
+    ).resolves.toMatchObject({
+      data: { page: 'value', filters: [false, 0, null, 1] },
+    });
+    expect(input.params?.filters).toEqual([false, 0, null]);
+    await expect(run('return params')).resolves.toMatchObject({ data: {} });
+    await expect(
+      run('const params = 42; return params'),
+    ).resolves.toMatchObject({ data: 42 });
   });
 
   it('points syntax errors to the original block', async () => {
