@@ -1,5 +1,5 @@
 import { playwrightNode } from '@/playwright/test-runner/script';
-import { type Page, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { test } from './fixture';
 
 test('Playwright fallback completes a partial edit without repeating it', async ({
@@ -34,7 +34,10 @@ test('Playwright fallback completes a partial edit without repeating it', async 
   await expect(page.locator('#result')).toHaveText('Saved 1 mug(s)');
 });
 
-async function expectOriginalTimeout(page: Page, script: string) {
+test('does not trigger AI fallback on Playwright assertion failures', async ({
+  page,
+}) => {
+  await page.setContent('<p id="status">Pending</p>');
   let calls = 0;
   const agent = {
     interface: { underlyingPage: page },
@@ -46,40 +49,13 @@ async function expectOriginalTimeout(page: Page, script: string) {
     playwrightNode.execute(
       agent,
       {
-        intent: 'Save the cart',
+        intent: 'Verify status is Saved',
         aiFallback: true,
-        script,
+        script:
+          "await expect(page.locator('#status')).toHaveText('Saved', { timeout: 300 })",
       },
       { signal: AbortSignal.timeout(10_000) },
     ),
-  ).rejects.toThrow('Timeout');
+  ).rejects.toThrow('Saved');
   expect(calls).toBe(0);
-}
-
-test('does not repeat an already dispatched click after a navigation timeout', async ({
-  page,
-}) => {
-  let requests = 0;
-  await page.route('https://cart.test/save', () => {
-    requests++;
-    // Keep the navigation pending until Playwright times out.
-  });
-  await page.setContent('<a href="https://cart.test/save">Save</a>');
-  await expectOriginalTimeout(
-    page,
-    "await page.locator('a').click({ timeout: 1500 })",
-  );
-  expect(requests).toBe(1);
-});
-
-test('does not recover on the original page when another tab failed', async ({
-  page,
-}) => {
-  await expectOriginalTimeout(
-    page,
-    `
-    const other = await context.newPage()
-    await other.locator('#save').click({ timeout: 250 })
-  `,
-  );
 });

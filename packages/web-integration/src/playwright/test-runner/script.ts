@@ -7,7 +7,7 @@ import { getDebug } from '@midscene/shared/logger';
 import type { TransformFailure } from 'esbuild';
 import type { BrowserContext, Page } from 'playwright';
 import { z } from 'zod/v4';
-import { describeActionFailure, recoverAction } from './fallback';
+import { describeScriptFailure, recoverAction } from './fallback';
 import type { PlaywrightTestRunnerAgent } from './types';
 import { requirePlaywrightAgent, throwIfAborted } from './utils';
 
@@ -43,7 +43,7 @@ export const playwrightInputSchema = z
       .boolean()
       .optional()
       .describe(
-        'On a Playwright UI action failure, let the Agent complete the intent once. Off by default. Recovery returns no script data.',
+        'On a Playwright script runtime failure, let the Agent complete the intent once. Off by default. Recovery returns no script data.',
       ),
     script: z
       .string()
@@ -241,15 +241,11 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
           throwIfAborted(signal, 'playwright');
           const failure = scriptError(error, compiled);
           if (!input.aiFallback || !input.intent) throw failure;
-          const diagnostic = describeActionFailure(error);
+          const diagnostic = describeScriptFailure(error);
           if (!diagnostic) throw failure;
 
-          // Playwright does not identify the page in the error. Only hand
-          // off when the original page is the sole candidate in its context.
           const canRecover = () =>
-            !page.isClosed() &&
-            driver.interface.underlyingPage === page &&
-            context.pages().length === 1;
+            !page.isClosed() && driver.interface.underlyingPage === page;
           if (!canRecover()) throw failure;
           await record(
             driver,

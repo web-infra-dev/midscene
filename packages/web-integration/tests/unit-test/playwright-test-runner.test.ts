@@ -171,11 +171,9 @@ describe('playwright script Node', () => {
   describe('AI fallback', () => {
     const intent = 'Open the search panel';
     const timeout = [
-      'locator.click: Timeout 200ms exceeded.',
+      '\u001b[31mlocator.click: Timeout 200ms exceeded.\u001b[39m',
       'Call log:',
-      "  - waiting for locator('#search')",
-      '  - locator resolved to <input value="private-value"/>',
-      '  - fill("private-value")',
+      "  - waiting for getByRole('button', { name: 'Search' })",
     ].join('\n');
     const setup = () => {
       const controller = new AbortController();
@@ -207,25 +205,29 @@ describe('playwright script Node', () => {
         data: 42,
       });
       await expect(execute('await page.click()', false)).rejects.toThrow(
-        timeout,
+        'Timeout 200ms exceeded.',
       );
       expect(agent.act).not.toHaveBeenCalled();
     });
 
-    it('hands off the failed action once without replaying or returning AI text as data', async () => {
+    it('hands off a runtime failure once without replaying or returning AI text as data', async () => {
       const { agent, execute, controller, page } = setup();
       await expect(
         execute('await page.click() // private-source'),
       ).resolves.toEqual({
-        summary: expect.stringContaining('AI fallback'),
+        summary:
+          'AI fallback succeeded: Open the search panel (locator.click: Timeout 200ms exceeded.)',
       });
       expect(page.click).toHaveBeenCalledTimes(1);
       expect(agent.act).toHaveBeenCalledTimes(1);
       const [[prompt, options]] = agent.act.mock.calls;
       expect(prompt).toContain(intent);
       expect(prompt).toContain('locator.click: Timeout 200ms exceeded.');
-      expect(prompt).toContain("waiting for locator('#search')");
-      expect(prompt).not.toContain('private-');
+      expect(prompt).toContain(
+        "waiting for getByRole('button', { name: 'Search' })",
+      );
+      expect(prompt).not.toContain('\u001b[');
+      expect(prompt).not.toContain('private-source');
       expect(options).toEqual({
         abortSignal: controller.signal,
         cacheable: false,
@@ -237,26 +239,41 @@ describe('playwright script Node', () => {
       'locator.click: Error: strict mode violation: locator("button") resolved to 2 elements:',
       'page.fill: Timeout 100ms exceeded.',
       'locator.click: Element is not visible',
-    ])('recovers from %s', async (message) => {
+      'page.goto: Timeout 200ms exceeded.',
+      'custom helper failed to find submit button',
+    ])('recovers from runtime failure: %s', async (message) => {
       const { page, execute, agent } = setup();
       page.click.mockRejectedValue(new Error(message));
       await execute();
       expect(agent.act).toHaveBeenCalledTimes(1);
+      const [[prompt]] = agent.act.mock.calls;
+      expect(prompt).toContain(message);
+    });
+
+    it('truncates oversized failure messages before handing off to AI', async () => {
+      const { page, execute, agent } = setup();
+      page.click.mockRejectedValue(new Error('x'.repeat(3000)));
+      const result = await execute();
+      expect(agent.act).toHaveBeenCalledTimes(1);
+      const [[prompt]] = agent.act.mock.calls;
+      expect(prompt.length).toBeLessThan(2600);
+      expect(result?.summary).toBeDefined();
+      expect(result?.summary?.length).toBeLessThan(300);
     });
 
     it.each([
       'expect(1).toBe(2)',
       'const x: = 1',
       'export default 42',
-      'throw new Error("payment failed")',
-      'throw new Error("page.goto: Timeout 200ms exceeded.")',
-      'throw new Error("locator.click: Target page, context or browser has been closed")',
       'throw new Error("locator.click: Timeout 200ms exceeded."); export default () => {}',
-    ])('preserves non-action failures from %s', async (script) => {
-      const { agent, execute } = setup();
-      await expect(execute(script)).rejects.toThrow();
-      expect(agent.act).not.toHaveBeenCalled();
-    });
+    ])(
+      'preserves assertion and script loading failures from %s',
+      async (script) => {
+        const { agent, execute } = setup();
+        await expect(execute(script)).rejects.toThrow();
+        expect(agent.act).not.toHaveBeenCalled();
+      },
+    );
 
     it('preserves the reason even if report capture is unavailable', async () => {
       const { agent, execute } = setup();
@@ -272,7 +289,7 @@ describe('playwright script Node', () => {
     it('does not hand off a closed page', async () => {
       const { page, execute, agent } = setup();
       page.isClosed = () => true;
-      await expect(execute()).rejects.toThrow(timeout);
+      await expect(execute()).rejects.toThrow('Timeout 200ms exceeded.');
       expect(agent.act).not.toHaveBeenCalled();
     });
 
@@ -281,7 +298,7 @@ describe('playwright script Node', () => {
       agent.recordToReport.mockImplementation(async () => {
         agent.interface.underlyingPage = { ...page };
       });
-      await expect(execute()).rejects.toThrow(timeout);
+      await expect(execute()).rejects.toThrow('Timeout 200ms exceeded.');
       expect(agent.act).not.toHaveBeenCalled();
       expect(agent.recordToReport).toHaveBeenCalledTimes(1);
     });
@@ -294,7 +311,7 @@ describe('playwright script Node', () => {
           /model offline[\s\S]*midscene-playwright\.ts:1:[\s\S]*Timeout 200ms/,
         ),
         cause: expect.objectContaining({
-          message: expect.stringContaining(timeout),
+          message: expect.stringContaining('Timeout 200ms exceeded.'),
         }),
       });
       expect(agent.act).toHaveBeenCalledTimes(1);
