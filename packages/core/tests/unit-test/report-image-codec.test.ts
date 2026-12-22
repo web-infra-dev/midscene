@@ -545,4 +545,128 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     await session.prune();
     expect(existsSync(join(sessionDir, 'encoded-assets'))).toBe(false);
   });
+
+  it('re-persists deduplicated delta screenshots across repeated updates and source snapshots without failing', async () => {
+    const reportPath = join(tmpDir, 'repeat-delta-dedupe.html');
+    const w = 160;
+    const h = 160;
+    const frame0 = await createSyntheticPngDataUri(w, h, (x, y) => [
+      30,
+      (x + y) % 256,
+      200,
+    ]);
+    const frame1 = await createSyntheticPngDataUri(w, h, (x, y) =>
+      x >= 32 && x < 64 && y >= 32 && y < 64
+        ? [255, 240, 0]
+        : [30, (x + y) % 256, 200],
+    );
+
+    const generator = new ReportGenerator({
+      reportPath,
+      screenshotMode: 'inline',
+      autoPrint: false,
+    });
+    const encoderCtx = generator.getImageEncoderContext();
+    expect(encoderCtx).toBeDefined();
+
+    // Frame 0 (keyframe)
+    const prep0 = await prepareRawScreenshot(frame0, encoderCtx);
+    const shot0 = ScreenshotItem.create(prep0.base64, 1000, prep0.encodedAsset);
+    const exec = new ExecutionDump({
+      id: 'exec-repeat',
+      logTime: 1000,
+      name: 'repeat-updates',
+      tasks: [
+        {
+          taskId: 't0',
+          type: 'Insight',
+          subType: 'Locate',
+          status: 'finished',
+          param: { prompt: 'step 0' },
+          uiContext: {
+            screenshot: shot0,
+            shotSize: prep0.shotSize,
+            shrunkShotToLogicalRatio: 1,
+          },
+          recorder: [],
+          executor: async () => undefined,
+        },
+      ],
+    });
+    generator.onExecutionUpdate(exec, {
+      sdkVersion: '1.0.0-test',
+      groupName: 'repeat-dedupe',
+      modelBriefs: [],
+    });
+    await generator.flush();
+
+    // Frame 1 (delta referencing frame 0)
+    const prep1 = await prepareRawScreenshot(frame1, encoderCtx);
+    expect(prep1.encodedAsset?.encoding).toBe(IMAGE_ENCODING_DELTA);
+    const shot1 = ScreenshotItem.create(prep1.base64, 2000, prep1.encodedAsset);
+    exec.tasks.push({
+      taskId: 't1',
+      type: 'Insight',
+      subType: 'Locate',
+      status: 'finished',
+      param: { prompt: 'step 1' },
+      uiContext: {
+        screenshot: shot1,
+        shotSize: prep1.shotSize,
+        shrunkShotToLogicalRatio: 1,
+      },
+      recorder: [],
+      executor: async () => undefined,
+    });
+    generator.onExecutionUpdate(exec, {
+      sdkVersion: '1.0.0-test',
+      groupName: 'repeat-dedupe',
+      modelBriefs: [],
+    });
+    await generator.flush();
+
+    // Frame 2: exact duplicate of delta frame 1 (reused=true, assetId=shot1.id)
+    const prep2 = await prepareRawScreenshot(frame1, encoderCtx);
+    expect(prep2.encodedAsset?.reused).toBe(true);
+    expect(prep2.encodedAsset?.id).toBe(shot1.id);
+    const shot2 = ScreenshotItem.create(prep2.base64, 3000, prep2.encodedAsset);
+    exec.tasks.push({
+      taskId: 't2',
+      type: 'Insight',
+      subType: 'Locate',
+      status: 'finished',
+      param: { prompt: 'step 2' },
+      uiContext: {
+        screenshot: shot2,
+        shotSize: prep2.shotSize,
+        shrunkShotToLogicalRatio: 1,
+      },
+      recorder: [],
+      executor: async () => undefined,
+    });
+    generator.onExecutionUpdate(exec, {
+      sdkVersion: '1.0.0-test',
+      groupName: 'repeat-dedupe',
+      modelBriefs: [],
+    });
+    await generator.flush();
+
+    // Another progress update on the same execution must re-persist shot2
+    // without trying to synchronously extract the delta image from HTML.
+    generator.onExecutionUpdate(exec, {
+      sdkVersion: '1.0.0-test',
+      groupName: 'repeat-dedupe',
+      modelBriefs: [],
+    });
+    await generator.flush();
+
+    // Source snapshots enabled mid-run must also recover inline delta frames asynchronously.
+    const snapshot = await generator.createSourceSnapshot('scope-mid-run');
+    expect(existsSync(snapshot.dumpPath)).toBe(true);
+
+    await generator.finalize();
+    expect(await extractImageByIdAsync(reportPath, shot1.id)).toBe(
+      prep1.base64,
+    );
+  });
 });

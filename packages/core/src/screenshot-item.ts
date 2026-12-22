@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { uuid } from '@midscene/shared/utils';
-import { extractImageByIdSync } from './dump/html-utils';
+import { extractImageByIdAsync, extractImageByIdSync } from './dump/html-utils';
 import {
   type ScreenshotRef,
   normalizeScreenshotRef,
@@ -184,6 +185,61 @@ export class ScreenshotItem {
     }
 
     // Fall back to whichever recovery path is available.
+    if (this._persistedPath !== null) {
+      return loadFromFile();
+    }
+
+    if (this._persistedHtmlPath !== null) {
+      return loadFromInline();
+    }
+
+    throw new Error(
+      `Screenshot ${this._id}: base64 data released without recovery path`,
+    );
+  }
+
+  /**
+   * Asynchronously load the screenshot data URI, transparently reconstructing
+   * delta-encoded inline images when recovered from a persisted HTML report.
+   */
+  async loadBase64Async(): Promise<string> {
+    if (this._base64 !== null) {
+      return this._base64;
+    }
+
+    const loadFromFile = async (): Promise<string> => {
+      if (this._persistedPath === null) {
+        throw new Error(`Screenshot ${this._id}: file recovery path missing`);
+      }
+      const buffer = await readFile(this._persistedPath);
+      return `data:image/${this._format};base64,${buffer.toString('base64')}`;
+    };
+
+    const loadFromInline = async (): Promise<string> => {
+      if (this._persistedHtmlPath === null) {
+        throw new Error(`Screenshot ${this._id}: HTML recovery path missing`);
+      }
+      const lookupId = this._persistedImageId ?? this._id;
+      const data = await extractImageByIdAsync(
+        this._persistedHtmlPath,
+        lookupId,
+      );
+      if (data) {
+        return data;
+      }
+      throw new Error(
+        `Screenshot ${this._id}: cannot recover from HTML (id not found in ${this._persistedHtmlPath})`,
+      );
+    };
+
+    if (this._serializedRef?.storage === 'file') {
+      return loadFromFile();
+    }
+
+    if (this._serializedRef?.storage === 'inline') {
+      return loadFromInline();
+    }
+
     if (this._persistedPath !== null) {
       return loadFromFile();
     }

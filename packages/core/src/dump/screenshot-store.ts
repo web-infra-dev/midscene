@@ -195,6 +195,7 @@ export class ReportImageStore {
   ) => void | Promise<void>;
   private alsoWriteFileCopy: boolean;
   private readonly writtenInlineIds = new Set<string>();
+  private readonly persistedInlineRefs = new Map<string, ScreenshotRef>();
   private readonly writtenFileIds = new Set<string>();
   private readonly fileLocations = new Map<
     string,
@@ -290,8 +291,15 @@ export class ReportImageStore {
         );
       }
 
+      const existingInlineRef = this.persistedInlineRefs.get(screenshot.id);
+      if (existingInlineRef) {
+        return existingInlineRef;
+      }
+
       if (this.writtenInlineIds.has(screenshot.id)) {
-        return screenshot.markPersistedInline(this.reportPath);
+        const ref = screenshot.markPersistedInline(this.reportPath);
+        this.persistedInlineRefs.set(screenshot.id, ref);
+        return ref;
       }
 
       const preEncoded = screenshot.encodedInlineAsset;
@@ -307,7 +315,7 @@ export class ReportImageStore {
         : this.inlineEncoder
           ? await this.inlineEncoder.encodeDataUri(
               screenshot.id,
-              screenshot.base64,
+              await screenshot.loadBase64Async(),
               {
                 isRefAvailable: (id) => this.writtenInlineIds.has(id),
               },
@@ -315,7 +323,7 @@ export class ReportImageStore {
           : {
               id: screenshot.id,
               reused: false,
-              content: screenshot.base64,
+              content: await screenshot.loadBase64Async(),
               mimeType: (screenshot.format === 'jpeg'
                 ? 'image/jpeg'
                 : 'image/png') as ScreenshotRef['mimeType'],
@@ -334,11 +342,13 @@ export class ReportImageStore {
         }
         this.writtenInlineIds.add(encoded.id);
       }
-      return screenshot.markPersistedInline(
+      const ref = screenshot.markPersistedInline(
         this.reportPath,
         encoded.id,
         encoded.mimeType,
       );
+      this.persistedInlineRefs.set(screenshot.id, ref);
+      return ref;
     }
 
     if (!fileRef) {
@@ -431,13 +441,17 @@ export class ReportImageStore {
       markAsPersisted: boolean;
     },
   ): Promise<ScreenshotRef> {
-    const { relativePath, absolutePath } =
-      this.fileLocations.get(screenshot.id) ??
-      (await this.writeImageFileIfNeeded({
+    let location = this.fileLocations.get(screenshot.id);
+    if (!location) {
+      const dataUri = await screenshot.loadBase64Async();
+      const parsed = parseBase64ImageDataUrl(dataUri);
+      location = await this.writeImageFileIfNeeded({
         id: screenshot.id,
-        extension: screenshot.extension,
-        rawBase64: screenshot.rawBase64,
-      }));
+        extension: parsed.extension,
+        rawBase64: parsed.rawBase64,
+      });
+    }
+    const { relativePath, absolutePath } = location;
 
     if (options.markAsPersisted) {
       return screenshot.markPersistedToPath(relativePath, absolutePath);
@@ -525,6 +539,7 @@ export class ReportImageStore {
       rmSync(this.screenshotsDir, { recursive: true, force: true });
     }
     this.writtenInlineIds.clear();
+    this.persistedInlineRefs.clear();
     this.writtenFileIds.clear();
     this.fileLocations.clear();
     this.pendingFiles.clear();

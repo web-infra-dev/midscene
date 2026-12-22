@@ -65,11 +65,19 @@ function compressInlineBundleHtml(htmlPath: string): void {
     '<script>(async()=>{try{const e=document.querySelector(\'script[type="application/x-midscene-bundle"]\');if(!e)return;const r=e.textContent.trim();e.remove();if(typeof DecompressionStream!=="function")throw new Error("This browser does not support DecompressionStream(gzip) required by Midscene reports.");const b=Uint8Array.from(atob(r),c=>c.charCodeAt(0));const t=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).text();const s=document.createElement("script");s.textContent=t;document.body.appendChild(s)}catch(err){const p=document.createElement("pre");p.style.cssText="padding:24px;font-family:monospace;color:#b91c1c";p.textContent="Failed to initialize Midscene report: "+(err&&err.message?err.message:String(err));document.body.appendChild(p)}})();</script>';
   const payloadTag = `<script type="application/x-midscene-bundle" data-encoding="gzip-base64">${compressedBase64}</script>${bootstrap}`;
 
-  const bodyEndIdx = stripped.lastIndexOf('</body>');
+  const schemaMeta =
+    '<meta name="midscene-report-schema" content="midscene_web_dump midscene_test_run_dump">';
+  const headEndIdx = stripped.indexOf('</head>');
+  const withSchemaMeta =
+    headEndIdx >= 0
+      ? `${stripped.slice(0, headEndIdx)}${schemaMeta}${stripped.slice(headEndIdx)}`
+      : `${schemaMeta}${stripped}`;
+
+  const bodyEndIdx = withSchemaMeta.lastIndexOf('</body>');
   const compressedHtml =
     bodyEndIdx >= 0
-      ? `${stripped.slice(0, bodyEndIdx)}${payloadTag}${stripped.slice(bodyEndIdx)}`
-      : `${stripped}${payloadTag}`;
+      ? `${withSchemaMeta.slice(0, bodyEndIdx)}${payloadTag}${withSchemaMeta.slice(bodyEndIdx)}`
+      : `${withSchemaMeta}${payloadTag}`;
 
   fs.writeFileSync(htmlPath, compressedHtml, 'utf-8');
   console.log(
