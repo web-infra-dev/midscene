@@ -1,4 +1,5 @@
 import {
+  BulbOutlined,
   DownOutlined,
   EyeOutlined,
   PictureOutlined,
@@ -65,6 +66,7 @@ export function RunnerEvidenceInspector({
     ),
   );
   const stepDescription = getStepDisplayName(step);
+  const analysis = step.status === 'failed' && step.aiAnalysis?.trim();
   const nodeIssues = [
     ...(issues ?? getStepIssues(step)),
     ...getAgentReportIssues(step, reports),
@@ -186,6 +188,15 @@ export function RunnerEvidenceInspector({
           <p className="runner-detail-step-description">{stepDescription}</p>
         ) : null}
       </header>
+      {analysis ? (
+        <aside className="runner-failure-analysis">
+          <strong>
+            <BulbOutlined aria-hidden="true" />
+            {/[\u4e00-\u9fff]/.test(analysis) ? 'AI 分析' : 'AI analysis'}
+          </strong>
+          <p>{analysis}</p>
+        </aside>
+      ) : null}
       {recordContent ? (
         <ErrorCards
           issues={nodeIssues}

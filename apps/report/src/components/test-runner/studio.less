@@ -2552,6 +2552,29 @@
   .runner-step-details > .runner-error-cards {
     margin: 0;
   }
+  .runner-detail-evidence-panel > .runner-failure-analysis {
+    flex: none;
+    margin: 0 0 var(--runner-step-section-gap);
+    padding: 12px 16px;
+    border: 1px solid color-mix(in srgb, #5979ed 32%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, #5979ed 7%, var(--runner-surface));
+    font: 13px/1.6 var(--runner-font-sans);
+    overflow-wrap: anywhere;
+
+    strong {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      color: light-dark(#3154ba, #a8baff);
+      font-weight: 600;
+    }
+
+    p {
+      margin: 4px 0 0;
+      white-space: pre-wrap;
+    }
+  }
   .runner-detail-evidence-panel .runner-error-card {
     padding: 12px 16px;
     border-radius: 10px;

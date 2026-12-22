@@ -89,6 +89,30 @@ describe('case evidence inspection', () => {
     return { html, renderAgentReport };
   };
 
+  it('displays analysis on wrapped failures as text together with the original error', () => {
+    const { html } = render('io', [], {
+      ...step,
+      node: 'playwright',
+      status: 'failed',
+      aiAnalysis: '只有两条追问 <script>alert(1)</script>',
+      error: {
+        name: 'NodeExecutionError',
+        message: 'Missing third item',
+        cause: {
+          name: 'TimeoutError',
+          message: 'nth(2) timed out',
+        },
+      },
+    });
+    expect(html).toContain('AI 分析');
+    expect(html).toContain('只有两条追问 &lt;script&gt;');
+    expect(html).toContain('Missing third item');
+    expect(
+      render('io', [], { ...step, status: 'success', aiAnalysis: 'stale' })
+        .html,
+    ).not.toContain('runner-failure-analysis');
+  });
+
   it.each([
     ['success', undefined, 'Success'],
     ['failed', { name: 'Error', message: 'Assertion failed' }, 'failed'],

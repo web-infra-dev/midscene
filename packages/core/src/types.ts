@@ -614,6 +614,11 @@ export interface RecordToReportOptions {
    * Custom screenshots to display under a single report entry.
    */
   screenshots?: RecordToReportScreenshot[];
+  /**
+   * Optional cancellation signal. When aborted, stops before publishing dump
+   * updates so late captures cannot be attributed to a subsequent step.
+   */
+  abortSignal?: AbortSignal;
 }
 
 export type ExecutionTaskType = 'Planning' | 'Insight' | 'Action Space' | 'Log';

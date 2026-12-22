@@ -500,10 +500,13 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       operationResource: this,
       actionSpace: this.fullActionSpace,
       hooks: {
+        getInsightModelRuntime: () =>
+          this.resolveModelRuntime('insight', 'general'),
         onExecutionCreated: (runner) => {
           this.reportManager.bindRunner(runner);
         },
-        onSnapshotChange: async (runner) => {
+        onSnapshotChange: async (runner, _error, options) => {
+          if (options?.abortSignal?.aborted) return;
           this.reportManager.assertRunnerCurrent(runner);
           const executionDump = runner.dump();
           this.appendExecutionDump(executionDump, runner);
@@ -513,6 +516,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
           // payloads can be released from memory and serialized as references.
           this.writeOutActionDumps(executionDump);
           await this.reportManager.flushPendingWrites();
+          if (options?.abortSignal?.aborted) return;
           this.reportManager.notifyDumpUpdateListeners(executionDump);
         },
         onProgress: this.progressBus.publish,
@@ -1938,6 +1942,8 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     title?: string,
     opt?: RecordToReportOptions,
   ) {
+    const abortSignal = opt?.abortSignal;
+    if (abortSignal?.aborted) return;
     const now = Date.now();
     const screenshots = opt?.screenshots;
     const screenshotBase64 = opt?.screenshotBase64;
@@ -1966,6 +1972,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       (hasScreenshotBase64
         ? [{ base64: screenshotBase64 }]
         : [{ base64: await this.interface.screenshotBase64() }]);
+    if (abortSignal?.aborted) return;
 
     // 1. build recorder
     const recorder: ExecutionRecorderItem[] = screenshotInputs.map(
@@ -2016,6 +2023,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
 
     this.writeOutActionDumps(executionDump);
     await this.reportManager.flushPendingWrites();
+    if (abortSignal?.aborted) return;
 
     // Call all registered dump update listeners
     this.notifyDumpUpdateListeners(executionDump);

@@ -3,13 +3,11 @@ import { SourceMap, createRequire } from 'node:module';
 import { basename, dirname, resolve } from 'node:path';
 import { compileFunction } from 'node:vm';
 import type { AgentTestRunnerNodeDefinition } from '@midscene/core/agent';
-import { getDebug } from '@midscene/shared/logger';
 import type { TransformFailure } from 'esbuild';
 import type { BrowserContext, Page } from 'playwright';
 import { z } from 'zod/v4';
+import { recordPlaywrightStep } from './failure-analysis';
 import { requirePlaywrightAgent, throwIfAborted } from './utils';
-
-const warn = getDebug('playwright:script', { console: true });
 
 export interface PlaywrightScriptContext {
   page: Page;
@@ -38,6 +36,12 @@ export const playwrightInputSchema = z
       .optional()
       .describe(
         'What this step should accomplish. Shown in the report and screenshot title.',
+      ),
+    analyzeOnFailure: z
+      .boolean()
+      .optional()
+      .describe(
+        'Send the intent, error and screenshot to the configured model on runtime failure. Off unless enabled here or on the Agent.',
       ),
     params: z
       .record(z.string(), z.unknown())
@@ -160,10 +164,13 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
       'Run trusted Playwright actions and assertions. Supply exactly one of script or file.',
     stringInputKey: 'script',
     inputSchema: playwrightInputSchema,
-    async execute(agent, input, { signal, sourceFile }) {
+    async execute(agent, input, context) {
+      const { signal, sourceFile } = context;
       throwIfAborted(signal, 'playwright');
       const driver = requirePlaywrightAgent(agent);
       const page = driver.interface.underlyingPage;
+      let executingScript = false;
+      let runtimeError: Error | undefined;
       let compiled: Awaited<ReturnType<typeof compile>> | undefined;
       try {
         const [source, { expect }] = await Promise.all([
@@ -191,6 +198,7 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
           throw new TypeError(
             'Playwright script must export a default function (for example: export default async ({ page, context, expect, signal, params }) => { ... }).',
           );
+        executingScript = true;
         const data = await run({
           page,
           context: page.context(),
@@ -202,22 +210,12 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
         return { summary: input.intent ?? 'Ran Playwright script', data };
       } catch (error) {
         throwIfAborted(signal, 'playwright');
-        if (!compiled) throw error;
-        throw scriptError(error, compiled);
+        // Diagnose only the user script, before mapping adds source code and paths.
+        if (executingScript && error instanceof Error) runtimeError = error;
+        throw compiled ? scriptError(error, compiled) : error;
       } finally {
-        // Record inside the Step while the Test Runner's trace listener is active.
-        if (
-          !signal.aborted &&
-          'recordToReport' in driver &&
-          typeof driver.recordToReport === 'function'
-        ) {
-          try {
-            await driver.recordToReport(input.intent ?? 'Playwright');
-          } catch {
-            // A closed page must not replace the script result or mapped error.
-            warn('Unable to capture the Playwright step screenshot.');
-          }
-        }
+        // Record while the Test Runner's trace listener still belongs to this step.
+        await recordPlaywrightStep(driver, input, runtimeError, context);
       }
     },
   };

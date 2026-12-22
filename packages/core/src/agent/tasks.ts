@@ -5,6 +5,7 @@ import {
   prepareReferenceImages,
   prepareUserPrompt,
 } from '@/ai-model/shared/multimodal-prompt';
+import { analyzeFailure } from '@/ai-model/workflows/insight/analyze-failure';
 import { standardPlan } from '@/ai-model/workflows/planning';
 import {
   type TMultimodalPrompt,
@@ -79,10 +80,12 @@ interface ExecutionResult<OutputType = any> {
 }
 
 interface TaskExecutorHooks {
+  getInsightModelRuntime?: () => ModelRuntime;
   onExecutionCreated?: (runner: TaskRunner) => void;
   onSnapshotChange?: (
     runner: TaskRunner,
     error?: TaskExecutionError,
+    options?: { abortSignal?: AbortSignal },
   ) => Promise<void> | void;
   // Publish onto the agent's progress bus. The bus owns sequencing, so the
   // executor is a pure producer: it names the scope/phase and hands over data.
@@ -198,6 +201,7 @@ export class TaskExecutor {
     options?: {
       tasks?: ExecutionTaskApply[];
       abortSignal?: AbortSignal;
+      skipSnapshotsOnAbort?: boolean;
       uiContext?: UIContext;
       referenceImages?: readonly ExecutionReferenceImage[];
       onSnapshotChange?: (
@@ -207,6 +211,11 @@ export class TaskExecutor {
       onTaskEvent?: (event: TaskRunnerEvent) => Promise<void> | void;
     },
   ) {
+    const effectiveAbortSignal =
+      options?.abortSignal ?? this.getAbortSignal?.();
+    const skipSnapshotsOnAbort = Boolean(
+      options?.skipSnapshotsOnAbort && effectiveAbortSignal,
+    );
     const session = new ExecutionSession(
       title,
       (signal) =>
@@ -214,12 +223,24 @@ export class TaskExecutor {
           ? Promise.resolve(options.uiContext)
           : Promise.resolve(this.service.contextRetrieverFn(signal)),
       {
-        abortSignal: options?.abortSignal ?? this.getAbortSignal?.(),
+        abortSignal: effectiveAbortSignal,
         onTaskStart: this.onTaskStartCallback,
         tasks: options?.tasks,
         referenceImages: options?.referenceImages,
         onSnapshotChange: async (runner, error) => {
-          await this.hooks?.onSnapshotChange?.(runner, error);
+          if (skipSnapshotsOnAbort && effectiveAbortSignal?.aborted) {
+            return;
+          }
+          await this.hooks?.onSnapshotChange?.(
+            runner,
+            error,
+            skipSnapshotsOnAbort
+              ? { abortSignal: effectiveAbortSignal }
+              : undefined,
+          );
+          if (skipSnapshotsOnAbort && effectiveAbortSignal?.aborted) {
+            return;
+          }
           await options?.onSnapshotChange?.(runner, error);
         },
         ...(options?.onTaskEvent ? { onTaskEvent: options.onTaskEvent } : {}),
@@ -1170,6 +1191,53 @@ export class TaskExecutor {
 
     return queryTask;
   }
+
+  /** @internal Record a Node's diagnostic call using its existing failure frame. */
+  async _runFailureAnalysis(options: {
+    title: string;
+    intent?: string;
+    error: string;
+    uiContext: UIContext;
+    abortSignal: AbortSignal;
+  }): Promise<string | undefined> {
+    const { title, intent, error, uiContext, abortSignal } = options;
+    abortSignal.throwIfAborted();
+    const runtime = this.hooks?.getInsightModelRuntime?.();
+    if (!runtime?.config.modelName) return;
+    const session = this.createExecutionSession(title, {
+      uiContext: uiContext.screenshotSequence
+        ? { ...uiContext, screenshotSequence: undefined }
+        : uiContext,
+      abortSignal,
+      skipSnapshotsOnAbort: true,
+    });
+    const result = await session.appendAndRun({
+      type: 'Insight',
+      subType: 'FailureAnalysis',
+      executor: async ({ task }) => {
+        setTimingFieldOnce(task.timing, 'callAiStart');
+        try {
+          const output = await analyzeFailure(
+            { intent, error, screenshot: uiContext.screenshot.base64 },
+            {
+              ...runtime,
+              executionId: session.getRunner().id,
+              onUsage(usage) {
+                task.usage = withUsageIntent(usage, 'insight');
+                runtime.onUsage?.(usage);
+              },
+            },
+            abortSignal,
+          );
+          return { output };
+        } finally {
+          setTimingFieldOnce(task.timing, 'callAiEnd');
+        }
+      },
+    });
+    return result?.output;
+  }
+
   async createTypeQueryExecution<T>(
     type: Exclude<InsightTaskType, 'WaitFor'>,
     input: QueryInput,
