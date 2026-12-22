@@ -60,6 +60,11 @@
   object-fit: contain;
 }
 
+.dark .model-grid-card-logo img.is-monochrome,
+.dark .model-detail-logo img.is-monochrome {
+  filter: invert(1);
+}
+
 .model-grid-card-logo.is-fallback {
   color: var(--rp-c-text-2);
   font-size: 12px;

@@ -79,6 +79,10 @@
   object-fit: contain;
 }
 
+.dark .model-config-section-logo img.is-monochrome {
+  filter: invert(1);
+}
+
 .model-config-section-heading {
   min-width: 0;
 }
