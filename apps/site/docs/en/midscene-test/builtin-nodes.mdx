@@ -100,31 +100,6 @@ cases:
 
 ---
 
-## Playwright scripts and AI fallback
-
-The `playwright` Node is available in Playwright projects. Specify either `script` for inline JavaScript or TypeScript, or `file` for a `.js` or `.ts` path relative to the YAML file. Scripts have access to `page`, `context`, `expect` and `signal` and run in Node.js. Only run trusted scripts.
-
-`intent` describes the goal shown in the report and screenshot title. AI fallback is off by default. Setting `aiFallback: true` requires a nonempty `intent`.
-
-```yaml
-steps:
-  - playwright:
-      intent: Enter Midscene in the search box and open the search results
-      aiFallback: true
-      script: |
-        await page.locator('#query').fill('Midscene')
-        await page.locator('#search').click({ timeout: 3000 })
-  - assert: The search results include Midscene
-```
-
-If an interaction such as clicking or typing times out, matches multiple elements or targets an element that cannot be acted on, the Node passes the goal and an error summary to the current Agent. It calls `act` once to continue from the current page. One call may involve several model requests. The script stops at the failed action. Any later statements, including assertions, do not run. Recovery shares the Step timeout and the report records both the original failure and the recovery outcome.
-
-Use fallback for single-page actions. The Node skips recovery if multiple pages are open in the context, the Agent has switched tabs, or the call log indicates that input may already have been dispatched. Keep fallback off for readiness probes such as `trial: true`. A locator timeout can look identical to a failed click and the Agent can perform real actions.
-
-Assertion failures, script loading errors, closed pages, Step timeouts and cancellation skip recovery. A successful script keeps its return value. Successful AI recovery provides no script `data`. Verify the outcome in a separate Step. Leave fallback off if later Steps depend on the return value or if repeating an operation could duplicate a payment or message.
-
----
-
 ## Mobile built-in Nodes
 
 Mobile testing targets rely on device lifecycles and physical/system keys. Midscene provides standardized system controls and platform bridges for Android, iOS, and HarmonyOS.
