@@ -2,6 +2,26 @@
 
 {/* release-notes:start */}
 
+## v1.21.2
+
+### Changes
+
+#### Features 🎉
+* feat(web-integration): pass step params to Playwright scripts by @quanru in https://github.com/web-infra-dev/midscene/pull/3534
+* feat(web-integration): explain failed Playwright steps with AI in test reports by @quanru in https://github.com/web-infra-dev/midscene/pull/3523
+* feat(web-integration): add opt-in AI fallback for Playwright script actions by @quanru in https://github.com/web-infra-dev/midscene/pull/3529
+
+#### Fixes 🐞
+* fix(site): quote template syntax in changelog by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3532
+
+#### Refactors ♻️
+* refactor(web-integration): require default exported function for Playwright scripts by @quanru in https://github.com/web-infra-dev/midscene/pull/3535
+
+#### Other Changes
+* style(report): unify test runner typography, sidebar spacing, and mon… by @ottomao in https://github.com/web-infra-dev/midscene/pull/3536
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.21.1...v1.21.2
+
 ## v1.21.1
 
 ### Changes
@@ -33,7 +53,7 @@ Environment and project variables now use the same `${{ ... }}` syntax: `${{ env
 
 #### Features 🎉
 * feat(cli): refresh the grounding benchmark for DeepSeek V4.1 Flash 1214 by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3512
-* feat(test): unify `${{ env/vars/steps }}` syntax and cross-step data references by @codeestX in https://github.com/web-infra-dev/midscene/pull/3495
+* feat(test): unify ${{ env/vars/steps }} syntax and cross-step data references by @codeestX in https://github.com/web-infra-dev/midscene/pull/3495
 * feat(web-integration): add a Playwright script node to Midscene Test by @ottomao in https://github.com/web-infra-dev/midscene/pull/3514
 * feat(core): support Meta Muse Ember by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3525
 * feat(core): improve Doubao grounding and refresh benchmark reports by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3515
