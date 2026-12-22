@@ -9,7 +9,13 @@ import {
   createOverviewReportFixture,
   createTestReportFixture,
 } from '../../../e2e/fixtures/test-report.mjs';
+import type { PlaywrightTasks } from '../../types';
 import { buildRunnerVisualIndex, flattenRunnerCases } from './model';
+import {
+  OverviewCaseFilmstrip,
+  getCaseVisualFrames,
+  getThumbnailIndices,
+} from './overview-case-steps';
 import {
   type OverviewFilters,
   buildOverviewProjects,
@@ -62,6 +68,64 @@ const plan = (
   beforeAll: [],
   afterAll: [],
   cases: [],
+});
+
+describe('Overview screenshot evidence', () => {
+  const makeFrames = () => {
+    const item = flattenRunnerCases(fixture())[0];
+    const attempt = item.finalAttempt!;
+    const executions = (
+      [
+        [attempt.beforeEach[0], 6],
+        [attempt.steps[0], 1],
+        [attempt.afterEach[0], 3],
+      ] as const
+    ).map(([step, count]) => {
+      step.agentDetails = [{ reportId: 'report', executionId: step.id }];
+      return {
+        id: step.id,
+        tasks: Array.from({ length: count }, () => ({
+          type: step.node,
+          uiContext: { screenshot: { base64: 'data:image/png;base64,AA==' } },
+        })),
+      };
+    });
+    const index = buildRunnerVisualIndex([
+      {
+        reportId: 'report',
+        get: () => ({ executions }),
+      } as unknown as PlaywrightTasks,
+    ]);
+    return { item, attempt, index };
+  };
+
+  it('keeps original screenshot numbers and includes a failed step before successful teardown', () => {
+    const { item, attempt, index } = makeFrames();
+    item.status = 'failed';
+    attempt.steps[0].status = 'failed';
+    const frames = getCaseVisualFrames(item, index);
+    expect(frames).toHaveLength(10);
+    expect(getThumbnailIndices(frames)).toEqual([0, 3, 5, 6, 9]);
+    const html = renderToStaticMarkup(
+      <OverviewCaseFilmstrip item={item} frames={frames} onOpen={() => {}} />,
+    );
+    expect(html).toContain('Open screenshot 7: aiAct (failed step)');
+    expect(html).toContain('Open screenshot 10: order.cleanup"');
+    expect(html).toContain('View all 10 screenshots');
+  });
+
+  it('does not attribute a failure without screenshots to another step', () => {
+    const { item, attempt, index } = makeFrames();
+    item.status = 'failed';
+    attempt.steps[0].status = 'failed';
+    attempt.steps[0].agentDetails = [];
+    const frames = getCaseVisualFrames(item, index);
+    const html = renderToStaticMarkup(
+      <OverviewCaseFilmstrip item={item} frames={frames} onOpen={() => {}} />,
+    );
+    expect(html).not.toContain('(failed step)');
+    expect(html).toContain('Open screenshot 9: order.cleanup');
+  });
 });
 
 describe('Detailed Case summaries', () => {

@@ -1,5 +1,12 @@
 import { Tooltip } from 'antd';
-import { type ReactNode, useId, useMemo } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { ErrorCards } from './error-card';
 import {
   type RunnerCaseView,
@@ -74,18 +81,42 @@ function CaseRows({
     retryCount > 0
       ? `${retryCount} ${retryCount === 1 ? 'retry' : 'retries'}`
       : '';
+  const row = useRef<HTMLTableRowElement>(null);
+  const [nearViewport, setNearViewport] = useState(false);
+  useEffect(() => {
+    if (displayMode !== 'detailed' || !row.current) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setNearViewport(true);
+      return;
+    }
+    // Parsing an Agent dump is synchronous. Defer it until the row approaches the viewport.
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setNearViewport(true);
+        observer.disconnect();
+      },
+      { root: row.current.closest('.runner-main'), rootMargin: '200px 0px' },
+    );
+    observer.observe(row.current);
+    return () => observer.disconnect();
+  }, [displayMode]);
   const frames = useMemo(
     () =>
-      displayMode === 'detailed' ? getCaseVisualFrames(item, visualIndex) : [],
-    [displayMode, item, visualIndex],
+      displayMode === 'detailed' && nearViewport
+        ? getCaseVisualFrames(item, visualIndex)
+        : [],
+    [displayMode, nearViewport, item, visualIndex],
   );
   return (
     <tr
       className={`runner-file-case-row${displayMode === 'detailed' ? ' is-detailed' : ''}`}
+      ref={row}
       data-case-key={item.key}
       onClick={(event) => {
         if (
-          event.target instanceof Element &&
+          !(event.target instanceof Element) ||
+          !event.currentTarget.contains(event.target) ||
           event.target.closest('button, a')
         )
           return;

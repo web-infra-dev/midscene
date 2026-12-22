@@ -1,11 +1,10 @@
-import { Tooltip } from 'antd';
-import { useMemo } from 'react';
+import { Button, Modal, Tooltip } from 'antd';
+import { useMemo, useState } from 'react';
 import { getCaseWorkspaceStepGroups } from './case-workspace-model';
 import {
   type RunnerCaseView,
-  type RunnerVisualFrame,
   type RunnerVisualIndex,
-  getStepForVisualFrame,
+  evenlySample,
   getVisualFrames,
 } from './model';
 import { formatDuration } from './view-primitives';
@@ -35,28 +34,37 @@ export function getOverviewStepScale(cases: readonly RunnerCaseView[]): number {
   return largest ? 1 / largest : 1;
 }
 
-const sampleFrames = (
-  frames: readonly RunnerVisualFrame[],
-  limit: number,
-): RunnerVisualFrame[] => {
-  if (frames.length <= limit) return [...frames];
-  if (limit <= 1) return [frames.at(-1)!];
-  const indices = new Set<number>();
-  for (let index = 0; index < limit; index += 1) {
-    indices.add(Math.round((index * (frames.length - 1)) / (limit - 1)));
-  }
-  return [...indices].map((index) => frames[index]);
-};
-
+// Keep the owning step and the original position even after sampling.
 export function getCaseVisualFrames(
   item: RunnerCaseView,
-  visualIndex?: RunnerVisualIndex,
-): RunnerVisualFrame[] {
-  if (!visualIndex) return [];
-  const steps = finalSteps(item);
-  const details = steps.flatMap((step) => step.agentDetails ?? []);
-  if (!details.length) return [];
-  return getVisualFrames(details, visualIndex, Number.POSITIVE_INFINITY);
+  visualIndex: RunnerVisualIndex,
+) {
+  return finalSteps(item).flatMap((step) =>
+    getVisualFrames(
+      step.agentDetails,
+      visualIndex,
+      Number.POSITIVE_INFINITY,
+    ).map((frame) => ({ frame, step })),
+  );
+}
+
+type CaseFrames = ReturnType<typeof getCaseVisualFrames>;
+
+export function getThumbnailIndices(frames: CaseFrames) {
+  const indices = frames.map((_, index) => index);
+  const failures = indices.filter((index) => {
+    const { step } = frames[index];
+    return step.status === 'failed' && step !== frames[index + 1]?.step;
+  });
+  if (failures.length >= MAX_INLINE_THUMBNAILS) {
+    return evenlySample(failures, MAX_INLINE_THUMBNAILS);
+  }
+  const selected = new Set(failures);
+  const others = indices.filter((index) => !selected.has(index));
+  return [
+    ...failures,
+    ...evenlySample(others, MAX_INLINE_THUMBNAILS - failures.length),
+  ].sort((a, b) => a - b);
 }
 
 export function OverviewCaseSteps({
@@ -103,48 +111,47 @@ export function OverviewCaseFilmstrip({
   onOpen,
 }: {
   item: RunnerCaseView;
-  frames: readonly RunnerVisualFrame[];
+  frames: CaseFrames;
   onOpen(item: RunnerCaseView, stepId?: string): void;
 }): JSX.Element | null {
-  const steps = useMemo(() => finalSteps(item), [item]);
+  const [selected, setSelected] = useState<number>();
   if (!frames.length) return null;
-
-  const sampled = sampleFrames(frames, MAX_INLINE_THUMBNAILS);
+  const sampled = getThumbnailIndices(frames);
   const remainingCount = frames.length - sampled.length;
-  const isFailed = item.status === 'failed';
-  const openFrame = (frame: RunnerVisualFrame) => {
-    const step = getStepForVisualFrame(steps, frame);
-    onOpen(item, step?.id);
-  };
+  const current = selected === undefined ? undefined : frames[selected];
 
   return (
     <div
       className="runner-overview-filmstrip"
       aria-label={`${frames.length} screenshots`}
     >
-      {sampled.map((frame, index) => {
-        const isLastFailed = isFailed && index === sampled.length - 1;
+      {sampled.map((index) => {
+        const { frame, step } = frames[index];
+        const failed = step.status === 'failed';
         return (
           <Tooltip
-            key={frame.key}
+            key={`${step.id}:${frame.key}:${index}`}
             placement="top"
             mouseEnterDelay={0}
             mouseLeaveDelay={0}
             overlayClassName="runner-overview-thumb-tooltip"
             title={
-              <div className="runner-overview-thumb-popover">
-                <img src={frame.screenshot.base64} alt={frame.label} />
-                <span>
-                  {index + 1}/{frames.length} · {frame.label}
-                </span>
-              </div>
+              selected === undefined && (
+                <div className="runner-overview-thumb-popover">
+                  <img src={frame.screenshot.base64} alt={frame.label} />
+                  <span>
+                    {index + 1}/{frames.length} · {frame.label}
+                    {failed ? ' (failed step)' : ''}
+                  </span>
+                </div>
+              )
             }
           >
             <button
               type="button"
-              className={`runner-overview-thumb${isLastFailed ? ' is-failed' : ''}`}
-              aria-label={`Open screenshot ${index + 1}: ${frame.label}`}
-              onClick={() => openFrame(frame)}
+              className={`runner-overview-thumb${failed ? ' is-failed' : ''}`}
+              aria-label={`Open screenshot ${index + 1}: ${frame.label}${failed ? ' (failed step)' : ''}`}
+              onClick={() => setSelected(index)}
             >
               <img
                 src={frame.screenshot.base64}
@@ -161,10 +168,49 @@ export function OverviewCaseFilmstrip({
           className="runner-overview-thumb-more"
           title={`View all ${frames.length} screenshots`}
           aria-label={`View all ${frames.length} screenshots in ${item.testCase.name}`}
-          onClick={() => openFrame(frames.at(-1)!)}
+          onClick={() => setSelected(0)}
         >
           +{remainingCount}
         </button>
+      ) : null}
+      {current && selected !== undefined ? (
+        <Modal
+          open
+          centered
+          width={900}
+          title={`Screenshot ${selected + 1} of ${frames.length} · ${current.step.node}`}
+          onCancel={() => setSelected(undefined)}
+          footer={
+            <>
+              <Button
+                disabled={frames.length === 1}
+                onClick={() =>
+                  setSelected((selected + frames.length - 1) % frames.length)
+                }
+              >
+                Previous
+              </Button>
+              <Button
+                disabled={frames.length === 1}
+                onClick={() => setSelected((selected + 1) % frames.length)}
+              >
+                Next
+              </Button>
+              <Button
+                type="primary"
+                onClick={() => onOpen(item, current.step.id)}
+              >
+                Open step
+              </Button>
+            </>
+          }
+        >
+          <img
+            className="runner-overview-screenshot"
+            alt={current.frame.label}
+            src={current.frame.screenshot.base64}
+          />
+        </Modal>
       ) : null}
     </div>
   );

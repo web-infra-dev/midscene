@@ -184,6 +184,7 @@ describe('error stack details', () => {
     );
     expect(html).toContain('runner-issue-toast');
     expect(html).toContain('aria-label="Dismiss"');
+    expect(html).toContain('>2 issues</button>');
     expect(html).toContain('+1');
     expect(html).toContain('View all 2 issues');
     expect(html).toContain('The test environment failed');

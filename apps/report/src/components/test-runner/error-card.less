@@ -463,60 +463,19 @@
     gap: 12px;
   }
 
-  .runner-issue-row-detail {
-    padding: 10px 14px;
-    border: 1px solid var(--runner-border);
-    border-radius: 8px;
-    background: var(--runner-code-bg);
-    color: var(--runner-text);
-    font-size: 12px;
-    line-height: 1.55;
-  }
+  .runner-issue-trigger {
+    padding: 3px 9px;
+    border: 0;
+    border-radius: 12px;
+    color: var(--runner-danger);
+    background: var(--runner-danger-soft);
+    cursor: pointer;
+    white-space: nowrap;
 
-  .runner-issue-row-detail-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 6px;
-
-    strong {
-      color: var(--runner-text);
-      font-size: 12px;
-      font-weight: 600;
+    &.is-warning {
+      color: var(--runner-warning);
+      background: var(--runner-warning-soft);
     }
-
-    button {
-      display: inline-flex;
-      width: 24px;
-      height: 24px;
-      align-items: center;
-      justify-content: center;
-      padding: 0;
-      border: 0;
-      border-radius: 6px;
-      background: transparent;
-      color: var(--runner-subtle);
-      cursor: pointer;
-
-      &:hover {
-        background: var(--runner-hover);
-        color: var(--runner-text);
-      }
-    }
-  }
-
-  .runner-issue-row-detail-message {
-    margin: 0;
-    color: var(--runner-muted);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-
-  .runner-issue-row-detail-extra {
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--runner-border);
   }
 
   .runner-issue-toast {
@@ -525,6 +484,8 @@
     bottom: 20px;
     z-index: 40;
     width: min(400px, calc(100vw - 32px));
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
     animation: runner-toast-in 180ms ease-out;
   }
 

@@ -138,7 +138,16 @@ export function RunOverview({
   ).length;
   return (
     <div className="runner-page runner-overview">
-      <ReportHeader>
+      <ReportHeader
+        right={
+          <ErrorCards
+            issues={getRunIssues(reportIssues)}
+            label="Run issues"
+            variant="toast"
+            navigableStepIds={new Set(reportIssues.nodes.keys())}
+          />
+        }
+      >
         <RunSummary
           dump={dump}
           reports={reports}
@@ -241,12 +250,6 @@ export function RunOverview({
           </div>
         </div>
       </section>
-      <ErrorCards
-        issues={getRunIssues(reportIssues)}
-        label="Run issues"
-        variant="toast"
-        navigableStepIds={new Set(reportIssues.nodes.keys())}
-      />
     </div>
   );
 }

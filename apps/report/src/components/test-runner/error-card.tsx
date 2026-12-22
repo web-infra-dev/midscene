@@ -114,64 +114,6 @@ function ErrorCard({
   );
 }
 
-function InlineRowIssueDetail({ issue }: { issue: ReportIssue }): JSX.Element {
-  const { title, message, reasons } = getIssuePresentation(issue);
-  const { reasons: _reasons, ...context } = issue.context ?? {};
-  const hasContext = Object.keys(context).length > 0;
-  const summary = `${issue.message}\n${message ?? ''}`;
-  const hasDetails = Boolean(
-    hasContext || (issue.error && hasErrorDetails(issue.error, summary)),
-  );
-  const [copyState, setCopyState] = useState('Copy issue details');
-  const copy = async () => {
-    try {
-      if (!navigator.clipboard?.writeText)
-        throw new Error('Clipboard unavailable');
-      await navigator.clipboard.writeText(JSON.stringify(issue, null, 2));
-      setCopyState('Copied issue details');
-    } catch {
-      setCopyState('Copy issue details failed');
-    }
-  };
-  return (
-    <div className="runner-issue-row-detail">
-      <div className="runner-issue-row-detail-head">
-        <strong>{issue.label ? `${title} · ${issue.label}` : title}</strong>
-        <button
-          type="button"
-          title={copyState}
-          aria-label={copyState}
-          onClick={copy}
-        >
-          <CopyOutlined />
-        </button>
-      </div>
-      {message ? (
-        <p className="runner-issue-row-detail-message">{message}</p>
-      ) : null}
-      {reasons.length ? (
-        <ul className="runner-error-reasons">
-          {reasons.map((reason) => (
-            <li key={reason}>{reason}</li>
-          ))}
-        </ul>
-      ) : null}
-      {hasDetails ? (
-        <div className="runner-issue-row-detail-extra">
-          {issue.error ? (
-            <ErrorDetails
-              error={issue.error}
-              hideMessage
-              summaryMessage={summary}
-            />
-          ) : null}
-          {hasContext ? <ReportValue value={{ value: context }} /> : null}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 export function ErrorCards({
   issues,
   label,
@@ -195,7 +137,7 @@ export function ErrorCards({
     (issue) => issue.severity !== 'info',
   );
   const [first] = visibleIssues;
-  if (!first || (variant === 'toast' && dismissed)) return null;
+  if (!first) return null;
   const summary =
     compact || variant === 'toast' || variant === 'row'
       ? getIssuePresentation(first)
@@ -291,9 +233,9 @@ export function ErrorCards({
           }
         >
           <div className="runner-issue-modal-list">
-            {visibleIssues.map((issue) => (
-              <InlineRowIssueDetail key={issue.id} issue={issue} />
-            ))}
+            {visibleIssues.map((issue) =>
+              renderCard(issue, () => setModalOpen(false)),
+            )}
           </div>
         </Modal>
       </section>
@@ -301,65 +243,66 @@ export function ErrorCards({
   }
 
   if (variant === 'toast' && summary) {
-    const { reasons: _reasons, ...context } = first.context ?? {};
-    const hasDetails =
-      visibleIssues.length > 1 ||
-      summary.reasons.length > 0 ||
-      Object.keys(context).length > 0 ||
-      Boolean(
-        first.error &&
-          hasErrorDetails(
-            first.error,
-            `${first.message}\n${summary.message ?? ''}`,
-          ),
-      );
+    const count = visibleIssues.length;
     return (
-      <section
-        ref={containerRef}
-        className="runner-issue-toast"
-        aria-label={label}
-      >
-        <article
-          className={`runner-issue-toast-card is-${first.severity}`}
-          data-issue-code={first.code}
+      <section ref={containerRef} aria-label={label}>
+        <button
+          type="button"
+          className={`runner-issue-trigger is-${first.severity}`}
+          aria-haspopup="dialog"
+          aria-expanded={drawerOpen}
+          onClick={() => setDrawerOpen(true)}
         >
-          <span className="runner-error-icon" aria-hidden="true" />
-          <div className="runner-issue-toast-body">
-            <div className="runner-issue-toast-title">
-              <strong>{summary.title}</strong>
-              {visibleIssues.length > 1 ? (
-                <span className="runner-issue-toast-count">
-                  +{visibleIssues.length - 1}
-                </span>
-              ) : null}
-            </div>
-            {summary.message ? (
-              <p className="runner-issue-toast-message">{summary.message}</p>
-            ) : null}
-            {hasDetails ? (
+          {count} {count === 1 ? 'issue' : 'issues'}
+        </button>
+        {!dismissed && (
+          <div className="runner-issue-toast">
+            <article
+              className={`runner-issue-toast-card is-${first.severity}`}
+              data-issue-code={first.code}
+            >
+              <span className="runner-error-icon" aria-hidden="true" />
+              <div className="runner-issue-toast-body">
+                <div className="runner-issue-toast-title">
+                  <strong>{summary.title}</strong>
+                  {visibleIssues.length > 1 ? (
+                    <span className="runner-issue-toast-count">
+                      +{visibleIssues.length - 1}
+                    </span>
+                  ) : null}
+                </div>
+                {summary.message ? (
+                  <p className="runner-issue-toast-message">
+                    {summary.message}
+                  </p>
+                ) : null}
+                <button
+                  type="button"
+                  className="runner-issue-toast-action"
+                  aria-haspopup="dialog"
+                  aria-expanded={drawerOpen}
+                  onClick={() => setDrawerOpen(true)}
+                >
+                  {visibleIssues.length > 1
+                    ? `View all ${visibleIssues.length} issues`
+                    : 'View details'}
+                </button>
+              </div>
               <button
                 type="button"
-                className="runner-issue-toast-action"
-                aria-haspopup="dialog"
-                aria-expanded={drawerOpen}
-                onClick={() => setDrawerOpen(true)}
+                className="runner-issue-toast-close"
+                aria-label="Dismiss"
+                title="Dismiss"
+                onClick={() => setDismissed(true)}
               >
-                {visibleIssues.length > 1
-                  ? `View all ${visibleIssues.length} issues`
-                  : 'View details'}
+                <span
+                  className="runner-issue-drawer-close"
+                  aria-hidden="true"
+                />
               </button>
-            ) : null}
+            </article>
           </div>
-          <button
-            type="button"
-            className="runner-issue-toast-close"
-            aria-label="Dismiss"
-            title="Dismiss"
-            onClick={() => setDismissed(true)}
-          >
-            <span className="runner-issue-drawer-close" aria-hidden="true" />
-          </button>
-        </article>
+        )}
         {drawer}
       </section>
     );

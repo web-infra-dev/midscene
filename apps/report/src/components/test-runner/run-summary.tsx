@@ -129,12 +129,10 @@ export function RunSummary({
         <span>{formatDuration(dump.durationMs)}</span>
         <TokenUsageTooltip usage={usage} reports={reports} scope="run">
           <strong>
-            {tokenStatus === 'unknown'
-              ? '—'
-              : new Intl.NumberFormat('en', {
-                  notation: 'compact',
-                  maximumFractionDigits: 0,
-                }).format(dump.metrics.totalTokens)}
+            {new Intl.NumberFormat('en', {
+              notation: 'compact',
+              maximumFractionDigits: 0,
+            }).format(dump.metrics.totalTokens)}
           </strong>
           token {tokenStatus === 'partial' ? '(partial)' : null}
         </TokenUsageTooltip>

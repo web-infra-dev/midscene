@@ -88,19 +88,11 @@ export function CaseWorkspaceHeader({
             details={details}
             scope={standaloneRun ? 'run' : 'case'}
           >
-            <span
-              title={
-                tokens.status === 'unknown'
-                  ? 'Token usage unavailable'
-                  : `${tokens.totalTokens.toLocaleString()} tokens`
-              }
-            >
-              {tokens.status === 'unknown'
-                ? '—'
-                : new Intl.NumberFormat('en', {
-                    notation: 'compact',
-                    maximumFractionDigits: 0,
-                  }).format(tokens.totalTokens)}{' '}
+            <span title={`${tokens.totalTokens.toLocaleString()} tokens`}>
+              {new Intl.NumberFormat('en', {
+                notation: 'compact',
+                maximumFractionDigits: 0,
+              }).format(tokens.totalTokens)}{' '}
               token {tokens.status === 'partial' ? '(partial)' : null}
             </span>
           </TokenUsageTooltip>
