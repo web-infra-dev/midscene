@@ -67,6 +67,7 @@ export class ScreenshotItem {
   private _persistedHtmlPath: string | null = null;
   private _persistedImageId: string | null = null;
   private _encodedInlineAsset: EncodedInlineImage | null = null;
+  private _inMemoryResolver: ((id: string) => string | undefined) | null = null;
 
   private constructor(
     id: string,
@@ -97,6 +98,20 @@ export class ScreenshotItem {
       detectFormat(base64),
       encodedInlineAsset,
     );
+  }
+
+  /**
+   * Asynchronously read a screenshot's base64 data URI from a ScreenshotItem
+   * (or plain mock object), transparently reconstructing delta-encoded inline images.
+   */
+  static async loadBase64Async(
+    screenshot: Pick<ScreenshotItem, 'base64'> &
+      Partial<Pick<ScreenshotItem, 'loadBase64Async'>>,
+  ): Promise<string> {
+    if (typeof screenshot.loadBase64Async === 'function') {
+      return screenshot.loadBase64Async();
+    }
+    return screenshot.base64;
   }
 
   /** Create a lazily loaded ScreenshotItem backed by an image file. */
@@ -166,6 +181,10 @@ export class ScreenshotItem {
         throw new Error(`Screenshot ${this._id}: HTML recovery path missing`);
       }
       const lookupId = this._persistedImageId ?? this._id;
+      const inMemory = this._inMemoryResolver?.(lookupId);
+      if (inMemory) {
+        return inMemory;
+      }
       const data = extractImageByIdSync(this._persistedHtmlPath, lookupId);
       if (data) {
         return data;
@@ -220,6 +239,10 @@ export class ScreenshotItem {
         throw new Error(`Screenshot ${this._id}: HTML recovery path missing`);
       }
       const lookupId = this._persistedImageId ?? this._id;
+      const inMemory = this._inMemoryResolver?.(lookupId);
+      if (inMemory) {
+        return inMemory;
+      }
       const data = await extractImageByIdAsync(
         this._persistedHtmlPath,
         lookupId,
@@ -281,6 +304,7 @@ export class ScreenshotItem {
     htmlPath: string,
     persistedAssetId?: string,
     persistedMimeType?: ScreenshotRef['mimeType'],
+    resolveInMemoryBase64?: (id: string) => string | undefined,
   ): ScreenshotRef {
     const baseRef = this.createRef('inline');
     const sharedAssetId =
@@ -295,6 +319,7 @@ export class ScreenshotItem {
     this._serializedRef = ref;
     this._persistedHtmlPath = htmlPath;
     this._persistedImageId = sharedAssetId ?? this._id;
+    this._inMemoryResolver = resolveInMemoryBase64 ?? null;
     this._base64 = null;
     this._encodedInlineAsset = null;
     return ref;

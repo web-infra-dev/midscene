@@ -660,11 +660,18 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     });
     await generator.flush();
 
+    // In-flight synchronous base64 read on a recently persisted delta screenshot
+    // resolves from the bounded encoder window without failing.
+    expect(shot1.base64).toBe(prep1.base64);
+    expect(await ScreenshotItem.loadBase64Async(shot2)).toBe(prep1.base64);
+
     // Source snapshots enabled mid-run must also recover inline delta frames asynchronously.
     const snapshot = await generator.createSourceSnapshot('scope-mid-run');
     expect(existsSync(snapshot.dumpPath)).toBe(true);
 
     await generator.finalize();
+    // Even after finalize() clears the encoder window, async recovery reconstructs delta frames.
+    expect(await ScreenshotItem.loadBase64Async(shot1)).toBe(prep1.base64);
     expect(await extractImageByIdAsync(reportPath, shot1.id)).toBe(
       prep1.base64,
     );

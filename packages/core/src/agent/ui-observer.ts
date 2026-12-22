@@ -392,7 +392,7 @@ export class UIObserverImpl implements UIObserver {
       // The representative UIContext has already been prepared by
       // commonContextParser().
       this.representativeFrame = this.writer.persistFrame(
-        representative.screenshot.base64,
+        await ScreenshotItem.loadBase64Async(representative.screenshot),
         representative.screenshot.capturedAt,
       );
       representative.screenshot = ScreenshotItem.fromFile(

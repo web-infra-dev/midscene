@@ -615,6 +615,19 @@ export class TileDeltaImageEncoder {
     };
   }
 
+  /**
+   * Synchronously return the reconstructed JPEG Q90 for a frame still in the
+   * bounded sliding reference window (returns `undefined` once evicted or cleared).
+   */
+  getCachedJpeg(id: string): string | undefined {
+    for (let i = this.refFrames.length - 1; i >= 0; i--) {
+      if (this.refFrames[i].id === id) {
+        return this.refFrames[i].jpegDataUri;
+      }
+    }
+    return undefined;
+  }
+
   /** Clear in-memory reference frames to release RAM after report finalization. */
   clear(): void {
     this.refFrames.length = 0;

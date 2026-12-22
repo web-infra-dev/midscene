@@ -93,7 +93,7 @@ export async function runCustomPlanning<TParsed>(
 ): Promise<PlanningAIResponse> {
   const { uiContext } = options;
   const preparedImage = await prepareModelImage({
-    imageBase64: uiContext.screenshot.base64,
+    imageBase64: await ScreenshotItem.loadBase64Async(uiContext.screenshot),
     width: uiContext.shotSize.width,
     height: uiContext.shotSize.height,
     policy: options.modelRuntime.adapter.imagePreprocess,

@@ -296,8 +296,17 @@ export class ReportImageStore {
         return existingInlineRef;
       }
 
+      const resolveInMemoryBase64 = this.inlineEncoder
+        ? (id: string) => this.inlineEncoder?.getCachedJpeg(id)
+        : undefined;
+
       if (this.writtenInlineIds.has(screenshot.id)) {
-        const ref = screenshot.markPersistedInline(this.reportPath);
+        const ref = screenshot.markPersistedInline(
+          this.reportPath,
+          undefined,
+          undefined,
+          resolveInMemoryBase64,
+        );
         this.persistedInlineRefs.set(screenshot.id, ref);
         return ref;
       }
@@ -346,6 +355,7 @@ export class ReportImageStore {
         this.reportPath,
         encoded.id,
         encoded.mimeType,
+        resolveInMemoryBase64,
       );
       this.persistedInlineRefs.set(screenshot.id, ref);
       return ref;
