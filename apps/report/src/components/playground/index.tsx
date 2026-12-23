@@ -7,13 +7,7 @@ import type {
 } from '@midscene/core';
 import { GroupedActionDump } from '@midscene/core';
 import { paramStr, typeStr } from '@midscene/core/agent';
-import {
-  createInlineImageResolver,
-  parseDumpScript,
-  parseImageScripts,
-  restoreImageReferences,
-  restoreReportImageReferences,
-} from '@midscene/core/dump';
+import { restoreReportImageReferences } from '@midscene/core/dump';
 import { type PlaygroundSDK, noReplayAPIs } from '@midscene/playground';
 import type { ServerResponse } from '@midscene/playground';
 import {
@@ -24,6 +18,7 @@ import {
   type ReplayScriptsInfo,
   ServiceModeControl,
   allScriptsFromDump,
+  parseReportHtmlForReplayAsync,
   safeOverrideAIConfig,
   useEnvConfig,
   useServerValid,
@@ -50,25 +45,22 @@ const blankResult: PlaygroundResult = {
 };
 
 async function loadReferencedReplay(result: PlaygroundResult) {
-  if (result.dump || !result.report?.replayUrl) return;
-  const response = await fetch(result.report.replayUrl);
-  if (!response.ok) {
-    throw new Error(`Report replay request failed (${response.status})`);
+  if (result.dump) return;
+  if (result.report?.replayUrl) {
+    const response = await fetch(result.report.replayUrl);
+    if (!response.ok) {
+      throw new Error(`Report replay request failed (${response.status})`);
+    }
+    const dump = (await response.json()) as IReportActionDump;
+    result.dump = restoreReportImageReferences(
+      dump,
+      result.report.url,
+    ) as IReportActionDump;
+    return;
   }
-  const dump = (await response.json()) as IReportActionDump;
-  result.dump = restoreReportImageReferences(
-    dump,
-    result.report.url,
-  ) as IReportActionDump;
-}
-
-function dumpFromReportHTML(reportHTML: string): IReportActionDump {
-  const images = parseImageScripts(reportHTML);
-  const resolveInlineImage = createInlineImageResolver(images);
-  return restoreImageReferences(
-    JSON.parse(parseDumpScript(reportHTML)) as IReportActionDump,
-    resolveInlineImage,
-  ) as IReportActionDump;
+  if (result.reportHTML) {
+    result.dump = await parseReportHtmlForReplayAsync(result.reportHTML);
+  }
 }
 
 // Utility function to determine if the run button should be enabled
@@ -466,16 +458,20 @@ export function StandardPlayground({
       (result?.dump || result?.reportHTML) &&
       !noReplayAPIs.includes(actionType)
     ) {
-      const info = allScriptsFromDump(
-        result.dump
-          ? (result.dump as
-              | ReportActionDump
-              | IReportActionDump
-              | ExecutionDump)
-          : dumpFromReportHTML(result.reportHTML!),
-      );
-      setReplayScriptsInfo(info);
-      setReplayCounter((c) => c + 1);
+      const replayDump =
+        result.dump ??
+        (result.reportHTML
+          ? await parseReportHtmlForReplayAsync(result.reportHTML)
+          : null);
+      if (replayDump) {
+        const info = allScriptsFromDump(
+          replayDump as ReportActionDump | IReportActionDump | ExecutionDump,
+        );
+        setReplayScriptsInfo(info);
+        setReplayCounter((c) => c + 1);
+      } else {
+        setReplayScriptsInfo(null);
+      }
     } else {
       setReplayScriptsInfo(null);
     }

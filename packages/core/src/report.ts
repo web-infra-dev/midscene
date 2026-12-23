@@ -31,7 +31,10 @@ import {
   readReportRunnerDump,
   streamReportDumpScripts,
 } from './dump/report-artifact-reader';
-import { ReportImageExporter } from './dump/report-image-export';
+import {
+  ReportImageExporter,
+  collectReferencedInlineAssetIds,
+} from './dump/report-image-export';
 export {
   readReportActionDump,
   readReportArtifactManifestAsync,
@@ -114,7 +117,7 @@ export async function exportReportArtifact(
   for (const source of readReportDumpScripts(input)) {
     const attributes = Object.fromEntries(
       [...source.openTag.matchAll(/([^\s=]+)="([^"]*)"/g)]
-        .filter(([, key]) => key !== 'type')
+        .filter(([, key]) => key !== 'type' && key !== 'data-encoding')
         .map(([, key, value]) => [key, decodeURIComponent(value)]),
     );
     const id = attributes['data-group-id'];
@@ -559,6 +562,179 @@ export class ReportMergingTool {
       return outputFilePath;
     } finally {
       rmSync(temporary, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * Async variant of `mergeReports` that also supports decoding delta-encoded
+   * inline screenshots when merging into `html-and-external-assets` directory format.
+   */
+  public async mergeReportsAsync(
+    reportFileName: 'AUTO' | string = 'AUTO',
+    opts: {
+      rmOriginalReports?: boolean;
+      overwrite?: boolean;
+      outputDir?: string;
+      outputFormat?: 'single-html' | 'html-and-external-assets';
+    } = {},
+  ): Promise<string | null> {
+    const {
+      rmOriginalReports = false,
+      overwrite = false,
+      outputDir,
+      outputFormat,
+    } = opts;
+    if (!this.reportInfos.length) {
+      logMsg('No reports to merge');
+      return null;
+    }
+    const runnerDumps = this.reportInfos.map((info) =>
+      info.reportFilePath
+        ? readReportRunnerDump(info.reportFilePath)
+        : undefined,
+    );
+    const hasRunnerDump = runnerDumps.some(Boolean);
+    const external = outputFormat === 'html-and-external-assets';
+    const name =
+      reportFileName === 'AUTO'
+        ? getReportFileName('merged-report')
+        : reportFileName;
+    validateTestRunReportFileName(name);
+    const targetDir = outputDir
+      ? path.resolve(outputDir)
+      : getMidsceneRunSubDir('report');
+    await fsAsync.mkdir(targetDir, { recursive: true });
+    const artifact = path.join(targetDir, name);
+    const outputFilePath = external
+      ? path.join(artifact, 'index.html')
+      : `${artifact}.html`;
+    if (!overwrite && existsSync(external ? artifact : outputFilePath))
+      throw new Error(
+        `Report file already exists: ${outputFilePath}\nSet overwrite to true to overwrite this file.`,
+      );
+    if (
+      rmOriginalReports &&
+      this.reportInfos.some(
+        (info) =>
+          info.reportFilePath &&
+          isDirectoryBasedReport(info.reportFilePath) &&
+          outputFilePath.startsWith(
+            `${path.dirname(path.resolve(info.reportFilePath))}${path.sep}`,
+          ),
+      )
+    )
+      throw new Error(
+        'Merged output must be outside source report directories when removing originals.',
+      );
+    const temporary = await fsAsync.mkdtemp(
+      path.join(targetDir, '.merged-report-'),
+    );
+    const entry = path.join(temporary, 'index.html');
+    try {
+      const writer = new ReportArtifactWriter(
+        entry,
+        external,
+        hasRunnerDump ? 'test' : 'agent',
+      );
+      await writer.initialize();
+      const agentReports: ReportActionDump[] = [];
+      const runnerSources: MergeTestRunReportSource[] = [];
+      const groupIds = new Set<string>();
+      for (const [index, info] of this.reportInfos.entries()) {
+        const attributes = info.reportAttributes;
+        let serialized = this.createEmptyDumpString(
+          attributes.testTitle,
+          attributes.testDescription,
+        );
+        let groupId = `merged-group-${index}`;
+        if (info.reportFilePath) {
+          const dumps = readReportDumpScripts(info.reportFilePath);
+          const originalId = dumps[0]?.openTag.match(
+            /data-group-id="([^"]+)"/,
+          )?.[1];
+          if (
+            originalId &&
+            !hasRunnerDump &&
+            !groupIds.has(decodeURIComponent(originalId))
+          )
+            groupId = decodeURIComponent(originalId);
+          serialized = dumps.length
+            ? this.mergeDumpScripts(dumps.map((dump) => dump.content))
+            : (extractLastDumpScriptSync(info.reportFilePath) ?? serialized);
+        }
+        if (groupIds.has(groupId)) groupId = `merged-group-${uuid()}`;
+        groupIds.add(groupId);
+        const agentReport = tryParseAgentReportDump(serialized);
+        if (agentReport) agentReports.push(agentReport);
+        if (hasRunnerDump)
+          runnerSources.push({
+            reportId: groupId,
+            sourcePath: info.reportFilePath ?? '<skipped-agent-report>',
+            attributes,
+            dump: runnerDumps[index],
+            timing: agentReport
+              ? agentReportTiming(agentReport, attributes.testDuration)
+              : undefined,
+          });
+        await writer.addGroup(
+          groupId,
+          serialized,
+          info.reportFilePath ?? entry,
+          {
+            ...(hasRunnerDump ? { 'data-report-id': groupId } : {}),
+            playwright_test_duration: attributes.testDuration,
+            playwright_test_status: attributes.testStatus,
+            playwright_test_title: attributes.testTitle,
+            playwright_test_id: attributes.testId,
+            playwright_test_description: attributes.testDescription,
+            is_merged: true,
+          },
+        );
+      }
+      let runner;
+      if (hasRunnerDump) {
+        const executions = dedupeExecutionsKeepLatest(
+          agentReports.flatMap((report) => report.executions),
+        );
+        const metrics = collectTestRunReportMetrics({ executions });
+        const executionMetrics = Object.fromEntries(
+          executions.flatMap((execution) =>
+            execution.id
+              ? [
+                  [
+                    execution.id,
+                    collectTestRunReportMetrics({ executions: [execution] }),
+                  ],
+                ]
+              : [],
+          ),
+        );
+        runner = mergeTestRunReportDumps(
+          runnerSources,
+          metrics,
+          uuid(),
+          executionMetrics,
+        );
+      }
+      await writer.finish(runner, mergedAgentReportComment(agentReports));
+      await publishReportArtifact(
+        external ? temporary : entry,
+        external ? artifact : outputFilePath,
+        external,
+        overwrite,
+      );
+      if (rmOriginalReports)
+        for (const sourcePath of new Set(
+          this.reportInfos.flatMap((info) =>
+            info.reportFilePath ? [path.resolve(info.reportFilePath)] : [],
+          ),
+        )) {
+          if (sourcePath !== outputFilePath) removeReportArtifact(sourcePath);
+        }
+      logMsg(`Successfully merged new report: ${outputFilePath}`);
+      return outputFilePath;
+    } finally {
+      await fsAsync.rm(temporary, { recursive: true, force: true });
     }
   }
 }
@@ -1189,13 +1365,17 @@ export async function splitReportHtmlByExecutionAsync(
   mkdirSync(screenshotsDir, { recursive: true });
 
   const executionJsonFiles: string[] = [];
+  const collected = collectDedupedExecutions(htmlPath);
   const images = new ReportImageExporter(htmlPath, screenshotsDir);
-  await images.prepareAsync();
+  await images.prepareAsync(
+    collectReferencedInlineAssetIds(collected.executions),
+  );
   return writeSplitReportExecutions(
     htmlPath,
     outputDir,
     images,
     executionJsonFiles,
+    collected,
   );
 }
 
@@ -1204,8 +1384,10 @@ function writeSplitReportExecutions(
   outputDir: string,
   images: ReportImageExporter,
   executionJsonFiles: string[],
+  preCollected?: CollectedReportExecutions,
 ): SplitReportHtmlResult {
-  const { baseDump, executions } = collectDedupedExecutions(htmlPath);
+  const { baseDump, executions } =
+    preCollected ?? collectDedupedExecutions(htmlPath);
 
   let fileIndex = 0;
   for (const execution of executions) {

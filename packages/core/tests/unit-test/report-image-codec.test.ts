@@ -15,6 +15,7 @@ import {
   DUMP_ENCODING_GZIP_BASE64,
   IMAGE_ENCODING_DELTA,
   TileDeltaImageEncoder,
+  createInlineImageResolver,
   decodeDumpTagContent,
   decodeInlineImageEntryAsync,
   extractImageByIdAsync,
@@ -22,20 +23,35 @@ import {
   generateDumpScriptTag,
   generateImageScriptTag,
   resolveReportImageCompressionConfig,
+  restoreImageReferences,
   streamInlineReportImagesAsync,
 } from '../../src/dump';
 import {
+  ENCODED_ASSETS_DIR_NAME,
+  loadPreEncodedAssetChain,
+} from '../../src/dump/pre-encoded-asset-store';
+import {
   readReportActionDump,
+  readReportArtifactManifest,
   readReportDumpScripts,
 } from '../../src/dump/report-artifact-reader';
 import { ReportArtifactWriter } from '../../src/dump/report-artifact-writer';
 import { compactReportDumps } from '../../src/dump/report-dump-compactor';
 import { ReportSession } from '../../src/dump/report-session';
 import {
+  applyDeltaToRgb,
+  findChangedTiles,
+  packChangedTilesStrip,
+} from '../../src/dump/tile-delta-math';
+import {
   exportReportArtifact,
   splitReportHtmlByExecutionAsync,
 } from '../../src/report';
-import { reportFileToMarkdown } from '../../src/report-cli';
+import {
+  mergeReportFilesAsync,
+  reportFileToMarkdown,
+  splitReportFileAsync,
+} from '../../src/report-cli';
 import { ReportGenerator } from '../../src/report-generator';
 import { ScreenshotItem } from '../../src/screenshot-item';
 import { ExecutionDump, ReportActionDump } from '../../src/types';
@@ -102,7 +118,6 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
       mode: 'delta',
       format: 'webp',
       quality: 75,
-      maxEdge: 0,
     });
     const written = new Set<string>();
     const stored = new Map<string, { content: string; encoding?: string }>();
@@ -675,5 +690,324 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     expect(await extractImageByIdAsync(reportPath, shot1.id)).toBe(
       prep1.base64,
     );
+    // Persisted keyframe also recovers as image/jpeg (not image/webp) for AI consistency.
+    const recoveredKeyframe = await ScreenshotItem.loadBase64Async(shot0);
+    expect(recoveredKeyframe.startsWith('data:image/jpeg;base64,')).toBe(true);
+  });
+
+  it('bounds cached AI JPEGs in both delta and single modes and recovers evicted duplicates', async () => {
+    for (const mode of ['delta', 'single'] as const) {
+      const encoder = new TileDeltaImageEncoder({
+        mode,
+        maxRefFrames: 2,
+      });
+      const frames: string[] = [];
+      const ids: string[] = [];
+      for (let i = 0; i < 5; i++) {
+        const uri = await createSyntheticPngDataUri(64, 64, (x, y) => [
+          (x * (i + 1) * 7) % 256,
+          (y * (i + 2) * 5) % 256,
+          (i * 53) % 256,
+        ]);
+        frames.push(uri);
+        const encoded = await encoder.encodeDataUri(`f-${mode}-${i}`, uri, {
+          produceAiJpeg: true,
+        });
+        ids.push(encoded.id);
+      }
+
+      // Old frames must be evicted from the bounded JPEG cache (not held via hashCache)
+      expect(encoder.getCachedJpeg(ids[0])).toBeUndefined();
+      expect(encoder.getCachedJpeg(ids[1])).toBeUndefined();
+      expect(encoder.getCachedJpeg(ids[4])).toMatch(
+        /^data:image\/jpeg;base64,/,
+      );
+
+      // Re-encoding an evicted duplicate still reuses canonical ID and produces a valid JPEG
+      const dup = await encoder.encodeDataUri(`f-${mode}-dup`, frames[0], {
+        produceAiJpeg: true,
+      });
+      expect(dup.reused).toBe(true);
+      expect(dup.id).toBe(ids[0]);
+      expect(dup.reconstructedJpegDataUri).toMatch(/^data:image\/jpeg;base64,/);
+    }
+  });
+
+  it('packs high-resolution 5K changed-tile strips within WebP 16383px limits and detects low-contrast shifts', () => {
+    // 5120x2880 has 160x90 = 14,400 tiles; 8,320 changed tiles previously produced 512x16640 (>16383)
+    const w = 5120;
+    const h = 2880;
+    const tileSize = 32;
+    const cols = w / tileSize;
+    const changed = Array.from({ length: 8320 }, (_, i) => i);
+    const fakeRgb = Buffer.alloc(w * h * 3, 128);
+    const { strip, stripWidth, stripHeight } = packChangedTilesStrip(
+      fakeRgb,
+      w,
+      h,
+      tileSize,
+      cols,
+      changed,
+    );
+    expect(stripWidth).toBeLessThanOrEqual(16383);
+    expect(stripHeight).toBeLessThanOrEqual(16383);
+    expect(strip.byteLength).toBe(stripWidth * stripHeight * 3);
+
+    // Roundtrip a >16-column strip through applyDeltaToRgb (640x640 = 400 tiles, 300 changed -> 18 cols)
+    const rw = 640;
+    const rh = 640;
+    const baseRgb = Buffer.alloc(rw * rh * 3, 20);
+    const curRgb = Buffer.alloc(rw * rh * 3, 20);
+    for (let i = 0; i < curRgb.length; i += 3) {
+      curRgb[i] = 200;
+      curRgb[i + 1] = 100;
+      curRgb[i + 2] = 50;
+    }
+    const changed300 = Array.from({ length: 300 }, (_, i) => i);
+    const packed = packChangedTilesStrip(
+      curRgb,
+      rw,
+      rh,
+      tileSize,
+      rw / tileSize,
+      changed300,
+    );
+    expect(packed.stripWidth).toBeGreaterThan(16 * tileSize);
+    const rebuilt = applyDeltaToRgb(
+      baseRgb,
+      packed.strip,
+      packed.stripWidth,
+      rw,
+      rh,
+      tileSize,
+      0,
+      changed300,
+    );
+    // Tile 299 (ty=14, tx=19) must be updated; tile 300 (ty=15, tx=0) must remain base
+    const off299 = (14 * tileSize * rw + 19 * tileSize) * 3;
+    expect([rebuilt[off299], rebuilt[off299 + 1], rebuilt[off299 + 2]]).toEqual(
+      [200, 100, 50],
+    );
+    const off300 = (15 * tileSize * rw + 0) * 3;
+    expect([rebuilt[off300], rebuilt[off300 + 1], rebuilt[off300 + 2]]).toEqual(
+      [20, 20, 20],
+    );
+
+    // Subtle low-contrast UI change (RGB 240 -> 246) must be detected as changed
+    const grayA = Buffer.alloc(64 * 64 * 3, 240);
+    const grayB = Buffer.alloc(64 * 64 * 3, 240);
+    for (let y = 0; y < 32; y++) {
+      for (let x = 0; x < 32; x++) {
+        const idx = (y * 64 + x) * 3;
+        grayB[idx] = 246;
+        grayB[idx + 1] = 246;
+        grayB[idx + 2] = 246;
+      }
+    }
+    const diff = findChangedTiles(grayA, grayB, 64, 64, 32, 0);
+    expect(diff.changed).toContain(0);
+  });
+
+  it('strips data-encoding on directory export, avoids double-encoding on inline re-export, and supports async merge/split/assetId resolution', async () => {
+    const w = 160;
+    const h = 160;
+    const frame0 = await createSyntheticPngDataUri(w, h, (x, y) => [
+      (x * 3) % 256,
+      (y * 3) % 256,
+      100,
+    ]);
+    const frame1 = await createSyntheticPngDataUri(w, h, (x, y) => {
+      if (x >= 32 && x < 64 && y >= 32 && y < 64) return [240, 240, 20];
+      return [(x * 3) % 256, (y * 3) % 256, 100];
+    });
+
+    const srcHtmlPath = join(tmpDir, 'compressed-export-src.html');
+    const generator = new ReportGenerator({
+      reportPath: srcHtmlPath,
+      screenshotMode: 'inline',
+      autoPrint: false,
+    });
+    const encoderCtx = generator.getImageEncoderContext();
+    const prep0 = await prepareRawScreenshot(frame0, encoderCtx);
+    const shot0 = ScreenshotItem.create(prep0.base64, 1000, prep0.encodedAsset);
+    // Make dump > 16 KB so generateDumpScriptTag writes data-encoding="gzip-base64"
+    const paddingText = 'x'.repeat(24 * 1024);
+    const exec = new ExecutionDump({
+      id: 'exec-export-1',
+      name: 'gzip-and-delta',
+      logTime: 1000,
+      userContext: paddingText,
+      tasks: [
+        {
+          taskId: 't0',
+          type: 'Insight',
+          subType: 'Locate',
+          status: 'finished',
+          param: { prompt: 'step 0' },
+          uiContext: {
+            screenshot: shot0,
+            shotSize: prep0.shotSize,
+            shrunkShotToLogicalRatio: 1,
+          },
+          recorder: [],
+          executor: async () => undefined,
+        },
+      ],
+    });
+    generator.onExecutionUpdate(exec, {
+      sdkVersion: '1.0.0-test',
+      groupName: 'export-test',
+      modelBriefs: [],
+    });
+    await generator.flush();
+
+    const prep1 = await prepareRawScreenshot(frame1, encoderCtx);
+    const shot1 = ScreenshotItem.create(prep1.base64, 2000, prep1.encodedAsset);
+    exec.tasks.push({
+      taskId: 't1',
+      type: 'Insight',
+      subType: 'Locate',
+      status: 'finished',
+      param: { prompt: 'step 1' },
+      uiContext: {
+        screenshot: shot1,
+        shotSize: prep1.shotSize,
+        shrunkShotToLogicalRatio: 1,
+      },
+      recorder: [],
+      executor: async () => undefined,
+    });
+    generator.onExecutionUpdate(exec, {
+      sdkVersion: '1.0.0-test',
+      groupName: 'export-test',
+      modelBriefs: [],
+    });
+    await generator.finalize();
+
+    const srcHtml = readFileSync(srcHtmlPath, 'utf-8');
+    expect(srcHtml).toContain(`data-encoding="${DUMP_ENCODING_GZIP_BASE64}"`);
+
+    // 1. Directory export must NOT leak data-encoding="gzip-base64" into report.json manifest
+    const dirExportIndex = await exportReportArtifact({
+      reportPath: srcHtmlPath,
+      outputDir: join(tmpDir, 'dir-export'),
+      reportFileName: 'as-dir',
+      outputFormat: 'html-and-external-assets',
+    });
+    const manifest = readReportArtifactManifest(dirExportIndex);
+    expect(manifest).toBeDefined();
+    expect(manifest!.groups.length).toBeGreaterThan(0);
+    for (const group of manifest!.groups) {
+      expect(group.attributes['data-encoding']).toBeUndefined();
+    }
+    const exportedDumpFile = join(
+      join(tmpDir, 'dir-export', 'as-dir'),
+      manifest!.groups[0].dumps[0],
+    );
+    expect(JSON.parse(readFileSync(exportedDumpFile, 'utf-8')).groupName).toBe(
+      'export-test',
+    );
+
+    // 2. Single-HTML re-export preserves compressed image entries verbatim (no double-encoding)
+    const inlineReExport = await exportReportArtifact({
+      reportPath: srcHtmlPath,
+      outputDir: join(tmpDir, 'inline-export'),
+      reportFileName: 'as-inline',
+      outputFormat: 'single-html',
+    });
+    const srcImages = new Map<string, { data: string; encoding?: string }>();
+    for await (const img of streamInlineReportImagesAsync(srcHtmlPath)) {
+      srcImages.set(img.id, { data: img.data, encoding: img.encoding });
+    }
+    const dstImages = new Map<string, { data: string; encoding?: string }>();
+    for await (const img of streamInlineReportImagesAsync(inlineReExport)) {
+      dstImages.set(img.id, { data: img.data, encoding: img.encoding });
+    }
+    expect(dstImages.size).toBe(srcImages.size);
+    for (const [id, entry] of srcImages) {
+      expect(dstImages.get(id)).toEqual(entry);
+    }
+
+    // 3. generateDumpScriptTag strips incoming data-encoding when below compression threshold
+    const tinyTag = generateDumpScriptTag(
+      '{"small":true}',
+      {
+        'data-group-id': 'g1',
+        'data-encoding': DUMP_ENCODING_GZIP_BASE64,
+      },
+      { compress: true },
+    );
+    expect(tinyTag).not.toContain('data-encoding');
+
+    // 4. mergeReportFilesAsync supports merging delta inline reports into directory format
+    const mergedDir = await mergeReportFilesAsync({
+      htmlPaths: [srcHtmlPath],
+      outputDir: join(tmpDir, 'merged-dir'),
+      outputName: 'merged-as-dir',
+      outputFormat: 'html-and-external-assets',
+    });
+    expect(existsSync(mergedDir.mergedReportPath)).toBe(true);
+    const mergedManifest = readReportArtifactManifest(
+      mergedDir.mergedReportPath,
+    );
+    expect(
+      mergedManifest!.groups[0].attributes['data-encoding'],
+    ).toBeUndefined();
+
+    // 5. splitReportFileAsync works on delta-compressed reports
+    const splitRes = await splitReportFileAsync({
+      htmlPath: srcHtmlPath,
+      outputDir: join(tmpDir, 'split-out'),
+    });
+    expect(splitRes.executionJsonFiles.length).toBe(1);
+    expect(splitRes.screenshotFiles.length).toBe(2);
+
+    // 6. createInlineImageResolver resolves deduplicated refs via assetId
+    const resolver = createInlineImageResolver({
+      'canonical-img-1': 'data:image/webp;base64,AAAA',
+    });
+    const restored = restoreImageReferences(
+      {
+        screenshot: {
+          type: 'midscene_screenshot_ref',
+          id: 'obs-2',
+          assetId: 'canonical-img-1',
+          capturedAt: 2000,
+          mimeType: 'image/webp',
+          storage: 'inline',
+        },
+      },
+      resolver,
+    ) as { screenshot: { base64: string } };
+    expect(restored.screenshot.base64).toBe('data:image/webp;base64,AAAA');
+
+    // 7. ReportActionDump.serializeToFilesAsync recovers persisted delta screenshots
+    const dumpObj = new ReportActionDump({
+      sdkVersion: '1.0.0-test',
+      groupName: 'serialize-async',
+      modelBriefs: [],
+      executions: [exec],
+    });
+    const dumpFilePath = join(tmpDir, 'async-dump.json');
+    await dumpObj.serializeToFilesAsync(dumpFilePath);
+    expect(existsSync(dumpFilePath)).toBe(true);
+    expect(
+      existsSync(join(`${dumpFilePath}.screenshots`, `${shot1.id}.jpeg`)),
+    ).toBe(true);
+
+    // 8. PreEncodedAssetStore gracefully returns null on corrupt sidecar JSON
+    const corruptSessionDir = join(tmpDir, 'corrupt-sidecar');
+    const screenshotsSubdir = join(corruptSessionDir, 'screenshots');
+    const byFileDir = join(
+      corruptSessionDir,
+      ENCODED_ASSETS_DIR_NAME,
+      'by-file',
+    );
+    mkdirSync(screenshotsSubdir, { recursive: true });
+    mkdirSync(byFileDir, { recursive: true });
+    const fakeShotPath = join(screenshotsSubdir, 'abc.jpeg');
+    writeFileSync(fakeShotPath, Buffer.from([0xff, 0xd8, 0xff]));
+    writeFileSync(join(byFileDir, 'abc.jpeg.json'), '{not-valid-json');
+    expect(await loadPreEncodedAssetChain(fakeShotPath, new Set())).toBeNull();
   });
 });

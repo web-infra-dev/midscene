@@ -15,7 +15,7 @@ const SCREENSHOT_JPEG_QUALITY = 90;
 
 export interface PrepareRawScreenshotOptions {
   shrinkFactor?: number;
-  /** Optional shared encoder so AI input and report storage use the exact same decoded AVIF/WebP pixels. */
+  /** Optional shared encoder so AI input and report storage share the same WebP/AVIF visual source. */
   imageEncoder?: TileDeltaImageEncoder;
   /** Optional predicate restricting delta references to frames already committed to the report. */
   isRefAvailable?: (id: string) => boolean;

@@ -63,10 +63,11 @@ export class ReportArtifactWriter {
     if (this.manifest.groups.some((group) => group.id === id))
       throw new Error(`Duplicate report group: ${id}`);
     const path = `data/group-${this.manifest.groups.length + 1}/1.json`;
+    const { 'data-encoding': _encoding, ...cleanAttributes } = attributes;
     this.manifest.groups.push({
       id,
       status: 'complete',
-      attributes: { ...attributes, 'data-screenshot-mode': 'directory' },
+      attributes: { ...cleanAttributes, 'data-screenshot-mode': 'directory' },
       dumps: [path],
     });
     return join(dirname(this.entry), path);

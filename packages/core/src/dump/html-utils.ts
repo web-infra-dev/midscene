@@ -20,6 +20,8 @@ import {
 } from '../test-run-report';
 import type { AIUsageInfo, IReportActionDump, ModelBrief } from '../types';
 import {
+  type DecodeInlineImageOptions,
+  type DeltaImagePayload,
   type RawInlineImageEntry,
   decodeInlineImageEntryAsync,
 } from './report-image-codec';
@@ -489,23 +491,47 @@ export function extractImageByIdSync(
   return result;
 }
 
+function hasCompleteDeltaChain(
+  targetId: string,
+  entries: ReadonlyMap<string, RawInlineImageEntry>,
+): boolean {
+  const seen = new Set<string>();
+  let currentId: string | undefined = targetId;
+  while (currentId) {
+    if (seen.has(currentId)) return true;
+    seen.add(currentId);
+    const entry = entries.get(currentId);
+    if (!entry) return false;
+    if (entry.encoding !== IMAGE_ENCODING_DELTA) return true;
+    try {
+      const payload = JSON.parse(entry.content) as DeltaImagePayload;
+      currentId = payload.b;
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Asynchronously extract and reconstruct a specific image's data URI from an HTML file
  * by its id, transparently resolving delta-encoded image chains.
+ * Stops scanning as soon as the target image and its full dependency chain are found.
  */
 export async function extractImageByIdAsync(
   htmlPath: string,
   imageId: string,
+  options?: DecodeInlineImageOptions,
 ): Promise<string | null> {
   const entries = new Map<string, RawInlineImageEntry>();
   for await (const image of streamInlineReportImagesAsync(htmlPath)) {
     entries.set(image.id, { content: image.data, encoding: image.encoding });
-    if (image.id === imageId && image.encoding !== IMAGE_ENCODING_DELTA) {
-      return image.data;
+    if (entries.has(imageId) && hasCompleteDeltaChain(imageId, entries)) {
+      break;
     }
   }
   if (!entries.has(imageId)) return null;
-  return decodeInlineImageEntryAsync(imageId, entries);
+  return decodeInlineImageEntryAsync(imageId, entries, undefined, options);
 }
 
 /**
@@ -749,7 +775,7 @@ export function parseDumpScriptAttributes(
 
   for (const attrMatch of attrString.matchAll(attrRegex)) {
     const [, key, value] = attrMatch;
-    if (key !== 'type') {
+    if (key !== 'type' && key !== 'data-encoding') {
       attributes[key] = decodeURIComponent(value);
     }
   }
@@ -832,8 +858,16 @@ export function generateDumpScriptTag(
     canGzipSync &&
     options?.compress === true &&
     json.length >= DUMP_COMPRESS_MIN_BYTES;
+  const sanitizedAttributes: Record<string, string | number | boolean> = {};
+  if (attributes) {
+    for (const [k, v] of Object.entries(attributes)) {
+      if (k !== 'data-encoding') {
+        sanitizedAttributes[k] = v;
+      }
+    }
+  }
   const mergedAttributes: Record<string, string | number | boolean> = {
-    ...(attributes ?? {}),
+    ...sanitizedAttributes,
     ...(shouldCompress ? { 'data-encoding': DUMP_ENCODING_GZIP_BASE64 } : {}),
   };
   let attrString = '';

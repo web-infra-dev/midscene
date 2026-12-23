@@ -331,6 +331,54 @@ export class TestReportImages {
     return this.rewrite(serialized);
   }
 
+  private async writeInlineVerbatimAsync(
+    ref: StoredImageRef,
+    data: string,
+    encoding?: string,
+  ): Promise<void> {
+    const known = this.locations.get(ref.id);
+    if (known) return;
+
+    const assetId = this.inlineAssetId(ref);
+    if (encoding !== IMAGE_ENCODING_DELTA) {
+      const hash = createHash('sha256').update(data).digest('hex');
+      const existingId = this.syncInlineHashToId.get(hash);
+      if (existingId && this.writtenInlineIds.has(existingId)) {
+        this.locations.set(ref.id, {
+          assetId: existingId !== ref.id ? existingId : undefined,
+          storage: 'inline',
+          path: undefined,
+        });
+        return;
+      }
+      this.syncInlineHashToId.set(hash, assetId);
+    }
+
+    if (!this.writtenInlineIds.has(assetId)) {
+      await fs.appendFile(
+        this.reportPath,
+        `${generateImageScriptTag(assetId, data, encoding)}\n`,
+      );
+      this.writtenInlineIds.add(assetId);
+    }
+    this.locations.set(ref.id, {
+      assetId: assetId !== ref.id ? assetId : undefined,
+      storage: 'inline',
+      path: undefined,
+    });
+  }
+
+  private isAlreadyCompressedInlineData(
+    data: string,
+    encoding?: string,
+  ): boolean {
+    return (
+      encoding === IMAGE_ENCODING_DELTA ||
+      data.startsWith('data:image/webp;') ||
+      data.startsWith('data:image/avif;')
+    );
+  }
+
   async rewriteAsync(
     serialized: string,
     sourcePath: string,
@@ -365,31 +413,180 @@ export class TestReportImages {
         if (encoding === IMAGE_ENCODING_DELTA) sawDelta = true;
         rawEntries.set(id, { content: data, encoding });
         if (!sawDelta && images.has(id)) {
+          const copyVerbatim =
+            !this.external &&
+            this.isAlreadyCompressedInlineData(data, encoding);
           for (const ref of images.get(id)!) {
-            await this.write(ref, data);
+            if (copyVerbatim) {
+              await this.writeInlineVerbatimAsync(ref, data, encoding);
+            } else {
+              await this.write(ref, data);
+            }
           }
           images.delete(id);
           if (!images.size) break;
         }
       }
       if (images.size > 0) {
-        const decodeCache = new Map<
-          string,
-          { rgb: Buffer; w: number; h: number }
-        >();
-        for (const [assetId, refList] of [...images.entries()]) {
-          if (!rawEntries.has(assetId)) {
-            throw new Error(`Missing report image ${assetId} in ${source}`);
+        if (!this.external) {
+          // Single-HTML -> single-HTML: preserve existing compressed keyframes and delta
+          // chains verbatim without a second lossy encode pass or RGB decoding overhead.
+          const ensureDeltaDependencyAsync = async (
+            depId: string,
+            seen = new Set<string>(),
+          ): Promise<void> => {
+            if (this.writtenInlineIds.has(depId) || seen.has(depId)) return;
+            seen.add(depId);
+            const entry = rawEntries.get(depId);
+            if (!entry) {
+              throw new Error(`Missing report image ${depId} in ${source}`);
+            }
+            if (entry.encoding === IMAGE_ENCODING_DELTA) {
+              const payload = JSON.parse(entry.content) as DeltaImagePayload;
+              await ensureDeltaDependencyAsync(payload.b, seen);
+            }
+            await fs.appendFile(
+              this.reportPath,
+              `${generateImageScriptTag(depId, entry.content, entry.encoding)}\n`,
+            );
+            this.writtenInlineIds.add(depId);
+          };
+
+          for (const [assetId, refList] of [...images.entries()]) {
+            const entry = rawEntries.get(assetId);
+            if (!entry) {
+              throw new Error(`Missing report image ${assetId} in ${source}`);
+            }
+            if (entry.encoding === IMAGE_ENCODING_DELTA) {
+              const payload = JSON.parse(entry.content) as DeltaImagePayload;
+              await ensureDeltaDependencyAsync(payload.b);
+              for (const ref of refList) {
+                await this.writeInlineVerbatimAsync(
+                  ref,
+                  entry.content,
+                  entry.encoding,
+                );
+              }
+            } else if (
+              this.isAlreadyCompressedInlineData(entry.content, entry.encoding)
+            ) {
+              for (const ref of refList) {
+                await this.writeInlineVerbatimAsync(
+                  ref,
+                  entry.content,
+                  entry.encoding,
+                );
+              }
+            } else {
+              for (const ref of refList) {
+                await this.write(ref, entry.content);
+              }
+            }
+            images.delete(assetId);
           }
-          const resolvedDataUri = await decodeInlineImageEntryAsync(
-            assetId,
-            rawEntries,
-            decodeCache,
-          );
-          for (const ref of refList) {
-            await this.write(ref, resolvedDataUri);
+        } else {
+          // Directory/external export: decode delta chains with ref-counted RGB eviction
+          // so large reports stay memory-bounded instead of retaining every RGB frame.
+          const parsedPayloads = new Map<string, DeltaImagePayload>();
+          const collectDeltaChain = (id: string) => {
+            const seen = new Set<string>();
+            let cur: string | undefined = id;
+            while (cur && !seen.has(cur)) {
+              seen.add(cur);
+              const entry = rawEntries.get(cur);
+              if (!entry || entry.encoding !== IMAGE_ENCODING_DELTA) break;
+              let payload = parsedPayloads.get(cur);
+              if (!payload) {
+                payload = JSON.parse(entry.content) as DeltaImagePayload;
+                parsedPayloads.set(cur, payload);
+              }
+              cur = payload.b;
+            }
+          };
+
+          for (const assetId of images.keys()) {
+            if (!rawEntries.has(assetId)) {
+              throw new Error(`Missing report image ${assetId} in ${source}`);
+            }
+            collectDeltaChain(assetId);
           }
-          images.delete(assetId);
+
+          const remainingChildren = new Map<string, number>();
+          for (const payload of parsedPayloads.values()) {
+            remainingChildren.set(
+              payload.b,
+              (remainingChildren.get(payload.b) ?? 0) + 1,
+            );
+          }
+
+          const decodeCache = new Map<
+            string,
+            { rgb: Buffer; w: number; h: number }
+          >();
+          const processed = new Set<string>();
+
+          const exportAssetAsync = async (
+            assetId: string,
+            visiting = new Set<string>(),
+          ): Promise<void> => {
+            if (processed.has(assetId)) return;
+            const payload = parsedPayloads.get(assetId);
+            if (payload) {
+              if (visiting.has(assetId)) {
+                throw new Error(
+                  `Circular delta image reference detected at "${assetId}"`,
+                );
+              }
+              visiting.add(assetId);
+              try {
+                if (
+                  parsedPayloads.has(payload.b) &&
+                  !processed.has(payload.b)
+                ) {
+                  await exportAssetAsync(payload.b, visiting);
+                }
+                const resolvedDataUri = await decodeInlineImageEntryAsync(
+                  assetId,
+                  rawEntries,
+                  decodeCache,
+                );
+                const refList = images.get(assetId);
+                if (refList) {
+                  for (const ref of refList) {
+                    await this.write(ref, resolvedDataUri);
+                  }
+                  images.delete(assetId);
+                }
+                const left = (remainingChildren.get(payload.b) ?? 1) - 1;
+                remainingChildren.set(payload.b, left);
+                if (left <= 0) {
+                  decodeCache.delete(payload.b);
+                }
+                if ((remainingChildren.get(assetId) ?? 0) <= 0) {
+                  decodeCache.delete(assetId);
+                }
+                processed.add(assetId);
+              } finally {
+                visiting.delete(assetId);
+              }
+              return;
+            }
+
+            const entry = rawEntries.get(assetId)!;
+            const refList = images.get(assetId);
+            if (refList) {
+              for (const ref of refList) {
+                await this.write(ref, entry.content);
+              }
+              images.delete(assetId);
+            }
+            processed.add(assetId);
+          };
+
+          for (const assetId of [...images.keys()]) {
+            await exportAssetAsync(assetId);
+          }
+          decodeCache.clear();
         }
       }
     }

@@ -246,6 +246,7 @@ export class ScreenshotItem {
       const data = await extractImageByIdAsync(
         this._persistedHtmlPath,
         lookupId,
+        { outputFormat: this._format === 'jpeg' ? 'jpeg' : 'original' },
       );
       if (data) {
         return data;

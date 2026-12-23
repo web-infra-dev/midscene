@@ -6,6 +6,7 @@ export {
   extractDumpMetaInfo,
   generateAnimationScripts,
 } from './utils/replay-scripts';
+export { parseReportHtmlForReplayAsync } from './utils/replay-report-html';
 export { useEnvConfig, useGlobalPreference } from './store/store';
 
 export {

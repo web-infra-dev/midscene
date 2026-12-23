@@ -118,7 +118,13 @@ export async function loadPreEncodedAssetChain(
     throw error;
   }
 
-  const { assetId } = JSON.parse(pointerRaw) as { assetId?: string };
+  let assetId: string | undefined;
+  try {
+    const parsed = JSON.parse(pointerRaw) as { assetId?: unknown };
+    assetId = typeof parsed?.assetId === 'string' ? parsed.assetId : undefined;
+  } catch {
+    return null;
+  }
   if (!assetId) return null;
 
   const loadAsset = async (
@@ -126,9 +132,18 @@ export async function loadPreEncodedAssetChain(
   ): Promise<StoredPreEncodedAsset | null> => {
     try {
       const raw = await readFile(join(encodedRoot, `${id}.json`), 'utf-8');
-      return JSON.parse(raw) as StoredPreEncodedAsset;
+      const parsed = JSON.parse(raw) as Partial<StoredPreEncodedAsset>;
+      if (
+        !parsed ||
+        typeof parsed.id !== 'string' ||
+        typeof parsed.content !== 'string' ||
+        typeof parsed.mimeType !== 'string'
+      ) {
+        return null;
+      }
+      return parsed as StoredPreEncodedAsset;
     } catch (error) {
-      if (isEnoent(error)) return null;
+      if (isEnoent(error) || error instanceof SyntaxError) return null;
       throw error;
     }
   };

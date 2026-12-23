@@ -10,7 +10,7 @@ interface DeltaImagePayload {
   p: string;
 }
 
-const STRIP_MAX_COLS = 16;
+const MAX_URL_ENCODE_CONCURRENCY = 8;
 
 function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   const binary = atob(b64.trim());
@@ -21,21 +21,18 @@ function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-/** Decompress a gzip-base64 payload using native DecompressionStream with fflate fallback. */
+/** Decompress a gzip-base64 payload using native DecompressionStream('gzip'). */
 export async function decompressGzipBase64(b64: string): Promise<string> {
-  const bytes = base64ToBytes(b64);
-  if (typeof DecompressionStream === 'function') {
-    try {
-      const stream = new Blob([bytes])
-        .stream()
-        .pipeThrough(new DecompressionStream('gzip'));
-      return await new Response(stream).text();
-    } catch {
-      // Fall back to fflate in restricted/jsdom environments
-    }
+  if (typeof DecompressionStream !== 'function') {
+    throw new Error(
+      'DecompressionStream("gzip") is required to decompress Midscene reports.',
+    );
   }
-  const { gunzipSync } = await import('fflate');
-  return new TextDecoder().decode(gunzipSync(bytes));
+  const bytes = base64ToBytes(b64);
+  const stream = new Blob([bytes])
+    .stream()
+    .pipeThrough(new DecompressionStream('gzip'));
+  return await new Response(stream).text();
 }
 
 /** Decompress any gzip-base64 dump scripts in place before synchronous dump parsing. */
@@ -108,6 +105,7 @@ async function canvasToImageUrl(canvas: HTMLCanvasElement): Promise<string> {
 /**
  * Reconstruct all delta-encoded inline images (`script[type="midscene-image"][data-encoding="delta"]`)
  * into ready-to-render URLs cached in `imageCache`.
+ * Failures on individual corrupted frames are isolated so the rest of the report still loads.
  */
 export async function hydrateDeltaImages(
   doc: Document,
@@ -136,17 +134,41 @@ export async function hydrateDeltaImages(
   for (const el of Array.from(deltaElements)) {
     const id = el.getAttribute('data-id');
     if (!id || imageCache.has(id)) continue;
-    const raw = antiEscapeScriptTag(el.textContent || '');
-    const payload = JSON.parse(raw) as DeltaImagePayload;
-    parsedPayloads.set(id, payload);
-    remainingChildren.set(
-      payload.b,
-      (remainingChildren.get(payload.b) ?? 0) + 1,
-    );
+    try {
+      const raw = antiEscapeScriptTag(el.textContent || '');
+      const payload = JSON.parse(raw) as DeltaImagePayload;
+      parsedPayloads.set(id, payload);
+      remainingChildren.set(
+        payload.b,
+        (remainingChildren.get(payload.b) ?? 0) + 1,
+      );
+    } catch (error) {
+      console.error(
+        `Failed to parse delta image payload for "${id}"; skipping frame:`,
+        error,
+      );
+    }
   }
 
   const canvasCache = new Map<string, HTMLCanvasElement>();
-  const pendingUrlJobs: Promise<void>[] = [];
+  const activeUrlJobs = new Set<Promise<void>>();
+
+  const enqueueUrlJob = async (id: string, canvas: HTMLCanvasElement) => {
+    while (activeUrlJobs.size >= MAX_URL_ENCODE_CONCURRENCY) {
+      await Promise.race(activeUrlJobs);
+    }
+    const job = canvasToImageUrl(canvas)
+      .then((url) => {
+        imageCache.set(id, url);
+      })
+      .catch((error) => {
+        console.error(`Failed to encode canvas URL for image "${id}":`, error);
+      })
+      .finally(() => {
+        activeUrlJobs.delete(job);
+      });
+    activeUrlJobs.add(job);
+  };
 
   const ensureCanvas = async (
     id: string,
@@ -194,9 +216,11 @@ export async function hydrateDeltaImages(
           antiEscapeScriptTag(entry.el.textContent || ''),
         ) as DeltaImagePayload);
       const baseCanvas = await ensureCanvas(payload.b, visiting);
-      const { source: patchSource, cleanup } = await decodeDataUriToDrawable(
-        payload.p,
-      );
+      const {
+        source: patchSource,
+        width: patchWidth,
+        cleanup,
+      } = await decodeDataUriToDrawable(payload.p);
 
       const canvas = doc.createElement('canvas');
       canvas.width = payload.w;
@@ -213,7 +237,7 @@ export async function hydrateDeltaImages(
 
         const tileSize = payload.t;
         const cols = Math.ceil(payload.w / tileSize);
-        const stripCols = Math.min(payload.c.length, STRIP_MAX_COLS);
+        const stripCols = Math.max(1, Math.floor(patchWidth / tileSize));
 
         for (let k = 0; k < payload.c.length; k++) {
           const idx = payload.c[k];
@@ -251,11 +275,7 @@ export async function hydrateDeltaImages(
       }
 
       if (!imageCache.has(id)) {
-        pendingUrlJobs.push(
-          canvasToImageUrl(canvas).then((url) => {
-            imageCache.set(id, url);
-          }),
-        );
+        await enqueueUrlJob(id, canvas);
       }
 
       return canvas;
@@ -266,9 +286,13 @@ export async function hydrateDeltaImages(
 
   for (const id of parsedPayloads.keys()) {
     if (imageCache.has(id)) continue;
-    await ensureCanvas(id);
+    try {
+      await ensureCanvas(id);
+    } catch (error) {
+      console.error(`Failed to hydrate delta image "${id}":`, error);
+    }
   }
 
-  await Promise.all(pendingUrlJobs);
+  await Promise.all(Array.from(activeUrlJobs));
   canvasCache.clear();
 }

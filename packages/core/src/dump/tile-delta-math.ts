@@ -21,6 +21,22 @@ export interface DeltaImagePayload {
 }
 
 export const STRIP_MAX_COLS = 16;
+/** Maximum single-edge dimension supported by the WebP format. */
+export const MAX_WEBP_DIMENSION = 16383;
+
+/**
+ * Compute tile-strip column count for `changedCount` tiles.
+ * Keeps small deltas compact (up to 16 columns) and scales near-square
+ * (`ceil(sqrt(n))`) for high-resolution frames so strip height stays well
+ * within WebP's 16383px dimension limit.
+ */
+export function computeStripCols(changedCount: number): number {
+  if (changedCount <= 0) return 1;
+  return Math.min(
+    changedCount,
+    Math.max(STRIP_MAX_COLS, Math.ceil(Math.sqrt(changedCount))),
+  );
+}
 
 /**
  * Estimate dominant vertical scroll offset `dy` (in pixels) between two
@@ -145,11 +161,11 @@ export function findChangedTiles(
           const dg = Math.abs(cur[ci + 1] - prev[pi + 1]);
           const db = Math.abs(cur[ci + 2] - prev[pi + 2]);
           const maxDiff = dr > dg ? (dr > db ? dr : db) : dg > db ? dg : db;
-          if (maxDiff > 24) {
+          if (maxDiff > 4) {
             isChanged = true;
             break;
           }
-          if (maxDiff > 8) {
+          if (maxDiff > 2) {
             mildDiffPixels++;
             if (mildDiffPixels >= 2) {
               isChanged = true;
@@ -180,7 +196,7 @@ export function packChangedTilesStrip(
   cols: number,
   changed: readonly number[],
 ): { strip: Buffer; stripWidth: number; stripHeight: number } {
-  const stripCols = Math.min(changed.length, STRIP_MAX_COLS);
+  const stripCols = computeStripCols(changed.length);
   const stripRows = Math.ceil(changed.length / stripCols);
   const stripWidth = stripCols * tileSize;
   const stripHeight = stripRows * tileSize;
@@ -235,7 +251,7 @@ export function applyDeltaToRgb(
 
   // Blit changed tiles from patch strip
   const cols = Math.ceil(w / tileSize);
-  const stripCols = Math.min(changed.length, STRIP_MAX_COLS);
+  const stripCols = Math.max(1, Math.floor(patchWidth / tileSize));
   for (let k = 0; k < changed.length; k++) {
     const idx = changed[k];
     const tx = idx % cols;

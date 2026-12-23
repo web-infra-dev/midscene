@@ -119,11 +119,6 @@ export const MIDSCENE_REPORT_IMAGE_FORMAT = 'MIDSCENE_REPORT_IMAGE_FORMAT';
  * Defaults to `75` for WebP and `40` for AVIF.
  */
 export const MIDSCENE_REPORT_IMAGE_QUALITY = 'MIDSCENE_REPORT_IMAGE_QUALITY';
-/**
- * Optional maximum edge length (in pixels) for report screenshots when encoding.
- * Defaults to `0` (preserve original resolution with no extra downscaling).
- */
-export const MIDSCENE_REPORT_IMAGE_MAX_EDGE = 'MIDSCENE_REPORT_IMAGE_MAX_EDGE';
 
 export const MIDSCENE_PREFERRED_LANGUAGE = 'MIDSCENE_PREFERRED_LANGUAGE';
 
@@ -266,7 +261,6 @@ export const NUMBER_ENV_KEYS = [
   MIDSCENE_CACHE_MAX_FILENAME_LENGTH,
   MIDSCENE_REPLANNING_CYCLE_LIMIT,
   MIDSCENE_REPORT_IMAGE_QUALITY,
-  MIDSCENE_REPORT_IMAGE_MAX_EDGE,
 ] as const;
 
 export const STRING_ENV_KEYS = [
