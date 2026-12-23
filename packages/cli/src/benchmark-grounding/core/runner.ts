@@ -3,7 +3,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { type AIUsageInfo, Agent } from '@midscene/core';
 import { encodedImageInfoOfBuffer } from '@midscene/shared/img';
-import { deepFreeze, isPlainObject, sortBy, sum, sumBy } from 'es-toolkit';
+import { deepFreeze, isPlainObject, sortBy, sum } from 'es-toolkit';
 import PQueue from 'p-queue';
 import pRetry, { AbortError } from 'p-retry';
 import { z } from 'zod';
@@ -89,6 +89,7 @@ function responseSnapshotId(
 function usageProfile(
   usages: AIUsageInfo[],
   calls: ObservedCall[],
+  startTime: number,
   durationMs: number,
   family: ModelCallConfig['family'],
   output: Output,
@@ -104,7 +105,7 @@ function usageProfile(
         cached: usage.cached_input,
         durationMs: usage.time_cost,
       }));
-  if (!samples.length) return { durationMs, usageStatus: 'missing' };
+  if (!samples.length) return { startTime, durationMs, usageStatus: 'missing' };
   // System One validates input/output usage; other SDK callbacks may hide missing fields.
   const complete =
     (observed || (family === 'jev' && output.type !== 'ERROR')) &&
@@ -121,6 +122,7 @@ function usageProfile(
       validCount(sample.total),
   );
   const profiling: Profile = {
+    startTime,
     durationMs,
     calls: samples.length,
     usageStatus: complete
@@ -418,46 +420,15 @@ export async function runTestcase({
   if (finalOutput === timeoutOutput) controller.abort();
   return deepFreeze({
     output: finalOutput,
-    profiling: {
+    profiling: usageProfile(
+      usages,
+      calls,
       startTime,
-      ...usageProfile(usages, calls, durationMs, model.family, finalOutput),
-    },
-  });
-}
-
-function aggregateProfiles(attempts: AttemptResult[]): Profile {
-  const profile: Profile = {
-    startTime: attempts[0].profiling.startTime,
-    durationMs: sumBy(attempts, (attempt) => attempt.profiling.durationMs),
-    usageStatus: attempts.every(
-      (attempt) => attempt.profiling.usageStatus === 'complete',
-    )
-      ? 'complete'
-      : attempts.every((attempt) => attempt.profiling.usageStatus === 'missing')
-        ? 'missing'
-        : 'partial',
-  };
-  const snapshotIds = [
-    ...new Set(
-      attempts.flatMap(({ profiling }) => profiling.snapshotIds ?? []),
+      durationMs,
+      model.family,
+      finalOutput,
     ),
-  ];
-  if (snapshotIds.length) profile.snapshotIds = snapshotIds;
-  for (const key of [
-    'totalPromptTokens',
-    'totalCompletionTokens',
-    'totalTokens',
-    'totalCachedInput',
-    'totalTimeCostMs',
-    'calls',
-  ] as const) {
-    const values = attempts.flatMap((attempt) =>
-      attempt.profiling[key] === undefined ? [] : [attempt.profiling[key]],
-    );
-    if (values.length) profile[key] = sum(values);
-  }
-  if (profile.usageStatus === 'partial') profile.usageNote = usageNote;
-  return profile;
+  });
 }
 
 export type BenchmarkProgress = {
@@ -621,8 +592,7 @@ export async function runBenchmark({
           record.testcase.instruction[record.testcase.instructionLanguage],
         groundTruth: record.testcase.groundTruth,
       },
-      output: attempts[attempts.length - 1].output,
-      profiling: aggregateProfiles(attempts),
+      ...attempts.at(-1),
       attempts,
     });
     await writeJson(

@@ -34,11 +34,12 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
     for (const record of records)
       await writeFixture(path.join(run, 'testcases'), record);
     const models: NonNullable<ReportMetaInput['models']> = {};
+    const pricingUrl = 'https://provider.example/pricing';
+    const performanceUrl =
+      'https://example.invalid?reasoningEffort=low#performance';
     const nearFast =
       'alpha-grounding-model-with-an-unusually-long-display-name';
     const nearSlow = 'beta-grounding-model-with-an-unusually-long-display-name';
-    const foldStartModel = 'charlie-fold-start';
-    const foldEndModel = 'delta-fold-end';
     const costlierTie = 'aardvark-costlier';
     const outcomes: [string, number, Result['output']][] = [
       [
@@ -48,14 +49,8 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       ],
       ['slow-and-incorrect', 3644, { type: 'REFUSAL', correct: false }],
       [nearFast, 1000, { type: 'REFUSAL', correct: false }],
-      [nearSlow, 3643, { type: 'POINT', correct: true, center: [0.5, 0.5] }],
+      [nearSlow, 6250, { type: 'POINT', correct: true, center: [0.5, 0.5] }],
       [costlierTie, 1000, { type: 'POINT', correct: true, center: [0.5, 0.5] }],
-      [foldStartModel, 1750, { type: 'REFUSAL', correct: false }],
-      [
-        foldEndModel,
-        3003,
-        { type: 'POINT', correct: true, center: [0.5, 0.5] },
-      ],
       [
         'timed-out',
         60000,
@@ -81,14 +76,18 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
         displayFamily: fastest ? 'Fixture' : undefined,
         reference: {
           source: 'Fixture',
-          url: 'https://example.invalid',
+          url: pricingUrl,
           observedAt: '2026-11-23',
           pricing: {
             inputPerToken: price,
             outputPerToken: price,
           },
           performance: fastest
-            ? { timeToFirstTokenMs: latency, outputTokensPerSecond: 'INFINITY' }
+            ? {
+                timeToFirstTokenMs: latency,
+                outputTokensPerSecond: 'INFINITY',
+                url: performanceUrl,
+              }
             : { responseLatencyMs: latency },
         },
       };
@@ -264,8 +263,6 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
           'timed-out',
           'slow-and-incorrect',
           'fast-and-correct',
-          foldEndModel,
-          foldStartModel,
           nearSlow,
           nearFast,
           costlierTie,
@@ -273,10 +270,16 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       await expectModelOrder('.result-matrix th.matrix-model');
       expect(
         await page.$eval(
-          '.model-breakdown-table tbody th',
-          (cell) => cell.textContent,
+          '.model-breakdown-name[href$="model=fast-and-correct"]',
+          (link) => link.closest('th')?.textContent,
         ),
       ).toContain('Midscene v1.19.2, v1.21.0');
+      expect(
+        await page.$eval(
+          '.model-breakdown-name[href$="model=timed-out"]',
+          (link) => link.closest('th')?.textContent,
+        ),
+      ).not.toContain('Midscene v');
       expect(
         await page.$$eval(
           '.overview-page > section > header :is(h2,h3)',
@@ -290,7 +293,18 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       const miniRadar =
         '.performance-model-toggle[aria-label="fast-and-correct"] .performance-mini-radar';
       const radarSvg = `${miniRadar} svg.recharts-surface`;
-      await page.waitForSelector(radarSvg);
+      await page.waitForSelector(`${radarSvg} path[stroke-dasharray]`);
+      const guides = await page.$eval(radarSvg, (svg) => {
+        const grid = svg.querySelector('.recharts-polar-grid');
+        if (!grid) throw new Error('Missing radar grid');
+        const width = grid.getBoundingClientRect().width;
+        return Array.from(
+          svg.querySelectorAll('path[stroke-dasharray]'),
+          (line) => line.getBoundingClientRect().width / width,
+        );
+      });
+      expect(guides).toHaveLength(1);
+      expect(guides[0]).toBeCloseTo(0.5);
       const originalWidth = await page.$eval(
         radarSvg,
         (svg) => svg.getBoundingClientRect().width,
@@ -371,6 +385,12 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
             )!.cells[headers.indexOf(label)];
           return {
             primaryColumns: headers.slice(0, 5),
+            referenceLinks: Array.from(
+              cell('fast-and-correct', 'Accuracy')
+                .closest('tr')!
+                .querySelectorAll('.model-breakdown-reference a'),
+              (link) => link.getAttribute('href'),
+            ),
             inlineHelp: ['Performance', 'Economy', 'Balance'].map((metric) => {
               const header =
                 table.tHead!.rows[0].cells[headers.indexOf(metric)];
@@ -411,6 +431,7 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
         },
       );
       expect(tableMetrics).toEqual({
+        referenceLinks: [performanceUrl, pricingUrl],
         primaryColumns: [
           'Model',
           'Accuracy',
@@ -427,7 +448,7 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
           Accuracy: '100.0%',
           Performance: '1.00 s',
           Economy: 'Free ($0)',
-          Balance: '100.0',
+          Balance: '97.8',
         },
         paid: '2,500 cases / $1',
         unavailable: '—',
@@ -524,6 +545,7 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       };
       const fast = await readDot('fast-and-correct');
       const slow = await readDot('slow-and-incorrect');
+      const rightEdge = await readDot(nearSlow);
       const axis = await page.$eval(
         '.recharts-xAxis .recharts-cartesian-axis-line',
         (line) => ({
@@ -533,22 +555,11 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       );
       expect(fast.x).toBeLessThan(slow.x);
       expect(fast.y).toBeLessThan(slow.y);
-      const foldSelector = '.performance-axis-breaks [data-break-start]';
-      await page.waitForSelector(foldSelector);
-      expect(
-        await page.$$eval(foldSelector, (folds) =>
-          folds.map((fold) => ({
-            start: Number(fold.getAttribute('data-break-start')),
-            end: Number(fold.getAttribute('data-break-end')),
-            width: Math.round(
-              Number(fold.querySelector('rect')?.getAttribute('width')),
-            ),
-          })),
-        ),
-      ).toEqual([
-        { start: 2, end: 3.003, width: 65 },
-        { start: 3.003, end: 3.643, width: 45 },
-      ]);
+      // The 6.25 s model is pinned to 5 s. Compare distances independently of capsule padding.
+      expect((slow.x - fast.x) / (rightEdge.x - fast.x)).toBeCloseTo(
+        (3.644 - 1) / (5 - 1),
+        4,
+      );
       const badgeSelector = 'image.scatter-model-badge[data-badge]';
       const capsuleExtents = await page.$$eval(
         '.model-scatter-plot [data-model]',
@@ -590,9 +601,7 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       ).toBe(nearFast);
       expect(rightmost.model).toBe(nearSlow);
       expect(leftmost.left - axis.left).toBeGreaterThanOrEqual(1.9);
-      expect(leftmost.left - axis.left).toBeLessThan(3.1);
       expect(axis.right - rightmost.right).toBeGreaterThanOrEqual(1.9);
-      expect(axis.right - rightmost.right).toBeLessThan(3.1);
       expect(
         await page.$eval('.accuracy-reference-label', (label) => {
           const svg = (label as SVGTextElement).ownerSVGElement!;
@@ -616,18 +625,10 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
         centered: true,
         vertical: true,
       });
-      expect(
-        await page.$$eval('.recharts-yAxis-tick-labels text', (ticks) =>
-          ticks.map((tick) => tick.textContent),
-        ),
-      ).toEqual(expect.arrayContaining(['0', '100']));
-      expect(await page.$('.accuracy-axis-breaks')).toBeNull();
       const baseOrder = [
         'slow-and-incorrect',
-        foldStartModel,
         nearFast,
         nearSlow,
-        foldEndModel,
         costlierTie,
         'fast-and-correct',
       ];
@@ -659,7 +660,7 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
           `button.performance-model-toggle[aria-label="${model}"]`,
           (button) => button.click(),
         );
-      await toggleModel(foldStartModel);
+      await toggleModel(nearFast);
       await page.waitForSelector(
         `${fastestMarker}[data-matches-filters="false"]`,
       );
@@ -667,7 +668,7 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       await page.waitForSelector(
         `[data-model="${costlierTie}"][data-matches-filters="true"]`,
       );
-      const matchingModels = [foldStartModel, costlierTie];
+      const matchingModels = [nearFast, costlierTie];
       expect(await readPaintOrder()).toEqual([
         ...baseOrder.filter((model) => !matchingModels.includes(model)),
         ...baseOrder.filter((model) => matchingModels.includes(model)),
@@ -778,13 +779,19 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
           };
         });
       for (const [selector, model, padding, balance] of [
-        [dot, 'fast-and-correct', fast.x - axis.left, '100.0'],
-        [slowCapsule, 'slow-and-incorrect', axis.right - slow.x, '0.0'],
+        [dot, 'fast-and-correct', fast.x - axis.left, '97.8'],
+        [slowCapsule, 'slow-and-incorrect', axis.right - slow.x, '11.7'],
+        [
+          `[data-model="${nearSlow}"] .scatter-model-dot`,
+          nearSlow,
+          axis.right - rightEdge.x,
+          '33.3',
+        ],
         [
           `[data-model="${nearFast}"] .scatter-model-dot`,
           nearFast,
           fast.x - axis.left,
-          '33.3',
+          '32.2',
         ],
       ] as const) {
         await page.mouse.move(0, 0);
@@ -818,6 +825,10 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
         });
         expect(padding).toBeGreaterThanOrEqual(hovered.width / 2 - 0.5);
         const winsAllMetrics = model === 'fast-and-correct';
+        if (model === nearSlow)
+          expect((await readTooltipMetrics(page))[1][1]).toBe('6.25 s');
+        if (model === 'slow-and-incorrect')
+          expect((await readTooltipMetrics(page))[0][1]).toBe('0%');
         expect(
           await page.$$eval('.performance-tooltip dt', (labels) => ({
             rows: labels.map((label) => [
@@ -1049,9 +1060,9 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
         ]);
       });
       expect(Object.fromEntries(balanceRows)).toMatchObject({
-        'fast-and-correct': '100.0',
-        [nearFast]: '33.3',
-        'slow-and-incorrect': '0.0',
+        'fast-and-correct': '97.8',
+        [nearFast]: '32.2',
+        'slow-and-incorrect': '11.7',
       });
       expect(balanceRows.at(-1)).toEqual(['timed-out', '—']);
       const balanceValues = balanceRows
@@ -1227,59 +1238,78 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       expect(fullAxisCopy.thresholds).toEqual(['2 s', '80%']);
       expect(await readAxisCopy(brief)).toEqual(fullAxisCopy);
       for (const target of [page, brief]) {
-        const { captions, conflicts, offsets } = await target.evaluate(() => {
-          const boxes = (selector: string) =>
-            Array.from(document.querySelectorAll(selector), (el) =>
-              el.getBoundingClientRect(),
-            );
-          const labels = boxes('.scatter-quadrant-label');
-          const areas = boxes('.scatter-quadrants rect');
-          // The link includes empty space beside the connector and invisible hit areas.
-          const markers = boxes(
-            '.scatter-model-dot, .scatter-model-connector, .scatter-model-label, .performance-axis-breaks rect',
-          );
-          const conflicts = labels.filter((b, i) => {
-            const area = areas[i];
-            return (
-              b.left < area.left ||
-              b.right > area.right ||
-              b.top < area.top ||
-              b.bottom > area.bottom ||
-              markers.some(
-                (m) =>
-                  b.left < m.right &&
-                  b.right > m.left &&
-                  b.top < m.bottom &&
-                  b.bottom > m.top,
-              )
-            );
-          });
-          // The 2 s divider starts the first fold. The y-axis spans 0–100%.
-          const middle = (model: string) => {
-            const [dot] = boxes(`[data-model="${model}"] .scatter-model-dot`);
-            return dot.y + dot.height / 2;
-          };
-          return {
-            captions: Array.from(
-              document.querySelectorAll('.scatter-quadrant-label'),
-              (label) =>
-                Array.from(
-                  label.querySelectorAll('text'),
-                  (el) => el.textContent,
+        const { captions, conflicts, offsets, domains } = await target.evaluate(
+          (rightModel) => {
+            const domain = (axis: string) => {
+              const ticks = Array.from(
+                document.querySelectorAll(
+                  `.recharts-${axis}Axis-tick-labels text`,
                 ),
-            ),
-            conflicts: conflicts.length,
-            offsets: [
-              areas[0].top - middle('fast-and-correct'),
-              areas[2].bottom - middle('slow-and-incorrect'),
-              areas[0].right - boxes('.performance-axis-breaks rect')[0].left,
-              areas[0].height - (areas[2].bottom - areas[0].top) * 0.2,
-              ...boxes('.recharts-reference-line line').map((line) =>
-                line.width ? line.y - areas[0].bottom : line.x - areas[0].right,
+                (tick) => Number(tick.textContent),
+              );
+              return [Math.min(...ticks), Math.max(...ticks)];
+            };
+            const boxes = (selector: string) =>
+              Array.from(document.querySelectorAll(selector), (el) =>
+                el.getBoundingClientRect(),
+              );
+            const labels = boxes('.scatter-quadrant-label');
+            const areas = boxes('.scatter-quadrants rect');
+            // The link includes empty space beside the connector and invisible hit areas.
+            const markers = boxes(
+              '.scatter-model-dot, .scatter-model-connector, .scatter-model-label',
+            );
+            const conflicts = labels.filter((b, i) => {
+              const area = areas[i];
+              return (
+                b.left < area.left ||
+                b.right > area.right ||
+                b.top < area.top ||
+                b.bottom > area.bottom ||
+                markers.some(
+                  (m) =>
+                    b.left < m.right &&
+                    b.right > m.left &&
+                    b.top < m.bottom &&
+                    b.bottom > m.top,
+                )
+              );
+            });
+            const middle = (model: string) => {
+              const [dot] = boxes(`[data-model="${model}"] .scatter-model-dot`);
+              return { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 };
+            };
+            const fast = middle('fast-and-correct');
+            return {
+              domains: [domain('x'), domain('y')],
+              captions: Array.from(
+                document.querySelectorAll('.scatter-quadrant-label'),
+                (label) =>
+                  Array.from(
+                    label.querySelectorAll('text'),
+                    (el) => el.textContent,
+                  ),
               ),
-            ],
-          };
-        });
+              conflicts: conflicts.length,
+              offsets: [
+                areas[0].top - fast.y,
+                areas[2].bottom - middle('slow-and-incorrect').y,
+                areas[0].right - (fast.x + (middle(rightModel).x - fast.x) / 4),
+                areas[0].height - (areas[2].bottom - areas[0].top) * (20 / 37),
+                ...boxes('.recharts-reference-line line').map((line) =>
+                  line.width
+                    ? line.y - areas[0].bottom
+                    : line.x - areas[0].right,
+                ),
+              ],
+            };
+          },
+          nearSlow,
+        );
+        expect(domains).toEqual([
+          [0, 5],
+          [63, 100],
+        ]);
         expect(captions).toEqual(
           target === brief
             ? [
@@ -1299,14 +1329,6 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
         expect(offsets).toHaveLength(6);
         expect(Math.max(...offsets.map(Math.abs))).toBeLessThan(1);
       }
-      const readFolds = (target: typeof page) =>
-        target.$$eval(foldSelector, (folds) =>
-          folds.map((fold) => [
-            fold.getAttribute('data-break-start'),
-            fold.getAttribute('data-break-end'),
-          ]),
-        );
-      expect(await readFolds(brief)).toEqual(await readFolds(page));
       await expectPerformanceHelp(brief);
       await expectAccuracyHelp(brief);
 

@@ -504,7 +504,7 @@ describe('runTestcase', () => {
   it('retains verified Jev usage while missing usage and failed attempts remain unknown', async () => {
     mocks.locate.mockImplementation(async (_prompt, agent) => {
       agent.options.onLLMUsage({
-        response_model_name: 'typesafe/jev-1.14-20261014',
+        response_model_name: 'typesafe/jev-1.16-20261216',
         prompt_tokens: 0,
         completion_tokens: 2,
         total_tokens: 2,
@@ -520,7 +520,7 @@ describe('runTestcase', () => {
       calls: 1,
       totalPromptTokens: 0,
       totalCompletionTokens: 2,
-      snapshotIds: ['typesafe/jev-1.14-20261014'],
+      snapshotIds: ['typesafe/jev-1.16-20261216'],
     });
   });
 });
@@ -736,7 +736,7 @@ describe('runBenchmark', () => {
     });
   });
 
-  it('sums complete raw usage across failed and successful attempts', async () => {
+  it('uses only the successful attempt for the result and CLI progress', async () => {
     const progress = rs.fn();
     const before = Date.now();
     mocks.locate
@@ -763,14 +763,12 @@ describe('runBenchmark', () => {
     const result = await readResult(directory);
     expect(result.attempts).toHaveLength(2);
     expect(result.midsceneVersion).toBe(version);
-    expect(result.profiling.startTime).toBe(
-      result.attempts[0].profiling.startTime,
-    );
+    expect(result.profiling).toEqual(result.attempts[1].profiling);
     expect(result.attempts[0].profiling.startTime).toBeGreaterThanOrEqual(
       before,
     );
     expect(result.attempts[1].profiling.startTime).toBeGreaterThanOrEqual(
-      result.attempts[0].profiling.startTime!,
+      result.attempts[0].profiling.startTime,
     );
     expect(result.attempts[1].profiling.startTime).toBeLessThanOrEqual(
       Date.now(),
@@ -778,20 +776,14 @@ describe('runBenchmark', () => {
     expect(result.attempts[0].profiling.snapshotIds).toEqual([
       'model-2026-11-21',
     ]);
-    expect(result.attempts[1].profiling.snapshotIds).toEqual([
-      'model-2026-11-22',
-    ]);
-    expect(result.profiling.snapshotIds).toEqual([
-      'model-2026-11-21',
-      'model-2026-11-22',
-    ]);
     expect(result.output).toMatchObject({ type: 'POINT', correct: true });
     expect(result.profiling).toMatchObject({
+      snapshotIds: ['model-2026-11-22'],
       usageStatus: 'complete',
-      calls: 2,
-      totalPromptTokens: 4,
-      totalCompletionTokens: 6,
-      totalTokens: 10,
+      calls: 1,
+      totalPromptTokens: 3,
+      totalCompletionTokens: 4,
+      totalTokens: 7,
     });
     expect(progress).toHaveBeenCalledTimes(1);
     expect(progress).toHaveBeenCalledWith(
@@ -884,9 +876,10 @@ describe('runBenchmark', () => {
     expect(b.attempts).toHaveLength(1);
     expect(a.output.type).toBe('REFUSAL');
     expect(b.output).toMatchObject({ type: 'POINT', correct: false });
-    expect(a.profiling.totalTokens).toBe(3);
+    expect(a.attempts[0].profiling.totalTokens).toBe(3);
+    expect(a.profiling.totalTokens).toBeUndefined();
     expect(b.profiling.totalTokens).toBe(7);
-    expect(a.profiling.usageStatus).toBe('partial');
+    expect(a.profiling.usageStatus).toBe('missing');
   });
 
   it('defaults to two retries for execution failures and skips deterministic authentication retries', async () => {
@@ -896,7 +889,9 @@ describe('runBenchmark', () => {
       models: [model],
       outputDirectory: await outputRoot(),
     });
-    expect((await readResult(first.directory)).attempts).toHaveLength(3);
+    const failed = await readResult(first.directory);
+    expect(failed.attempts).toHaveLength(3);
+    expect(failed.profiling).toEqual(failed.attempts[2].profiling);
     mocks.locate.mockClear();
     mocks.locate.mockRejectedValue(
       Object.assign(new Error('unauthorized'), {

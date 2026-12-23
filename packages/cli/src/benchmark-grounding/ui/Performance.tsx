@@ -39,10 +39,11 @@ const columns = [
           output tokens × output price)
         </span>
         <span>
-          Input and output prices are reference rates in USD per token. A case
-          is eligible when its final attempt returned a prediction or refusal.
-          Paid estimates also require complete token usage. Cache discounts and
-          long-context surcharges are excluded.
+          Presets use official rates in USD per token, excluding promotions,
+          cache discounts and long-context surcharges. See Reference for each
+          model’s pricing tier. A case is eligible when its final attempt
+          returned a prediction or refusal. Paid estimates also require complete
+          token usage.
         </span>
       </>
     ),
@@ -53,16 +54,18 @@ const columns = [
     help: (
       <>
         <span>
-          Combines accuracy, performance, and economy. It is the percentage of
-          the full-scale radar triangle covered by the model's triangle.
+          Balance combines Accuracy, Performance, and Economy. It measures the
+          model's radar area as a percentage of the full triangle.
         </span>
         <span className="model-metric-help-formula">
           Balance = (x × y + y × z + z × x) ÷ 300
         </span>
         <span>
-          x, y, and z are the radar chart's 0–100 values for Accuracy,
-          Performance, and Economy. Shorter times and higher Economy place
-          points farther from the center.
+          Each axis scores 0–100. Accuracy (x) scales linearly from 65% to 100%.
+          Performance (y) = 100 × (1 − ((t − 0.1) / 4.9)²), where t is the
+          average estimated duration in seconds, clamped to 0.1–5 s. Economy (z)
+          scales logarithmically from 50 to 10,000 cases per dollar. Free models
+          score 100 on Economy.
         </span>
       </>
     ),
@@ -108,16 +111,17 @@ function Reference({ model }: { model: ModelSummary }) {
   if (!ref) return <span>No reference data</span>;
   const performance = ref.performance;
   const pricing = ref.pricing;
+  const performanceUrl =
+    performance && 'url' in performance ? performance.url : undefined;
   return (
     <details>
       <summary>{ref.source}</summary>
       <div className="model-breakdown-reference-details">
-        <p>
-          {performance ? 'Performance reference' : 'Pricing only'} ·{' '}
-          {(performance?.observedAt ?? ref.observedAt).slice(0, 10)}
-        </p>
         {performance ? (
           <p>
+            Performance reference ·{' '}
+            {(performance.observedAt ?? ref.observedAt).slice(0, 10)}
+            <br />
             {'responseLatencyMs' in performance
               ? `${(performance.responseLatencyMs / 1000).toFixed(2)} s per call`
               : `TTFT ${(performance.timeToFirstTokenMs / 1000).toFixed(2)} s · ${performance.outputTokensPerSecond.toLocaleString('en-US', { maximumFractionDigits: 2 })} tokens/s`}
@@ -127,7 +131,8 @@ function Reference({ model }: { model: ModelSummary }) {
         )}
         {pricing ? (
           <p>
-            $
+            Pricing reference · {ref.observedAt.slice(0, 10)}
+            <br />$
             {(pricing.inputPerToken * 1_000_000).toLocaleString('en-US', {
               maximumSignificantDigits: 12,
             })}{' '}
@@ -141,16 +146,18 @@ function Reference({ model }: { model: ModelSummary }) {
           <p>No pricing reference for this model version.</p>
         )}
         {ref.note && <p>{ref.note}</p>}
-        <a href={ref.url} target="_blank" rel="noreferrer">
-          Source ↗
+        <a href={performanceUrl ?? ref.url} target="_blank" rel="noreferrer">
+          {performanceUrl ? 'Performance source' : 'Source'} ↗
         </a>
-        {performance && 'url' in performance && performance.url && (
-          <p>
-            <a href={performance.url} target="_blank" rel="noreferrer">
-              Performance source ↗
-            </a>
-          </p>
-        )}
+        {performanceUrl &&
+          ref.url !== performanceUrl &&
+          ref.url !== performanceUrl.split(/[?#]/, 1)[0] && (
+            <p>
+              <a href={ref.url} target="_blank" rel="noreferrer">
+                {pricing ? 'Pricing source' : 'Source'} ↗
+              </a>
+            </p>
+          )}
         {performance &&
           'timeToFirstTokenUrl' in performance &&
           performance.timeToFirstTokenUrl && (

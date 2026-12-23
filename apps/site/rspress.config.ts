@@ -16,8 +16,8 @@ const FAVICON_LINK_URL = `${FAVICON_URL}?v=20260929`;
 const OG_IMAGE_URL = `${SITE_URL}/og-image.png`;
 const GROUNDING_REPORT_BASE_URL =
   'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466';
-const GROUNDING_BRIEF_URL = `${GROUNDING_REPORT_BASE_URL}/brief-77059fc54c3eba81ef315d268acb24d192f127b9559466cfa13483a180e7e728.html`;
-const GROUNDING_REPORT_URL = `${GROUNDING_REPORT_BASE_URL}/index-e5228d85ebfe7424ee493be9a2f6abbf8082f436bcb64b9f08d635b37787bc78.html`;
+const GROUNDING_BRIEF_URL = `${GROUNDING_REPORT_BASE_URL}/brief-99117619382f13a978707e483a59abbcd81cce133c379407d93269d116f228fd.html`;
+const GROUNDING_REPORT_URL = `${GROUNDING_REPORT_BASE_URL}/index-309ac36f433faa8fa61cd0b2356b2b7ddfa70de6df2d6072ad889f813991aef6.html`;
 
 const SEARCH_IDENTITY_JSON_LD = JSON.stringify({
   '@context': 'https://schema.org',

@@ -41,6 +41,7 @@ function attempt(
   return {
     output: { type: 'POINT', center: [1, 1], correct },
     profiling: {
+      startTime: 2,
       durationMs: 1000,
       usageStatus: 'complete',
       calls: 1,
@@ -53,7 +54,7 @@ function attempt(
 }
 
 function failedAttempt(
-  profiling: Profile = { durationMs: 10, usageStatus: 'missing' },
+  profiling: Profile = { startTime: 1, durationMs: 10, usageStatus: 'missing' },
 ): AttemptResult {
   return {
     output: {
@@ -79,8 +80,7 @@ function result(name: string, attempts: AttemptResult[]): Result {
       instruction: 'find',
       groundTruth: [0, 2, 2, 0],
     },
-    output: attempts.at(-1)!.output,
-    profiling: { durationMs: 99999, usageStatus: 'complete' },
+    ...attempts.at(-1)!,
     attempts,
   };
 }
@@ -117,14 +117,14 @@ describe('precomputed report overview', () => {
     ).toBe('zero');
   });
 
-  it('keeps the 80% divider visible when every model scores 100%', () => {
+  it('keeps the scatter accuracy range fixed when every model scores 100%', () => {
     const { models } = calculateSummary({
       models: ['model'],
       testcaseCount: 1,
       results: [modelResult('model', 'one', attempt())],
     });
     expect(calculateReportChart(models).scatter.accuracyDomain).toEqual([
-      77, 100,
+      63, 100,
     ]);
   });
 
@@ -184,7 +184,31 @@ describe('precomputed report overview', () => {
     expect(matrix.accuracyDeviation).toBeCloseTo((50 - 100 / 3) / 2);
   });
 
-  it('precomputes plot eligibility, cohort guides, radar, and ranking badges', () => {
+  it.each([
+    [60, 6, 49, 0],
+    [65, 5, 50, 0],
+    [82.5, 0.1 + 4.9 / Math.sqrt(2), Math.sqrt(50 * 10_000), 50],
+    [100, 0.1, 10_000, 100],
+    [100, 0.05, 20_000, 100],
+  ])(
+    'uses fixed radar scales at %s%% accuracy, %s seconds and %s cases per dollar',
+    (accuracy, seconds, economy, score) => {
+      const { models } = calculateSummary({
+        models: ['model'],
+        testcaseCount: 1,
+        results: [result('one', [attempt({ durationMs: seconds * 1000 })])],
+      });
+      const { radar } = calculateReportChart([
+        { ...models[0], accuracy, economy },
+      ]);
+      for (const axis of radar.models[0].data) {
+        expect(axis.value).toBeCloseTo(score);
+      }
+      expect(radar.models[0].balance).toBeCloseTo((score * score) / 100);
+    },
+  );
+
+  it('precomputes plot eligibility, radar, and ranking badges', () => {
     const paid = meta.models!.model.reference!;
     const completeMeta: ReportMeta = {
       models: {
@@ -227,7 +251,7 @@ describe('precomputed report overview', () => {
           performance: 3,
           accuracy: 50,
           economy: 'free',
-          balance: 0,
+          balance: chart.radar.models[1].balance,
           badges: ['economy'],
         },
         {
@@ -243,17 +267,15 @@ describe('precomputed report overview', () => {
           performance: 1,
           accuracy: 100,
           economy: 2.5,
-          balance: 100,
+          balance: chart.radar.models[0].balance,
           badges: ['performance', 'accuracy', 'balance'],
         },
       ],
-      accuracyDomain: [0, 100],
-      accuracyP50: 50,
-      performanceP50: 2,
+      accuracyDomain: [63, 100],
     });
-    expect(chart.radar.models.map(({ balance }) => balance)).toEqual([
-      100,
-      0,
+    expect(chart.radar.models[0].balance).toBeCloseTo(32.21);
+    expect(chart.radar.models[1].balance).toBeCloseTo(21.66);
+    expect(chart.radar.models.slice(2).map(({ balance }) => balance)).toEqual([
       null,
       null,
       null,
@@ -267,7 +289,7 @@ describe('precomputed report overview', () => {
       chart.radar.models.map(
         ({ data }) => data.find(({ metric }) => metric === 'Economy')?.value,
       ),
-    ).toEqual([100, 100, null, null, null]);
+    ).toEqual([0, 100, null, null, null]);
     expect(chart.families).toEqual(['Family', 'Other']);
     expect(chart.familyWinners).toEqual(['model', 'timed-out']);
     expect(chart.budgetBounds).toEqual([0, 1000]);
@@ -285,6 +307,7 @@ describe('grounding summary', () => {
     ]);
     const retried = result('small-web', [
       failedAttempt({
+        startTime: 1,
         durationMs: 10,
         usageStatus: 'partial',
         totalPromptTokens: 5,
@@ -319,27 +342,34 @@ describe('grounding summary', () => {
       duration: { total: 1e16 + 2, count: 3 },
       economy: 2 / (100 * 0.01 + 6 * 0.1),
       economyCount: 2,
-      inputTokens: { total: 115, count: 3 },
-      usage: { complete: 1, partial: 2, missing: 1 },
+      inputTokens: { total: 110, count: 3 },
+      usage: { complete: 2, partial: 1, missing: 0 },
     });
   });
 
-  it('reports the earliest and latest testcase starts, including failed results', () => {
-    const latest = result('latest', [attempt()]);
-    latest.profiling.startTime = 1795511356984;
-    const earliest = result('earliest', [failedAttempt()]);
+  it('reports times, snapshots and versions only for completed attempts', () => {
+    const failed = failedAttempt(
+      attempt({ startTime: 1, snapshotIds: ['failed'] }).profiling,
+    );
+    const latest = result('latest', [attempt({ startTime: 1795511356984 })]);
+    const earliest = result('earliest', [
+      failed,
+      attempt({ startTime: 1795511258465, snapshotIds: ['completed'] }),
+    ]);
     earliest.midsceneVersion = '1.9.0';
-    earliest.profiling.startTime = 1795511258465;
+    const error = result('error', [failed]);
+    error.midsceneVersion = '1.8.0';
     const summary = calculateSummary({
       models: ['model', 'no-results'],
       testcaseCount: 3,
-      results: [latest, result('undated', [attempt()]), earliest],
+      results: [latest, earliest, error],
     });
     expect(summary.models.map(({ startTimeRange }) => startTimeRange)).toEqual([
       [1795511258465, 1795511356984],
       null,
     ]);
     expect(summary.models[0].midsceneVersions).toEqual(['1.9.0', '1.10.0']);
+    expect(summary.models[0].snapshotIds).toEqual(['completed']);
     expect(summary.models[1].midsceneVersions).toEqual([]);
   });
 
@@ -359,7 +389,7 @@ describe('grounding summary', () => {
     expect(summarizeMetric([])).toEqual({ count: 0, average: null, total: 0 });
   });
 
-  it('uses the completed attempt for performance and economy', () => {
+  it('uses the completed attempt for tokens, performance and economy', () => {
     const items = [
       result('one', [
         failedAttempt(attempt().profiling),
@@ -379,11 +409,10 @@ describe('grounding summary', () => {
     });
     const model = summary.models[0];
     expect(model.duration).toEqual({ count: 1, total: 4000, average: 4000 });
-    expect(model.inputTokens.average).toBe(30);
-    expect(model.outputTokens.average).toBe(10);
-    expect(model.totalTokens.average).toBe(40);
+    expect(model.inputTokens.average).toBe(20);
+    expect(model.outputTokens.average).toBe(7);
+    expect(model.totalTokens.average).toBe(27);
     expect(model.performance.average).toBe(0.8);
-    expect(model.casesPerMinute).toBeCloseTo(60 / 0.8);
     expect(model.economyCount).toBe(1);
     expect(model.economy).toBeCloseTo(1 / 0.9);
     expect(model).toMatchObject({ modelId: 'api-model', total: 2, missing: 1 });
@@ -501,7 +530,7 @@ describe('grounding summary', () => {
     expect(model.performance).toEqual({ count: 2, average: 0.2, total: 0.4 });
     expect(model.economyCount).toBe(2);
     expect(model.economy).toBeCloseTo(2 / (40 * 0.01 + 8 * 0.1));
-    expect(model.outputTokens.total).toBe(11);
+    expect(model.outputTokens.total).toBe(8);
     expect(model).toMatchObject({ passed: 0, errors: 1 });
   });
 
@@ -509,6 +538,7 @@ describe('grounding summary', () => {
     const items = [
       result('one', [
         failedAttempt({
+          startTime: 1,
           durationMs: 30_000,
           usageStatus: 'partial',
           totalPromptTokens: 5,
@@ -525,7 +555,7 @@ describe('grounding summary', () => {
       meta,
     });
     const model = summary.models[0];
-    expect(model.inputTokens).toEqual({ count: 1, total: 15, average: 15 });
+    expect(model.inputTokens).toEqual({ count: 1, total: 10, average: 10 });
     expect(model.economyCount).toBe(1);
     expect(model.economy).toBe(2.5);
     expect(model.duration).toEqual({ count: 1, average: 3000, total: 3000 });
@@ -534,7 +564,7 @@ describe('grounding summary', () => {
       average: 0.4,
       total: 0.4,
     });
-    expect(model.usage).toEqual({ complete: 0, partial: 1, missing: 1 });
+    expect(model.usage).toEqual({ complete: 1, partial: 0, missing: 0 });
     expect(summary).toMatchObject({ correct: 1, errors: 1, accuracy: 50 });
   });
 
@@ -612,7 +642,7 @@ describe('grounding summary', () => {
     expect(paid).toMatchObject({ economy: null, economyCount: 0 });
   });
 
-  it('preserves captured model identities without results and never turns a zero denominator into infinity', () => {
+  it('distinguishes missing performance from a valid zero-second result', () => {
     const empty = calculateSummary({
       models: ['model', 'other-model'],
       testcaseCount: 2,
@@ -630,7 +660,6 @@ describe('grounding summary', () => {
       missing: 2,
       accuracy: null,
       performance: { count: 0, average: null, total: 0 },
-      casesPerMinute: null,
       economy: null,
       economyCount: 0,
     });
@@ -657,7 +686,8 @@ describe('grounding summary', () => {
       meta: custom,
     }).models[0];
     expect(zero.performance.average).toBe(0);
-    expect(zero.casesPerMinute).toBeNull();
     expect(zero).toMatchObject({ economy: 'free', economyCount: 1 });
+    const { radar } = calculateReportChart([empty.models[0], zero]);
+    expect(radar.models.map(({ balance }) => balance)).toEqual([null, 100]);
   });
 });
