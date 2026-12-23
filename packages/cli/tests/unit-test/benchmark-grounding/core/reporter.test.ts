@@ -671,7 +671,7 @@ describe('public metadata snapshots', () => {
     expect(saved.families!.Encoded.logo).toBe(encodedLogo);
     expect(saved.families!.Remote.logo).toBe('https://example.com/logo.svg');
     expect(saved.families!.Http.logo).toBe('http://example.com/logo.svg');
-    expect(saved.models!['qwen3.8-flash']).toBeDefined();
+    expect(saved.models!['qwen4-35b']).toBeDefined();
     const report = await fixture();
     const snapshot = {
       ...saved,

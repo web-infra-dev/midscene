@@ -774,7 +774,7 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
         });
       for (const [selector, model, padding, balance] of [
         [dot, 'fast-and-correct', fast.x - axis.left, '97.8'],
-        [slowCapsule, 'slow-and-incorrect', axis.right - slow.x, '12.5'],
+        [slowCapsule, 'slow-and-incorrect', axis.right - slow.x, '11.7'],
         [
           `[data-model="${nearSlow}"] .scatter-model-dot`,
           nearSlow,
@@ -1056,7 +1056,7 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       expect(Object.fromEntries(balanceRows)).toMatchObject({
         'fast-and-correct': '97.8',
         [nearFast]: '32.2',
-        'slow-and-incorrect': '12.5',
+        'slow-and-incorrect': '11.7',
       });
       expect(balanceRows.at(-1)).toEqual(['timed-out', '—']);
       const balanceValues = balanceRows

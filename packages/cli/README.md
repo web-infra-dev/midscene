@@ -137,7 +137,7 @@ Use the printed `brief-<sha256>.html` filename in the iframe URL to embed only t
 
 Use the printed `metrics-<sha256>.json` path to consume the precomputed metrics in other tools. In schema version 9, `summaries.models` lists each model’s Midscene versions (`midsceneVersions`), Accuracy (`accuracy`, percentage), Performance (`performance.average`, seconds), and Economy (`economy`, estimated test cases per **US dollar**). Economy uses the eligible test case count (`economyCount`) and cumulative input and output token usage at reference prices. A case is eligible when its final attempt returns a prediction or refusal and records complete input and output token counts. When both reference prices are zero, all completed cases are eligible. The `economy` value is `"free"` when eligible usage is free and `null` when no estimate is available. `overview` contains the chart data, including each model's Balance (`balance`), and the test case outcome matrix. `evaluationId` identifies the run. Both HTML pages embed the data they display and can open directly from disk.
 
-Radar scores range from 0 to 100. Accuracy scales linearly from 65% to 100%. Performance uses `100 × (1 − ((t − 0.1) / 4.9)²)`, where `t` is the average estimated duration in seconds, clamped to 0.1–5 s. Economy scales logarithmically from 15 to 10,000 cases per dollar. Values outside these ranges are capped at the nearest endpoint. Free models score 100 on Economy.
+Radar scores range from 0 to 100. Accuracy scales linearly from 65% to 100%. Performance uses `100 × (1 − ((t − 0.1) / 4.9)²)`, where `t` is the average estimated duration in seconds, clamped to 0.1–5 s. Economy scales logarithmically from 50 to 10,000 cases per dollar. Values outside these ranges are capped at the nearest endpoint. Free models score 100 on Economy.
 
 The hashed entry filenames and screenshot paths support long-lived immutable CDN caching. Serve the full report with gzip or Brotli to reduce the first load.
 
@@ -150,7 +150,7 @@ The hashed entry filenames and screenshot paths support long-lived immutable CDN
 
 其他工具可以直接读取 CLI 打印的 `metrics-<sha256>.json` 路径。结构版本 9 的 `summaries.models` 包含各模型的 Midscene 版本列表（`midsceneVersions`）、Accuracy（`accuracy`，百分比）、Performance（`performance.average`，秒）和 Economy（`economy`，每 **1 美元**可运行的估算题数）。Economy 按纳入统计的题数（`economyCount`）、累计输入和输出 token 用量及参考单价计算。以最终尝试为准，返回定位结果或拒答且用量完整的题目方可计入。输入和输出参考单价均为零时，计入所有已完成的题目。纳入统计的用量免费时，`economy` 为 `"free"`，无法估算时为 `null`。`overview` 包含图表数据、各模型的 Balance（`balance`）和答题结果矩阵。`evaluationId` 标识本轮测试。两个 HTML 文件各自内嵌展示所需的数据，可以直接从本地打开。
 
-雷达图各轴均为 0～100 分。Accuracy 从 65% 到 100% 线性计分。Performance 按 `100 × (1 − ((t − 0.1) / 4.9)²)` 计分，其中 `t` 为平均估算耗时，单位为秒，取值限制在 0.1～5 秒。Economy 从每美元 15 题到 10,000 题按对数计分。超出范围时取最近的端点分数。免费模型的 Economy 为 100 分。
+雷达图各轴均为 0～100 分。Accuracy 从 65% 到 100% 线性计分。Performance 按 `100 × (1 − ((t − 0.1) / 4.9)²)` 计分，其中 `t` 为平均估算耗时，单位为秒，取值限制在 0.1～5 秒。Economy 从每美元 50 题到 10,000 题按对数计分。超出范围时取最近的端点分数。免费模型的 Economy 为 100 分。
 
 带哈希的入口文件及截图均可设置为长期不可变缓存。完整报告可用 gzip 或 Brotli 压缩，减少首次加载的数据量。
 

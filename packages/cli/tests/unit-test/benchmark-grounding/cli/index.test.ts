@@ -905,7 +905,7 @@ describe('CLI inputs', () => {
       models: [
         { ...model, name: 'unknown-model' },
         { ...model, name: 'custom-api-id', displayName: 'Custom model' },
-        { ...model, name: 'preset-api-id', displayName: 'qwen3.8-flash' },
+        { ...model, name: 'preset-api-id', displayName: 'qwen3.8-max' },
       ],
       meta: {
         models: {
@@ -913,7 +913,7 @@ describe('CLI inputs', () => {
             displayFamily: 'Custom family',
             reference: referenceWithoutPricing,
           },
-          'qwen3.8-flash': {
+          'qwen3.8-max': {
             displayFamily: 'Qwen',
             reference: {
               ...referenceWithoutPricing,
@@ -934,7 +934,7 @@ describe('CLI inputs', () => {
     );
     expect(error).toMatch(/Custom model[^\n]*missing pricing, family logo/);
     expect(error).toContain('meta.families["Custom family"].logo');
-    expect(error).toMatch(/qwen3\.8-flash[^\n]*missing usable performance/);
+    expect(error).toMatch(/qwen3\.8-max[^\n]*missing usable performance/);
     expect(error).toContain('MIDSCENE_GROUNDING_EVALUATION_CONFIG');
     expect(error).toContain('meta.models');
     expect(error).not.toContain(model.apiKey);
@@ -1036,7 +1036,7 @@ describe('CLI inputs', () => {
   test('runs all configured models by default and accepts preset or custom metadata', async () => {
     const directory = await runDirectory();
     const models = [
-      { ...model, name: 'different-api-id', displayName: 'qwen3.8-flash' },
+      { ...model, name: 'different-api-id', displayName: 'qwen3.8-max' },
       { ...model, name: 'jev-api-id', family: 'jev', displayName: 'jev-1.16' },
       model,
     ];
@@ -1057,7 +1057,7 @@ describe('CLI inputs', () => {
     const presetModel = {
       ...model,
       name: 'different-api-id',
-      displayName: 'qwen3.8-flash',
+      displayName: 'qwen3.8-max',
     };
     process.env.MIDSCENE_GROUNDING_EVALUATION_CONFIG = JSON.stringify({
       models: [presetModel, { ...model, name: 'missing-metadata' }, model],
@@ -1084,16 +1084,16 @@ describe('CLI inputs', () => {
 
   test('rejects unknown model selectors before preparing a dataset', async () => {
     process.env.MIDSCENE_GROUNDING_EVALUATION_CONFIG = JSON.stringify({
-      models: [{ ...model, displayName: 'qwen3.8-flash' }],
+      models: [{ ...model, displayName: 'qwen3.8-max' }],
     });
 
     const error = await expectFailure(
-      ['run', '--models', 'qwen3.8-flash', 'qwen3.8', model.name],
+      ['run', '--models', 'qwen3.8-max', 'qwen3.8', model.name],
       'Unknown benchmark models:',
     );
     expect(error).toContain('"qwen3.8"');
     expect(error).toContain(JSON.stringify(model.name));
-    expect(error).not.toContain('"qwen3.8-flash"');
+    expect(error).not.toContain('"qwen3.8-max"');
     expect(sdk.resolveDatasetDirectory).not.toHaveBeenCalled();
     expect(sdk.loadTestcases).not.toHaveBeenCalled();
     expect(sdk.runBenchmark).not.toHaveBeenCalled();

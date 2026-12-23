@@ -121,7 +121,7 @@ export function ModelPerformanceChart({
                         margin={{ top: 12, right: 12, bottom: 4, left: 12 }}
                         accessibilityLayer={false}
                         role="img"
-                        aria-label={`${model.model}: From center to edge, Accuracy increases linearly from 65% to 100% and Economy increases logarithmically from 15 to 10,000 cases per dollar. Performance scores fall quadratically from 100 at 0.1 s to 0 at 5 s. The dashed triangle marks 50 points on each axis.${model.free ? ' Free is shown at the outer edge.' : ''}`}
+                        aria-label={`${model.model}: From center to edge, Accuracy increases linearly from 65% to 100% and Economy increases logarithmically from 50 to 10,000 cases per dollar. Performance scores fall quadratically from 100 at 0.1 s to 0 at 5 s. The dashed triangle marks 50 points on each axis.${model.free ? ' Free is shown at the outer edge.' : ''}`}
                       >
                         <PolarGrid
                           polarRadius={['25%', '75%', '100%']}

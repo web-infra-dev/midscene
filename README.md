@@ -30,13 +30,13 @@ Midscene is model-agnostic — bring Doubao Seed, Qwen, DeepSeek, Gemini, GPT, K
 
 | Model | UI grounding steps / $1 | Est. test runs / $1 (10 steps/run) |
 | --- | --- | --- |
-| `deepseek-v4.1-flash` | ≈ 29,543 | ≈ 2,954 |
-| `seed-2.0-mini` | ≈ 14,235 | ≈ 1,423 |
+| `qwen4-35b` | ≈ 10,417 | ≈ 1,041 |
 | `gpt-6-luna` | ≈ 4,901 | ≈ 490 |
-| `qwen3.8-flash` | ≈ 4,141 | ≈ 414 |
-| `gemini-3.8-flash` | ≈ 729 | ≈ 72 |
+| `seed-2.0-mini` | ≈ 4,686 | ≈ 468 |
+| `deepseek-v4.1-flash` | ≈ 4,598 | ≈ 459 |
+| `gemini-3.8-flash` | ≈ 331 | ≈ 33 |
 
-Estimated from screenshot pixel count and published reference prices. See the full 40-model [model comparison report](https://www.midscenejs.com/model-comparison) for accuracy, speed, and cost across real E2E cases.
+Estimated from screenshot pixel count and published reference prices. See the full 35-model [model comparison report](https://www.midscenejs.com/model-comparison) for accuracy, speed, and cost across real E2E cases.
 
 ## Integrate with your workflow
 

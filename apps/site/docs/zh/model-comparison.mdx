@@ -15,7 +15,7 @@ import {
 
 ## 准确率与性能
 
-> 本轮测试于 2026 年 11 月 23 日至 12 月 22 日执行，使用 200 道测试题，覆盖 42 个模型。<GroundingBenchmarkReportLink><strong>查看完整报告。</strong></GroundingBenchmarkReportLink>
+> 本轮测试于 2026 年 11 月 23 日至 12 月 22 日执行，使用 200 道测试题，覆盖 35 个模型。<GroundingBenchmarkReportLink><strong>查看完整报告。</strong></GroundingBenchmarkReportLink>
 
 下图展示了各模型在 Accuracy（准确率）与 Performance（性能）两个维度上的二维对比；如果你想进一步参照价格维度，可以查看下方的成本估算或点开<GroundingBenchmarkReportLink><strong>完整报告</strong></GroundingBenchmarkReportLink>。
 
@@ -147,7 +147,7 @@ pnpm dlx @midscene/cli model benchmark-grounding run --models '<YOUR_MODEL>'
 全量测试完成后，运行以下命令，将官方报告和自测报告中的现有结果合并为一份新的对比报告。
 
 ```sh wrapCode
-pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-ab61d67e6ea6a3765e2d2b75dd4203eb02ee1edf96f4f432124caa0b6e96e9b9.html' '<本地报告路径>' --output ./comparison-report
+pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-309ac36f433faa8fa61cd0b2356b2b7ddfa70de6df2d6072ad889f813991aef6.html' '<本地报告路径>' --output ./comparison-report
 ```
 
 ## 更多

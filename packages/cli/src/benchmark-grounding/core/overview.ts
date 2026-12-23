@@ -55,8 +55,8 @@ function buildModelRadar(models: ModelSummary[]) {
           !Number.isFinite(casesPerDollar) ||
           casesPerDollar <= 0
         ? null
-        : (Math.log10(clamp(casesPerDollar, 15, 10_000) / 15) /
-            Math.log10(10_000 / 15)) *
+        : (Math.log10(clamp(casesPerDollar, 50, 10_000) / 50) /
+            Math.log10(10_000 / 50)) *
           100;
     const performance =
       seconds === null || !Number.isFinite(seconds) || seconds < 0

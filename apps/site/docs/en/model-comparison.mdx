@@ -15,7 +15,7 @@ This page focuses on comparing models' **UI grounding** performance—how accura
 
 ## Accuracy and performance
 
-> This round of testing was conducted from November 23 to December 22, 2026, using 200 test cases and covering 42 models. <GroundingBenchmarkReportLink><strong>View the full report.</strong></GroundingBenchmarkReportLink>
+> This round of testing was conducted from November 23 to December 22, 2026, using 200 test cases and covering 35 models. <GroundingBenchmarkReportLink><strong>View the full report.</strong></GroundingBenchmarkReportLink>
 
 The chart below compares models across two dimensions: Accuracy and Performance. To factor in pricing as well, check the cost estimator below or open the <GroundingBenchmarkReportLink><strong>full report</strong></GroundingBenchmarkReportLink>.
 
@@ -147,7 +147,7 @@ pnpm dlx @midscene/cli model benchmark-grounding run --models '<YOUR_MODEL>'
 After running the full test set, run the following command to combine the existing results from the official report and your local report into a new comparison report.
 
 ```sh wrapCode
-pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-ab61d67e6ea6a3765e2d2b75dd4203eb02ee1edf96f4f432124caa0b6e96e9b9.html' '<local-report-path>' --output ./comparison-report
+pnpm dlx @midscene/cli model benchmark-grounding merge 'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466/index-309ac36f433faa8fa61cd0b2356b2b7ddfa70de6df2d6072ad889f813991aef6.html' '<local-report-path>' --output ./comparison-report
 ```
 
 ## More

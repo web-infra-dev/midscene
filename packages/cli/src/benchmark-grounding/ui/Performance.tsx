@@ -64,7 +64,7 @@ const columns = [
           Each axis scores 0–100. Accuracy (x) scales linearly from 65% to 100%.
           Performance (y) = 100 × (1 − ((t − 0.1) / 4.9)²), where t is the
           average estimated duration in seconds, clamped to 0.1–5 s. Economy (z)
-          scales logarithmically from 15 to 10,000 cases per dollar. Free models
+          scales logarithmically from 50 to 10,000 cases per dollar. Free models
           score 100 on Economy.
         </span>
       </>
