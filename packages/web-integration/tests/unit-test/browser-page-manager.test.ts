@@ -464,6 +464,30 @@ describe('BrowserPageManager', () => {
     expect(ctx.activePage.id).toBe('initial');
   });
 
+  it('handles a timeout while the triggering action is still pending', async () => {
+    const ctx = createManager();
+    const waiting = ctx.manager.waitForNewPage(
+      () => new Promise((resolve) => setTimeout(resolve, 40)),
+      { timeout: 5 },
+    );
+    await expect(waiting).rejects.toThrow('Timed out waiting');
+    expect(ctx.handlers.size).toBe(0);
+  });
+
+  it('preserves an action error after the new-page timeout', async () => {
+    const ctx = createManager();
+    const error = new Error('click failed');
+    const waiting = ctx.manager.waitForNewPage(
+      async () => {
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        throw error;
+      },
+      { timeout: 5 },
+    );
+    await expect(waiting).rejects.toBe(error);
+    expect(ctx.handlers.size).toBe(0);
+  });
+
   it('removes the auto-follow listener on destroy', () => {
     const ctx = createManager({ autoFollowNewPage: true });
 

@@ -86,8 +86,9 @@ describe(
       const agent = new PuppeteerBrowserAgent(originPage.browser(), originPage);
       ctx.agent = agent;
 
-      const popup = await agent.waitForNewPage(() =>
-        originPage.click('#newTabLink'),
+      const popup = await agent.waitForNewPage(
+        () => originPage.click('#newTabLink'),
+        { timeout: 30_000 },
       );
       await popup.waitForSelector('.weather-container');
 
