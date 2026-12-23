@@ -100,7 +100,9 @@ pnpm dlx @midscene/cli model benchmark-grounding run \
 
 Use `--models <name...>` to select models by exact `displayName`, or by exact `name` when `displayName` is omitted. Separate multiple model names with spaces. Omit `--models` to run all models configured through `MIDSCENE_GROUNDING_EVALUATION_CONFIG` in the process environment or the working directory's `.env` file. Omit `--names` to run all testcases.
 
-Defaults are global attempt concurrency `64`, whole-attempt timeout `120000` ms (two minutes), and `2` additional retries for recoverable execution errors. Ordinary incorrect predictions and refusals are not retried. All attempts and their available token usage are retained.
+Defaults are global attempt concurrency `64`, whole-attempt timeout `120000` ms (two minutes), and `2` additional retries for recoverable execution errors. Ordinary incorrect predictions and refusals are not retried.
+
+Every `profiling` object requires a `startTime` in Unix milliseconds. The CLI and report use only the final attempt's profile. Earlier attempts stay in `attempts` for diagnostics. If all attempts fail, the case counts as an error and lowers accuracy. It contributes no usage, timing, cost, or version data to the model summary.
 
 `run` enables [Midscene model call recording](https://www.midscenejs.com/model-config#record-model-calls) by default. The recorder writes JSONL under `midscene_run/model-requests/` or under `$MIDSCENE_RUN_DIR/model-requests/` when configured. Set `MIDSCENE_RECORD_MODEL_CALL=false` in the process environment or `.env` to turn recording off.
 
@@ -180,6 +182,8 @@ For each testcase, count model calls and output tokens from the final attempt if
 <summary>中文说明</summary>
 
 **Performance** 估算模型从收到定位指令到给出答案的耗时。它结合实际输出 token 数与性能参考值（通常取供应商的 P50 首 token 耗时和输出吞吐量），尽量排除网络延迟、Midscene 适配处理、Node.js 调度和供应商安全审查的影响。估算耗时不超过实测耗时，数值越低表示定位越快。
+
+每段 `profiling` 都必须包含开始时间 `startTime`（Unix 毫秒时间戳）。CLI 和报告只采用最后一次尝试的数据。此前的失败记录仅保存在 `attempts` 中供排查。若所有尝试均失败，该题计入错误数并降低准确率，不参与模型用量、耗时、费用和版本统计。
 
 预设比较模型厂商在所有地区的官方普通线路，按未舍入的首 token 耗时（TTFT）选出最快的一条，采用该线路的吞吐量和未命中缓存时的输入、输出原价。排除 Fast、Ultra Fast、Priority 等加速档和限时优惠。DeepSeek 采用官方低峰价。Ling-3.2-Flash 采用 DeepInfra 普通线路的性能和蚂蚁公布的 OpenRouter 原价。
 

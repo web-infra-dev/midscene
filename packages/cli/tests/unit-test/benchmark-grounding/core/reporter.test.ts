@@ -64,6 +64,7 @@ function result(record: LoadedTestcase, displayName = 'model'): Result {
       center: [0.5, 0.5],
     },
     profiling: {
+      startTime: 2,
       durationMs: 100,
       usageStatus: 'complete',
       calls: 1,
@@ -299,12 +300,15 @@ describe('grounding HTML assembly', () => {
 
     const retry = result(wide);
     Object.assign(retry.attempts[0].profiling, {
+      startTime: 3,
       totalPromptTokens: 21,
       totalCompletionTokens: 0,
       totalTokens: 21,
     });
     retry.profiling = {
       ...retry.profiling,
+      startTime: 1,
+      snapshotIds: ['failed-release'],
       totalPromptTokens: 121,
       totalTokens: 121,
     };
@@ -353,7 +357,17 @@ describe('grounding HTML assembly', () => {
         ),
       ),
     );
-    const { metrics } = await createReport({ runDirectory: directory });
+    const { html, metrics } = await createReport({ runDirectory: directory });
+    const data = payload(html);
+    expect(
+      data.results.find((item: Result) => item.input.testcase === 'a-wide')
+        .profiling,
+    ).toEqual(retry.attempts[1].profiling);
+    expect(metrics.summaries.models[0]).toMatchObject({
+      inputTokens: { total: 68 },
+      startTimeRange: [2, 3],
+      snapshotIds: [],
+    });
     expect(metrics.screenshotTokenFits).toStrictEqual({
       model: {
         input: {
@@ -435,6 +449,21 @@ describe('grounding HTML assembly', () => {
     const data = payload(html);
     expect(data.results).toEqual([saved]);
   });
+
+  it.each(['result', 'attempt'])(
+    'rejects a missing startTime in the %s profile',
+    async (level) => {
+      const { directory } = await fixture();
+      const filename = path.join(directory, 'results', 'model', 'one.json');
+      const saved = JSON.parse(await actual.readFile(filename, 'utf8'));
+      const target = level === 'result' ? saved : saved.attempts[0];
+      target.profiling.startTime = undefined;
+      await writeFile(filename, JSON.stringify(saved));
+      await expect(createReport({ runDirectory: directory })).rejects.toThrow(
+        /startTime/,
+      );
+    },
+  );
 
   it('rejects missing or damaged metadata instead of using current presets', async () => {
     const { directory } = await fixture();

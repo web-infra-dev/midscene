@@ -53,6 +53,7 @@ function result(record: LoadedTestcase, model = 'model'): Result {
   const attempt: Result['attempts'][number] = {
     output: { type: 'POINT', correct: true, center: [0.5, 0.5] },
     profiling: {
+      startTime: 1,
       durationMs: 100,
       calls: 1,
       usageStatus: 'complete',

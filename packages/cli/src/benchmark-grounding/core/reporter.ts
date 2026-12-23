@@ -131,17 +131,13 @@ function collectScreenshotTokenFits(
   screenshotAreas: Map<string, number>,
 ): ReportMetrics['screenshotTokenFits'] {
   const samplesByModel = new Map<string, ScreenshotTokenSample[]>();
-  for (const { input, attempts } of results) {
-    const final = attempts.at(-1);
-    if (
-      final?.profiling.usageStatus !== 'complete' ||
-      final.output.type === 'ERROR'
-    )
+  for (const { input, output, profiling } of results) {
+    if (output.type === 'ERROR' || profiling.usageStatus !== 'complete')
       continue;
     const {
       totalPromptTokens: inputTokens,
       totalCompletionTokens: outputTokens,
-    } = final.profiling;
+    } = profiling;
     if (inputTokens === undefined || outputTokens === undefined) continue;
     const area = screenshotAreas.get(input.testcase);
     if (area === undefined)
@@ -161,7 +157,7 @@ function collectScreenshotTokenFits(
 
 async function assembleReport({
   testcases,
-  results,
+  results: recordedResults,
   meta,
   models,
   evaluationId,
@@ -174,6 +170,11 @@ async function assembleReport({
   evaluationId: string;
   datasetLicenses?: string[];
 }): Promise<ReportBundle> {
+  // Earlier runs accumulated failed attempts in the top-level profile.
+  const results = recordedResults.map((result) => ({
+    ...result,
+    profiling: result.attempts.at(-1)!.profiling,
+  }));
   const files: ReportBundle['files'] = new Map();
   const screenshotAreas = new Map<string, number>();
   const entries = browserTestcases(

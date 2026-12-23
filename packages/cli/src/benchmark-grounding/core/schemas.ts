@@ -152,7 +152,7 @@ export type ReportMeta = z.infer<typeof reportMetaSchema>;
 
 const profileSchema = z
   .object({
-    startTime: nonnegative.int().optional(),
+    startTime: nonnegative.int(),
     durationMs: nonnegative,
     usageStatus: z.enum(['complete', 'partial', 'missing']),
     calls: nonnegative.int().optional(),

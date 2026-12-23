@@ -448,7 +448,7 @@ describe('CLI report workflow', () => {
         status: 'ERROR',
         correct: false,
         attemptCount: 1,
-        profiling: { durationMs: 0, usageStatus: 'missing' },
+        profiling: { startTime: 1, durationMs: 0, usageStatus: 'missing' },
       });
       return { directory };
     });
@@ -630,6 +630,7 @@ describe('CLI run progress', () => {
         correct: true,
         attemptCount: 1,
         profiling: {
+          startTime: 1,
           durationMs: 0,
           totalTokens: 0,
           totalPromptTokens: 0,
@@ -678,6 +679,7 @@ describe('CLI run progress', () => {
         correct: false,
         attemptCount: 2,
         profiling: {
+          startTime: 1,
           durationMs: 1234,
           totalTokens: 1234,
           totalPromptTokens: 1200,
@@ -694,7 +696,7 @@ describe('CLI run progress', () => {
         status: 'ERROR',
         correct: false,
         attemptCount: 1,
-        profiling: { durationMs: 0, usageStatus: 'missing' },
+        profiling: { startTime: 2, durationMs: 0, usageStatus: 'missing' },
         error: {
           name: 'Error',
           message: 'Provider request failed [REDACTED]',

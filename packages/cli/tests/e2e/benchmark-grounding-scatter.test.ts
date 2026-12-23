@@ -270,10 +270,16 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       await expectModelOrder('.result-matrix th.matrix-model');
       expect(
         await page.$eval(
-          '.model-breakdown-table tbody th',
-          (cell) => cell.textContent,
+          '.model-breakdown-name[href$="model=fast-and-correct"]',
+          (link) => link.closest('th')?.textContent,
         ),
       ).toContain('Midscene v1.19.2, v1.21.0');
+      expect(
+        await page.$eval(
+          '.model-breakdown-name[href$="model=timed-out"]',
+          (link) => link.closest('th')?.textContent,
+        ),
+      ).not.toContain('Midscene v');
       expect(
         await page.$$eval(
           '.overview-page > section > header :is(h2,h3)',

@@ -41,6 +41,7 @@ function attempt(
   return {
     output: { type: 'POINT', center: [1, 1], correct },
     profiling: {
+      startTime: 2,
       durationMs: 1000,
       usageStatus: 'complete',
       calls: 1,
@@ -53,7 +54,7 @@ function attempt(
 }
 
 function failedAttempt(
-  profiling: Profile = { durationMs: 10, usageStatus: 'missing' },
+  profiling: Profile = { startTime: 1, durationMs: 10, usageStatus: 'missing' },
 ): AttemptResult {
   return {
     output: {
@@ -79,8 +80,7 @@ function result(name: string, attempts: AttemptResult[]): Result {
       instruction: 'find',
       groundTruth: [0, 2, 2, 0],
     },
-    output: attempts.at(-1)!.output,
-    profiling: { durationMs: 99999, usageStatus: 'complete' },
+    ...attempts.at(-1)!,
     attempts,
   };
 }
@@ -307,6 +307,7 @@ describe('grounding summary', () => {
     ]);
     const retried = result('small-web', [
       failedAttempt({
+        startTime: 1,
         durationMs: 10,
         usageStatus: 'partial',
         totalPromptTokens: 5,
@@ -341,27 +342,34 @@ describe('grounding summary', () => {
       duration: { total: 1e16 + 2, count: 3 },
       economy: 2 / (100 * 0.01 + 6 * 0.1),
       economyCount: 2,
-      inputTokens: { total: 115, count: 3 },
-      usage: { complete: 1, partial: 2, missing: 1 },
+      inputTokens: { total: 110, count: 3 },
+      usage: { complete: 2, partial: 1, missing: 0 },
     });
   });
 
-  it('reports the earliest and latest testcase starts, including failed results', () => {
-    const latest = result('latest', [attempt()]);
-    latest.profiling.startTime = 1795511356984;
-    const earliest = result('earliest', [failedAttempt()]);
+  it('reports times, snapshots and versions only for completed attempts', () => {
+    const failed = failedAttempt(
+      attempt({ startTime: 1, snapshotIds: ['failed'] }).profiling,
+    );
+    const latest = result('latest', [attempt({ startTime: 1795511356984 })]);
+    const earliest = result('earliest', [
+      failed,
+      attempt({ startTime: 1795511258465, snapshotIds: ['completed'] }),
+    ]);
     earliest.midsceneVersion = '1.9.0';
-    earliest.profiling.startTime = 1795511258465;
+    const error = result('error', [failed]);
+    error.midsceneVersion = '1.8.0';
     const summary = calculateSummary({
       models: ['model', 'no-results'],
       testcaseCount: 3,
-      results: [latest, result('undated', [attempt()]), earliest],
+      results: [latest, earliest, error],
     });
     expect(summary.models.map(({ startTimeRange }) => startTimeRange)).toEqual([
       [1795511258465, 1795511356984],
       null,
     ]);
     expect(summary.models[0].midsceneVersions).toEqual(['1.9.0', '1.10.0']);
+    expect(summary.models[0].snapshotIds).toEqual(['completed']);
     expect(summary.models[1].midsceneVersions).toEqual([]);
   });
 
@@ -381,7 +389,7 @@ describe('grounding summary', () => {
     expect(summarizeMetric([])).toEqual({ count: 0, average: null, total: 0 });
   });
 
-  it('uses the completed attempt for performance and economy', () => {
+  it('uses the completed attempt for tokens, performance and economy', () => {
     const items = [
       result('one', [
         failedAttempt(attempt().profiling),
@@ -401,9 +409,9 @@ describe('grounding summary', () => {
     });
     const model = summary.models[0];
     expect(model.duration).toEqual({ count: 1, total: 4000, average: 4000 });
-    expect(model.inputTokens.average).toBe(30);
-    expect(model.outputTokens.average).toBe(10);
-    expect(model.totalTokens.average).toBe(40);
+    expect(model.inputTokens.average).toBe(20);
+    expect(model.outputTokens.average).toBe(7);
+    expect(model.totalTokens.average).toBe(27);
     expect(model.performance.average).toBe(0.8);
     expect(model.economyCount).toBe(1);
     expect(model.economy).toBeCloseTo(1 / 0.9);
@@ -522,7 +530,7 @@ describe('grounding summary', () => {
     expect(model.performance).toEqual({ count: 2, average: 0.2, total: 0.4 });
     expect(model.economyCount).toBe(2);
     expect(model.economy).toBeCloseTo(2 / (40 * 0.01 + 8 * 0.1));
-    expect(model.outputTokens.total).toBe(11);
+    expect(model.outputTokens.total).toBe(8);
     expect(model).toMatchObject({ passed: 0, errors: 1 });
   });
 
@@ -530,6 +538,7 @@ describe('grounding summary', () => {
     const items = [
       result('one', [
         failedAttempt({
+          startTime: 1,
           durationMs: 30_000,
           usageStatus: 'partial',
           totalPromptTokens: 5,
@@ -546,7 +555,7 @@ describe('grounding summary', () => {
       meta,
     });
     const model = summary.models[0];
-    expect(model.inputTokens).toEqual({ count: 1, total: 15, average: 15 });
+    expect(model.inputTokens).toEqual({ count: 1, total: 10, average: 10 });
     expect(model.economyCount).toBe(1);
     expect(model.economy).toBe(2.5);
     expect(model.duration).toEqual({ count: 1, average: 3000, total: 3000 });
@@ -555,7 +564,7 @@ describe('grounding summary', () => {
       average: 0.4,
       total: 0.4,
     });
-    expect(model.usage).toEqual({ complete: 0, partial: 1, missing: 1 });
+    expect(model.usage).toEqual({ complete: 1, partial: 0, missing: 0 });
     expect(summary).toMatchObject({ correct: 1, errors: 1, accuracy: 50 });
   });
 

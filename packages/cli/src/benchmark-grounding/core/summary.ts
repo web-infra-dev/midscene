@@ -1,4 +1,4 @@
-import { countBy, sum } from 'es-toolkit';
+import { countBy } from 'es-toolkit';
 import type { Profile, ReportMeta, Result } from './schemas';
 
 const nonnegative = (value: unknown): value is number =>
@@ -55,18 +55,6 @@ export function summarizeMetric(values: (number | null | undefined)[]) {
   return finishMetric(tallyMetric(values));
 }
 
-function sumKnown(profiles: Profile[], key: keyof Profile): number | undefined {
-  const values = profiles.map((profile) => profile[key]).filter(nonnegative);
-  return values.length ? Math.min(Number.MAX_VALUE, sum(values)) : undefined;
-}
-
-function completeUsage(profiles: Profile[]) {
-  return (
-    profiles.length > 0 &&
-    profiles.every((profile) => profile.usageStatus === 'complete')
-  );
-}
-
 function ratio(numerator: number, denominator: number | null) {
   if (denominator === null || !Number.isFinite(denominator) || denominator <= 0)
     return null;
@@ -118,28 +106,15 @@ function finishEconomy(
 }
 
 function collectModelTally(items: Result[], configured?: ModelMetadata) {
-  const startTimes = items
-    .map(({ profiling }) => profiling.startTime)
-    .filter(nonnegative);
+  const completed = items.filter(({ output }) => output.type !== 'ERROR');
+  const profiles = completed.map(({ profiling }) => profiling);
+  const startTimes = profiles.map(({ startTime }) => startTime);
   const performanceReference = configured?.reference?.performance;
-  const profiles = items.map(({ attempts }) =>
-    attempts.map((attempt) => attempt.profiling),
-  );
-  const completedProfiles = items.flatMap(({ attempts }) => {
-    const final = attempts.at(-1);
-    return final && final.output.type !== 'ERROR' ? [final.profiling] : [];
-  });
-  const usage = countBy(profiles, (attempts) =>
-    completeUsage(attempts)
-      ? 'complete'
-      : attempts.some((profile) => profile.usageStatus !== 'missing')
-        ? 'partial'
-        : 'missing',
-  );
+  const usage = countBy(profiles, ({ usageStatus }) => usageStatus);
   return {
     modelId: items[0]?.input.model,
-    midsceneVersions: items.map((item) => item.midsceneVersion),
-    snapshotIds: items.flatMap(({ profiling }) => profiling.snapshotIds ?? []),
+    midsceneVersions: completed.map((item) => item.midsceneVersion),
+    snapshotIds: profiles.flatMap(({ snapshotIds }) => snapshotIds ?? []),
     firstStart: startTimes.length
       ? Math.min(...startTimes)
       : Number.POSITIVE_INFINITY,
@@ -147,23 +122,19 @@ function collectModelTally(items: Result[], configured?: ModelMetadata) {
       ? Math.max(...startTimes)
       : Number.NEGATIVE_INFINITY,
     count: items.length,
-    passed: items.filter(({ output }) => output.correct).length,
-    errors: items.filter(({ output }) => output.type === 'ERROR').length,
-    economy: tallyEconomy(completedProfiles),
-    duration: tallyMetric(
-      completedProfiles.map(({ durationMs }) => durationMs),
-    ),
+    passed: completed.filter(({ output }) => output.correct).length,
+    errors: items.length - completed.length,
+    economy: tallyEconomy(profiles),
+    duration: tallyMetric(profiles.map((profile) => profile.durationMs)),
     inputTokens: tallyMetric(
-      profiles.map((attempts) => sumKnown(attempts, 'totalPromptTokens')),
+      profiles.map((profile) => profile.totalPromptTokens),
     ),
     outputTokens: tallyMetric(
-      profiles.map((attempts) => sumKnown(attempts, 'totalCompletionTokens')),
+      profiles.map((profile) => profile.totalCompletionTokens),
     ),
-    totalTokens: tallyMetric(
-      profiles.map((attempts) => sumKnown(attempts, 'totalTokens')),
-    ),
+    totalTokens: tallyMetric(profiles.map((profile) => profile.totalTokens)),
     performance: tallyMetric(
-      completedProfiles.map(
+      profiles.map(
         ({ durationMs, usageStatus, calls, totalCompletionTokens }) => {
           if (
             !performanceReference ||
