@@ -110,6 +110,35 @@ describe('release highlights', () => {
 });
 
 describe('release archives and site changelogs', () => {
+  it('quotes bare templates in new and archived PR titles only for MDX', () => {
+    const root = fixture();
+    const title = 'unify ${{ env/vars/steps }} and `use ${{ steps.id.data }}`';
+    const notes = `* feat(test): ${title} by @example in https://github.com/web-infra-dev/midscene/pull/3495`;
+    const expected = notes.replace(
+      '${{ env/vars/steps }}',
+      '`${{ env/vars/steps }}`',
+    );
+    for (const version of ['1.10.0', '1.10.1']) {
+      const body = writeReleaseArchives({
+        root,
+        version,
+        highlights: { en: '', zh: '' },
+        rawNotes: notes,
+      });
+      expect(body).toContain(notes);
+    }
+    for (const language of ['en', 'zh']) {
+      const page = fs.readFileSync(
+        path.join(root, 'apps/site/docs', language, 'changelog.mdx'),
+        'utf8',
+      );
+      expect(page.split('\n').filter((line) => line.startsWith('* '))).toEqual([
+        expected,
+        expected,
+      ]);
+    }
+  });
+
   it('rebuilds in semantic order, replaces reruns, and preserves both historical pages', () => {
     const root = fixture();
     const generate = (version, highlights) =>
