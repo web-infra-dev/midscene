@@ -1,5 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { hydrateDirectoryReport } from './directory-report';
 import {
   decompressGzipBase64,
   hydrateCompressedDumpScripts,
@@ -182,5 +183,106 @@ describe('report-media-decoder', () => {
         args[6] === 0,
     );
     expect(tile17Draw).toBeDefined();
+  });
+
+  it('chains hydrateDirectoryReport into hydrateCompressedDumpScripts cleanly when manifest omits data-encoding', async () => {
+    const plainDump = JSON.stringify({
+      groupName: 'exported-from-gzip-single-html',
+      executions: [{ id: 'e-dir-1', name: 'step', tasks: [] }],
+    });
+    const manifest = {
+      schemaVersion: 1,
+      kind: 'agent',
+      reportId: 'rep-dir-1',
+      entry: 'index.html',
+      status: 'complete',
+      groups: [
+        {
+          id: 'group-1',
+          status: 'complete',
+          attributes: {
+            'data-screenshot-mode': 'directory',
+            'data-report-kind': 'agent',
+          },
+          dumps: ['data/group-1/1.json'],
+        },
+      ],
+    };
+
+    const insertedScripts: Array<{
+      type: string;
+      textContent: string;
+      attrs: Map<string, string>;
+      getAttribute: (name: string) => string | null;
+      setAttribute: (name: string, value: string) => void;
+      removeAttribute: (name: string) => void;
+    }> = [];
+
+    const markerAttrs = new Map<string, string>();
+    const marker = {
+      textContent: JSON.stringify('report.json'),
+      getAttribute: (name: string) => markerAttrs.get(name) ?? null,
+      setAttribute: (name: string, value: string) => {
+        markerAttrs.set(name, value);
+      },
+      parentNode: {
+        insertBefore: (el: (typeof insertedScripts)[number]) => {
+          insertedScripts.push(el);
+        },
+      },
+    };
+
+    const mockDoc = {
+      baseURI: 'http://127.0.0.1:8080/exported/index.html',
+      querySelector: (selector: string) =>
+        selector.includes('midscene_report_artifact') ? marker : null,
+      querySelectorAll: (selector: string) => {
+        if (selector.includes('data-encoding="gzip-base64"')) {
+          return insertedScripts.filter(
+            (s) => s.getAttribute('data-encoding') === 'gzip-base64',
+          );
+        }
+        return insertedScripts;
+      },
+      createElement: () => {
+        const attrs = new Map<string, string>();
+        return {
+          type: '',
+          textContent: '',
+          attrs,
+          getAttribute: (name: string) => attrs.get(name) ?? null,
+          setAttribute: (name: string, value: string) => {
+            attrs.set(name, value);
+          },
+          removeAttribute: (name: string) => {
+            attrs.delete(name);
+          },
+        };
+      },
+    } as unknown as Document;
+
+    const mockFetch = (async (url: string | URL | Request) => {
+      const href = String(url);
+      if (href.endsWith('/report.json')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify(manifest),
+        };
+      }
+      if (href.endsWith('/data/group-1/1.json')) {
+        return { ok: true, status: 200, text: async () => plainDump };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    }) as typeof fetch;
+
+    await hydrateDirectoryReport(mockDoc, mockFetch);
+    await hydrateCompressedDumpScripts(mockDoc);
+
+    expect(insertedScripts).toHaveLength(1);
+    expect(insertedScripts[0].getAttribute('data-encoding')).toBeNull();
+    expect(JSON.parse(insertedScripts[0].textContent)).toEqual(
+      JSON.parse(plainDump),
+    );
   });
 });

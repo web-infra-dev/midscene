@@ -47,7 +47,7 @@ describe('report template utils', () => {
       validateReportHtml(
         html.replace('</body>', `${'x'.repeat(reportTemplateMaxBytes)}</body>`),
       ),
-    ).toThrow('4 MiB size limit');
+    ).toThrow('2 MiB size limit');
   });
 
   it('writes and validates the fixed template module files', () => {
