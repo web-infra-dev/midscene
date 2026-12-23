@@ -1,4 +1,7 @@
-import { runTestcase } from '@/benchmark-grounding/core/runner';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { runBenchmark, runTestcase } from '@/benchmark-grounding/core/runner';
 import type { ModelCallConfig } from '@/benchmark-grounding/core/schemas';
 import { afterEach, expect, it, rs } from '@rstest/core';
 import { fixture } from '../fixture';
@@ -9,6 +12,7 @@ const model: ModelCallConfig = {
   baseUrl: 'https://example.invalid/v1',
   apiKey: 'test-key',
 };
+const directories: string[] = [];
 
 const completion = (content: string) =>
   Response.json({
@@ -21,8 +25,16 @@ const completion = (content: string) =>
 const tap = (point: string) =>
   `<seed:tool_call><function name="Tap"><parameter name="locate" string="true"><prompt>the target</prompt>${point}</parameter></function></seed:tool_call>`;
 
-afterEach(() => {
+afterEach(async () => {
   rs.restoreAllMocks();
+  await Promise.all(
+    directories.splice(0).map((directory) =>
+      rm(directory, {
+        recursive: true,
+        force: true,
+      }),
+    ),
+  );
 });
 
 it.each([
@@ -94,12 +106,55 @@ Locate the target</user_instruction>`,
   expect(result.profiling).toMatchObject({ calls: 1, totalTokens: 8 });
 });
 
+it('keeps Sleep available but never retries the resulting planning limit error', async () => {
+  const fetch = rs
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(
+      completion(
+        '<seed:tool_call><function name="Sleep"><parameter name="timeMs" string="false">0</parameter></function></seed:tool_call>',
+      ),
+    );
+  const outputDirectory = await mkdtemp(
+    path.join(os.tmpdir(), 'benchmark-grounding-sleep-'),
+  );
+  directories.push(outputDirectory);
+
+  const { directory } = await runBenchmark({
+    testcases: [fixture()],
+    models: [model],
+    outputDirectory,
+    locateMode: 'aiAct',
+    retries: 2,
+  });
+  const result = JSON.parse(
+    await readFile(
+      path.join(directory, 'results', model.name, 'case-a.json'),
+      'utf8',
+    ),
+  );
+
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const request = JSON.parse(String(fetch.mock.calls[0][1]?.body));
+  expect(request.messages[0].content).toContain('"name":"Sleep"');
+  expect(result.attempts).toHaveLength(1);
+  expect(result.output).toMatchObject({
+    type: 'ERROR',
+    correct: false,
+    error: {
+      message: expect.stringContaining('planning cycle limit (0)'),
+      retryable: false,
+    },
+  });
+});
+
 it.each([
   ['<complete success="false">target_absent</complete>', 'REFUSAL'],
   ['<complete success="false">The target does not exist.</complete>', 'ERROR'],
   ['<complete success="false">target_absent: no button.</complete>', 'ERROR'],
   ['<complete success="false">not_found</complete>', 'ERROR'],
   ['<complete success="true">target_absent</complete>', 'ERROR'],
+  ['<complete success="True">target_absent</complete>', 'ERROR'],
+  ['<complete success="False">target_absent</complete>', 'REFUSAL'],
   ['<error>target_absent</error>', 'ERROR'],
   [
     '<complete success="false">target_absent</complete><error>Failed to load.</error>',

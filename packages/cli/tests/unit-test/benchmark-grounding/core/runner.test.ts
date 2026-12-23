@@ -1009,6 +1009,35 @@ describe('runBenchmark', () => {
     expect(mocks.locate).toHaveBeenCalledTimes(1);
   });
 
+  it.each([0, 3])(
+    'never retries a planning cycle limit of %s even when retries are enabled',
+    async (limit) => {
+      mocks.locate.mockRejectedValue(
+        new Error('Task execution failed', {
+          cause: new Error(
+            `Task stopped: the planning cycle limit (${limit}) has been reached.`,
+          ),
+        }),
+      );
+      const { directory } = await runBenchmark({
+        testcases: [fixture()],
+        models: [model],
+        outputDirectory: await outputRoot(),
+        locateMode: 'aiAct',
+        retries: 2,
+      });
+      const result = await readResult(directory);
+
+      expect(result.attempts).toHaveLength(1);
+      expect(result.output).toMatchObject({
+        type: 'ERROR',
+        correct: false,
+        error: { retryable: false },
+      });
+      expect(mocks.locate).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('limits global attempts across models and interleaves the models', async () => {
     let active = 0;
     let maxActive = 0;

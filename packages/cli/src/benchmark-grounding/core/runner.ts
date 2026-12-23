@@ -184,6 +184,11 @@ function errorOutput(error: unknown, httpStatus?: number): Output {
         .match(/Jev request failed \((\d{3})\)/)?.[1],
     );
   const deterministic =
+    chain.some((item) =>
+      /Task stopped: the planning cycle limit \(\d+\) has been reached\./.test(
+        String(item.message ?? ''),
+      ),
+    ) ||
     (typeof status === 'number' &&
       [400, 401, 403, 404, 405, 422].includes(status)) ||
     chain.some((item) =>
