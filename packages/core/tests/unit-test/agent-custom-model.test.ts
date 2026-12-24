@@ -71,17 +71,23 @@ describe('Agent with custom OpenAI client', () => {
     const runPlans = rs
       .spyOn((agent as any).taskExecutor, 'runPlans')
       .mockResolvedValue({ output: { element: { center: [50, 50] } } });
-    await agent.aiLocate('button');
+    const { signal } = new AbortController();
+    await agent.aiLocate('button', { abortSignal: signal });
     await agent.callActionInActionSpace('Tap', {
       locate: { prompt: 'button' },
     });
     expect(runPlans).toHaveBeenCalledTimes(2);
+    expect(runPlans.mock.calls[0][4]).toMatchObject({ abortSignal: signal });
     for (const call of runPlans.mock.calls) {
-      expect((call[2] as any).config).toMatchObject({
+      expect(
+        (typeof call[2] === 'function' ? call[2]() : call[2]).config,
+      ).toMatchObject({
         intent: 'planning',
         modelName: 'gpt-5.1',
       });
-      expect((call[3] as any).config).toMatchObject({
+      expect(
+        (typeof call[3] === 'function' ? call[3]() : call[3]).config,
+      ).toMatchObject({
         intent: 'locate',
         slot: 'locate',
         modelName: 'locator',
@@ -807,7 +813,7 @@ describe('Agent with custom OpenAI client', () => {
       await expect(
         agent.aiAct('click the submit button', { effort: 'fast' }),
       ).rejects.toThrow(
-        'The "fast" aiAct effort is not supported with custom planning adapters (modelFamily: auto-glm).',
+        'The "fast" act effort is not supported with custom planning adapters (modelFamily: auto-glm).',
       );
 
       expect(actionSpy).not.toHaveBeenCalled();
@@ -836,7 +842,7 @@ describe('Agent with custom OpenAI client', () => {
 
       expect(warnSpy).toHaveBeenCalledWith(
         '[Midscene]',
-        'The "deepThink" aiAct effort is not supported with custom planning adapters (modelFamily: auto-glm). It will be ignored.',
+        'The "deepThink" act effort is not supported with custom planning adapters (modelFamily: auto-glm). It will be ignored.',
       );
       expect(actionSpy).toHaveBeenCalled();
       expect(actionSpy.mock.calls[0][6]).toBe('balance');
@@ -865,7 +871,7 @@ describe('Agent with custom OpenAI client', () => {
 
       expect(warnSpy).toHaveBeenCalledWith(
         '[Midscene]',
-        'The "deepLocate" option is not supported for aiAct with the current planning adapter (modelFamily: auto-glm). It will be ignored.',
+        'The "deepLocate" option is not supported for act with the current planning adapter (modelFamily: auto-glm). It will be ignored.',
       );
       expect(actionSpy).toHaveBeenCalled();
       expect(actionSpy.mock.calls[0][8]).toBe(false);

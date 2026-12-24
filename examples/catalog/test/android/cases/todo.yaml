@@ -1,6 +1,6 @@
 beforeEach:
   - todo.setup: {}
-  - aiAssert:
+  - assert:
       prompt: >-
         The React TodoMVC page shows the "What needs to be done?" input and no
         Todo items, including completed items. The list is unfiltered: All is
@@ -15,12 +15,12 @@ beforeEach:
 cases:
   - name: Manage TodoMVC on Android
     steps:
-      - aiAct: Type "Study JS today" in the new Todo input and press Enter
-      - aiAct: Type "Study Rust tomorrow" in the new Todo input and press Enter
-      - aiAct: Type "Study AI the day after tomorrow" in the new Todo input and press Enter
-      - aiAct: Delete the second Todo, "Study Rust tomorrow"
-      - aiAct: Complete the second remaining Todo, "Study AI the day after tomorrow"
-      - aiAct: Select the Completed filter below the Todo list
-      - aiAssert: >-
+      - act: Type "Study JS today" in the new Todo input and press Enter
+      - act: Type "Study Rust tomorrow" in the new Todo input and press Enter
+      - act: Type "Study AI the day after tomorrow" in the new Todo input and press Enter
+      - act: Delete the second Todo, "Study Rust tomorrow"
+      - act: Complete the second remaining Todo, "Study AI the day after tomorrow"
+      - act: Select the Completed filter below the Todo list
+      - assert: >-
           Only one Todo is visible under Completed: "Study AI the day after tomorrow".
           The footer says "1 item left".

@@ -205,6 +205,23 @@ describe('Jev model fallback', () => {
 });
 
 describe('Jev requests and coordinates', () => {
+  it('preserves HTTP status through the common model caller for retry classification', async () => {
+    const fetchMock = rs
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response('Invalid image dimensions', { status: 400 }),
+      );
+    await expect(
+      callSystemOneAI(
+        {
+          state: {},
+          questions: { answer: { type: 'noul', instructions: 'True?' } },
+        },
+        getModelRuntime(jevConfig),
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
   it.each([undefined, 'custom-version'])(
     'sends the Midscene version regardless of a custom version header (%s)',
     async (version) => {
@@ -477,7 +494,7 @@ describe('Jev requests and coordinates', () => {
       type: 'Boolean',
       input: { demand: 'matches' },
       uiContext: await context(),
-      extractOption: { screenshotIncluded: false, context: 'context' },
+      extractOption: { screenshotIncluded: false, userContext: 'context' },
       pageDescription: 'DOM',
       modelRuntime: getModelRuntime({
         ...jevConfig,
@@ -1111,7 +1128,7 @@ describe('Jev planning', () => {
     const planOptions = {
       ...opts,
       actionSpace,
-      actionContext: 'Existing context',
+      userContext: 'Existing context',
       getDefaultModelRuntime: () => ({
         ...base,
         adapter: {

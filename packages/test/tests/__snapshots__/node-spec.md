@@ -16,7 +16,7 @@ This table lists all available Nodes. See [Node Details](#node-details) below fo
 
 | Node | Description |
 | --- | --- |
-| alpha.node | Runs the alpha action. |
+| alpha.node (formerly `alpha.aiNode`) | Runs the alpha action. |
 | beta.node | Runs the beta action. |
 
 ## Where to use these Nodes
@@ -44,17 +44,24 @@ cases:
       - node.name:
           prompt: Describe the task.
           $:
+            name: first
             timeout: 30000
             continue-on-error: false
 ```
 
 A Node may map a string step value to one declared input field. Each Node section states whether it supports this shorthand and names the target field.
 
-Each Node's returned `data` is saved on that Step's result. Results are not named or automatically passed to later Steps. A failed Case does not stop later Cases by default; `test.bail` controls early stopping across the run.
+Use `${{ env.NAME }}` for environment strings, `${{ vars.name }}` for Project variables, and `${{ steps.<name>.data }}` for the output of an earlier Step named with `$.name`. Project variables and Step outputs support nested paths such as `${{ vars.items[0].name }}` and `${{ steps.first.data.items[0].name }}`.
+
+Whole-field references preserve the value's type. In text, Project variables must be primitives and Step output objects and arrays must be JSON-serializable. Substituted values are never evaluated as templates.
+
+Named Step outputs must be cloneable data. Each whole-field consumer gets its own copy via `structuredClone`. Keep live handles and functions in Project context. For `boolean`, `number`, `string`, and `ask`, use `${{ steps.<name>.data.value }}`.
+
+A failed Case does not stop later Cases by default. `test.bail` controls early stopping across the run.
 
 ## Node Details
 
-### `alpha.node`
+### `alpha.node` (formerly `alpha.aiNode`)
 
 **Title:** Alpha node
 
@@ -82,6 +89,31 @@ Runs the alpha action.
   "required": [
     "customerId",
     "amount"
+  ],
+  "type": "object"
+}
+```
+
+#### Output
+
+The customer result and match count.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "count": {
+      "type": "number"
+    },
+    "result": {
+      "default": "ok",
+      "type": "string"
+    }
+  },
+  "required": [
+    "result",
+    "count"
   ],
   "type": "object"
 }

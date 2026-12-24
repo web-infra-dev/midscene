@@ -2,6 +2,247 @@
 
 {/* release-notes:start */}
 
+## v1.21.2
+
+### Changes
+
+#### Features 🎉
+* feat(web-integration): pass step params to Playwright scripts by @quanru in https://github.com/web-infra-dev/midscene/pull/3534
+* feat(web-integration): explain failed Playwright steps with AI in test reports by @quanru in https://github.com/web-infra-dev/midscene/pull/3523
+* feat(web-integration): add opt-in AI fallback for Playwright script actions by @quanru in https://github.com/web-infra-dev/midscene/pull/3529
+
+#### Fixes 🐞
+* fix(site): quote template syntax in changelog by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3532
+
+#### Refactors ♻️
+* refactor(web-integration): require default exported function for Playwright scripts by @quanru in https://github.com/web-infra-dev/midscene/pull/3535
+
+#### Other Changes
+* style(report): unify test runner typography, sidebar spacing, and mon… by @ottomao in https://github.com/web-infra-dev/midscene/pull/3536
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.21.1...v1.21.2
+
+## v1.21.1
+
+### Changes
+
+#### Features 🎉
+* feat(report): improve test runner overview and screenshot navigation by @ottomao in https://github.com/web-infra-dev/midscene/pull/3528
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.21.0...v1.21.1
+
+## v1.21.0
+
+### Highlights
+
+#### Improved Doubao model performance
+
+This release improves support for Doubao's latest models. In our UI grounding benchmark, `coze-2.2-turbo` and `seed-evolving` both achieved accuracy comparable to GPT-6 Sol. See the [Midscene model leaderboard](https://www.midscenejs.com/model-comparison) for more results.
+
+#### Meta Muse Ember 1.1 support
+
+Midscene now supports Meta's Muse Ember 1.1 model with the `muse-ember` model family. See the [model API key guide](https://www.midscenejs.com/model-api-setup#muse-ember) for configuration examples.
+
+#### Reference step outputs in Midscene Test
+
+In YAML, name a step with `$.name`, then reference its output in a later step with `${{ steps.<name>.data }}`. For example, extract an order ID from a page and pass it to a later step for validation.
+
+Environment and project variables now use the same `${{ ... }}` syntax: `${{ env.NAME }}` and `${{ vars.name }}`, respectively. Older variable syntax still works, but we recommend migrating to the new syntax. See the [Midscene Test writing guide](https://www.midscenejs.com/midscene-test/writing).
+
+### Changes
+
+#### Features 🎉
+* feat(cli): refresh the grounding benchmark for DeepSeek V4.1 Flash 1214 by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3512
+* feat(test): unify `${{ env/vars/steps }}` syntax and cross-step data references by @codeestX in https://github.com/web-infra-dev/midscene/pull/3495
+* feat(web-integration): add a Playwright script node to Midscene Test by @ottomao in https://github.com/web-infra-dev/midscene/pull/3514
+* feat(core): support Meta Muse Ember by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3525
+* feat(core): improve Doubao grounding and refresh benchmark reports by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3515
+
+#### Fixes 🐞
+* fix(core): share an in-memory report manifest per test session by @quanru in https://github.com/web-infra-dev/midscene/pull/3521
+* fix(studio): drop Intel Mac builds and target Apple Silicon by @quanru in https://github.com/web-infra-dev/midscene/pull/3522
+
+#### Refactors ♻️
+* refactor(core): improve model response handling by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3072
+
+#### Documentation 📖
+* docs(site): align site title and tagline with E2E testing positioning by @yuyutaotao in https://github.com/web-infra-dev/midscene/pull/3527
+* docs(workflow): add v1.21.0 release highlights by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3526
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.20.1...v1.21.0
+
+## v1.20.1
+
+### Changes
+
+#### CI & Chore ⚙️
+* chore(core): fix report overview case outcomes by @yuyutaotao in https://github.com/web-infra-dev/midscene/pull/3509
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.20.0...v1.20.1
+
+## v1.20.0
+
+### Highlights
+
+#### Shorter Agent API names without the `ai` prefix
+
+Most users now reach for the Agent first when automating a UI, so we’ve dropped the `ai` prefix from the recommended method names. Use `act` to perform actions, `query` to extract data, and `assert` to verify the result.
+
+```ts
+await agent.act('Add the first item to the cart, then open the cart');
+const items = await agent.query('string[], the names of the items in the cart');
+await agent.assert('The cart contains at least one item');
+```
+
+**All previous names still work. You can upgrade without changing existing code or YAML tests.** Methods such as `aiAct`, `aiQuery`, and `aiAssert` accept the same arguments and return the same values as their shorter counterparts. Logs and test reports show the new names regardless of which spelling you use.
+
+Legacy YAML (`tasks/flow`) is in maintenance mode and will not add short names such as `input` and `act` to avoid compatibility issues. To use short names in YAML, use Midscene Test Nodes (`cases/steps`).
+
+**Tip.** If a custom Node already uses one of the new short names, such as `act`, `query`, or `input`, consider renaming it to avoid conflicts.
+
+### Changes
+
+#### Features 🎉
+* feat(core): support short Agent API names alongside existing aliases by @ottomao in https://github.com/web-infra-dev/midscene/pull/3505
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.19.3...v1.20.0
+
+## v1.19.3
+
+### Changes
+
+#### Features 🎉
+* feat(site): update model cost ChatGPT styling/order and add Test Everything showcases by @ottomao in https://github.com/web-infra-dev/midscene/pull/3502
+* feat(cli): add GPT-6.3 Astra to the grounding benchmark by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3507
+
+#### Fixes 🐞
+* fix(test): keep peer Projects running when isolated file cleanup is unresolved by @quanru in https://github.com/web-infra-dev/midscene/pull/3501
+* fix(ios): retry keyboard visibility check and warn before fallback input by @quanru in https://github.com/web-infra-dev/midscene/pull/3493
+* fix(report): keep recordings visible and expand overview files by default by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3506
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.19.2...v1.19.3
+
+## v1.19.2
+
+### Changes
+
+#### Features 🎉
+* feat(site): estimate grounding with ChatGPT Pro API credits by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3497
+
+#### Fixes 🐞
+* fix(recorder): cancel pending navigation on recorder stop by @quanru in https://github.com/web-infra-dev/midscene/pull/3476
+* fix(harmony): publish HDC only after successful initialization by @quanru in https://github.com/web-infra-dev/midscene/pull/3482
+* fix(report): remove legacy single-case run info bar by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3498
+
+#### Documentation 📖
+* docs(site): broaden Azure coordinate offset note to GPT family by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3494
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.19.1...v1.19.2
+
+## v1.19.1
+
+### Changes
+
+#### Features 🎉
+* feat(test): emit lifecycle diagnostics channels and propagate setup platform by @codeestX in https://github.com/web-infra-dev/midscene/pull/3451
+* feat(core): expose independent Jev decisions for ActionSpace nodes by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3462
+
+#### Fixes 🐞
+* fix(core): resolve action models on demand and remove usage telemetry by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3445
+* fix(cli): validate grounding metadata and refresh benchmark data by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3465
+* fix(report): prevent timeline screenshot flicker by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3489
+* fix(workflow): use GitHub App for release pushes by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3491
+
+#### Documentation 📖
+* docs(site): add esp32 and screen-relay references to connect and desktop docs by @await-ovo in https://github.com/web-infra-dev/midscene/pull/3463
+
+#### CI & Chore ⚙️
+* chore(site): update readme by @yuyutaotao in https://github.com/web-infra-dev/midscene/pull/3460
+* chore(site): upgrade Rspress to 2.1.6 by @SoonIter in https://github.com/web-infra-dev/midscene/pull/3461
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.19.0...v1.19.1
+
+## v1.19.0
+
+### Highlights
+
+#### Grounding Benchmark for Model Selection
+
+In real-world E2E testing, the primary bottleneck is rarely long-horizon planning—it is **grounding** (accurately locating target UI elements on screen). To solve this model-selection challenge, this release introduces the **Midscene Grounding Benchmark** (`packages/benchmark-grounding`) and a comprehensive [Model Comparison](https://www.midscenejs.com/model-comparison) guide covering **35 models across 10 model families**:
+
+- **Closer to real-world E2E experience**: Evaluates Midscene's `aiLocate()` capability across 200 web and mobile test cases (visual perception, semantic/relative positioning, logical reasoning, and refusal checks), measuring Accuracy, Performance (latency), Economy (cases per dollar), and Balance.
+- **Resolution-aware cost estimator**: Estimate grounding token usage and API cost by platform and screenshot resolution directly on the homepage and comparison page.
+- **Open-source & reproducible**: All 200 test cases and the evaluation code are open-sourced in [packages/benchmark-grounding](https://github.com/web-infra-dev/midscene/tree/main/packages/benchmark-grounding). You can reproduce the benchmark locally on your own models via `@midscene/cli` (`model benchmark-grounding`) and merge your results into the official report.
+
+#### Midscene Connect (`@midscene/connect`): Connect Any UI
+
+We are introducing `@midscene/connect` to streamline connecting any screen or custom hardware to Midscene—such as robotic arms, capture cards with HID modules, in-vehicle displays, IoT devices, or remote machines:
+
+- **Define a device in one `.mjs` file**: Provide a `screenshot` source (PNG/JPEG Buffer, data URL, or base64) alongside built-in input primitives (`tap`, `swipe`, `typeText`, etc.) or custom parameterized actions.
+- **Serve over HTTP with live preview**: Start a device server with `midscene-connect`, inspect the live screen in Playground, and explore endpoints via built-in OpenAPI/Swagger UI.
+- **Full SDK & `@midscene/test` integration**: Connect from Node.js/TypeScript (`@midscene/connect`), run YAML test suites, or scaffold a new project with `midscene-test create --platform connect`. See the [Connect any UI guide](https://www.midscenejs.com/midscene-connect).
+
+#### Redesigned Midscene Test Report Experience
+
+This release refactors the Midscene Test HTML report across both the Overview page and the case report page for clearer inspection and faster debugging:
+
+- **Overview page**: Reorganized run summaries, project breakdowns, and case step hierarchies, with an `Overview` breadcrumb in the header to jump back anytime.
+- **Report detail page**: Redesigned the report header, step timeline, and execution detail views, added a light/dark theme toggle, and unified context naming and display in the detail side panel.
+- **Keyboard shortcuts**: Switch between cases (`j` / `k`), step through actions (`↑` / `↓`), and return to the Overview page (`Esc`) directly from the keyboard.
+
+### Changes
+
+#### Features 🎉
+* feat(report): refine studio layout and report navigation by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3449
+* feat(cli): add grounding benchmark dataset and evaluation workflow by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3403
+* feat(connect): add @midscene/connect to serve any device over HTTP by @ottomao in https://github.com/web-infra-dev/midscene/pull/3430
+* feat(workflow): include localized highlights in Feishu release notifications by @yuyutaotao in https://github.com/web-infra-dev/midscene/pull/3454
+
+#### Fixes 🐞
+* fix(ios): target the selected display in split view by @quanru in https://github.com/web-infra-dev/midscene/pull/3442
+
+#### Refactors ♻️
+* refactor(core): unify internal user context naming and report display by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3441
+
+#### Documentation 📖
+* docs(site): homepage narrative by @ottomao in https://github.com/web-infra-dev/midscene/pull/3456
+* docs(site): update docs by @yuyutaotao in https://github.com/web-infra-dev/midscene/pull/3457
+
+#### Testing 🧪
+* test(web-integration): reduce visual ambiguity in caret insertion fixture by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3448
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.18.3...v1.19.0
+
+## v1.18.3
+
+### Changes
+
+#### Fixes 🐞
+* fix(ios): allow located input when WDA cannot identify focus by @KyungLip in https://github.com/web-infra-dev/midscene/pull/3395
+* fix(core): normalize legacy YAML reference images into locate prompts by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3419
+* fix(workflow): leave room for retries in AI unit tests by @quanru in https://github.com/web-infra-dev/midscene/pull/3436
+* fix(test): preserve UTF-8 across terminal writes by @charles-ycg in https://github.com/web-infra-dev/midscene/pull/3425
+* fix(test): allow whitespace in `${{ NAME }}` and reject malformed references by @4yDX3906 in https://github.com/web-infra-dev/midscene/pull/3432
+* fix(harmony): align observation size with the captured viewport by @jiezhnust in https://github.com/web-infra-dev/midscene/pull/3408
+
+#### Refactors ♻️
+* refactor(core): assemble context and task prompts at model boundaries by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3429
+
+#### Documentation 📖
+* docs(site): brand resource by @yuyutaotao in https://github.com/web-infra-dev/midscene/pull/3426
+* docs(site): update vision-driven E2E messaging in README and homepage by @ottomao in https://github.com/web-infra-dev/midscene/pull/3435
+
+#### Testing 🧪
+* test(web-integration): clarify typeOnly input assertion by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3437
+
+#### New Contributors
+* @KyungLip made their first contribution in https://github.com/web-infra-dev/midscene/pull/3395
+* @charles-ycg made their first contribution in https://github.com/web-infra-dev/midscene/pull/3425
+* @4yDX3906 made their first contribution in https://github.com/web-infra-dev/midscene/pull/3432
+* @jiezhnust made their first contribution in https://github.com/web-infra-dev/midscene/pull/3408
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.18.2...v1.18.3
+
 ## v1.18.2
 
 ### Changes
@@ -2079,7 +2320,7 @@ Read more: [MCP](./mcp)
 
 APIs: `aiBoolean`, `aiNumber`, `aiString`, `aiLocate`
 
-Read more: [Use JavaScript to Optimize the AI Automation Code](./basics#javascript-orchestration)
+Read more: [Use JavaScript to Optimize the AI Automation Code](./#core-instructions)
 
 ## v0.15 - Android automation unlocked!
 

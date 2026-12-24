@@ -63,7 +63,7 @@ const todoSetup = defineNode<typeof todoSetupInputSchema, void, FileContext>({
   async execute({ context, signal }) {
     signal.throwIfAborted();
     await context.agent.launch('https://todomvc.com/examples/react/dist/#/');
-    await context.agent.aiWaitFor(
+    await context.agent.waitFor(
       'The React TodoMVC page has loaded and the "What needs to be done?" input is visible.',
       { timeoutMs: 30_000, abortSignal: signal },
     );

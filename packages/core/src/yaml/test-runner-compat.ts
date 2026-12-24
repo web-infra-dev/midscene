@@ -4,6 +4,10 @@ import type {
   MidsceneYamlScript,
   MidsceneYamlTask,
 } from '@/types';
+import {
+  AI_API_NAMES,
+  apiName,
+} from '@midscene/shared/agent-tools/agent-context';
 import { type ZodTypeAny, z } from 'zod';
 import type {
   CollectedCase,
@@ -117,6 +121,11 @@ function normalizeLegacyLocateInput(
     options,
   };
 }
+
+// Short names are display labels only. Flow keys may be custom action parameters.
+const flowDisplayNames = new Map<string, string>(
+  AI_API_NAMES.map((name) => [name, apiName(name)] as const),
+);
 
 /** Translate known syntax; defer ActionSpace-dependent grammar to the YAML host. */
 export function compileLegacyFlowItem(
@@ -429,9 +438,16 @@ export const collectLegacyYamlTask = (
       name: task.name,
       onFailure: task.continueOnError ? 'continue' : 'stop-document',
       steps: Array.isArray(task.flow)
-        ? task.flow.map((flowItem) =>
-            compileLegacyFlowItem(flowItem, actionSpace),
-          )
+        ? task.flow.map((flowItem) => {
+            const step = compileLegacyFlowItem(flowItem, actionSpace);
+            const aliasFor = flowDisplayNames.get(step.node);
+            return {
+              ...step,
+              ...(aliasFor && { aliasFor }),
+              // Legacy tasks/flow YAML does not evaluate midscene-test step references.
+              stepReferences: [],
+            };
+          })
         : [
             {
               node: 'legacyValidationError',

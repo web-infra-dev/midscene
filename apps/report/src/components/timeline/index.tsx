@@ -58,6 +58,7 @@ const TimelineWidget = (props: {
     imgCache: Map<string, TimelineThumbnail>;
     failedImages: Map<string, unknown>;
     screenshots: TimelineItem[] | null;
+    initialReady: boolean;
     hoverX: number | null;
     highlightMask?: HighlightMask;
     hoverMask?: HighlightMask;
@@ -65,6 +66,7 @@ const TimelineWidget = (props: {
     imgCache: new Map(),
     failedImages: new Map(),
     screenshots: null,
+    initialReady: false,
     hoverX: null,
     highlightMask: props.highlightMask,
     hoverMask: props.hoverMask,
@@ -163,10 +165,11 @@ const TimelineWidget = (props: {
       canvasHeight - screenshotTop - commonPadding * 1.5;
 
     const { imgCache, failedImages } = stateRef.current;
-    if (!visible || stateRef.current.screenshots !== allScreenshots) {
+    if (stateRef.current.screenshots !== allScreenshots) {
       imgCache.clear();
       failedImages.clear();
       stateRef.current.screenshots = allScreenshots;
+      stateRef.current.initialReady = false;
       stateRef.current.hoverX = null;
     }
     const controller = new AbortController();
@@ -193,7 +196,8 @@ const TimelineWidget = (props: {
     );
     const isPrepared = (url: string) =>
       imgCache.has(url) || failedImages.has(url);
-    let initialReady = groups.initial.every(isPrepared);
+    let initialReady =
+      stateRef.current.initialReady || groups.initial.every(isPrepared);
     setPreparingScreenshots(initialReady ? null : allScreenshots);
 
     // ── Draw function ──
@@ -366,7 +370,13 @@ const TimelineWidget = (props: {
     if (visible)
       void prepareTimelineImageGroups(
         groups,
-        (url) => timelineImageStore.load(url, screenshotMaxHeight, signal),
+        (url) => {
+          const image = imgCache.get(url);
+          if (image) return Promise.resolve(image);
+          if (failedImages.has(url))
+            return Promise.reject(failedImages.get(url));
+          return timelineImageStore.load(url, screenshotMaxHeight, signal);
+        },
         signal,
         ({ images, failures, complete }) => {
           for (const [url, thumbnail] of images) imgCache.set(url, thumbnail);
@@ -377,6 +387,7 @@ const TimelineWidget = (props: {
             ]);
           applyLayout();
           initialReady = true;
+          stateRef.current.initialReady = true;
           setPreparingScreenshots(null);
           drawAll();
         },

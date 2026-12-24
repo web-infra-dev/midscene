@@ -93,6 +93,7 @@ const getLastLabelClick = (
 export class EventRecorder {
   private isRecording = false;
   private eventCallback: EventCallback;
+  private navigationTimer: number | null = null;
   private scrollThrottleTimer: number | null = null;
   private scrollThrottleDelay = RECORDER_SCROLL_BATCH_DELAY_MS;
   private inputThrottleTimer: number | null = null;
@@ -132,8 +133,9 @@ export class EventRecorder {
     this.isRecording = true;
     debugLog('Starting event recording');
 
-    // Add final navigation event to capture the final page
-    setTimeout(() => {
+    // Publish initial navigation after the current document event.
+    this.navigationTimer = window.setTimeout(() => {
+      this.navigationTimer = null;
       const navigationEvent = this.createNavigationEvent(
         window.location.href,
         document.title,
@@ -160,15 +162,19 @@ export class EventRecorder {
 
     debugLog('Stopping event recording');
 
-    if (this.scrollThrottleTimer) {
+    if (this.navigationTimer !== null) {
+      clearTimeout(this.navigationTimer);
+      this.navigationTimer = null;
+    }
+    if (this.scrollThrottleTimer !== null) {
       clearTimeout(this.scrollThrottleTimer);
       this.scrollThrottleTimer = null;
     }
-    this.flushPendingInput();
     this.isRecording = false;
     document.removeEventListener('click', this.handleClick, true);
     document.removeEventListener('input', this.handleInput);
     document.removeEventListener('scroll', this.handleScroll, true);
+    this.flushPendingInput();
 
     debugLog('Removed all event listeners');
   }
@@ -242,10 +248,11 @@ export class EventRecorder {
         }
       : target.getBoundingClientRect();
     // Throttle logic: throttle each target separately (can be extended to Map)
-    if (this.scrollThrottleTimer) {
+    if (this.scrollThrottleTimer !== null) {
       clearTimeout(this.scrollThrottleTimer);
     }
     this.scrollThrottleTimer = window.setTimeout(() => {
+      this.scrollThrottleTimer = null;
       if (this.isRecording) {
         const elementRect = {
           left: isDocument(target) ? 0 : Number(rect.left.toFixed(2)),
@@ -275,7 +282,6 @@ export class EventRecorder {
         };
         this.eventCallback(scrollEvent);
       }
-      this.scrollThrottleTimer = null;
     }, this.scrollThrottleDelay);
   };
 

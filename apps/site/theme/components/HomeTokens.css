@@ -1,0 +1,44 @@
+/* Shared design tokens for homepage components (monochrome hairline system). */
+
+:root {
+  --home-border: rgb(16 24 40 / 10%);
+  --home-border-hover: rgb(16 24 40 / 24%);
+  --home-surface: #fff;
+  --home-surface-hover: #f7f8fa;
+  --home-canvas: #fbfbfb;
+  --home-stage: #f2f3f5;
+  --home-dot: rgb(16 24 40 / 7%);
+  --home-active: rgb(16 24 40 / 6%);
+  --home-strong: rgb(16 24 40 / 92%);
+  --home-text: rgb(16 24 40 / 72%);
+  --home-muted: rgb(16 24 40 / 54%);
+  --home-subtle: rgb(16 24 40 / 38%);
+  --home-accent-green: #0b8a5a;
+  --home-accent-green-bg: rgb(11 138 90 / 10%);
+  --home-accent-green-border: rgb(11 138 90 / 35%);
+  --home-accent-amber: #b54708;
+  --home-accent-amber-bg: rgb(181 71 8 / 9%);
+  --home-radius: 10px;
+  --home-radius-sm: 7px;
+  --home-font-mono: "Chivo Mono", var(--rp-font-family-mono, monospace);
+}
+
+.dark {
+  --home-border: rgb(255 255 255 / 10%);
+  --home-border-hover: rgb(255 255 255 / 24%);
+  --home-surface: #151517;
+  --home-surface-hover: #1c1c20;
+  --home-canvas: #111;
+  --home-stage: #0d0d0f;
+  --home-dot: rgb(255 255 255 / 8%);
+  --home-active: rgb(255 255 255 / 7%);
+  --home-strong: rgb(255 255 255 / 92%);
+  --home-text: rgb(255 255 255 / 72%);
+  --home-muted: rgb(255 255 255 / 52%);
+  --home-subtle: rgb(255 255 255 / 35%);
+  --home-accent-green: rgb(94 214 160);
+  --home-accent-green-bg: rgb(94 214 160 / 12%);
+  --home-accent-green-border: rgb(94 214 160 / 38%);
+  --home-accent-amber: rgb(245 184 96);
+  --home-accent-amber-bg: rgb(245 184 96 / 12%);
+}

@@ -1,8 +1,13 @@
 import { BenchmarkReportPreview } from './components/BenchmarkReportPreview';
 import { ChromeExtensionButton } from './components/ChromeExtensionButton';
+import {
+  GroundingBenchmarkPreview,
+  GroundingBenchmarkReportLink,
+} from './components/GroundingBenchmarkPreview';
 import { ModelConfigCard } from './components/ModelConfigCard';
 import { AppControlBenchComparison } from './components/app-control-bench-comparison';
 import { AppControlBenchReport } from './components/app-control-bench-report';
+import './components/HomeTokens.css';
 import './components/IntroductionPage.css';
 import './components/HomeChapter.css';
 
@@ -11,11 +16,19 @@ export {
   AppControlBenchReport,
   BenchmarkReportPreview,
   ChromeExtensionButton,
+  GroundingBenchmarkPreview,
+  GroundingBenchmarkReportLink,
   ModelConfigCard,
 };
 export * from '@rspress/core/theme-original';
 
-export { Banner, HeroStats } from './components/Banner';
+export {
+  Banner,
+  HeroActions,
+  HeroStats,
+  MidsceneTestActions,
+  NextStepActions,
+} from './components/Banner';
 export { TestExample } from './components/TestExample';
 export {
   AgentModels,
@@ -26,11 +39,18 @@ export {
 export { TestExecution } from './components/TestExecution';
 export { TestFramework } from './components/TestFramework';
 export { TestProject } from './components/TestProject';
+export { TestReportReplay } from './components/TestReportReplay';
 export { WhoIsUsing } from './components/WhoIsUsing';
 export { CTAButtons } from './components/CTAButtons';
 
+export { AgentInstructions } from './components/AgentInstructions';
+export { AgentVisionComparison } from './components/AgentVisionComparison';
+export { AgentVisionFeatures } from './components/AgentVisionFeatures';
 export { AgentVisionDemo } from './components/AgentVisionDemo';
 export { AgentVisionSteps } from './components/AgentVisionSteps';
+export { GroundingFamilyTable } from './components/GroundingFamilyTable';
+export { GroundingMetricBadge } from './components/GroundingMetricBadge';
+export { GroundingModelShowcase } from './components/GroundingModelShowcase';
 
 export { ModelConfigSection } from './components/ModelConfigSection';
 

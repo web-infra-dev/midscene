@@ -27,4 +27,4 @@ cases:
               filter.value = 'failed';
               filter.dispatchEvent(new Event('change', { bubbles: true }));
             })();
-      - aiAssert: The selector shows only Login with intentional failure. Login and verify inventory is filtered out.
+      - aiAssert: The open Case selector has Failed selected in its status filter. Its option list contains only Login with intentional failure and does not display Login and verify inventory.

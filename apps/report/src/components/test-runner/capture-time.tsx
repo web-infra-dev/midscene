@@ -24,7 +24,7 @@ export function CaptureTime({ value }: { value: string }): JSX.Element {
   return (
     <time
       dateTime={value}
-      title={`Information is shown as captured at this time. See Events for later completion or cancellation.\nOriginal timestamp: ${value}`}
+      title={`Information is shown as captured at this time. See the event timeline for later completion or cancellation.\nOriginal timestamp: ${value}`}
     >
       {formatCaptureTime(value)}
     </time>

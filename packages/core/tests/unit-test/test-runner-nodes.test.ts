@@ -139,28 +139,49 @@ describe('Agent Test Runner Node definitions', () => {
     ).toEqual([
       ['sleep', undefined],
       ['observe', false],
+      ['act', 'prompt'],
       ['aiAct', 'prompt'],
+      ['tap', 'prompt'],
       ['aiTap', 'prompt'],
+      ['assert', 'prompt'],
       ['aiAssert', 'prompt'],
+      ['boolean', 'prompt'],
       ['aiBoolean', 'prompt'],
+      ['number', 'prompt'],
       ['aiNumber', 'prompt'],
+      ['string', 'prompt'],
       ['aiString', 'prompt'],
+      ['ask', 'prompt'],
       ['aiAsk', 'prompt'],
       ['recordToReport', 'title'],
       ['setAIContext', undefined],
+      ['hover', 'prompt'],
       ['aiHover', 'prompt'],
+      ['doubleClick', 'prompt'],
       ['aiDoubleClick', 'prompt'],
+      ['rightClick', 'prompt'],
       ['aiRightClick', 'prompt'],
+      ['middleClick', 'prompt'],
       ['aiMiddleClick', 'prompt'],
+      ['clearInput', 'prompt'],
       ['aiClearInput', 'prompt'],
+      ['input', undefined],
       ['aiInput', undefined],
+      ['keyboardPress', 'keyName'],
       ['aiKeyboardPress', 'keyName'],
+      ['scroll', 'prompt'],
       ['aiScroll', 'prompt'],
+      ['pinch', undefined],
       ['aiPinch', undefined],
+      ['longPress', 'prompt'],
       ['aiLongPress', 'prompt'],
+      ['dragAndDrop', undefined],
       ['aiDragAndDrop', undefined],
+      ['locate', 'prompt'],
       ['aiLocate', 'prompt'],
+      ['query', 'prompt'],
       ['aiQuery', 'prompt'],
+      ['waitFor', 'prompt'],
       ['aiWaitFor', 'prompt'],
       ['javascript', 'script'],
       ['runGherkinScenario', 'scenario'],
@@ -398,7 +419,7 @@ describe('Agent Test Runner Node definitions', () => {
           signal: new AbortController().signal,
         },
       ),
-    ).rejects.toThrow('with aiInput()');
+    ).rejects.toThrow('with input()');
   });
 
   it('keeps multimodal prompts and method options nested', () => {
@@ -422,4 +443,57 @@ describe('Agent Test Runner Node definitions', () => {
         }).success,
     ).toBe(false);
   });
+});
+
+describe('short Test Runner Nodes', () => {
+  const context = { signal: new AbortController().signal };
+  const node = (name: string) =>
+    commonAgentTestRunnerNodeDefinitions.find((entry) => entry.name === name)!;
+
+  it.each([
+    ['boolean', 'aiBoolean', false],
+    ['number', 'aiNumber', 0],
+    ['string', 'aiString', ''],
+    ['ask', 'aiAsk', 'say "yes"'],
+  ] as const)(
+    'returns and documents the same value object for %s and %s',
+    async (name, alias, value) => {
+      for (const method of [name, alias]) {
+        const definition = node(method);
+        const output = await definition.execute(
+          { [method]: async () => value },
+          { prompt: 'read' },
+          context,
+        );
+        expect(output).toEqual({
+          data: { value },
+          summary: `${name} returned ${JSON.stringify(value)}`,
+        });
+        expect(definition.outputSchema?.parse(output?.data)).toEqual({ value });
+      }
+    },
+  );
+
+  it('dispatches by spelling and supports legacy-only providers', async () => {
+    const agent = { act: rs.fn(), aiAct: rs.fn() };
+    const input = { prompt: 'continue' };
+    await node('act').execute(agent, input, context);
+    await node('aiAct').execute(agent, input, context);
+    expect(agent.act).toHaveBeenCalledWith('continue', {
+      abortSignal: context.signal,
+    });
+    expect(agent.aiAct).toHaveBeenCalledOnce();
+    await node('act').execute({ aiAct: agent.aiAct }, input, context);
+    expect(agent.aiAct).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['assert', 'aiAssert'])(
+    'displays assert for %s failures',
+    async (name) => {
+      const agent = { [name]: async () => ({ pass: false }) };
+      await expect(
+        node(name).execute(agent, { prompt: 'ready' }, context),
+      ).rejects.toMatchObject({ node: 'assert' });
+    },
+  );
 });

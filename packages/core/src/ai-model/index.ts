@@ -87,3 +87,12 @@ export {
   withSiwcStage,
   tokenResponseError,
 } from './service-caller/openai/siwc/errors';
+
+export {
+  createJevClient,
+  type JevClient,
+  type JevClientOptions,
+  type JevDecisionRequest,
+  type JevDecisionResult,
+  type JevPreparedImages,
+} from './jev-client';

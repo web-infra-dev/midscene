@@ -396,7 +396,7 @@ To control a display other than the primary one, set `COMPUTER_DISPLAY_ID` in `.
 
 <GetStartedWhen platform="web">
 
-The example opens React TodoMVC in Chromium, seeds three todos, and changes them with `aiAct` and `aiAssert`.
+The example opens React TodoMVC in Chromium, seeds three todos, and changes them with `act` and `assert`.
 
 </GetStartedWhen>
 
@@ -546,13 +546,13 @@ When the test passes and the report shows each step with screenshots, your model
 
 <GetStartedWhen scene="playground">
 
-- **Learn how Midscene works**: [The Basics](../basics) explains the vision-based approach and when to use `aiAct`, instant actions, and insight APIs.
+- **Learn how Midscene works**: [Core instructions](../#core-instructions) explains when to use `act`, instant actions, and insight APIs.
 
 </GetStartedWhen>
 
 <GetStartedWhen scene="test" platform="web">
 
-- **Test your own site**: In `cases/todo.yaml`, replace the TodoMVC setup in `beforeEach` with a `gotoUrl` Node for your URL, then describe the steps with `aiAct` and `aiAssert`. See [Built-in Nodes across platforms](../midscene-test/builtin-nodes).
+- **Test your own site**: In `cases/todo.yaml`, replace the TodoMVC setup in `beforeEach` with a `gotoUrl` Node for your URL, then describe the steps with `act` and `assert`. See [Built-in Nodes across platforms](../midscene-test/builtin-nodes).
 
 </GetStartedWhen>
 
@@ -567,7 +567,7 @@ When the test passes and the report shows each step with screenshots, your model
   cases:
     - name: Open the home screen
       steps:
-        - aiAssert: The home screen of the app is visible
+        - assert: The home screen of the app is visible
   ```
 
   Use the package name on Android, the bundle identifier on iOS, or the bundle name on HarmonyOS. See [Built-in Nodes across platforms](../midscene-test/builtin-nodes) for other system operations.
@@ -576,7 +576,7 @@ When the test passes and the report shows each step with screenshots, your model
 
 <GetStartedWhen scene="test" platform="desktop">
 
-- **Test your own app**: Open the target application on the controlled display, then describe the steps with `aiAct` and `aiAssert`. To start or reset the app from a case, [develop a custom Node](../midscene-test/extend).
+- **Test your own app**: Open the target application on the controlled display, then describe the steps with `act` and `assert`. To start or reset the app from a case, [develop a custom Node](../midscene-test/extend).
 
 </GetStartedWhen>
 
@@ -590,7 +590,7 @@ When the test passes and the report shows each step with screenshots, your model
 <GetStartedWhen scene="sdk">
 
 - **Look up APIs**: [API reference](../reference/) lists every Agent method and its options.
-- **Combine AI calls with code**: [Key APIs](../basics#javascript-orchestration) explains when to use `aiAct`, instant actions, and insight APIs.
+- **Combine AI calls with code**: [Core instructions](../#core-instructions) explains when to use `act`, instant actions, and insight APIs.
 
 </GetStartedWhen>
 

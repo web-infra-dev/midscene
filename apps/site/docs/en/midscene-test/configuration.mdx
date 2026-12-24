@@ -181,8 +181,8 @@ beforeEach:
 cases:
   - name: Search for mugs
     steps:
-      - aiAct: Search for mugs
-      - aiAssert: The search results include mugs
+      - act: Search for mugs
+      - assert: The search results include mugs
 ```
 
 This example creates the Agent in `fileSetup`. File cleanup destroys the Agent and then closes the BrowserContext. The shared Browser closes after all file cleanup.
@@ -265,12 +265,12 @@ Add `nodes` to your Project configuration. YAML calls the registered names:
 cases:
   - name: Complete a Todo across devices
     steps:
-      - mobile.aiAct: Create a Todo titled "Buy milk".
-      - web.aiWaitFor: The Todo "Buy milk" is visible.
-      - web.aiTap: the checkbox beside "Buy milk"
+      - mobile.act: Create a Todo titled "Buy milk".
+      - web.waitFor: The Todo "Buy milk" is visible.
+      - web.tap: the checkbox beside "Buy milk"
 ```
 
-The namespace prefixes every returned Node, including common AI operations, platform operations, and `wait`. For example, this registration provides `mobile.aiAct` and `mobile.wait`; it does not also register the unprefixed names. Omit `namespace` to keep the original names.
+The namespace prefixes every returned Node, including common AI operations, platform operations, and `wait`. For example, this registration provides `mobile.act` and `mobile.wait`; it does not also register the unprefixed names. Omit `namespace` to keep the original names.
 
 A namespace must be a non-empty string without whitespace, leading or trailing dots, or empty dot-separated segments. Nested namespaces such as `checkout.mobile` are supported. Invalid values fail during registration, before an Agent is acquired.
 
@@ -430,6 +430,43 @@ steps:
 
 The complete response from `runHdcShell` is saved in the Node result.
 
+### Connect (Any UI)
+
+To test a device already served with `midscene-connect serve`, create the Agent with `agentOverConnectProtocol` from `@midscene/connect` inside `fileSetup` (or `setup`) and register the base `Agent` Nodes with `createMidsceneNodes({ agentClass: Agent, getAgent })`:
+
+```ts
+import { agentOverConnectProtocol } from '@midscene/connect';
+import { Agent } from '@midscene/core/agent';
+import { defineFileSetup, defineTestProject } from '@midscene/test/config';
+import { createMidsceneNodes } from '@midscene/test/midscene';
+
+interface FileContext {
+  agent: Agent;
+}
+
+const fileSetup = defineFileSetup<FileContext, undefined>({
+  name: 'connect',
+  async setup({ env, onTeardown }) {
+    const agent = await agentOverConnectProtocol({
+      url: env.MIDSCENE_CONNECT_URL || undefined,
+      token: env.MIDSCENE_CONNECT_TOKEN || undefined,
+    });
+    onTeardown(() => agent.destroy());
+    return { agent };
+  },
+});
+
+export default defineTestProject<FileContext, undefined>({
+  fileSetup,
+  nodes: createMidsceneNodes<FileContext>({
+    agentClass: Agent,
+    getAgent: ({ context }) => context.agent,
+  }),
+});
+```
+
+`agent.destroy()` releases client resources when a test file finishes while the device server keeps running. Custom actions exposed by the served device are available to `act`, can be called explicitly via the built-in `action` Node (`action: { name, params }`), or can be wrapped with `defineNode` in `midscene.config.ts`. See [Connect any UI](../midscene-connect) for starting a device server.
+
 ## Configure execution projects
 
 An execution project connects a runtime environment to its cases. Even a single execution project can configure case selection, variables, and retries. Declare multiple execution projects to run across browsers, devices, or environments.
@@ -440,7 +477,7 @@ An execution project connects a runtime environment to its cases. Even a single 
 | --- | --- |
 | `projects[].files` | `include` selects YAML files; `exclude` removes matches. Patterns are relative to the test directory. |
 | `projects[].tags` | Includes or excludes cases by tag. |
-| `projects[].variables` | Supplies values for YAML `${variable}` references. |
+| `projects[].variables` | Supplies values for YAML `${{ vars.variable }}` references. |
 | `projects[].retry` | Number of retries for a failed case; defaults to `0`. |
 | `test.testTimeout` | Default timeout for each step in milliseconds; defaults to `120000`. A step's `$` timeout overrides it. |
 | `test.bail` | Stops scheduling new work when the failed-case threshold is reached; `0` disables the threshold. |

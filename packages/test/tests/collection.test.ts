@@ -3,10 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import {
+  WorkflowParseError,
   collectWorkflowDocument,
   createCaseId,
   createWorkflowDocumentId,
   defineNode,
+  runWorkflowDocument,
 } from '../src';
 
 const directories: string[] = [];
@@ -39,6 +41,246 @@ describe('workflow document collection', () => {
     name: 'test.document',
     stringInputKey: 'prompt',
     execute() {},
+  });
+
+  const refStep = (name?: string, value?: string) => ({
+    'test.record': { ...(name ? { $: { name } } : {}), value },
+  });
+  const collect = (workflow: object) =>
+    collectWorkflowDocument(createDocument(JSON.stringify(workflow)), {
+      resolveNode: () => node,
+    });
+
+  it('validates each lifecycle phase against the names visible in execution order', () => {
+    const phaseSteps = {
+      beforeAll: [
+        refStep('shared'),
+        refStep('alsoShared', '${{ steps.shared.data }}'),
+      ],
+      beforeEach: [refStep('setup', '${{ steps.alsoShared.data }}')],
+      cases: [1, 2].map((i) => ({
+        name: `case ${i}`,
+        steps: [refStep('body', '${{ steps.setup.data }}')],
+      })),
+      afterEach: [
+        refStep('cleanup', '${{ steps.body.data }}'),
+        refStep(undefined, '${{ steps.cleanup.data }}'),
+      ],
+      afterAll: [
+        refStep('body', '${{ steps.shared.data }}'),
+        refStep(undefined, '${{ steps.body.data }}'),
+      ],
+    };
+    expect(collect(phaseSteps).cases).toHaveLength(2);
+    for (const invalid of [
+      { beforeAll: [refStep('shared'), refStep('shared')] },
+      { beforeAll: [refStep('shared', '${{ steps.setup.data }}')] },
+      { beforeEach: [refStep('shared')] },
+      { beforeEach: [refStep('setup'), refStep('setup')] },
+      { beforeEach: [refStep('setup', '${{ steps.body.data }}')] },
+      { cases: [{ name: 'one', steps: [refStep('setup')] }] },
+      { cases: [{ name: 'one', steps: [refStep('shared')] }] },
+      { afterEach: [refStep('setup')] },
+      { afterEach: [refStep('shared')] },
+      { afterEach: [refStep('cleanup'), refStep('cleanup')] },
+      { afterAll: [refStep('shared')] },
+      { afterAll: [refStep('a'), refStep('a')] },
+      ...['setup', 'body', 'cleanup'].map((name) => ({
+        afterAll: [refStep(undefined, `\${{ steps.${name}.data }}`)],
+      })),
+    ])
+      expect(() => collect({ ...phaseSteps, ...invalid })).toThrow(
+        WorkflowParseError,
+      );
+    for (const second of [
+      refStep('other'),
+      refStep('cleanup'),
+      refStep('body', '${{ steps.body.data }}'),
+    ]) {
+      expect(() =>
+        collect({
+          ...phaseSteps,
+          cases: [phaseSteps.cases[0], { name: 'second', steps: [second] }],
+        }),
+      ).toThrow(/second/);
+    }
+    expect(() =>
+      collect({ ...phaseSteps, afterEach: [refStep('body')] }),
+    ).toThrow('Duplicate step name');
+  });
+
+  it('resolves only authored step references in mixed static and runtime templates', async () => {
+    const marker = '${{ steps.noSuchStep.data }}';
+    const templateInput = {
+      value:
+        '${{ env.REGION }}:${{ vars.user.name }}:${{ steps.source.data.text }}:${{ steps.source.data.status }}',
+      nested: '${{ vars.object }}',
+      static: '${{ env.TOKEN }}',
+    };
+    const source = createDocument(`
+cases:
+  - name: mixed
+    steps:
+      - test.record:
+          $: { name: source }
+      - test.record:
+          value: "${templateInput.value}"
+          nested: ${templateInput.nested}
+          static: ${templateInput.static}
+`);
+    const warnings: string[] = [];
+    const document = collectWorkflowDocument(source, {
+      resolveNode: () => node,
+      env: { REGION: 'cn', TOKEN: marker },
+      variables: { user: { name: marker }, object: { untouched: marker } },
+      onWarning: (message) => warnings.push(message),
+    });
+    expect(warnings).toEqual([]);
+    const step = document.cases[0].definition.steps[1];
+    expect(step.templateInput).toEqual(templateInput);
+    expect(step.input.value).toBe(
+      `cn:${marker}:\${{ steps.source.data.text }}:\${{ steps.source.data.status }}`,
+    );
+    const execution = await runWorkflowDocument(document, {
+      resolveNode: () =>
+        defineNode({
+          name: node.name,
+          execute: () => ({ data: { text: marker, status: 'done' } }),
+        }),
+    });
+    expect(step.templateInput).toEqual(templateInput);
+    expect(execution.document.plan?.cases[0].steps[1]).toMatchObject({
+      inputMode: 'template',
+      input: { value: templateInput },
+    });
+    expect(execution.cases[0].run?.steps[1].input).toEqual({
+      value: `cn:${marker}:${marker}:done`,
+      nested: { untouched: marker },
+      static: marker,
+    });
+  });
+
+  it('warns once per legacy syntax and name across lifecycle and Case steps in each collection', () => {
+    const source = createDocument(`
+beforeEach:
+  - test.record: \${{steps}}-\${steps}
+cases:
+  - name: legacy
+    steps:
+      - test.record: \${{ steps }}
+      - test.record: \${steps}
+`);
+    const warnings: string[] = [];
+    const options = {
+      resolveNode: () => node,
+      env: { steps: 'from-env' },
+      variables: { steps: 3 },
+      onWarning: (message: string) => warnings.push(message),
+    };
+    const document = collectWorkflowDocument(source, options);
+    expect(document.lifecycle.beforeEach[0].input).toEqual({
+      prompt: 'from-env-3',
+    });
+    expect(
+      document.cases[0].definition.steps.map((step) => step.input),
+    ).toEqual([{ prompt: 'from-env' }, { prompt: 3 }]);
+    const expected = [
+      'Deprecated environment variable syntax "${{ steps }}" in cases/orders.yaml. Use "${{ env.steps }}" instead.',
+      'Deprecated project variable syntax "${steps}" in cases/orders.yaml. Use "${{ vars.steps }}" instead.',
+    ];
+    expect(warnings).toEqual(expected);
+    collectWorkflowDocument(source, options);
+    expect(warnings).toEqual([...expected, ...expected]);
+  });
+
+  it('passes the original frozen Project array through ordinary retries', async () => {
+    const config = Object.freeze(['first']);
+    const source = createDocument(
+      JSON.stringify({
+        cases: [{ name: 'retry', steps: [refStep(undefined, '${config}')] }],
+      }),
+    );
+    const document = collectWorkflowDocument(source, {
+      resolveNode: () => node,
+      variables: { config },
+    });
+    const inputs: string[][] = [];
+    const { cases } = await runWorkflowDocument(document, {
+      retry: 1,
+      resolveNode: () =>
+        defineNode<{ value: string[] }>({
+          name: node.name,
+          execute({ input }) {
+            inputs.push(input.value);
+            if (inputs.length === 1) input.value.push('mutation');
+          },
+        }),
+    });
+    expect(cases[0].attempts?.map((run) => run.status)).toEqual([
+      'failed',
+      'success',
+    ]);
+    expect(inputs).toHaveLength(2);
+    for (const value of inputs) expect(value).toBe(config);
+    expect(inputs[1]).toEqual(['first']);
+  });
+
+  it('keeps document outputs through retries and isolates case attempts and teardown', async () => {
+    const document = collect({
+      beforeAll: [
+        refStep('shared'),
+        refStep('second', '${{ steps.shared.data }}'),
+      ],
+      beforeEach: [refStep('setup', '${{ steps.second.data }}')],
+      cases: ['retry', 'next'].map((name) => ({
+        name,
+        steps: [
+          refStep(undefined, 'gate'),
+          refStep('body', '${{ steps.setup.data }}'),
+          refStep(undefined, 'finish'),
+        ],
+      })),
+      afterEach: [refStep(undefined, '${{ steps.body.data.scope }}')],
+      afterAll: [
+        refStep('body', '${{ steps.shared.data }}'),
+        refStep(undefined, '${{ steps.body.data.scope }}'),
+      ],
+    });
+    const execution = await runWorkflowDocument(document, {
+      retry: 1,
+      resolveNode: () =>
+        defineNode<{ value?: string }>({
+          name: node.name,
+          execute(ctx) {
+            const { value } = ctx.input;
+            if (
+              ctx.scope === 'case' &&
+              ctx.case.name === 'retry' &&
+              ((value === 'gate' && ctx.case.attemptIndex === 1) ||
+                (value === 'finish' && ctx.case.attemptIndex === 0))
+            )
+              throw new Error('retry fixture');
+            return {
+              data:
+                ctx.$.name === 'body'
+                  ? { scope: ctx.scope === 'case' ? ctx.case.name : 'document' }
+                  : (value ?? 'shared'),
+            };
+          },
+        }),
+    });
+    const [first, second] = execution.cases;
+    expect(first.attempts).toHaveLength(2);
+    expect(first.attempts?.[0].afterEach[0].input).toEqual({ value: 'retry' });
+    expect(first.attempts?.[1].beforeEach[0].input).toEqual({
+      value: 'shared',
+    });
+    expect(first.attempts?.[1].afterEach[0].error).toMatchObject({
+      code: 'STEP_OUTPUT_REFERENCE',
+      message: expect.stringContaining('has not executed'),
+    });
+    expect(second.run?.afterEach[0].input).toEqual({ value: 'next' });
+    expect(execution.document.afterAll[1].input).toEqual({ value: 'document' });
   });
 
   it('captures author YAML before variable resolution and file changes', () => {

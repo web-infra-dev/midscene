@@ -5,6 +5,7 @@ import {
   prepareReferenceImages,
   prepareUserPrompt,
 } from '@/ai-model/shared/multimodal-prompt';
+import { analyzeFailure } from '@/ai-model/workflows/insight/analyze-failure';
 import { standardPlan } from '@/ai-model/workflows/planning';
 import {
   type TMultimodalPrompt,
@@ -39,7 +40,6 @@ import type {
   PlanningAction,
   PlanningActionParamWaitFor,
   ServiceDump,
-  ServiceExtractOption,
   UIContext,
 } from '@/types';
 import { ServiceError, aiActProgressScope } from '@/types';
@@ -58,10 +58,11 @@ import {
   errorMessageForAiAct,
 } from './progress';
 import { buildLocateCacheKey } from './prompt-context';
-import { TaskBuilder } from './task-builder';
+import { type ModelRuntimeSource, TaskBuilder } from './task-builder';
 import type { TaskCache } from './task-cache';
 export { locatePlanForLocate } from './task-builder';
 import {
+  type InsightOptions,
   type InsightTaskType,
   type QueryInput,
   insightResultKey,
@@ -79,10 +80,12 @@ interface ExecutionResult<OutputType = any> {
 }
 
 interface TaskExecutorHooks {
+  getInsightModelRuntime?: () => ModelRuntime;
   onExecutionCreated?: (runner: TaskRunner) => void;
   onSnapshotChange?: (
     runner: TaskRunner,
     error?: TaskExecutionError,
+    options?: { abortSignal?: AbortSignal },
   ) => Promise<void> | void;
   // Publish onto the agent's progress bus. The bus owns sequencing, so the
   // executor is a pure producer: it names the scope/phase and hands over data.
@@ -198,6 +201,7 @@ export class TaskExecutor {
     options?: {
       tasks?: ExecutionTaskApply[];
       abortSignal?: AbortSignal;
+      skipSnapshotsOnAbort?: boolean;
       uiContext?: UIContext;
       referenceImages?: readonly ExecutionReferenceImage[];
       onSnapshotChange?: (
@@ -207,6 +211,11 @@ export class TaskExecutor {
       onTaskEvent?: (event: TaskRunnerEvent) => Promise<void> | void;
     },
   ) {
+    const effectiveAbortSignal =
+      options?.abortSignal ?? this.getAbortSignal?.();
+    const skipSnapshotsOnAbort = Boolean(
+      options?.skipSnapshotsOnAbort && effectiveAbortSignal,
+    );
     const session = new ExecutionSession(
       title,
       (signal) =>
@@ -214,12 +223,24 @@ export class TaskExecutor {
           ? Promise.resolve(options.uiContext)
           : Promise.resolve(this.service.contextRetrieverFn(signal)),
       {
-        abortSignal: options?.abortSignal ?? this.getAbortSignal?.(),
+        abortSignal: effectiveAbortSignal,
         onTaskStart: this.onTaskStartCallback,
         tasks: options?.tasks,
         referenceImages: options?.referenceImages,
         onSnapshotChange: async (runner, error) => {
-          await this.hooks?.onSnapshotChange?.(runner, error);
+          if (skipSnapshotsOnAbort && effectiveAbortSignal?.aborted) {
+            return;
+          }
+          await this.hooks?.onSnapshotChange?.(
+            runner,
+            error,
+            skipSnapshotsOnAbort
+              ? { abortSignal: effectiveAbortSignal }
+              : undefined,
+          );
+          if (skipSnapshotsOnAbort && effectiveAbortSignal?.aborted) {
+            return;
+          }
           await options?.onSnapshotChange?.(runner, error);
         },
         ...(options?.onTaskEvent ? { onTaskEvent: options.onTaskEvent } : {}),
@@ -326,8 +347,8 @@ export class TaskExecutor {
 
   public async convertPlanToExecutable(
     plans: PlanningAction[],
-    planningModel: ModelRuntime,
-    locateModel: ModelRuntime,
+    planningModel: ModelRuntimeSource,
+    locateModel: ModelRuntimeSource,
     options?: {
       distanceUnit?: DistanceUnit;
       cacheable?: boolean;
@@ -419,9 +440,12 @@ export class TaskExecutor {
   async runPlans(
     title: string,
     plans: PlanningAction[],
-    planningModel: ModelRuntime,
-    locateModel: ModelRuntime,
-    options?: { uiContext?: UIContext; abortSignal?: AbortSignal },
+    planningModel: ModelRuntimeSource,
+    locateModel: ModelRuntimeSource,
+    options?: {
+      uiContext?: UIContext;
+      abortSignal?: AbortSignal;
+    },
   ): Promise<ExecutionResult> {
     const abortSignal = options?.abortSignal ?? this.getAbortSignal?.();
     const session = this.createExecutionSession(title, {
@@ -429,13 +453,25 @@ export class TaskExecutor {
       abortSignal,
     });
     const runner = session.getRunner();
-    const executionPlanningModel = { ...planningModel, executionId: runner.id };
-    const executionLocateModel = { ...locateModel, executionId: runner.id };
+    // Direct actions and resolved locators need no model. Resolve only when a
+    // task actually falls through to AI, keeping usage tied to this execution.
+    const forExecution = (source: ModelRuntimeSource): ModelRuntimeSource => {
+      if (typeof source !== 'function')
+        return { ...source, executionId: runner.id };
+      let resolved: ModelRuntime | undefined;
+      return () => {
+        resolved ??= { ...source(), executionId: runner.id };
+        return resolved;
+      };
+    };
     const { tasks } = await this.convertPlanToExecutable(
       plans,
-      executionPlanningModel,
-      executionLocateModel,
-      { distanceUnit: 'device-logical', abortSignal },
+      forExecution(planningModel),
+      forExecution(locateModel),
+      {
+        distanceUnit: 'device-logical',
+        abortSignal,
+      },
     );
     const result = await session.appendAndRun(tasks);
     const { output } = result ?? {};
@@ -449,7 +485,7 @@ export class TaskExecutor {
     userPrompt: TUserPrompt,
     planningModel: ModelRuntime,
     locateModel: ModelRuntime,
-    aiActContext?: string,
+    userContext?: string,
     cacheable?: boolean,
     replanningCycleLimitOverride?: number,
     effort: AiActEffort = 'balance',
@@ -472,7 +508,7 @@ export class TaskExecutor {
         userPrompt,
         planningModel,
         locateModel,
-        aiActContext,
+        userContext,
         cacheable,
         replanningCycleLimitOverride,
         effort,
@@ -513,7 +549,7 @@ export class TaskExecutor {
         if (locateParam?.prompt) {
           const cacheKey = buildLocateCacheKey(
             locateParam.prompt,
-            locateParam.context,
+            locateParam.userContext,
           );
           this.taskCache.markLocateCacheStale(cacheKey);
         }
@@ -525,7 +561,7 @@ export class TaskExecutor {
     userPrompt: TUserPrompt,
     planningModel: ModelRuntime,
     locateModel: ModelRuntime,
-    aiActContext?: string,
+    userContext?: string,
     cacheable?: boolean,
     replanningCycleLimitOverride?: number,
     effort: AiActEffort = 'balance',
@@ -685,7 +721,7 @@ export class TaskExecutor {
               ? { userInstructionDisplay: reportOptions.prompt }
               : {}),
             replanningCycleLimit,
-            aiActContext,
+            userContext,
             imagesIncludeCount,
             effort,
             ...(subGoalStatus ? { subGoalStatus } : {}),
@@ -756,7 +792,7 @@ export class TaskExecutor {
               setTimingFieldOnce(timing, 'callAiStart');
               planResult = await planImpl(preparedUserPrompt, {
                 uiContext: planningUiContext,
-                actionContext: aiActContext,
+                userContext,
                 actionSpace,
                 modelRuntime,
                 planningAdvice,
@@ -823,6 +859,9 @@ export class TaskExecutor {
               memory,
               yamlFlow: planResult.yamlFlow,
               output: finalizeMessage,
+              ...(!error && finalizeSuccess !== undefined
+                ? { finalizeSuccess }
+                : {}),
               shouldContinuePlanning: planResult.shouldContinuePlanning,
               updateSubGoals,
               markFinishedIndexes,
@@ -1033,7 +1072,7 @@ export class TaskExecutor {
     type: InsightTaskType,
     input: QueryInput,
     modelRuntime: ModelRuntime,
-    opt?: ServiceExtractOption,
+    opt?: InsightOptions,
     executionOptions?: {
       abortSignal?: AbortSignal;
     },
@@ -1044,7 +1083,9 @@ export class TaskExecutor {
       subType: type,
       param: {
         domIncluded: opt?.domIncluded,
-        ...(opt?.context !== undefined ? { context: opt.context } : {}),
+        ...(opt?.userContext !== undefined
+          ? { userContext: opt.userContext }
+          : {}),
         dataDemand: demand,
         ...referenceOptions,
       },
@@ -1153,11 +1194,58 @@ export class TaskExecutor {
 
     return queryTask;
   }
+
+  /** @internal Record a Node's diagnostic call using its existing failure frame. */
+  async _runFailureAnalysis(options: {
+    title: string;
+    intent?: string;
+    error: string;
+    uiContext: UIContext;
+    abortSignal: AbortSignal;
+  }): Promise<string | undefined> {
+    const { title, intent, error, uiContext, abortSignal } = options;
+    abortSignal.throwIfAborted();
+    const runtime = this.hooks?.getInsightModelRuntime?.();
+    if (!runtime?.config.modelName) return;
+    const session = this.createExecutionSession(title, {
+      uiContext: uiContext.screenshotSequence
+        ? { ...uiContext, screenshotSequence: undefined }
+        : uiContext,
+      abortSignal,
+      skipSnapshotsOnAbort: true,
+    });
+    const result = await session.appendAndRun({
+      type: 'Insight',
+      subType: 'FailureAnalysis',
+      executor: async ({ task }) => {
+        setTimingFieldOnce(task.timing, 'callAiStart');
+        try {
+          const output = await analyzeFailure(
+            { intent, error, screenshot: uiContext.screenshot.base64 },
+            {
+              ...runtime,
+              executionId: session.getRunner().id,
+              onUsage(usage) {
+                task.usage = withUsageIntent(usage, 'insight');
+                runtime.onUsage?.(usage);
+              },
+            },
+            abortSignal,
+          );
+          return { output };
+        } finally {
+          setTimingFieldOnce(task.timing, 'callAiEnd');
+        }
+      },
+    });
+    return result?.output;
+  }
+
   async createTypeQueryExecution<T>(
     type: Exclude<InsightTaskType, 'WaitFor'>,
     input: QueryInput,
     modelRuntime: ModelRuntime,
-    opt?: ServiceExtractOption,
+    opt?: InsightOptions,
     executionOptions?: {
       abortSignal?: AbortSignal;
       uiContext?: UIContext;
@@ -1210,7 +1298,8 @@ export class TaskExecutor {
 
   async waitFor(
     assertion: TUserPrompt,
-    opt: PlanningActionParamWaitFor,
+    opt: InsightOptions &
+      Pick<PlanningActionParamWaitFor, 'timeoutMs' | 'checkIntervalMs'>,
     modelRuntime: ModelRuntime,
   ): Promise<ExecutionResult<void>> {
     const abortSignal = this.getAbortSignal?.();
@@ -1231,7 +1320,7 @@ export class TaskExecutor {
       screenshotIncluded,
       ...restOpt
     } = opt;
-    const serviceExtractOpt: ServiceExtractOption = {
+    const serviceExtractOpt: InsightOptions = {
       domIncluded,
       screenshotIncluded,
       ...restOpt,

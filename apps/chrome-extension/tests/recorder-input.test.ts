@@ -43,6 +43,17 @@ describe('EventRecorder input batching', () => {
     recorded = [];
   });
 
+  it('cancels queued navigation across stop and restart', () => {
+    recorder.stop();
+    recorder.start();
+    recorder.stop();
+    rs.runOnlyPendingTimers();
+    expect(recorded).toHaveLength(0);
+    recorder.start();
+    rs.runOnlyPendingTimers();
+    expect(recorded.map((event) => event.type)).toEqual(['navigation']);
+  });
+
   it('preserves the first field when another field receives input within the batch delay', () => {
     const first = input('first');
     const second = input('second');

@@ -1119,7 +1119,7 @@ describe('runToolsCLI', () => {
     ).rejects.toThrow('boom');
 
     const messages = consoleSpy.mock.calls.map(([message]) => String(message));
-    expect(messages).toContain('[Midscene][aiAct] Failed: boom');
+    expect(messages).toContain('[Midscene][act] Failed: boom');
     expect(tools.destroy).toHaveBeenCalledOnce();
     rs.restoreAllMocks();
   });
