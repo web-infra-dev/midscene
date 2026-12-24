@@ -806,6 +806,48 @@ describe('IOSDevice', () => {
       expect(text).toBe('old new');
       expect(mockWdaClient.clearActiveElement).not.toHaveBeenCalled();
     });
+
+    it.each([
+      {
+        label: 'targetless append',
+        value: '  hello  world  ',
+        options: { replace: false, autoDismissKeyboard: false },
+      },
+      {
+        label: 'targeted bulk append',
+        value: '  hello  world  ',
+        options: {
+          target: { center: [10, 20] },
+          replace: false,
+          inputStrategy: 'bulk' as const,
+          autoDismissKeyboard: false,
+        },
+      },
+      {
+        label: 'whitespace-only append',
+        value: '   ',
+        options: { replace: false, autoDismissKeyboard: false },
+      },
+      {
+        label: 'targeted replace',
+        value: '  hello  world  ',
+        options: {
+          target: { center: [10, 20] },
+          replace: true,
+          autoDismissKeyboard: false,
+        },
+      },
+    ])(
+      'preserves leading and trailing whitespace via typeRawKeys in bulk mode ($label)',
+      async ({ value, options }) => {
+        await device.inputPrimitives.keyboard.typeText(value, options);
+
+        expect(mockWdaClient.typeRawKeys).toHaveBeenCalledExactlyOnceWith([
+          value,
+        ]);
+        expect(mockWdaClient.typeText).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('Constructor', () => {
