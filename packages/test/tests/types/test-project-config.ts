@@ -544,10 +544,16 @@ defineNode({
       title: 'Fallback passed',
       message: 'Screenshot assertion verified the expected state.',
     };
-    ctx.report.addWarning(warning);
-    ctx.report.addWarning({ title: 'Title only' });
+    ctx.report.addWarning?.(warning);
+    ctx.report.addWarning?.({ title: 'Title only' });
     // @ts-expect-error warning title is required.
-    ctx.report.addWarning({ code: 'MISSING_TITLE' });
+    ctx.report.addWarning?.({ code: 'MISSING_TITLE' });
+    // Legacy mock collectors omitting optional addWarning stay compatible.
+    const minimalReport: NodeExecutionContext['report'] = {
+      addTrace() {},
+      onSnapshot() {},
+    };
+    void minimalReport;
   },
 });
 

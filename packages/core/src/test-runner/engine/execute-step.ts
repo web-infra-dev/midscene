@@ -253,6 +253,8 @@ type StepExecutionTarget =
   | { scope: 'case'; case: NodeCaseContext }
   | { scope: 'document'; document: NodeDocumentContext };
 
+const MAX_STEP_WARNINGS = 50;
+
 function createNodeReportCollector(
   node: string,
   timeoutMs?: number,
@@ -261,7 +263,7 @@ function createNodeReportCollector(
   close(): Promise<NonNullable<StepRunResult['report']>>;
 } {
   const traces = new Map<string, NodeReportTrace>();
-  const warnings: NodeReportWarning[] = [];
+  const warnings = new Map<string, NodeReportWarning>();
   const captures: Array<Parameters<NodeReportCollector['onSnapshot']>[0]> = [];
   let accepting = true;
   let aiAnalysis: string | undefined;
@@ -319,7 +321,10 @@ function createNodeReportCollector(
         const code = warning.code?.trim();
         const title = warning.title.trim();
         const message = warning.message?.trim();
-        warnings.push(
+        const key = JSON.stringify([code ?? '', title, message ?? '']);
+        if (warnings.has(key) || warnings.size >= MAX_STEP_WARNINGS) return;
+        warnings.set(
+          key,
           Object.freeze({
             ...(code ? { code } : {}),
             title,
@@ -374,8 +379,8 @@ function createNodeReportCollector(
     async close(): Promise<NonNullable<StepRunResult['report']>> {
       accepting = false;
       const closedTraces = Object.freeze([...traces.values()]);
-      const closedWarnings = warnings.length
-        ? Object.freeze([...warnings])
+      const closedWarnings = warnings.size
+        ? Object.freeze([...warnings.values()])
         : undefined;
       const evidence = {
         traces: closedTraces,

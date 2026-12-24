@@ -231,30 +231,36 @@ const buildStep = (
     context.missingMetrics.add(reason);
   }
 
-  const warnings: TestRunReportStepWarning[] = (step.report?.warnings ?? [])
-    .filter(
-      (warning): warning is TestRunReportStepWarning =>
-        Boolean(warning) &&
-        typeof warning === 'object' &&
-        typeof warning.title === 'string' &&
-        warning.title.trim().length > 0,
-    )
-    .map((warning) => {
-      const code =
-        typeof warning.code === 'string' && warning.code.trim()
-          ? sanitizeReportText(warning.code.trim(), 200)
-          : undefined;
-      const title = sanitizeReportText(warning.title.trim(), 500);
-      const message =
-        typeof warning.message === 'string' && warning.message.trim()
-          ? sanitizeReportText(warning.message.trim())
-          : undefined;
-      return {
-        ...(code ? { code } : {}),
-        title,
-        ...(message ? { message } : {}),
-      };
+  const warningKeys = new Set<string>();
+  const warnings: TestRunReportStepWarning[] = [];
+  for (const warning of step.report?.warnings ?? []) {
+    if (
+      !warning ||
+      typeof warning !== 'object' ||
+      typeof warning.title !== 'string' ||
+      warning.title.trim().length === 0
+    ) {
+      continue;
+    }
+    const code =
+      typeof warning.code === 'string' && warning.code.trim()
+        ? sanitizeReportText(warning.code.trim(), 200)
+        : undefined;
+    const title = sanitizeReportText(warning.title.trim(), 500);
+    const message =
+      typeof warning.message === 'string' && warning.message.trim()
+        ? sanitizeReportText(warning.message.trim())
+        : undefined;
+    const key = JSON.stringify([code ?? '', title, message ?? '']);
+    if (warningKeys.has(key)) continue;
+    warningKeys.add(key);
+    warnings.push({
+      ...(code ? { code } : {}),
+      title,
+      ...(message ? { message } : {}),
     });
+    if (warnings.length >= 50) break;
+  }
 
   const title = reportStepTitle(step.node, step.input);
   return {

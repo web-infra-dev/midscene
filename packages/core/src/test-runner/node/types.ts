@@ -36,7 +36,7 @@ export interface NodeReportWarning {
 export interface NodeReportCollector {
   addTrace(trace: NodeReportTrace): void;
   /** Attach a structured warning to this Step without marking it as failed. */
-  addWarning(warning: NodeReportWarning): void;
+  addWarning?(warning: NodeReportWarning): void;
   /** Step timeout in epoch milliseconds. Absent when the Step has no deadline. */
   readonly deadlineAt?: number;
   /** Attach a model suggestion to this Step only. Ignored for successful Steps. */
