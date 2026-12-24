@@ -8,7 +8,10 @@ import {
 import { rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { publishReportArtifact } from '@/dump/report-artifact-publication';
+import { readReportRunnerDump } from '@/dump/report-artifact-reader';
 import { writeReportArtifactFile } from '@/dump/report-artifact-store';
+import { ReportGenerator } from '@/report-generator';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 
 rs.mock('node:fs/promises', { spy: true });
@@ -16,7 +19,7 @@ rs.mock('node:fs/promises', { spy: true });
 const originalPlatform = process.platform;
 const mockedRename = rs.mocked(rename);
 
-describe('writeReportArtifactFile', () => {
+describe('Windows report file replacement', () => {
   let root: string;
   let report: string;
 
@@ -58,6 +61,63 @@ describe('writeReportArtifactFile', () => {
 
     expect(mockedRename).toHaveBeenCalledTimes(2);
     expect(mockedRename.mock.calls[1]).toEqual(mockedRename.mock.calls[0]);
+    expect(readFileSync(report, 'utf8')).toBe('updated report');
+    expect(readdirSync(root)).toEqual(['report.json']);
+  });
+
+  it('retries a locked single HTML Runner report and publishes the new run', async () => {
+    const reportPath = join(root, 'runner.html');
+    writeFileSync(reportPath, 'previous report');
+    const generator = new ReportGenerator({
+      reportPath,
+      screenshotMode: 'inline',
+      autoPrint: false,
+    });
+    mockedRename.mockRejectedValueOnce(
+      Object.assign(new Error('report locked'), { code: 'EPERM' }),
+    );
+
+    await generator.writeRunnerReport(
+      {
+        runId: 'retry-run',
+        status: 'success',
+        startedAt: '2026-01-01T00:00:00Z',
+        endedAt: '2026-01-01T00:00:01Z',
+        durationMs: 1000,
+        summary: {
+          total: 0,
+          passed: 0,
+          failed: 0,
+          notRun: 0,
+          filtered: 0,
+          collectionErrors: 0,
+          documentFailures: 0,
+          projectFailures: 0,
+        },
+        projects: [],
+      },
+      'retry-run',
+      { sdkVersion: '1.0.0-test', groupName: 'retry', modelBriefs: [] },
+    );
+
+    expect(mockedRename).toHaveBeenCalledTimes(2);
+    expect(readReportRunnerDump(reportPath)?.runId).toBe('retry-run');
+    expect(readdirSync(root).sort()).toEqual(['report.json', 'runner.html']);
+  });
+
+  it('retries a prepared file overwrite and releases the publication lock', async () => {
+    const prepared = join(root, 'prepared');
+    writeFileSync(prepared, 'updated report');
+    mockedRename.mockRejectedValueOnce(
+      Object.assign(new Error('prepared file busy'), { code: 'EBUSY' }),
+    );
+
+    await publishReportArtifact(prepared, report, false, true);
+
+    expect(mockedRename.mock.calls).toEqual([
+      [prepared, report],
+      [prepared, report],
+    ]);
     expect(readFileSync(report, 'utf8')).toBe('updated report');
     expect(readdirSync(root)).toEqual(['report.json']);
   });
