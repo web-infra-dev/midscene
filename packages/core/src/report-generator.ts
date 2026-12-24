@@ -100,13 +100,6 @@ export interface IReportGenerator {
   finalize(): Promise<string | undefined>;
 
   getReportPath(): string | undefined;
-  /** Shared inline image encoder context so AI input and report storage match 1:1. */
-  getImageEncoderContext?():
-    | {
-        imageEncoder: TileDeltaImageEncoder;
-        isRefAvailable: (id: string) => boolean;
-      }
-    | undefined;
   /** Publish a single root Runner snapshot into this Agent's existing report. */
   writeRunnerReport?(
     input: RunReportInput,
@@ -304,20 +297,6 @@ export class ReportGenerator implements IReportGenerator {
 
   getReportPath(): string | undefined {
     return this.reportPath;
-  }
-
-  getImageEncoderContext():
-    | {
-        imageEncoder: TileDeltaImageEncoder;
-        isRefAvailable: (id: string) => boolean;
-      }
-    | undefined {
-    const imageEncoder = this.screenshotStore.getImageEncoder();
-    if (!imageEncoder) return undefined;
-    return {
-      imageEncoder,
-      isRefAvailable: (id) => this.screenshotStore.isInlineImageWritten(id),
-    };
   }
 
   async writeRunnerReport(

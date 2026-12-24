@@ -7,7 +7,7 @@ import {
 } from '@midscene/shared/env';
 import getSharp from '@midscene/shared/img/get-sharp';
 import { getDebug } from '@midscene/shared/logger';
-import { ifInNode, uuid } from '@midscene/shared/utils';
+import { ifInNode } from '@midscene/shared/utils';
 import {
   type DeltaImagePayload,
   MAX_WEBP_DIMENSION,
@@ -37,7 +37,6 @@ export interface ReportImageCompressionConfig {
   tileSize: number;
   maxRefFrames: number;
   maxRefBytes: number;
-  maxJpegCacheBytes: number;
   maxChainDepth: number;
 }
 
@@ -52,12 +51,8 @@ export interface EncodedInlineImage {
   content: string;
   /** Decoded/storage MIME type (keyframes keep image/webp or image/avif; deltas reconstruct to image/jpeg) */
   mimeType: 'image/avif' | 'image/webp' | 'image/jpeg' | 'image/png';
-  /** ID of the encoder instance that produced this asset */
-  encoderId: string;
   /** Base frame ID when encoding === 'delta' */
   baseId?: string;
-  /** JPEG Q90 data URI reconstructed from the compressed keyframe/delta pixels for AI consumption */
-  reconstructedJpegDataUri?: `data:image/jpeg;base64,${string}`;
   width?: number;
   height?: number;
 }
@@ -70,8 +65,7 @@ export interface RawInlineImageEntry {
 export interface DecodeInlineImageOptions {
   /**
    * `'original'` (default) returns keyframes verbatim (WebP/AVIF/JPEG/PNG) and deltas as JPEG Q90.
-   * `'jpeg'` additionally transcodes WebP/AVIF keyframes to JPEG Q90 so AI consumers always receive
-   * a consistent JPEG MIME type regardless of cache eviction or compression mode.
+   * `'jpeg'` additionally transcodes WebP/AVIF keyframes to JPEG Q90.
    */
   outputFormat?: 'original' | 'jpeg';
 }
@@ -79,11 +73,10 @@ export interface DecodeInlineImageOptions {
 const DEFAULT_TILE_SIZE = 32;
 const DEFAULT_MAX_REF_FRAMES = 6;
 const DEFAULT_MAX_REF_BYTES = 96 * 1024 * 1024;
-const DEFAULT_MAX_JPEG_CACHE_BYTES = 16 * 1024 * 1024;
 const DEFAULT_MAX_CHAIN_DEPTH = 16;
 const DEFAULT_AVIF_QUALITY = 40;
 const DEFAULT_WEBP_QUALITY = 75;
-const AI_JPEG_QUALITY = 90;
+const REPORT_JPEG_QUALITY = 90;
 const MIN_COMPRESS_DIM = 32;
 
 const DATA_URI_PATTERN =
@@ -165,8 +158,6 @@ export function resolveReportImageCompressionConfig(
     tileSize: overrides?.tileSize ?? DEFAULT_TILE_SIZE,
     maxRefFrames: overrides?.maxRefFrames ?? DEFAULT_MAX_REF_FRAMES,
     maxRefBytes: overrides?.maxRefBytes ?? DEFAULT_MAX_REF_BYTES,
-    maxJpegCacheBytes:
-      overrides?.maxJpegCacheBytes ?? DEFAULT_MAX_JPEG_CACHE_BYTES,
     maxChainDepth: overrides?.maxChainDepth ?? DEFAULT_MAX_CHAIN_DEPTH,
   };
 }
@@ -191,8 +182,6 @@ interface RefFrameEntry {
   id: string;
   /** Pre-compression source RGB used for noise-free change detection against incoming frames. */
   sourceRgb: Buffer;
-  /** Decoded AVIF/WebP RGB representing the compressed visual frame reconstructed by the report viewer. */
-  rgb: Buffer;
   w: number;
   h: number;
   chainDepth: number;
@@ -211,16 +200,10 @@ interface HashCacheEntry {
  * via content-hash deduplication + scroll-compensated 32x32 tile-delta WebP/AVIF.
  */
 export class TileDeltaImageEncoder {
-  public readonly encoderId = uuid();
   private readonly config: ReportImageCompressionConfig;
   private readonly hashCache = new Map<string, HashCacheEntry>();
   private readonly refFrames: RefFrameEntry[] = [];
   private refBytes = 0;
-  private readonly jpegCache = new Map<
-    string,
-    `data:image/jpeg;base64,${string}`
-  >();
-  private jpegCacheBytes = 0;
   private resolvedFormatPromise?: Promise<ReportImageCodecFormat>;
 
   constructor(overrides?: Partial<ReportImageCompressionConfig>) {
@@ -263,72 +246,25 @@ export class TileDeltaImageEncoder {
     return { buffer, mimeType: 'image/webp' };
   }
 
-  private async rgbToAiJpeg(
-    rgb: Buffer,
-    width: number,
-    height: number,
-  ): Promise<`data:image/jpeg;base64,${string}`> {
-    const sharp = await getSharp();
-    const jpg = await sharp(rgb, {
-      raw: { width, height, channels: 3 },
-    })
-      .jpeg({ quality: AI_JPEG_QUALITY })
-      .toBuffer();
-    return `data:image/jpeg;base64,${jpg.toString('base64')}`;
-  }
-
-  private cacheAiJpeg(
-    id: string,
-    jpegDataUri: `data:image/jpeg;base64,${string}` | undefined,
-  ): void {
-    if (!jpegDataUri) return;
-    const prev = this.jpegCache.get(id);
-    if (prev !== undefined) {
-      this.jpegCacheBytes -= prev.length;
-      this.jpegCache.delete(id);
-    }
-    this.jpegCache.set(id, jpegDataUri);
-    this.jpegCacheBytes += jpegDataUri.length;
-    while (
-      this.jpegCache.size > this.config.maxRefFrames ||
-      (this.jpegCache.size > 1 &&
-        this.jpegCacheBytes > this.config.maxJpegCacheBytes)
-    ) {
-      const oldestKey = this.jpegCache.keys().next().value;
-      if (oldestKey === undefined) break;
-      const oldestVal = this.jpegCache.get(oldestKey);
-      this.jpegCache.delete(oldestKey);
-      if (oldestVal) {
-        this.jpegCacheBytes -= oldestVal.length;
-      }
-    }
-  }
-
   private pushRefFrame(entry: RefFrameEntry): void {
     this.refFrames.push(entry);
-    this.refBytes += entry.sourceRgb.byteLength + entry.rgb.byteLength;
+    this.refBytes += entry.sourceRgb.byteLength;
     while (
       this.refFrames.length > this.config.maxRefFrames ||
       (this.refFrames.length > 1 && this.refBytes > this.config.maxRefBytes)
     ) {
       const evicted = this.refFrames.shift();
       if (evicted) {
-        this.refBytes -= evicted.sourceRgb.byteLength + evicted.rgb.byteLength;
+        this.refBytes -= evicted.sourceRgb.byteLength;
       }
     }
   }
 
   private async decodeRawInput(
     bytes: Buffer,
-    targetSize?: { width: number; height: number },
   ): Promise<{ curRgb: Buffer; width: number; height: number }> {
     const sharp = await getSharp();
-    let pipeline = sharp(bytes);
-    if (targetSize) {
-      pipeline = pipeline.resize(targetSize.width, targetSize.height, {
-        fit: 'fill',
-      });
-    }
+    const pipeline = sharp(bytes);
     const decoded = await pipeline
       .removeAlpha()
       .raw()
@@ -340,88 +276,28 @@ export class TileDeltaImageEncoder {
     };
   }
 
-  /**
-   * Encode one screenshot data URI.
-   * When `produceAiJpeg` is true, also returns a JPEG Q90 data URI reconstructed
-   * from the compressed keyframe/delta RGB pixels so AI input and report playback
-   * share the same WebP/AVIF visual source.
-   */
+  /** Encode a prepared screenshot exclusively for inline report storage. */
   async encodeDataUri(
     requestedId: string,
     dataUri: string,
     options?: {
-      produceAiJpeg?: boolean;
-      targetSize?: { width: number; height: number };
       isRefAvailable?: (id: string) => boolean;
     },
   ): Promise<EncodedInlineImage> {
-    const produceAiJpeg = Boolean(options?.produceAiJpeg);
     const isRefAvailable = options?.isRefAvailable;
     const parsed = parseRasterDataUri(dataUri);
 
     const inputHash = createHash('sha256')
       .update(parsed ? parsed.bytes : dataUri)
-      .update('\0')
-      .update(
-        options?.targetSize
-          ? `${options.targetSize.width}x${options.targetSize.height}`
-          : '',
-      )
       .digest('hex');
 
     const cached = this.hashCache.get(inputHash);
     if (cached && (!isRefAvailable || isRefAvailable(cached.id))) {
-      let jpegDataUri: `data:image/jpeg;base64,${string}` | undefined;
-      if (produceAiJpeg) {
-        jpegDataUri = this.jpegCache.get(cached.id);
-        if (!jpegDataUri) {
-          const ref = this.refFrames.find((frame) => frame.id === cached.id);
-          if (ref) {
-            jpegDataUri = await this.rgbToAiJpeg(ref.rgb, ref.w, ref.h);
-            this.cacheAiJpeg(cached.id, jpegDataUri);
-          } else if (this.config.mode === 'off' || !ifInNode || !parsed) {
-            if (dataUri.startsWith('data:image/jpeg;base64,')) {
-              jpegDataUri = dataUri as `data:image/jpeg;base64,${string}`;
-            }
-          } else {
-            try {
-              const { curRgb, width, height } = await this.decodeRawInput(
-                parsed.bytes,
-                options?.targetSize,
-              );
-              if (width >= MIN_COMPRESS_DIM && height >= MIN_COMPRESS_DIM) {
-                const format = await this.resolveFormat();
-                const sharp = await getSharp();
-                const encodedKey = await this.encodeRgbBuffer(
-                  curRgb,
-                  width,
-                  height,
-                  format,
-                );
-                const reconstructedRgb = await sharp(encodedKey.buffer)
-                  .removeAlpha()
-                  .raw()
-                  .toBuffer();
-                jpegDataUri = await this.rgbToAiJpeg(
-                  reconstructedRgb,
-                  width,
-                  height,
-                );
-                this.cacheAiJpeg(cached.id, jpegDataUri);
-              }
-            } catch {
-              // Fall back to undefined so prepareRawScreenshot uses standard JPEG resize
-            }
-          }
-        }
-      }
       return {
         id: cached.id,
         reused: true,
         content: '',
         mimeType: cached.mimeType,
-        encoderId: this.encoderId,
-        reconstructedJpegDataUri: jpegDataUri,
         width: cached.width,
         height: cached.height,
       };
@@ -433,11 +309,6 @@ export class TileDeltaImageEncoder {
         : 'image/png';
 
     if (this.config.mode === 'off' || !ifInNode || !parsed) {
-      const jpegDataUri =
-        produceAiJpeg && dataUri.startsWith('data:image/jpeg;base64,')
-          ? (dataUri as `data:image/jpeg;base64,${string}`)
-          : undefined;
-      this.cacheAiJpeg(requestedId, jpegDataUri);
       this.hashCache.set(inputHash, {
         id: requestedId,
         mimeType: fallbackMime,
@@ -447,21 +318,14 @@ export class TileDeltaImageEncoder {
         reused: false,
         content: dataUri,
         mimeType: fallbackMime,
-        encoderId: this.encoderId,
-        reconstructedJpegDataUri: jpegDataUri,
       };
     }
 
-    let sharp: Awaited<ReturnType<typeof getSharp>>;
     let curRgb: Buffer;
     let width: number;
     let height: number;
     try {
-      sharp = await getSharp();
-      ({ curRgb, width, height } = await this.decodeRawInput(
-        parsed.bytes,
-        options?.targetSize,
-      ));
+      ({ curRgb, width, height } = await this.decodeRawInput(parsed.bytes));
       if (width < MIN_COMPRESS_DIM || height < MIN_COMPRESS_DIM) {
         this.hashCache.set(inputHash, {
           id: requestedId,
@@ -474,7 +338,6 @@ export class TileDeltaImageEncoder {
           reused: false,
           content: dataUri,
           mimeType: fallbackMime,
-          encoderId: this.encoderId,
           width,
           height,
         };
@@ -490,7 +353,6 @@ export class TileDeltaImageEncoder {
         reused: false,
         content: dataUri,
         mimeType: fallbackMime,
-        encoderId: this.encoderId,
       };
     }
 
@@ -535,15 +397,6 @@ export class TileDeltaImageEncoder {
 
         // Identical frame after decoding — reuse reference frame with zero bytes
         if (bestMatch.changed.length === 0) {
-          let jpegDataUri = this.jpegCache.get(bestMatch.ref.id);
-          if (produceAiJpeg && !jpegDataUri) {
-            jpegDataUri = await this.rgbToAiJpeg(
-              bestMatch.ref.rgb,
-              width,
-              height,
-            );
-            this.cacheAiJpeg(bestMatch.ref.id, jpegDataUri);
-          }
           this.hashCache.set(inputHash, {
             id: bestMatch.ref.id,
             mimeType: bestMatch.ref.mimeType,
@@ -555,8 +408,6 @@ export class TileDeltaImageEncoder {
             reused: true,
             content: '',
             mimeType: bestMatch.ref.mimeType,
-            encoderId: this.encoderId,
-            reconstructedJpegDataUri: produceAiJpeg ? jpegDataUri : undefined,
             width,
             height,
           };
@@ -595,33 +446,11 @@ export class TileDeltaImageEncoder {
               };
               const serializedDelta = JSON.stringify(payload);
 
-              // Reconstruct decoded pixels so subsequent deltas & AI input share the same visual source
-              const decodedPatch = await sharp(encodedPatch.buffer)
-                .removeAlpha()
-                .raw()
-                .toBuffer({ resolveWithObject: true });
-              const reconstructedRgb = applyDeltaToRgb(
-                bestMatch.ref.rgb,
-                decodedPatch.data,
-                decodedPatch.info.width,
-                width,
-                height,
-                tileSize,
-                bestMatch.dy,
-                bestMatch.changed,
-              );
-
-              const jpegDataUri = produceAiJpeg
-                ? await this.rgbToAiJpeg(reconstructedRgb, width, height)
-                : undefined;
-              this.cacheAiJpeg(requestedId, jpegDataUri);
-
               // Delta frames reconstruct to image/jpeg in both Node and browser decoders.
               const deltaMimeType = 'image/jpeg' as const;
               this.pushRefFrame({
                 id: requestedId,
                 sourceRgb: curRgb,
-                rgb: reconstructedRgb,
                 w: width,
                 h: height,
                 chainDepth: bestMatch.ref.chainDepth + 1,
@@ -640,9 +469,7 @@ export class TileDeltaImageEncoder {
                 encoding: 'delta',
                 content: serializedDelta,
                 mimeType: deltaMimeType,
-                encoderId: this.encoderId,
                 baseId: bestMatch.ref.id,
-                reconstructedJpegDataUri: jpegDataUri,
                 width,
                 height,
               };
@@ -665,29 +492,15 @@ export class TileDeltaImageEncoder {
     );
     const keyframeDataUri = `data:${encodedKey.mimeType};base64,${encodedKey.buffer.toString('base64')}`;
 
-    const needDecodedRgb = this.config.mode === 'delta' || produceAiJpeg;
-    let jpegDataUri: `data:image/jpeg;base64,${string}` | undefined;
-
-    if (needDecodedRgb) {
-      const reconstructedRgb = await sharp(encodedKey.buffer)
-        .removeAlpha()
-        .raw()
-        .toBuffer();
-      if (produceAiJpeg) {
-        jpegDataUri = await this.rgbToAiJpeg(reconstructedRgb, width, height);
-        this.cacheAiJpeg(requestedId, jpegDataUri);
-      }
-      if (this.config.mode === 'delta') {
-        this.pushRefFrame({
-          id: requestedId,
-          sourceRgb: curRgb,
-          rgb: reconstructedRgb,
-          w: width,
-          h: height,
-          chainDepth: 0,
-          mimeType: encodedKey.mimeType,
-        });
-      }
+    if (this.config.mode === 'delta') {
+      this.pushRefFrame({
+        id: requestedId,
+        sourceRgb: curRgb,
+        w: width,
+        h: height,
+        chainDepth: 0,
+        mimeType: encodedKey.mimeType,
+      });
     }
 
     this.hashCache.set(inputHash, {
@@ -702,27 +515,15 @@ export class TileDeltaImageEncoder {
       reused: false,
       content: keyframeDataUri,
       mimeType: encodedKey.mimeType,
-      encoderId: this.encoderId,
-      reconstructedJpegDataUri: jpegDataUri,
       width,
       height,
     };
-  }
-
-  /**
-   * Synchronously return the reconstructed JPEG Q90 for a frame still in the
-   * bounded LRU cache (returns `undefined` once evicted or cleared).
-   */
-  getCachedJpeg(id: string): string | undefined {
-    return this.jpegCache.get(id);
   }
 
   /** Clear in-memory reference frames and caches to release RAM after report finalization. */
   clear(): void {
     this.refFrames.length = 0;
     this.refBytes = 0;
-    this.jpegCache.clear();
-    this.jpegCacheBytes = 0;
     this.hashCache.clear();
   }
 }
@@ -770,7 +571,7 @@ async function applyDeltaStepsAsync(
  * Decode an inline image entry (plain data URI or delta chain) into a standalone
  * raster data URI in Node.js. Delta frames are reconstructed and returned as JPEG Q90.
  * When `options.outputFormat === 'jpeg'`, WebP/AVIF keyframes are also transcoded to
- * JPEG Q90 so AI consumers always receive a consistent JPEG data URI.
+ * JPEG Q90 for callers that require a uniform format.
  */
 export async function decodeInlineImageEntryAsync(
   id: string,
@@ -794,7 +595,7 @@ export async function decodeInlineImageEntryAsync(
         const sharp = await getSharp();
         const jpg = await sharp(parsed.bytes)
           .removeAlpha()
-          .jpeg({ quality: AI_JPEG_QUALITY })
+          .jpeg({ quality: REPORT_JPEG_QUALITY })
           .toBuffer();
         return `data:image/jpeg;base64,${jpg.toString('base64')}`;
       }
@@ -807,7 +608,7 @@ export async function decodeInlineImageEntryAsync(
   const jpg = await sharp(rgb.rgb, {
     raw: { width: rgb.w, height: rgb.h, channels: 3 },
   })
-    .jpeg({ quality: AI_JPEG_QUALITY })
+    .jpeg({ quality: REPORT_JPEG_QUALITY })
     .toBuffer();
   return `data:image/jpeg;base64,${jpg.toString('base64')}`;
 }

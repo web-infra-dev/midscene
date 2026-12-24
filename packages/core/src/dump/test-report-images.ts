@@ -19,7 +19,6 @@ import {
   imageRefFileExtension,
   normalizeStoredImageRef,
 } from './image-reference';
-import { loadPreEncodedAssetChain } from './pre-encoded-asset-store';
 import {
   type DeltaImagePayload,
   type RawInlineImageEntry,
@@ -213,42 +212,6 @@ export class TestReportImages {
     });
   }
 
-  private async tryWritePreEncodedFileAsset(
-    ref: StoredImageRef,
-    absoluteFilePath: string,
-  ): Promise<boolean> {
-    if (
-      this.external ||
-      !this.inlineEncoder ||
-      this.inlineEncoder.mode === 'off'
-    ) {
-      return false;
-    }
-    const resolved = await loadPreEncodedAssetChain(
-      absoluteFilePath,
-      this.writtenInlineIds,
-    );
-    if (!resolved) return false;
-
-    for (const asset of resolved.toEmit) {
-      if (!this.writtenInlineIds.has(asset.id)) {
-        await fs.appendFile(
-          this.reportPath,
-          `${generateImageScriptTag(asset.id, asset.content, asset.encoding)}\n`,
-        );
-        this.writtenInlineIds.add(asset.id);
-      }
-    }
-
-    this.locations.set(ref.id, {
-      assetId: resolved.assetId !== ref.id ? resolved.assetId : undefined,
-      mimeType: resolved.leafMimeType,
-      storage: 'inline',
-      path: undefined,
-    });
-    return true;
-  }
-
   rewriteSync(
     serialized: string,
     sourcePath: string,
@@ -391,9 +354,6 @@ export class TestReportImages {
           dirname(origins?.get(ref.id) ?? sourcePath),
           ref.path!,
         );
-        if (await this.tryWritePreEncodedFileAsset(ref, absoluteFilePath)) {
-          continue;
-        }
         const bytes = await fs.readFile(absoluteFilePath);
         await this.write(
           ref,

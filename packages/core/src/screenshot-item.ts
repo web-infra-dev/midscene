@@ -6,7 +6,6 @@ import {
   type ScreenshotRef,
   normalizeScreenshotRef,
 } from './dump/image-reference';
-import type { EncodedInlineImage } from './dump/report-image-codec';
 
 /**
  * Serialization format for ScreenshotItem
@@ -66,38 +65,22 @@ export class ScreenshotItem {
   private _persistedPath: string | null = null;
   private _persistedHtmlPath: string | null = null;
   private _persistedImageId: string | null = null;
-  private _encodedInlineAsset: EncodedInlineImage | null = null;
-  private _inMemoryResolver: ((id: string) => string | undefined) | null = null;
 
   private constructor(
     id: string,
     base64: string | null,
     capturedAt: number,
     format: ScreenshotFormat,
-    encodedInlineAsset?: EncodedInlineImage | null,
   ) {
     this._id = id;
     this._base64 = base64;
     this._format = format;
     this._capturedAt = capturedAt;
-    this._encodedInlineAsset = encodedInlineAsset ?? null;
   }
 
   /** Create a new ScreenshotItem from base64 data */
-  static create(
-    base64: string,
-    capturedAt: number,
-    encodedInlineAsset?: EncodedInlineImage,
-  ): ScreenshotItem {
-    return new ScreenshotItem(
-      encodedInlineAsset && !encodedInlineAsset.reused
-        ? encodedInlineAsset.id
-        : uuid(),
-      base64,
-      capturedAt,
-      detectFormat(base64),
-      encodedInlineAsset,
-    );
+  static create(base64: string, capturedAt: number): ScreenshotItem {
+    return new ScreenshotItem(uuid(), base64, capturedAt, detectFormat(base64));
   }
 
   /**
@@ -137,14 +120,15 @@ export class ScreenshotItem {
     return this._id;
   }
 
-  /** Pre-encoded inline report asset produced alongside the AI image, if any. */
-  get encodedInlineAsset(): EncodedInlineImage | null {
-    return this._encodedInlineAsset;
-  }
-
-  /** Release cached pre-encoded inline asset after persistence. */
-  clearEncodedInlineAsset(): void {
-    this._encodedInlineAsset = null;
+  /** A live frame and its report entry share immutable bytes, but not persistence state. @internal */
+  forkForExecution(): ScreenshotItem {
+    if (this._base64 === null) return this;
+    return new ScreenshotItem(
+      this._id,
+      this._base64,
+      this._capturedAt,
+      this._format,
+    );
   }
 
   /** Get the image format */
@@ -181,10 +165,6 @@ export class ScreenshotItem {
         throw new Error(`Screenshot ${this._id}: HTML recovery path missing`);
       }
       const lookupId = this._persistedImageId ?? this._id;
-      const inMemory = this._inMemoryResolver?.(lookupId);
-      if (inMemory) {
-        return inMemory;
-      }
       const data = extractImageByIdSync(this._persistedHtmlPath, lookupId);
       if (data) {
         return data;
@@ -239,10 +219,6 @@ export class ScreenshotItem {
         throw new Error(`Screenshot ${this._id}: HTML recovery path missing`);
       }
       const lookupId = this._persistedImageId ?? this._id;
-      const inMemory = this._inMemoryResolver?.(lookupId);
-      if (inMemory) {
-        return inMemory;
-      }
       const data = await extractImageByIdAsync(
         this._persistedHtmlPath,
         lookupId,
@@ -305,7 +281,6 @@ export class ScreenshotItem {
     htmlPath: string,
     persistedAssetId?: string,
     persistedMimeType?: ScreenshotRef['mimeType'],
-    resolveInMemoryBase64?: (id: string) => string | undefined,
   ): ScreenshotRef {
     const baseRef = this.createRef('inline');
     const sharedAssetId =
@@ -320,9 +295,7 @@ export class ScreenshotItem {
     this._serializedRef = ref;
     this._persistedHtmlPath = htmlPath;
     this._persistedImageId = sharedAssetId ?? this._id;
-    this._inMemoryResolver = resolveInMemoryBase64 ?? null;
     this._base64 = null;
-    this._encodedInlineAsset = null;
     return ref;
   }
 

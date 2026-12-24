@@ -4,28 +4,18 @@ import {
   imageInfoOfBase64,
   resizeBase64ImageToJpeg,
 } from '@midscene/shared/img';
-import { ifInNode, uuid } from '@midscene/shared/utils';
-import type {
-  EncodedInlineImage,
-  TileDeltaImageEncoder,
-} from '../dump/report-image-codec';
 import type { Size } from '../types';
 
 const SCREENSHOT_JPEG_QUALITY = 90;
 
 export interface PrepareRawScreenshotOptions {
   shrinkFactor?: number;
-  /** Optional shared encoder so AI input and report storage share the same WebP/AVIF visual source. */
-  imageEncoder?: TileDeltaImageEncoder;
-  /** Optional predicate restricting delta references to frames already committed to the report. */
-  isRefAvailable?: (id: string) => boolean;
 }
 
 export interface PreparedScreenshot {
   base64: JpegBase64DataUrl;
   originalSize: Size;
   shotSize: Size;
-  encodedAsset?: EncodedInlineImage;
 }
 
 function assertValidSize(size: Size, label: string): void {
@@ -67,30 +57,6 @@ export async function prepareRawScreenshot(
         }
       : { ...originalSize };
   assertValidSize(shotSize, 'prepared screenshot dimensions');
-
-  if (
-    ifInNode &&
-    options?.imageEncoder &&
-    options.imageEncoder.mode !== 'off'
-  ) {
-    const encoded = await options.imageEncoder.encodeDataUri(
-      uuid(),
-      screenshotBase64,
-      {
-        produceAiJpeg: true,
-        targetSize: shotSize,
-        isRefAvailable: options.isRefAvailable,
-      },
-    );
-    if (encoded.reconstructedJpegDataUri) {
-      return {
-        base64: encoded.reconstructedJpegDataUri,
-        originalSize,
-        shotSize,
-        encodedAsset: encoded,
-      };
-    }
-  }
 
   const base64 = await resizeBase64ImageToJpeg(screenshotBase64, {
     sourceSize: originalSize,

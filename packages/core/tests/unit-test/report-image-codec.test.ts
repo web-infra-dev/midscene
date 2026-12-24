@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -26,10 +25,7 @@ import {
   restoreImageReferences,
   streamInlineReportImagesAsync,
 } from '../../src/dump';
-import {
-  ENCODED_ASSETS_DIR_NAME,
-  loadPreEncodedAssetChain,
-} from '../../src/dump/pre-encoded-asset-store';
+
 import {
   readReportActionDump,
   readReportArtifactManifest,
@@ -98,7 +94,7 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     }
   });
 
-  it('deduplicates identical frames, encodes tile deltas, and matches AI JPEG bytes identically', async () => {
+  it('deduplicates identical frames, encodes tile deltas, and decodes the stored report', async () => {
     const w = 160;
     const h = 160;
     const frame0 = await createSyntheticPngDataUri(w, h, (x, y) => [
@@ -123,53 +119,23 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     const written = new Set<string>();
     const stored = new Map<string, { content: string; encoding?: string }>();
 
-    // Frame 0 via unified prepareRawScreenshot
-    const prep0 = await prepareRawScreenshot(frame0, {
-      imageEncoder: encoder,
-      isRefAvailable: (id) => written.has(id),
+    const options = { isRefAvailable: (id: string) => written.has(id) };
+    const key = await encoder.encodeDataUri('key', frame0, options);
+    expect(key.mimeType).toBe('image/webp');
+    written.add(key.id);
+    stored.set(key.id, key);
+    expect(await encoder.encodeDataUri('copy', frame0, options)).toMatchObject({
+      id: key.id,
+      reused: true,
     });
-    expect(prep0.encodedAsset).toBeDefined();
-    expect(prep0.encodedAsset?.mimeType).toBe('image/webp');
-    expect(prep0.encodedAsset?.encoding).toBeUndefined();
-    written.add(prep0.encodedAsset!.id);
-    stored.set(prep0.encodedAsset!.id, {
-      content: prep0.encodedAsset!.content,
-      encoding: prep0.encodedAsset!.encoding,
+    const delta = await encoder.encodeDataUri('delta', frame1, options);
+    expect(delta).toMatchObject({
+      encoding: IMAGE_ENCODING_DELTA,
+      baseId: key.id,
     });
-
-    // Exact duplicate of frame 0 reuses frame 0's canonical ID with zero extra bytes
-    const prep0Dup = await prepareRawScreenshot(frame0, {
-      imageEncoder: encoder,
-      isRefAvailable: (id) => written.has(id),
-    });
-    expect(prep0Dup.encodedAsset?.reused).toBe(true);
-    expect(prep0Dup.encodedAsset?.id).toBe(prep0.encodedAsset!.id);
-    expect(prep0Dup.base64).toBe(prep0.base64);
-
-    // Frame 1 encodes as a small delta referencing frame 0
-    const prep1 = await prepareRawScreenshot(frame1, {
-      imageEncoder: encoder,
-      isRefAvailable: (id) => written.has(id),
-    });
-    expect(prep1.encodedAsset?.reused).toBe(false);
-    expect(prep1.encodedAsset?.encoding).toBe(IMAGE_ENCODING_DELTA);
-    expect(prep1.encodedAsset?.baseId).toBe(prep0.encodedAsset!.id);
-    written.add(prep1.encodedAsset!.id);
-    stored.set(prep1.encodedAsset!.id, {
-      content: prep1.encodedAsset!.content,
-      encoding: prep1.encodedAsset!.encoding,
-    });
-
-    // Reconstructing frame 1 from the stored delta yields the EXACT SAME JPEG bytes sent to AI
-    const reconstructed1 = await decodeInlineImageEntryAsync(
-      prep1.encodedAsset!.id,
-      stored,
-    );
-    const aiHash = createHash('sha256').update(prep1.base64).digest('hex');
-    const reportHash = createHash('sha256')
-      .update(reconstructed1)
-      .digest('hex');
-    expect(reportHash).toBe(aiHash);
+    stored.set(delta.id, delta);
+    const decoded = await decodeInlineImageEntryAsync(delta.id, stored);
+    expect(decoded).toMatch(/^data:image\/jpeg/);
   });
 
   it('compresses dump scripts with gzip-base64 and round-trips through readers and compactor', async () => {
@@ -271,11 +237,9 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
       screenshotMode: 'inline',
       autoPrint: false,
     });
-    const encoderCtx = generator.getImageEncoderContext();
-    expect(encoderCtx).toBeDefined();
 
-    const prep0 = await prepareRawScreenshot(frame0, encoderCtx);
-    const shot0 = ScreenshotItem.create(prep0.base64, 1000, prep0.encodedAsset);
+    const prep0 = await prepareRawScreenshot(frame0);
+    const shot0 = ScreenshotItem.create(prep0.base64, 1000);
     const exec0 = new ExecutionDump({
       id: 'exec-0',
       logTime: 1000,
@@ -304,8 +268,8 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     });
     await generator.flush();
 
-    const prep1 = await prepareRawScreenshot(frame1, encoderCtx);
-    const shot1 = ScreenshotItem.create(prep1.base64, 2000, prep1.encodedAsset);
+    const prep1 = await prepareRawScreenshot(frame1);
+    const shot1 = ScreenshotItem.create(prep1.base64, 2000);
     const exec1 = new ExecutionDump({
       id: 'exec-1',
       logTime: 2000,
@@ -342,9 +306,8 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
       /extractImageByIdAsync/,
     );
 
-    // Async image extraction reconstructs delta frame to exact AI JPEG bytes
     const extracted = await extractImageByIdAsync(reportPath, shot1.id);
-    expect(extracted).toBe(prep1.base64);
+    expect(extracted).toBe(await ScreenshotItem.loadBase64Async(shot1));
 
     // Stream inline images yields encoding metadata
     const seenEncodings = new Map<string, string | undefined>();
@@ -397,7 +360,7 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     );
   });
 
-  it('keeps ReportSession AI screenshots and published single-HTML report byte-identical via pre-encoded assets', async () => {
+  it('keeps session sources intact and encodes only selected frames at publication', async () => {
     const sessionDir = join(tmpDir, 'session-records');
     const session = new ReportSession(sessionDir);
 
@@ -414,25 +377,16 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
         : [30, (x + y) % 256, 200],
     );
 
-    let aiJpeg0 = '';
-    let aiJpeg1 = '';
     let assetId0 = '';
     let assetId1 = '';
     let snapshotDumpPath = '';
 
     await session.run(async () => {
       const recorder = session.createRecorder(() => false);
-      const encoderCtx = recorder.getImageEncoderContext();
-      expect(encoderCtx).toBeDefined();
 
-      const prep0 = await prepareRawScreenshot(frame0, encoderCtx);
-      aiJpeg0 = prep0.base64;
-      assetId0 = prep0.encodedAsset!.id;
-      const shot0 = ScreenshotItem.create(
-        prep0.base64,
-        1000,
-        prep0.encodedAsset,
-      );
+      const prep0 = await prepareRawScreenshot(frame0);
+      const shot0 = ScreenshotItem.create(prep0.base64, 1000);
+      assetId0 = shot0.id;
       recorder.onExecutionUpdate(
         new ExecutionDump({
           id: 'session-exec-0',
@@ -462,18 +416,10 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
         },
       );
       await recorder.flush();
-
-      const prep1 = await prepareRawScreenshot(frame1, encoderCtx);
-      aiJpeg1 = prep1.base64;
-      assetId1 = prep1.encodedAsset!.id;
-      expect(prep1.encodedAsset?.encoding).toBe(IMAGE_ENCODING_DELTA);
-      expect(prep1.encodedAsset?.baseId).toBe(assetId0);
-
-      const shot1 = ScreenshotItem.create(
-        prep1.base64,
-        2000,
-        prep1.encodedAsset,
-      );
+      expect(await ScreenshotItem.loadBase64Async(shot0)).toBe(prep0.base64);
+      const prep1 = await prepareRawScreenshot(frame1);
+      const shot1 = ScreenshotItem.create(prep1.base64, 2000);
+      assetId1 = shot1.id;
       recorder.onExecutionUpdate(
         new ExecutionDump({
           id: 'session-exec-1',
@@ -503,8 +449,8 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
         },
       );
 
-      // Snapshot ONLY execution 1 (whose screenshot is a delta referencing execution 0)
-      // to verify base frame dependency emission from encoded-assets works even across partial snapshots.
+      expect(await ScreenshotItem.loadBase64Async(shot1)).toBe(prep1.base64);
+      // Publishing a selection must not require earlier frames.
       const snapshot = await recorder.createSourceSnapshot('scope-1', [
         'session-exec-1',
       ]);
@@ -512,7 +458,7 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     });
 
     await session.finish();
-    expect(existsSync(join(sessionDir, 'encoded-assets'))).toBe(true);
+    expect(existsSync(join(sessionDir, 'encoded-assets'))).toBe(false);
 
     const publishedHtml = join(tmpDir, 'published-session-report.html');
     const writer = new ReportArtifactWriter(
@@ -531,32 +477,10 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     await writer.finish();
 
     const html = readFileSync(publishedHtml, 'utf-8');
-    expect(html).toContain(`data-id="${assetId0}"`);
-    expect(html).toContain(
-      `data-id="${assetId1}" data-encoding="${IMAGE_ENCODING_DELTA}"`,
+    expect(html).not.toContain(`data-id="${assetId0}"`);
+    expect(await extractImageByIdAsync(publishedHtml, assetId1)).toMatch(
+      /^data:image\/webp/,
     );
-
-    // Keyframe is stored verbatim as WebP (no double re-encode); decoding it
-    // produces the exact JPEG Q90 sent to AI, and the delta frame reconstructs
-    // byte-for-byte to AI's JPEG Q90.
-    const extracted0 = await extractImageByIdAsync(publishedHtml, assetId0);
-    expect(extracted0?.startsWith('data:image/webp;base64,')).toBe(true);
-    const sharp = await getSharp();
-    const { data: keyRgb, info: keyInfo } = await sharp(
-      Buffer.from(extracted0!.slice(extracted0!.indexOf(',') + 1), 'base64'),
-    )
-      .removeAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    const keyJpegBuf = await sharp(keyRgb, {
-      raw: { width: keyInfo.width, height: keyInfo.height, channels: 3 },
-    })
-      .jpeg({ quality: 90 })
-      .toBuffer();
-    expect(`data:image/jpeg;base64,${keyJpegBuf.toString('base64')}`).toBe(
-      aiJpeg0,
-    );
-    expect(await extractImageByIdAsync(publishedHtml, assetId1)).toBe(aiJpeg1);
 
     await session.prune();
     expect(existsSync(join(sessionDir, 'encoded-assets'))).toBe(false);
@@ -582,12 +506,10 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
       screenshotMode: 'inline',
       autoPrint: false,
     });
-    const encoderCtx = generator.getImageEncoderContext();
-    expect(encoderCtx).toBeDefined();
 
     // Frame 0 (keyframe)
-    const prep0 = await prepareRawScreenshot(frame0, encoderCtx);
-    const shot0 = ScreenshotItem.create(prep0.base64, 1000, prep0.encodedAsset);
+    const prep0 = await prepareRawScreenshot(frame0);
+    const shot0 = ScreenshotItem.create(prep0.base64, 1000);
     const exec = new ExecutionDump({
       id: 'exec-repeat',
       logTime: 1000,
@@ -617,9 +539,8 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     await generator.flush();
 
     // Frame 1 (delta referencing frame 0)
-    const prep1 = await prepareRawScreenshot(frame1, encoderCtx);
-    expect(prep1.encodedAsset?.encoding).toBe(IMAGE_ENCODING_DELTA);
-    const shot1 = ScreenshotItem.create(prep1.base64, 2000, prep1.encodedAsset);
+    const prep1 = await prepareRawScreenshot(frame1);
+    const shot1 = ScreenshotItem.create(prep1.base64, 2000);
     exec.tasks.push({
       taskId: 't1',
       type: 'Insight',
@@ -642,10 +563,8 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     await generator.flush();
 
     // Frame 2: exact duplicate of delta frame 1 (reused=true, assetId=shot1.id)
-    const prep2 = await prepareRawScreenshot(frame1, encoderCtx);
-    expect(prep2.encodedAsset?.reused).toBe(true);
-    expect(prep2.encodedAsset?.id).toBe(shot1.id);
-    const shot2 = ScreenshotItem.create(prep2.base64, 3000, prep2.encodedAsset);
+    const prep2 = await prepareRawScreenshot(frame1);
+    const shot2 = ScreenshotItem.create(prep2.base64, 3000);
     exec.tasks.push({
       taskId: 't2',
       type: 'Insight',
@@ -676,10 +595,10 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     });
     await generator.flush();
 
-    // In-flight synchronous base64 read on a recently persisted delta screenshot
-    // resolves from the bounded encoder window without failing.
-    expect(shot1.base64).toBe(prep1.base64);
-    expect(await ScreenshotItem.loadBase64Async(shot2)).toBe(prep1.base64);
+    expect(shot2.toSerializable().assetId).toBe(shot1.id);
+    const decoded = await ScreenshotItem.loadBase64Async(shot1);
+    expect(decoded).toMatch(/^data:image\/jpeg/);
+    expect(await ScreenshotItem.loadBase64Async(shot2)).toBe(decoded);
 
     // Source snapshots enabled mid-run must also recover inline delta frames asynchronously.
     const snapshot = await generator.createSourceSnapshot('scope-mid-run');
@@ -687,53 +606,26 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
 
     await generator.finalize();
     // Even after finalize() clears the encoder window, async recovery reconstructs delta frames.
-    expect(await ScreenshotItem.loadBase64Async(shot1)).toBe(prep1.base64);
-    expect(await extractImageByIdAsync(reportPath, shot1.id)).toBe(
-      prep1.base64,
-    );
-    // Persisted keyframe also recovers as image/jpeg (not image/webp) for AI consistency.
+    expect(await ScreenshotItem.loadBase64Async(shot1)).toBe(decoded);
+    expect(await extractImageByIdAsync(reportPath, shot1.id)).toBe(decoded);
+
     const recoveredKeyframe = await ScreenshotItem.loadBase64Async(shot0);
     expect(recoveredKeyframe.startsWith('data:image/jpeg;base64,')).toBe(true);
   });
 
-  it('bounds cached AI JPEGs in both delta and single modes and recovers evicted duplicates', async () => {
-    for (const mode of ['delta', 'single'] as const) {
-      const encoder = new TileDeltaImageEncoder({
-        mode,
-        maxRefFrames: 2,
+  it.each(['delta', 'single'] as const)(
+    'only reuses %s assets that still exist in this report',
+    async (mode) => {
+      const encoder = new TileDeltaImageEncoder({ mode });
+      const frame = await createSyntheticPngDataUri(160, 160, () => [1, 2, 3]);
+      await encoder.encodeDataUri('original', frame);
+      const copy = await encoder.encodeDataUri('copy', frame, {
+        isRefAvailable: () => false,
       });
-      const frames: string[] = [];
-      const ids: string[] = [];
-      for (let i = 0; i < 5; i++) {
-        const uri = await createSyntheticPngDataUri(64, 64, (x, y) => [
-          (x * (i + 1) * 7) % 256,
-          (y * (i + 2) * 5) % 256,
-          (i * 53) % 256,
-        ]);
-        frames.push(uri);
-        const encoded = await encoder.encodeDataUri(`f-${mode}-${i}`, uri, {
-          produceAiJpeg: true,
-        });
-        ids.push(encoded.id);
-      }
-
-      // Old frames must be evicted from the bounded JPEG cache (not held via hashCache)
-      expect(encoder.getCachedJpeg(ids[0])).toBeUndefined();
-      expect(encoder.getCachedJpeg(ids[1])).toBeUndefined();
-      expect(encoder.getCachedJpeg(ids[4])).toMatch(
-        /^data:image\/jpeg;base64,/,
-      );
-
-      // Re-encoding an evicted duplicate still reuses canonical ID and produces a valid JPEG
-      const dup = await encoder.encodeDataUri(`f-${mode}-dup`, frames[0], {
-        produceAiJpeg: true,
-      });
-      expect(dup.reused).toBe(true);
-      expect(dup.id).toBe(ids[0]);
-      expect(dup.reconstructedJpegDataUri).toMatch(/^data:image\/jpeg;base64,/);
-    }
-  });
-
+      expect(copy).toMatchObject({ id: 'copy', reused: false });
+      expect(copy.content).toMatch(/^data:image/);
+    },
+  );
   it('packs high-resolution 5K changed-tile strips within WebP 16383px limits and detects low-contrast shifts', () => {
     // 5120x2880 has 160x90 = 14,400 tiles; 8,320 changed tiles previously produced 512x16640 (>16383)
     const w = 5120;
@@ -828,9 +720,8 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
       screenshotMode: 'inline',
       autoPrint: false,
     });
-    const encoderCtx = generator.getImageEncoderContext();
-    const prep0 = await prepareRawScreenshot(frame0, encoderCtx);
-    const shot0 = ScreenshotItem.create(prep0.base64, 1000, prep0.encodedAsset);
+    const prep0 = await prepareRawScreenshot(frame0);
+    const shot0 = ScreenshotItem.create(prep0.base64, 1000);
     // Make dump > 16 KB so generateDumpScriptTag writes data-encoding="gzip-base64"
     const paddingText = 'x'.repeat(24 * 1024);
     const exec = new ExecutionDump({
@@ -862,8 +753,8 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     });
     await generator.flush();
 
-    const prep1 = await prepareRawScreenshot(frame1, encoderCtx);
-    const shot1 = ScreenshotItem.create(prep1.base64, 2000, prep1.encodedAsset);
+    const prep1 = await prepareRawScreenshot(frame1);
+    const shot1 = ScreenshotItem.create(prep1.base64, 2000);
     exec.tasks.push({
       taskId: 't1',
       type: 'Insight',
@@ -995,21 +886,6 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     expect(
       existsSync(join(`${dumpFilePath}.screenshots`, `${shot1.id}.jpeg`)),
     ).toBe(true);
-
-    // 8. PreEncodedAssetStore gracefully returns null on corrupt sidecar JSON
-    const corruptSessionDir = join(tmpDir, 'corrupt-sidecar');
-    const screenshotsSubdir = join(corruptSessionDir, 'screenshots');
-    const byFileDir = join(
-      corruptSessionDir,
-      ENCODED_ASSETS_DIR_NAME,
-      'by-file',
-    );
-    mkdirSync(screenshotsSubdir, { recursive: true });
-    mkdirSync(byFileDir, { recursive: true });
-    const fakeShotPath = join(screenshotsSubdir, 'abc.jpeg');
-    writeFileSync(fakeShotPath, Buffer.from([0xff, 0xd8, 0xff]));
-    writeFileSync(join(byFileDir, 'abc.jpeg.json'), '{not-valid-json');
-    expect(await loadPreEncodedAssetChain(fakeShotPath, new Set())).toBeNull();
   });
 
   it('estimates vertical scroll dy and reconstructs scrolled frames accurately at a fraction of keyframe size', async () => {

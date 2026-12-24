@@ -223,8 +223,6 @@ export class ReportImageStore {
     ensureFileCopy?: boolean;
     /** Reuse inline image assets already present in reportPath. */
     reuseExistingReport?: boolean;
-    /** Optional shared encoder for inline image compression. */
-    imageEncoder?: TileDeltaImageEncoder;
   }) {
     this.mode = options.mode;
     this.reportPath = options.reportPath;
@@ -236,18 +234,8 @@ export class ReportImageStore {
       options.reuseExistingReport && this.mode === 'inline',
     );
     if (this.mode === 'inline') {
-      this.inlineEncoder = options.imageEncoder ?? new TileDeltaImageEncoder();
+      this.inlineEncoder = new TileDeltaImageEncoder();
     }
-  }
-
-  /** Expose the inline image encoder so screenshot preparation can share the exact same encoded pixels. */
-  getImageEncoder(): TileDeltaImageEncoder | undefined {
-    return this.inlineEncoder;
-  }
-
-  /** Predicate checking whether an inline image ID is already persisted to this report. */
-  isInlineImageWritten(id: string): boolean {
-    return this.writtenInlineIds.has(id);
   }
 
   /** Release cached reference frames after report finalization. */
@@ -296,48 +284,19 @@ export class ReportImageStore {
         return existingInlineRef;
       }
 
-      const resolveInMemoryBase64 = this.inlineEncoder
-        ? (id: string) => this.inlineEncoder?.getCachedJpeg(id)
-        : undefined;
-
       if (this.writtenInlineIds.has(screenshot.id)) {
-        const ref = screenshot.markPersistedInline(
-          this.reportPath,
-          undefined,
-          undefined,
-          resolveInMemoryBase64,
-        );
+        const ref = screenshot.markPersistedInline(this.reportPath);
         this.persistedInlineRefs.set(screenshot.id, ref);
         return ref;
       }
 
-      const preEncoded = screenshot.encodedInlineAsset;
-      const canUsePreEncoded =
-        preEncoded &&
-        this.inlineEncoder &&
-        preEncoded.encoderId === this.inlineEncoder.encoderId &&
-        (!preEncoded.baseId || this.writtenInlineIds.has(preEncoded.baseId)) &&
-        (!preEncoded.reused || this.writtenInlineIds.has(preEncoded.id));
-
-      const encoded = canUsePreEncoded
-        ? preEncoded
-        : this.inlineEncoder
-          ? await this.inlineEncoder.encodeDataUri(
-              screenshot.id,
-              await screenshot.loadBase64Async(),
-              {
-                isRefAvailable: (id) => this.writtenInlineIds.has(id),
-              },
-            )
-          : {
-              id: screenshot.id,
-              reused: false,
-              content: await screenshot.loadBase64Async(),
-              mimeType: (screenshot.format === 'jpeg'
-                ? 'image/jpeg'
-                : 'image/png') as ScreenshotRef['mimeType'],
-              encoderId: '',
-            };
+      if (!this.inlineEncoder)
+        throw new Error('Inline image encoder is not initialized');
+      const encoded = await this.inlineEncoder.encodeDataUri(
+        screenshot.id,
+        await screenshot.loadBase64Async(),
+        { isRefAvailable: (id) => this.writtenInlineIds.has(id) },
+      );
 
       if (!encoded.reused && !this.writtenInlineIds.has(encoded.id)) {
         if (encoded.encoding) {
@@ -355,7 +314,6 @@ export class ReportImageStore {
         this.reportPath,
         encoded.id,
         encoded.mimeType,
-        resolveInMemoryBase64,
       );
       this.persistedInlineRefs.set(screenshot.id, ref);
       return ref;

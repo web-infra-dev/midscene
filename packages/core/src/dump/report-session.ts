@@ -14,12 +14,10 @@ import {
   ExecutionRecorder,
 } from './execution-recorder';
 import { normalizeStoredImageRef } from './image-reference';
-import { PreEncodedAssetStore } from './pre-encoded-asset-store';
 import {
   ReportArtifactGroupStore,
   writeReportArtifactFile,
 } from './report-artifact-store';
-import { TileDeltaImageEncoder } from './report-image-codec';
 import { type ImageUrlRef, ReportImageStore } from './screenshot-store';
 
 const contextKey = Symbol.for('@midscene/core/report-session/v1');
@@ -145,7 +143,6 @@ export class ReportSession {
     if ([...this.writers].some((writer) => writer.isBusy())) return;
     await rm(join(this.directory, 'data'), { recursive: true, force: true });
     await rm(join(this.directory, 'report.json'), { force: true });
-    await PreEncodedAssetStore.prune(this.directory);
     const retained = new Set(
       [...this.writers].flatMap((writer) => [...writer.snapshotImages]),
     );
@@ -169,8 +166,6 @@ class ReportSourceRecorder implements IReportGenerator {
   private readonly id = uuid();
   private readonly images: ReportImageStore;
   private readonly store: ReportArtifactGroupStore;
-  private readonly inlineEncoder: TileDeltaImageEncoder;
-  private readonly preEncodedAssets: PreEncodedAssetStore;
   private readonly collected = new Set<string>();
   private sourcePath?: string;
   private queue: Promise<void> = Promise.resolve();
@@ -188,27 +183,10 @@ class ReportSourceRecorder implements IReportGenerator {
       screenshotsDir: join(directory, 'screenshots'),
     });
     this.store = progress.createGroup(this.id);
-    this.inlineEncoder = new TileDeltaImageEncoder();
-    this.preEncodedAssets = new PreEncodedAssetStore(
-      directory,
-      this.inlineEncoder.encoderId,
-    );
   }
 
   getReportPath(): undefined {
     return undefined;
-  }
-  getImageEncoderContext():
-    | {
-        imageEncoder: TileDeltaImageEncoder;
-        isRefAvailable: (id: string) => boolean;
-      }
-    | undefined {
-    if (this.inlineEncoder.mode === 'off') return undefined;
-    return {
-      imageEncoder: this.inlineEncoder,
-      isRefAvailable: (id) => this.preEncodedAssets.has(id),
-    };
   }
   enableSourceSnapshots(): void {}
   isBusy(): boolean {
@@ -243,14 +221,8 @@ class ReportSourceRecorder implements IReportGenerator {
   }
 
   private async serialize(captured: ExecutionRecordSnapshot): Promise<string> {
-    for (const screenshot of captured.screenshots) {
-      const preEncoded = screenshot.encodedInlineAsset;
-      const persistedRef = await this.images.persist(screenshot);
-      screenshot.clearEncodedInlineAsset();
-      if (preEncoded && persistedRef.path) {
-        await this.preEncodedAssets.saveForFile(persistedRef.path, preEncoded);
-      }
-    }
+    for (const screenshot of captured.screenshots)
+      await this.images.persist(screenshot);
     const references = new Map<string, ImageUrlRef>();
     for (const url of captured.referenceImageUrls)
       references.set(url, await this.images.persistReferenceImage(url));
@@ -374,8 +346,6 @@ class ReportSourceRecorder implements IReportGenerator {
       for (const writer of pending) writer.store.group.status = 'complete';
       await progress.flush();
       for (const writer of pending) {
-        writer.inlineEncoder.clear();
-        writer.preEncodedAssets.clear();
         writer.recorder.clear();
         writer.collected.clear();
         writer.busy = undefined;
