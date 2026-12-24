@@ -18,9 +18,12 @@ export type PlaywrightNodeContext<TContext> = WebNodeContext<TContext>;
 export type PlaywrightCookieProfileContext<TContext> =
   CookieProfileContext<TContext>;
 
+export const playwrightModes = ['auto', 'script', 'intent'] as const;
+
 /** Dependencies and source resolvers used by the Playwright preset Nodes. */
 export interface PlaywrightTestRunnerOptions
   extends WebTestRunnerOptions<PlaywrightTestRunnerAgent> {
+  playwrightMode?: (typeof playwrightModes)[number];
   /**
    * Send runtime failures, intent and screenshots to the insight model.
    * Unset by default (only opted-in steps). Explicit false blocks all steps.

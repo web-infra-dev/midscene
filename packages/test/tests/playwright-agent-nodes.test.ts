@@ -83,6 +83,7 @@ describe('Playwright failure analysis', () => {
         collected([
           step('playwright', { script: 'export default () => 1' }),
           step('playwright', {
+            mode: 'script',
             intent,
             script:
               "export default () => { const privateValue = 'never-send'; throw new Error('Missing item at https://example.com/?code=123', { cause: new Error('nth(2) timed out, token=private-token') }); }",
@@ -292,6 +293,7 @@ describe('Playwright failure analysis', () => {
       collected([
         {
           ...step('playwright', {
+            mode: 'script',
             intent: 'Late failing step',
             script: "export default () => { throw new Error('Missing item'); }",
           }),
@@ -363,6 +365,7 @@ describe('Playwright failure analysis', () => {
       collected([
         {
           ...step('playwright', {
+            mode: 'script',
             intent: 'Late failing analysis step',
             script: "export default () => { throw new Error('Missing item'); }",
           }),
@@ -598,7 +601,6 @@ it('keeps the failed file script, recovery and final screenshot in the same YAML
     steps:
       - playwright:
           intent: Open search
-          aiFallback: true
           file: ./click.ts
       - playwright: "export default async ({ page }) => await page.title()"
 `,
