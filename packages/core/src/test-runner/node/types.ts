@@ -25,9 +25,18 @@ export interface NodeReportTrace {
   metrics?: TestRunReportMetrics;
 }
 
+/** A structured warning attached to the current Step without failing it. */
+export interface NodeReportWarning {
+  code?: string;
+  title: string;
+  message?: string;
+}
+
 /** Collects report references produced while the current Step is executing. */
 export interface NodeReportCollector {
   addTrace(trace: NodeReportTrace): void;
+  /** Attach a structured warning to this Step without marking it as failed. */
+  addWarning(warning: NodeReportWarning): void;
   /** Step timeout in epoch milliseconds. Absent when the Step has no deadline. */
   readonly deadlineAt?: number;
   /** Attach a model suggestion to this Step only. Ignored for successful Steps. */

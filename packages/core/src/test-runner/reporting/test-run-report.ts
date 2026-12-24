@@ -14,6 +14,7 @@ import type {
   TestRunReportSource,
   TestRunReportSourceIndex,
   TestRunReportStep,
+  TestRunReportStepWarning,
 } from '../../test-run-report';
 import type {
   CaseRunResult,
@@ -230,6 +231,31 @@ const buildStep = (
     context.missingMetrics.add(reason);
   }
 
+  const warnings: TestRunReportStepWarning[] = (step.report?.warnings ?? [])
+    .filter(
+      (warning): warning is TestRunReportStepWarning =>
+        Boolean(warning) &&
+        typeof warning === 'object' &&
+        typeof warning.title === 'string' &&
+        warning.title.trim().length > 0,
+    )
+    .map((warning) => {
+      const code =
+        typeof warning.code === 'string' && warning.code.trim()
+          ? sanitizeReportText(warning.code.trim(), 200)
+          : undefined;
+      const title = sanitizeReportText(warning.title.trim(), 500);
+      const message =
+        typeof warning.message === 'string' && warning.message.trim()
+          ? sanitizeReportText(warning.message.trim())
+          : undefined;
+      return {
+        ...(code ? { code } : {}),
+        title,
+        ...(message ? { message } : {}),
+      };
+    });
+
   const title = reportStepTitle(step.node, step.input);
   return {
     id: stepId,
@@ -268,6 +294,7 @@ const buildStep = (
         }
       : {}),
     ...(step.error ? { error: sanitizeReportError(step.error) } : {}),
+    ...(warnings.length > 0 ? { warnings } : {}),
     ...(step.status === 'failed' && step.report?.aiAnalysis
       ? { aiAnalysis: sanitizeReportText(step.report.aiAnalysis, 1200) }
       : {}),

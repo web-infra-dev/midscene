@@ -243,6 +243,40 @@ describe('case evidence inspection', () => {
     );
   });
 
+  it('renders step warnings as warning cards on passed Steps with or without recordings', () => {
+    const warnedStep: TestRunReportStep = {
+      ...step,
+      node: 'playwright',
+      status: 'success',
+      error: undefined,
+      warnings: [
+        {
+          code: 'EXPECT_FALLBACK',
+          title: 'Expectation verified via AI fallback',
+          message: 'Playwright expect failed; screenshot assertion passed.',
+        },
+      ],
+    };
+    const withRecording = render('io', [report], warnedStep).html;
+    expect(withRecording).toContain('runner-error-card is-warning');
+    expect(withRecording).toContain('data-issue-code="EXPECT_FALLBACK"');
+    expect(withRecording).toContain('Expectation verified via AI fallback');
+    expect(withRecording).toContain(
+      'Playwright expect failed; screenshot assertion passed.',
+    );
+
+    const withoutRecording = render('io', [], {
+      ...warnedStep,
+      agentDetails: undefined,
+    }).html;
+    expect(withoutRecording).toContain('runner-error-card is-warning');
+    expect(withoutRecording).toContain('data-issue-code="EXPECT_FALLBACK"');
+    expect(withoutRecording).toContain('Expectation verified via AI fallback');
+    expect(withoutRecording).toContain(
+      'Playwright expect failed; screenshot assertion passed.',
+    );
+  });
+
   it('uses the same unified details layout when the step has no recording or screenshot', () => {
     const { html, renderAgentReport } = render('record', [], {
       ...step,

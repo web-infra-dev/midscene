@@ -232,6 +232,65 @@ describe('node and non-node error cards', () => {
       renderToStaticMarkup(<ErrorCards issues={issues} label="Node issues" />),
     ).not.toContain('runner-error-more');
   });
+  it('maps step warnings on passed Steps to warning issues without hiding evidence warnings', () => {
+    const step: TestRunReportStep = {
+      ...failed('playwright-fallback', 'playwright', 'unused'),
+      status: 'success',
+      error: undefined,
+      warnings: [
+        {
+          code: 'EXPECT_FALLBACK',
+          title: 'Expectation verified via AI fallback',
+          message: 'Playwright expect failed; screenshot assertion passed.',
+        },
+        {
+          title: 'Title-only warning',
+        },
+      ],
+      evidenceCollection: {
+        status: 'partial',
+        capturedAt: at,
+      },
+    };
+    const issues = getStepIssues(step);
+    expect(issues).toEqual([
+      {
+        id: 'playwright-fallback:warning:0',
+        severity: 'warning',
+        code: 'EXPECT_FALLBACK',
+        title: 'Expectation verified via AI fallback',
+        message: 'Playwright expect failed; screenshot assertion passed.',
+      },
+      {
+        id: 'playwright-fallback:warning:1',
+        severity: 'warning',
+        code: 'STEP_WARNING',
+        title: 'Title-only warning',
+        message: 'Title-only warning',
+      },
+      expect.objectContaining({
+        id: 'playwright-fallback:partial',
+        severity: 'warning',
+        code: 'PARTIAL_EVIDENCE',
+        context: { capturedAt: at },
+      }),
+    ]);
+    const singleCardHtml = renderToStaticMarkup(
+      <ErrorCards issues={[issues[0]]} label="Node issues" />,
+    );
+    expect(singleCardHtml).toContain('runner-error-card is-warning');
+    expect(singleCardHtml).toContain('data-issue-code="EXPECT_FALLBACK"');
+    expect(singleCardHtml).toContain('Expectation verified via AI fallback');
+    expect(singleCardHtml).toContain(
+      'Playwright expect failed; screenshot assertion passed.',
+    );
+    const titleOnlyHtml = renderToStaticMarkup(
+      <ErrorCards issues={[issues[1]]} label="Node issues" />,
+    );
+    expect(titleOnlyHtml).toContain('runner-error-card is-warning');
+    expect(titleOnlyHtml).toContain('data-issue-code="STEP_WARNING"');
+    expect(titleOnlyHtml.match(/Title-only warning/g)).toHaveLength(1);
+  });
   it('does not manufacture missing-reference warnings for not-run nodes', () => {
     const issues = getStepIssues({
       id: 'blocked',

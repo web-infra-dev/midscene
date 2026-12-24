@@ -16,6 +16,7 @@ import {
   type CaseDefinition,
   type CreateDocumentRuntimeOptions,
   type NodeExecutionContext,
+  type NodeReportWarning,
   type NodeScopeTeardownResult,
   type NormalizedStepMeta,
   type RunCollectedCaseOptions,
@@ -535,4 +536,19 @@ const typedScript = definePlaywrightScript(
     return page.title();
   },
 );
+defineNode({
+  name: 'warn.typed',
+  execute(ctx) {
+    const warning: NodeReportWarning = {
+      code: 'EXPECT_FALLBACK',
+      title: 'Fallback passed',
+      message: 'Screenshot assertion verified the expected state.',
+    };
+    ctx.report.addWarning(warning);
+    ctx.report.addWarning({ title: 'Title only' });
+    // @ts-expect-error warning title is required.
+    ctx.report.addWarning({ code: 'MISSING_TITLE' });
+  },
+});
+
 void typedScript;

@@ -22,7 +22,7 @@ describe('Node console scope', () => {
       $: { continueOnError: false },
       signal: new AbortController().signal,
       context: undefined,
-      report: { addTrace() {}, onSnapshot() {} },
+      report: { addTrace() {}, addWarning() {}, onSnapshot() {} },
       onTeardown: (callback: () => unknown) => {
         teardowns.push(callback);
       },

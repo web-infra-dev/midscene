@@ -201,6 +201,12 @@ export interface TestRunReportDocumentPlan {
   afterAll: TestRunReportPlannedStep[];
 }
 
+export interface TestRunReportStepWarning {
+  code?: string;
+  title: string;
+  message?: string;
+}
+
 interface TestRunReportStepBase {
   id: string;
   planStepId?: string;
@@ -219,6 +225,8 @@ interface TestRunReportStepBase {
     data?: TestRunReportValue;
   };
   error?: TestRunReportError;
+  /** Structured warnings emitted while this Step executed. */
+  warnings?: TestRunReportStepWarning[];
   /** An optional model suggestion for this failed Step, independent of its error. */
   aiAnalysis?: string;
   agentDetails?: TestRunReportAgentDetail[];

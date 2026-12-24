@@ -220,6 +220,51 @@ describe('Midscene Test report manifest', () => {
     expect(steps[1].aiAnalysis).toBeUndefined();
   });
 
+  it('preserves and sanitizes step warnings on passed Steps and omits empty warnings', () => {
+    const withWarnings = {
+      ...step(),
+      node: 'playwright',
+      report: {
+        traces: [],
+        warnings: [
+          {
+            code: 'EXPECT_FALLBACK',
+            title: 'Expectation verified via AI fallback',
+            message: 'Playwright expect failed; screenshot assertion passed.',
+          },
+          {
+            title: 'Trimmed title',
+            message: 'x'.repeat(2_100),
+          },
+        ],
+      },
+    };
+    const withoutWarnings = {
+      ...step(),
+      stepIndex: 1,
+      node: 'playwright',
+      report: { traces: [] },
+    };
+    const encoded = JSON.parse(
+      JSON.stringify(result([withWarnings, withoutWarnings])),
+    );
+    const manifest = buildTestRunReportDump(encoded, index);
+    const steps = manifest.projects[0].documents[0].cases[0].attempts[0].steps;
+    expect(steps[0].status).toBe('success');
+    expect(steps[0].warnings).toEqual([
+      {
+        code: 'EXPECT_FALLBACK',
+        title: 'Expectation verified via AI fallback',
+        message: 'Playwright expect failed; screenshot assertion passed.',
+      },
+      {
+        title: 'Trimmed title',
+        message: `${'x'.repeat(2_000)}… [truncated]`,
+      },
+    ]);
+    expect(steps[1].warnings).toBeUndefined();
+  });
+
   it('maps a Step trace to exactly one Agent report and keeps input and output values', () => {
     const manifest = buildTestRunReportDump(result([step()]), index);
     const reportStep =

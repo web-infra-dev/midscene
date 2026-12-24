@@ -72,11 +72,30 @@ export function getStepIssues(
       message: step.error.message,
       error: step.error,
     });
+  const stepWarnings: ReportIssue[] =
+    step.status === 'not-run'
+      ? []
+      : (step.warnings ?? []).flatMap((warning, index) => {
+          const title = warning.title?.trim();
+          if (!title) return [];
+          const code = warning.code?.trim() || 'STEP_WARNING';
+          const message = warning.message?.trim() || title;
+          return [
+            {
+              id: `${step.id}:warning:${index}`,
+              severity: 'warning' as const,
+              code,
+              title,
+              message,
+            },
+          ];
+        });
+  const evidenceIssues: ReportIssue[] = [];
   if (step.status !== 'not-run') {
     for (const [index, error] of (
       step.evidenceCollection?.errors ?? []
     ).entries())
-      issues.push({
+      evidenceIssues.push({
         id: `${step.id}:evidence:${index}`,
         severity: 'warning',
         code: error.code ?? 'EVIDENCE_COLLECTION_FAILED',
@@ -84,7 +103,7 @@ export function getStepIssues(
         error,
       });
     if (step.agentDetailDiagnostic)
-      issues.push({
+      evidenceIssues.push({
         id: `${step.id}:reference`,
         severity: 'warning',
         code: 'AGENT_DETAIL_UNAVAILABLE',
@@ -93,9 +112,9 @@ export function getStepIssues(
     if (
       step.evidenceCollection &&
       step.evidenceCollection.status !== 'complete' &&
-      !issues.some((issue) => issue.severity === 'warning')
+      !evidenceIssues.some((issue) => issue.severity === 'warning')
     )
-      issues.push({
+      evidenceIssues.push({
         id: `${step.id}:partial`,
         severity: 'warning',
         code: 'PARTIAL_EVIDENCE',
@@ -103,12 +122,13 @@ export function getStepIssues(
         context: { capturedAt: step.evidenceCollection.capturedAt },
       });
   }
-  for (const issue of issues)
+  for (const issue of evidenceIssues)
     if (issue.severity === 'warning' && step.evidenceCollection?.capturedAt)
       issue.context = {
         ...issue.context,
         capturedAt: step.evidenceCollection.capturedAt,
       };
+  issues.push(...stepWarnings, ...evidenceIssues);
   const collection = step.metrics?.collection;
   if (
     step.status !== 'not-run' &&

@@ -622,4 +622,81 @@ describe('runCollectedCase', () => {
       },
     });
   });
+
+  it('collects structured report warnings on passed Steps in order and omits when empty', async () => {
+    let leakedReport:
+      | Parameters<Parameters<typeof defineNode>[0]['execute']>[0]['report']
+      | undefined;
+    const registry = new NodeRegistry([
+      defineNode({
+        name: 'warn.success',
+        execute({ report }) {
+          leakedReport = report;
+          report.addWarning({
+            code: 'EXPECT_FALLBACK',
+            title: 'Expectation verified via AI fallback',
+            message: 'Playwright expect failed; screenshot assertion passed.',
+          });
+          report.addWarning({
+            title: 'Second warning without code or message',
+          });
+          return { summary: 'recovered' };
+        },
+      }),
+      defineNode({
+        name: 'warn.none',
+        execute() {
+          return { summary: 'clean' };
+        },
+      }),
+    ]);
+
+    const result = await runCollectedCase(
+      collected([step('warn.success'), step('warn.none')]),
+      { resolveNode: registry.require.bind(registry) },
+    );
+
+    expect(result.status).toBe('success');
+    expect(result.steps[0].status).toBe('success');
+    expect(result.steps[0].report?.warnings).toEqual([
+      {
+        code: 'EXPECT_FALLBACK',
+        title: 'Expectation verified via AI fallback',
+        message: 'Playwright expect failed; screenshot assertion passed.',
+      },
+      {
+        title: 'Second warning without code or message',
+      },
+    ]);
+    expect(Object.isFrozen(result.steps[0].report?.warnings)).toBe(true);
+    expect(result.steps[1].status).toBe('success');
+    expect(result.steps[1].report).toBeUndefined();
+    expect(() => leakedReport!.addWarning({ title: 'Too late' })).toThrow(
+      'Report warnings can only be added while the current Step is running.',
+    );
+  });
+
+  it('fails a Step that registers an invalid report warning', async () => {
+    const registry = new NodeRegistry([
+      defineNode({
+        name: 'warn.invalid',
+        execute({ report }) {
+          report.addWarning({ title: '   ' });
+        },
+      }),
+    ]);
+
+    const result = await runCollectedCase(collected([step('warn.invalid')]), {
+      resolveNode: registry.require.bind(registry),
+    });
+
+    expect(result.steps[0]).toMatchObject({
+      status: 'failed',
+      error: {
+        message: expect.stringContaining(
+          'Report warning title must be non-empty',
+        ),
+      },
+    });
+  });
 });

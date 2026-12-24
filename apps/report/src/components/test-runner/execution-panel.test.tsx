@@ -2,6 +2,7 @@ import type { TestRunReportStep } from '@midscene/core';
 import { describe, expect, it } from '@rstest/core';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { RunnerExecutionPanel } from './execution-panel';
+import { getStepIssues } from './issues';
 
 const step = (
   id: string,
@@ -113,6 +114,30 @@ describe('execution panel', () => {
     expect(html).toContain('Step warning');
     expect(html).toContain('is-success');
     expect(html).not.toContain('is-error');
+  });
+
+  it('shows the warning icon on passed Steps that emitted structured warnings', () => {
+    const warnedStep: TestRunReportStep = {
+      ...step('playwright'),
+      warnings: [
+        {
+          code: 'EXPECT_FALLBACK',
+          title: 'Expectation verified via AI fallback',
+          message: 'Playwright expect failed; screenshot assertion passed.',
+        },
+      ],
+    };
+    const html = renderToStaticMarkup(
+      <RunnerExecutionPanel
+        groups={[{ label: 'Steps', steps: [warnedStep] }]}
+        issues={new Map([[warnedStep.id, getStepIssues(warnedStep)]])}
+        onSelect={() => {}}
+      />,
+    );
+    expect(html).toContain('runner-step-warning');
+    expect(html).toContain('Step warning');
+    expect(html).toContain('is-success');
+    expect(html).not.toContain('is-failed');
   });
 
   it('keeps the selected step and timeline without playback controls', () => {

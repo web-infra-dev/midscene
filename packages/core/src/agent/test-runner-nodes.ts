@@ -24,7 +24,10 @@ export interface AgentTestRunnerNodeExecutionContext {
   sourceFile?: string;
   signal: AbortSignal;
   /** Optional when the caller runs this Node outside the Test Runner. */
-  report?: Pick<NodeReportCollector, 'deadlineAt' | 'setFailureAnalysis'>;
+  report?: Pick<
+    NodeReportCollector,
+    'deadlineAt' | 'setFailureAnalysis' | 'addWarning'
+  >;
   /** The registered spelling used by a built-in Node alias. */
   nodeName?: string;
 }
