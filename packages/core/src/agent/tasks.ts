@@ -859,6 +859,9 @@ export class TaskExecutor {
               memory,
               yamlFlow: planResult.yamlFlow,
               output: finalizeMessage,
+              ...(!error && finalizeSuccess !== undefined
+                ? { finalizeSuccess }
+                : {}),
               shouldContinuePlanning: planResult.shouldContinuePlanning,
               updateSubGoals,
               markFinishedIndexes,

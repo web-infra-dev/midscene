@@ -1,5 +1,6 @@
 import { PuppeteerAgent } from '@/puppeteer';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
+import { cleanupPuppeteerTest } from './cleanup';
 import { launchPage } from './utils';
 
 describe(
@@ -8,21 +9,7 @@ describe(
     let resetFn: () => Promise<void>;
     let agent: PuppeteerAgent;
     afterEach(async () => {
-      if (agent) {
-        try {
-          await agent.destroy();
-        } catch (e) {
-          console.warn('agent destroy error', e);
-        }
-      }
-      if (resetFn) {
-        try {
-          await resetFn();
-        } catch (e) {
-          console.warn('resetFn error');
-          console.warn(e);
-        }
-      }
+      await cleanupPuppeteerTest([agent], resetFn);
     });
 
     it('query by DOM', async () => {
