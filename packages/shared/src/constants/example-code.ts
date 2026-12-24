@@ -5,13 +5,13 @@ export const PLAYWRIGHT_EXAMPLE_CODE = `
 IMPORTANT: Follow these exact type signatures for AI functions:
 
 // Type signatures for AI functions:
-aiAct(prompt: string, options?: { cacheable?: boolean, deepThink?: 'unset' | true | false }): Promise<string | undefined>
-aiInput(text: string, locate: string, options?: { deepLocate?: boolean, xpath?: string, cacheable?: boolean }): Promise<void>
-aiTap(locate: string, options?: { deepLocate?: boolean, xpath?: string, cacheable?: boolean }): Promise<void>
-aiHover(locate: string, options?: { deepLocate?: boolean, xpath?: string, cacheable?: boolean }): Promise<void>
-aiDoubleClick(locate: string, options?: { deepLocate?: boolean, xpath?: string, cacheable?: boolean }): Promise<void>
-aiKeyboardPress(key: string, locate?: string, options?: { deepLocate?: boolean, xpath?: string, cacheable?: boolean }): Promise<void>
-aiScroll(locate: string | undefined, options: {
+act(prompt: string, options?: { cacheable?: boolean, deepThink?: 'unset' | true | false }): Promise<string | undefined>
+input(locate: string, options: { value: string, deepLocate?: boolean, xpath?: string, cacheable?: boolean }): Promise<void>
+tap(locate: string, options?: { deepLocate?: boolean, xpath?: string, cacheable?: boolean }): Promise<void>
+hover(locate: string, options?: { deepLocate?: boolean, xpath?: string, cacheable?: boolean }): Promise<void>
+doubleClick(locate: string, options?: { deepLocate?: boolean, xpath?: string, cacheable?: boolean }): Promise<void>
+keyboardPress(locate: string | undefined, options: { keyName: string, deepLocate?: boolean, xpath?: string, cacheable?: boolean }): Promise<void>
+scroll(locate: string | undefined, options: {
   direction?: 'up' | 'down' | 'left' | 'right',
   scrollType?: 'singleAction' | 'scrollToBottom' | 'scrollToTop' | 'scrollToRight' | 'scrollToLeft',
   distance?: number | null,
@@ -19,9 +19,9 @@ aiScroll(locate: string | undefined, options: {
   xpath?: string,
   cacheable?: boolean
 }): Promise<void>
-aiAssert(assertion: string, options?: { errorMessage?: string }): Promise<void>
-aiWaitFor(prompt: string, options?: { timeout?: number }): Promise<void>
-aiQuery<T>(queryObject: Record<string, string>): Promise<T> // Extracts data from page based on descriptions
+assert(assertion: string, message?: string): Promise<void>
+waitFor(prompt: string, options?: { timeoutMs?: number }): Promise<void>
+query<T>(queryObject: Record<string, string>): Promise<T> // Extracts data from page based on descriptions
 
 // examples:
 // Reference the following code to generate Midscene test cases
@@ -42,29 +42,29 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('ai shop', async ({
-  aiAct,
-  aiInput,
-  aiAssert,
-  aiQuery,
-  aiKeyboardPress,
-  aiHover,
-  aiTap,
-  aiWaitFor,
+  act,
+  input,
+  assert,
+  query,
+  keyboardPress,
+  hover,
+  tap,
+  waitFor,
   agentForPage,
   page,
 }) => {
   // login
-  await aiAssert('The page shows the login interface');
-  await aiInput('user_name', 'in user name input');
-  await aiInput('password', 'in password input');
-  await aiKeyboardPress('Enter', 'Login Button');
+  await assert('The page shows the login interface');
+  await input('user name input', { value: 'user_name' });
+  await input('password input', { value: 'password' });
+  await keyboardPress('Login Button', { keyName: 'Enter' });
 
   // check the login success
-  await aiWaitFor('The page shows that the loading is complete');
-  await aiAssert('The current page shows the product detail page');
+  await waitFor('The page shows that the loading is complete');
+  await assert('The current page shows the product detail page');
 
   // check the product info
-  const dataA = await aiQuery({
+  const dataA = await query({
     userInfo: 'User information in the format {name: string}',
     theFirstProductInfo: 'The first product info in the format {name: string, price: number}',
   });
@@ -73,10 +73,10 @@ test('ai shop', async ({
 
 
   // add to cart
-  await aiTap('click add to cart button');
+  await tap('click add to cart button');
   
-  await aiTap('click right top cart icon');
-  await aiAssert('The cart icon shows the number 1');
+  await tap('click right top cart icon');
+  await assert('The cart icon shows the number 1');
 });
 `;
 

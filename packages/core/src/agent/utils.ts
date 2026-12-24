@@ -13,7 +13,6 @@ import type {
   Size,
   UIContext,
 } from '@/types';
-import { uploadTestInfoToServer } from '@/utils';
 import {
   MIDSCENE_REPORT_QUIET,
   globalConfigManager,
@@ -80,7 +79,6 @@ export const normalizeScrollType = (
 export async function commonContextParser(
   interfaceInstance: AbstractInterface,
   _opt: {
-    uploadServerUrl?: string;
     screenshotShrinkFactor?: number;
   },
 ): Promise<UIContext> {
@@ -92,15 +90,9 @@ export async function commonContextParser(
   const description = interfaceInstance.describe?.() || '';
   debug('Interface description end');
 
-  debug('Uploading test info to server');
-  uploadTestInfoToServer({
-    testUrl: description,
-    serverUrl: _opt.uploadServerUrl,
-  });
-  debug('UploadTestInfoToServer end');
-
   debug('will get size');
-  const interfaceSize = await interfaceInstance.size();
+  const capture = await interfaceInstance.captureScreenshotWithSize?.();
+  const interfaceSize = capture?.size ?? (await interfaceInstance.size());
   const { width: logicalWidth, height: logicalHeight } = interfaceSize;
 
   if ((interfaceSize as unknown as { dpr: number }).dpr) {
@@ -123,7 +115,8 @@ export async function commonContextParser(
 
   debug(`size: ${logicalWidth}x${logicalHeight}`);
 
-  const screenshotBase64 = await interfaceInstance.screenshotBase64();
+  const screenshotBase64 =
+    capture?.screenshot ?? (await interfaceInstance.screenshotBase64());
   const screenshotCapturedAt = Date.now();
   assert(screenshotBase64!, 'screenshotBase64 is required');
   const userShrinkFactor = _opt.screenshotShrinkFactor ?? 1;

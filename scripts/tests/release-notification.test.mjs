@@ -425,6 +425,65 @@ describe.skipIf(!supportsReleaseShell)('Feishu release notification', () => {
     );
   }, 15_000);
 
+  it.each(['## 版本亮点\n\n新增测试报告。', ''])(
+    'prepends each group’s localized highlights (%j)',
+    async (chineseHighlights) => {
+      const englishHighlights = chineseHighlights
+        ? '## Highlights\n\nAdded test reports.'
+        : '';
+      const script = await loadFeishuNotificationScript();
+      const harness = await createNotificationHarness();
+      await fs.writeFile(
+        harness.releaseNotesMetadataPath,
+        JSON.stringify({
+          ...buildReleaseNotification(defaultGeneratedNotes),
+          highlights: { en: englishHighlights, zh: chineseHighlights },
+        }),
+      );
+
+      execFileSync('bash', ['-c', script], {
+        env: {
+          ...harness.env,
+          FEISHU_WEBHOOK_TARGETS_JSON: JSON.stringify([
+            {
+              url: 'https://open.feishu.cn/open-apis/bot/v2/hook/chinese',
+              secret: 'chinese-secret',
+              language: 'zh',
+            },
+            {
+              url: 'https://open.feishu.cn/open-apis/bot/v2/hook/english',
+              secret: 'english-secret',
+            },
+          ]),
+        },
+        stdio: 'pipe',
+      });
+
+      const [zh, en] = (await fs.readFile(harness.curlPayloadLog, 'utf8'))
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line).card);
+      expect(zh.header.subtitle.content).toBe('稳定版发布');
+      const { markdown } = buildReleaseNotification(defaultGeneratedNotes);
+      expect(zh.body.elements[0].content).toBe(
+        [chineseHighlights, markdown].filter(Boolean).join('\n\n'),
+      );
+      expect(en.body.elements[0].content).toBe(
+        [englishHighlights, markdown].filter(Boolean).join('\n\n'),
+      );
+      for (const card of [zh, en]) {
+        expect(card.body.elements).toHaveLength(2);
+        expect(card.body.elements[1].behaviors).toEqual([
+          {
+            type: 'open_url',
+            default_url:
+              'https://github.com/web-infra-dev/midscene/releases/tag/v1.2.3',
+          },
+        ]);
+      }
+    },
+  );
+
   it('renders breaking changes from the shared metadata', async () => {
     const script = await loadFeishuNotificationScript();
     const harness = await createNotificationHarness();

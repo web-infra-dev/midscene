@@ -84,7 +84,7 @@ export function getIssuePresentation(issue: ReportIssue) {
     : issue.code === 'PARTIAL_MODEL_METRICS'
       ? usageImpact
       : issue.code === 'MODEL_METRICS_UNKNOWN'
-        ? 'The report could not collect reliable model usage totals. Unavailable values are shown as —.'
+        ? 'The report could not collect reliable model usage totals.'
         : [
               'REPORT_SNAPSHOT_FAILED',
               'NODE_EXECUTION_ERROR',

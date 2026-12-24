@@ -56,5 +56,13 @@ export const mimoAdapters = {
       buildChatCompletionParams: buildMimoChatCompletionParams,
       useReasoningAsContentFallback: true,
     },
+    locate: {
+      element: {
+        resultFormat: {
+          resultKeyAliases: ['bbox_2d'],
+          coordinates: { shape: 'bbox', order: 'xy', normalizedBy: 1000 },
+        },
+      },
+    },
   },
 } satisfies Pick<Record<TModelFamily, ModelAdapterDefinition>, 'xiaomi-mimo'>;

@@ -1,15 +1,27 @@
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { open, readFile, rename } from 'node:fs/promises';
+import * as fs from 'node:fs/promises' with { rstest: 'importActual' };
 import { join } from 'node:path';
 import { Agent } from '@/agent/agent';
 import { ReportSession } from '@/dump/report-session';
 import type { WorkflowReportSource } from '@/test-runner/engine/types';
 import { ExecutionDump } from '@/types';
 import { setMidsceneRunDir } from '@midscene/shared/common';
-import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { parseReportArtifactManifest } from '@midscene/shared/report-artifact';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import {
+  createExecution,
+  defaultReportMeta,
   fakeBase64,
   getReportGeneratorTmpDir,
 } from './test-helpers/report-generator';
+
+rs.mock('node:fs/promises', () => ({
+  ...fs,
+  open: rs.fn(fs.open),
+  readFile: rs.fn(fs.readFile),
+  rename: rs.fn(fs.rename),
+}));
 
 let root: string;
 beforeEach(() => {
@@ -17,6 +29,7 @@ beforeEach(() => {
   setMidsceneRunDir(join(root, 'standalone'));
 });
 afterEach(() => {
+  rs.resetAllMocks();
   setMidsceneRunDir(undefined);
   rmSync(root, { recursive: true, force: true });
 });
@@ -40,6 +53,212 @@ const agent = (generateReport = true) =>
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 
 describe('Test-owned report records', () => {
+  it('shares progress across 48 recorders without locking or re-reading report.json', async () => {
+    const session = new ReportSession(join(root, 'concurrent'));
+    const path = join(session.directory, 'report.json');
+    const progress = () => parseReportArtifactManifest(read(path));
+    await session.run(async () => {
+      const writers = Array.from({ length: 48 }, () =>
+        session.createRecorder(() => false),
+      );
+      await Promise.all(
+        writers.map(async (writer, i) => {
+          for (const name of ['first', 'latest']) {
+            writer.onExecutionUpdate(
+              createExecution([], name, 'step'),
+              defaultReportMeta,
+              { case: String(i) },
+            );
+            await writer.flush();
+          }
+        }),
+      );
+      const running = progress();
+      expect(running.status).toBe('running');
+      expect(running.groups).toHaveLength(writers.length);
+      expect(new Set(running.groups.map((g) => g.attributes.case)).size).toBe(
+        writers.length,
+      );
+      for (const group of running.groups) {
+        expect(group.dumps).toHaveLength(1);
+        expect(
+          read(join(session.directory, group.dumps[0])).executions[0].name,
+        ).toBe('latest');
+      }
+      await Promise.all(writers.slice(1).map((writer) => writer.finalize()));
+      const partial = progress();
+      expect(partial.reportId).toBe(running.reportId);
+      expect(partial.status).toBe('running');
+      expect(
+        partial.groups.filter((g) => g.status === 'complete'),
+      ).toHaveLength(47);
+    });
+    expect(await session.finish()).toHaveLength(48);
+    expect(progress().status).toBe('complete');
+    expect(
+      rs
+        .mocked(open)
+        .mock.calls.some(
+          ([file]) => file === join(session.directory, '.report.json.lock'),
+        ),
+    ).toBe(false);
+    expect(rs.mocked(readFile).mock.calls.some(([file]) => file === path)).toBe(
+      false,
+    );
+  });
+
+  it('publishes one final manifest for 48 idle recorders and preserves their sources in order', async () => {
+    const session = new ReportSession(join(root, 'finish'));
+    const path = join(session.directory, 'report.json');
+    const names = Array.from({ length: 48 }, (_, i) => `case-${i}`);
+    await session.run(async () => {
+      await Promise.all(
+        names.map(async (name) => {
+          const writer = session.createRecorder(() => false);
+          writer.onExecutionUpdate(
+            createExecution([], name),
+            defaultReportMeta,
+          );
+          await writer.flush();
+        }),
+      );
+    });
+    rs.mocked(rename).mockClear();
+    const sources = await session.finish();
+    expect(await session.finish()).toBe(sources);
+    expect(
+      sources.map((source) => read(source.dumpPath!).executions[0].name),
+    ).toEqual(names);
+    const manifest = parseReportArtifactManifest(read(path));
+    expect(manifest.groups).toHaveLength(48);
+    expect(manifest.status).toBe('complete');
+    expect(
+      rs.mocked(rename).mock.calls.filter(([, target]) => target === path)
+        .length,
+    ).toBe(1);
+  });
+
+  it('leaves busy groups running and does not rewrite completed groups', async () => {
+    const session = new ReportSession(join(root, 'mixed'));
+    const path = join(session.directory, 'report.json');
+    const progress = () => parseReportArtifactManifest(read(path));
+    let busy = true;
+    const late = await session.run(async () => {
+      const closed = session.createRecorder(() => false);
+      session.createRecorder(() => false);
+      session.createRecorder(() => false);
+      const active = session.createRecorder(() => busy);
+      await closed.finalize();
+      expect(progress().groups[0].status).toBe('complete');
+      return active;
+    });
+    rs.mocked(rename).mockClear();
+    await session.finish();
+    expect(rename).toHaveBeenCalledTimes(1);
+    expect(progress().status).toBe('running');
+    expect(progress().groups.map((group) => group.status)).toEqual([
+      'complete',
+      'complete',
+      'complete',
+      'running',
+    ]);
+    busy = false;
+    await late.finalize();
+    expect(rename).toHaveBeenCalledTimes(2);
+    expect(progress().status).toBe('complete');
+  });
+
+  it('freezes busy evidence at the session cutoff while idle recorders finish', async () => {
+    const session = new ReportSession(join(root, 'late-progress'));
+    let busy = true;
+    const writer = await session.run(async () => {
+      const active = session.createRecorder(() => busy);
+      session.createRecorder(() => false);
+      active.onExecutionUpdate(
+        createExecution([], 'before', 'step'),
+        defaultReportMeta,
+      );
+      await active.flush();
+      return active;
+    });
+    const finishing = session.finish();
+    busy = false;
+    writer.onExecutionUpdate(
+      createExecution([], 'after', 'step'),
+      defaultReportMeta,
+    );
+    const [source] = await finishing;
+    expect(source.collection?.status).toBe('partial');
+    expect(read(source.dumpPath!).executions[0].name).toBe('before');
+    await writer.finalize();
+  });
+
+  it('shares a failed session flush with concurrent recorder finalizers', async () => {
+    const session = new ReportSession(join(root, 'failed-finish'));
+    const writers = await session.run(async () => [
+      session.createRecorder(() => false),
+      session.createRecorder(() => false),
+    ]);
+    const error = new Error('cannot publish the final manifest');
+    rs.mocked(rename).mockRejectedValueOnce(error);
+    const results = await Promise.allSettled([
+      session.finish(),
+      ...writers.map((writer) => writer.finalize()),
+    ]);
+    expect(results).toEqual(
+      Array(3).fill({ status: 'rejected', reason: error }),
+    );
+    await expect(session.finish()).rejects.toBe(error);
+    expect(rename).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a second session trying to own the same records directory', async () => {
+    const path = join(root, 'exclusive');
+    await new ReportSession(path).run(async () => {
+      const other = new ReportSession(path);
+      await expect(other.run(async () => {})).rejects.toMatchObject({
+        code: 'EEXIST',
+      });
+      expect(() => other.createRecorder(() => false)).toThrow(
+        'Start the report session',
+      );
+      await other.finish();
+      await other.prune();
+      expect(existsSync(path)).toBe(true);
+    });
+  });
+
+  it('serializes progress arriving during a rename and propagates the failed flush', async () => {
+    const session = new ReportSession(join(root, 'ordered'));
+    const path = join(session.directory, 'report.json');
+    await session.run(async () => {
+      const first = session.createRecorder(() => false);
+      const second = session.createRecorder(() => false);
+      const third = session.createRecorder(() => false);
+      const error = new Error('cannot publish progress');
+      let late!: Promise<undefined>;
+      rs.mocked(rename).mockImplementationOnce(async (_, target) => {
+        expect(target).toBe(path);
+        late = third.finalize();
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(rename).toHaveBeenCalledTimes(1);
+        throw error;
+      });
+      const results = await Promise.allSettled([
+        first.finalize(),
+        second.finalize(),
+      ]);
+      expect(results).toEqual(
+        Array(2).fill({ status: 'rejected', reason: error }),
+      );
+      await late;
+      expect(rename).toHaveBeenCalledTimes(2);
+      expect(parseReportArtifactManifest(read(path)).groups).toHaveLength(3);
+      expect(read(path).status).toBe('complete');
+      await expect(session.finish()).rejects.toBe(error);
+    });
+  });
+
   it.each([true, false])(
     'freezes busy=%s with the execution data before queued I/O',
     async (busyAtCutoff) => {
@@ -108,7 +327,9 @@ describe('Test-owned report records', () => {
         expect(writer.busy).toBeUndefined();
       }
     });
+    rs.mocked(rename).mockClear();
     const uncollected = await session.finish();
+    expect(rename).not.toHaveBeenCalled();
     expect(uncollected).toHaveLength(4);
     expect(
       uncollected.map((source) => read(source.dumpPath!).executions[0].name),

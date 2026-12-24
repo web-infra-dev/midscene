@@ -2,6 +2,14 @@
 
 `@midscene/computer` 提供面向本机桌面（`ComputerDevice`）与远程 RDP 桌面（`RDPDevice`）的 Device 实现，以及继承基础 `Agent` [AI 方法](../reference/#interaction-methods)的 `ComputerAgent`。
 
+:::info 远程桌面接入方式
+
+本文介绍的是 Midscene Computer 模式（`@midscene/computer`）提供的本机桌面及基于 RDP 协议的远程桌面接口。
+
+除此之外，Midscene 还提供了串联 Vercel Labs [screen-relay](https://github.com/vercel-labs/screen-relay) 的方案 `@midscene/screen-relay`，可将 Windows、macOS、Linux 上的本机、远程或虚拟桌面通过中继服务接入 Midscene，实现测试机 / CI 与被测桌面分离的跨机器截图与键鼠控制。感兴趣可查看 [`@midscene/screen-relay` 文档](https://github.com/web-infra-dev/midscene-test-everything/tree/main/packages/screen-relay) 和 [Midscene Connect 文档](../midscene-connect)。
+
+:::
+
 <a id="导入与-api-概览"></a>
 
 ## 导入与 API 概览 {#imports-and-api-overview}
@@ -87,20 +95,20 @@ const agent = new ComputerAgent(device);
 
 ### 键盘输入选项
 
-- `keyboardTypeDelay?: number` —— 按键之间的最小延迟（单位：毫秒，须为有限非负数）。默认值：`undefined`。在 `'legacy'` 模式下，设为正数会让本机和 RDP 的 Computer Agent 逐个 Unicode 码点发送字符（本机模式下会发送真实按键事件）；未设置或设为 `0` 时，本机 `'legacy'` 输入默认采用剪贴板整串粘贴，以避免受当前系统输入法干扰。调用 `aiInput()` 时传入的动作级 `keyboardTypeDelay` 会覆盖 Agent 级默认值（传入 `0` 可仅针对当前动作恢复剪贴板粘贴）。
+- `keyboardTypeDelay?: number` —— 按键之间的最小延迟（单位：毫秒，须为有限非负数）。默认值：`undefined`。在 `'legacy'` 模式下，设为正数会让本机和 RDP 的 Computer Agent 逐个 Unicode 码点发送字符（本机模式下会发送真实按键事件）；未设置或设为 `0` 时，本机 `'legacy'` 输入默认采用剪贴板整串粘贴，以避免受当前系统输入法干扰。调用 `input()` 时传入的动作级 `keyboardTypeDelay` 会覆盖 Agent 级默认值（传入 `0` 可仅针对当前动作恢复剪贴板粘贴）。
 - `inputStrategy?: 'legacy' | 'sequential' | 'bulk'` —— `Input` 动作的默认文本输入策略。默认值为 `'legacy'`：
   - `'sequential'`：本机使用真实按键事件逐字输入，RDP 下按每个 Unicode 码点调用一次后端接口；如需配合 `keyboardTypeDelay` 延迟输入，请使用此策略。
   - `'bulk'`：本机执行一次剪贴板粘贴，RDP 下整段文本仅调用一次后端接口；使用此策略时，不能设置 `keyboardTypeDelay`（或须将其设为 `0`）。
 
-在创建 Agent 时配置的输入选项同样会作用于 `agent.ai()` / `agent.aiAct()` 自动规划生成的 `Input` 动作，无需在代码中显式拆分为 `aiInput()`：
+在创建 Agent 时配置的输入选项同样会作用于 `agent.act()` 自动规划生成的 `Input` 动作，无需在代码中显式拆分为 `input()`：
 
 ```typescript
 const agent = await agentForComputer({ keyboardTypeDelay: 80 });
 
-await agent.aiAct('把账号信息填入表单');
+await agent.act('把账号信息填入表单');
 
 // 仅针对当前确定性输入动作覆盖默认配置，恢复整串粘贴
-await agent.aiInput('备注输入框', {
+await agent.input('备注输入框', {
   value: '整串粘贴的内容',
   keyboardTypeDelay: 0,
   inputStrategy: 'bulk',
@@ -178,7 +186,7 @@ Agent 负责管理其绑定 Device 的清理与报告写入。每个 Device 实�
 
 ```typescript
 try {
-  await agent.aiAct('Open Settings');
+  await agent.act('Open Settings');
 } finally {
   await agent.destroy();
 }

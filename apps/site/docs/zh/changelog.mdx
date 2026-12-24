@@ -2,6 +2,247 @@
 
 {/* release-notes:start */}
 
+## v1.21.2
+
+### 完整变更
+
+#### 新特性 🎉
+* feat(web-integration): pass step params to Playwright scripts by @quanru in https://github.com/web-infra-dev/midscene/pull/3534
+* feat(web-integration): explain failed Playwright steps with AI in test reports by @quanru in https://github.com/web-infra-dev/midscene/pull/3523
+* feat(web-integration): add opt-in AI fallback for Playwright script actions by @quanru in https://github.com/web-infra-dev/midscene/pull/3529
+
+#### 问题修复 🐞
+* fix(site): quote template syntax in changelog by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3532
+
+#### 重构 ♻️
+* refactor(web-integration): require default exported function for Playwright scripts by @quanru in https://github.com/web-infra-dev/midscene/pull/3535
+
+#### 其他变更
+* style(report): unify test runner typography, sidebar spacing, and mon… by @ottomao in https://github.com/web-infra-dev/midscene/pull/3536
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.21.1...v1.21.2
+
+## v1.21.1
+
+### 完整变更
+
+#### 新特性 🎉
+* feat(report): improve test runner overview and screenshot navigation by @ottomao in https://github.com/web-infra-dev/midscene/pull/3528
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.21.0...v1.21.1
+
+## v1.21.0
+
+### 亮点
+
+#### 优化豆包的模型效果
+
+本次更新优化了对豆包最新模型的适配。实测中，`coze-2.2-turbo` 和 `seed-evolving` 的界面定位准确率均超过 Midscene 榜单中所有的国产模型，与 GPT-6 Sol 相当。更多成绩见 [Midscene 模型测评榜单](https://www.midscenejs.com/zh/model-comparison)。
+
+#### 支持 Meta 的 Muse Ember 1.1 模型
+
+新增对 Meta 的 Muse Ember 1.1 模型的支持，model family 为 `muse-ember`。配置示例见[模型 API Key 指南](https://www.midscenejs.com/zh/model-api-setup#muse-ember)。
+
+#### Midscene Test 支持跨步骤引用
+
+在 YAML 中，用 `$.name` 为步骤命名，后续步骤即可通过 `${{ steps.<name>.data }}` 引用它的输出。例如，先从页面提取订单号，再把它传给后续步骤做校验。
+
+环境变量和项目变量也统一使用 `${{ ... }}` 语法，分别写作 `${{ env.NAME }}` 和 `${{ vars.name }}`。旧的变量写法仍可使用，建议迁移到新语法。详见 [Midscene Test 编写指南](https://www.midscenejs.com/zh/midscene-test/writing)。
+
+### 完整变更
+
+#### 新特性 🎉
+* feat(cli): refresh the grounding benchmark for DeepSeek V4.1 Flash 1214 by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3512
+* feat(test): unify `${{ env/vars/steps }}` syntax and cross-step data references by @codeestX in https://github.com/web-infra-dev/midscene/pull/3495
+* feat(web-integration): add a Playwright script node to Midscene Test by @ottomao in https://github.com/web-infra-dev/midscene/pull/3514
+* feat(core): support Meta Muse Ember by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3525
+* feat(core): improve Doubao grounding and refresh benchmark reports by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3515
+
+#### 问题修复 🐞
+* fix(core): share an in-memory report manifest per test session by @quanru in https://github.com/web-infra-dev/midscene/pull/3521
+* fix(studio): drop Intel Mac builds and target Apple Silicon by @quanru in https://github.com/web-infra-dev/midscene/pull/3522
+
+#### 重构 ♻️
+* refactor(core): improve model response handling by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3072
+
+#### 文档 📖
+* docs(site): align site title and tagline with E2E testing positioning by @yuyutaotao in https://github.com/web-infra-dev/midscene/pull/3527
+* docs(workflow): add v1.21.0 release highlights by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3526
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.20.1...v1.21.0
+
+## v1.20.1
+
+### 完整变更
+
+#### CI 与维护 ⚙️
+* chore(core): fix report overview case outcomes by @yuyutaotao in https://github.com/web-infra-dev/midscene/pull/3509
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.20.0...v1.20.1
+
+## v1.20.0
+
+### 亮点
+
+#### Agent API 去掉了 `ai` 前缀
+
+对大多数用户来说，Agent 已经是 UI 自动化的首选，方法名也就不必再用 `ai` 前缀来区分 AI 能力。从这个版本起，推荐直接用 `act`、`query` 和 `assert` 来执行操作、查询数据和验证结果。
+
+```ts
+await agent.act('把第一件商品加入购物车，然后打开购物车');
+const items = await agent.query('string[]，购物车中的商品名称');
+await agent.assert('购物车中至少有一件商品');
+```
+
+**旧接口全部保留，升级后无需修改现有代码或 YAML 用例。** `aiAct`、`aiQuery`、`aiAssert` 等旧名称仍可照常使用，参数和返回值与新名称一致。无论使用哪种写法，运行日志和测试报告都统一显示新名称。
+
+旧版 YAML（`tasks/flow`）已进入维护状态，为避免兼容性问题，不会引入 `input`、`act` 等短名。想在 YAML 中使用短名，请使用 Midscene Test 的 Node 语法（`cases/steps`）。
+
+**特别提示**　如果你的自定义 Node 也使用了 `act`、`query`、`input` 等新增短名，建议重命名自定义 Node，以避免冲突。
+
+### 完整变更
+
+#### 新特性 🎉
+* feat(core): support short Agent API names alongside existing aliases by @ottomao in https://github.com/web-infra-dev/midscene/pull/3505
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.19.3...v1.20.0
+
+## v1.19.3
+
+### 完整变更
+
+#### 新特性 🎉
+* feat(site): update model cost ChatGPT styling/order and add Test Everything showcases by @ottomao in https://github.com/web-infra-dev/midscene/pull/3502
+* feat(cli): add GPT-6.3 Astra to the grounding benchmark by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3507
+
+#### 问题修复 🐞
+* fix(test): keep peer Projects running when isolated file cleanup is unresolved by @quanru in https://github.com/web-infra-dev/midscene/pull/3501
+* fix(ios): retry keyboard visibility check and warn before fallback input by @quanru in https://github.com/web-infra-dev/midscene/pull/3493
+* fix(report): keep recordings visible and expand overview files by default by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3506
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.19.2...v1.19.3
+
+## v1.19.2
+
+### 完整变更
+
+#### 新特性 🎉
+* feat(site): estimate grounding with ChatGPT Pro API credits by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3497
+
+#### 问题修复 🐞
+* fix(recorder): cancel pending navigation on recorder stop by @quanru in https://github.com/web-infra-dev/midscene/pull/3476
+* fix(harmony): publish HDC only after successful initialization by @quanru in https://github.com/web-infra-dev/midscene/pull/3482
+* fix(report): remove legacy single-case run info bar by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3498
+
+#### 文档 📖
+* docs(site): broaden Azure coordinate offset note to GPT family by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3494
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.19.1...v1.19.2
+
+## v1.19.1
+
+### 完整变更
+
+#### 新特性 🎉
+* feat(test): emit lifecycle diagnostics channels and propagate setup platform by @codeestX in https://github.com/web-infra-dev/midscene/pull/3451
+* feat(core): expose independent Jev decisions for ActionSpace nodes by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3462
+
+#### 问题修复 🐞
+* fix(core): resolve action models on demand and remove usage telemetry by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3445
+* fix(cli): validate grounding metadata and refresh benchmark data by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3465
+* fix(report): prevent timeline screenshot flicker by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3489
+* fix(workflow): use GitHub App for release pushes by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3491
+
+#### 文档 📖
+* docs(site): add esp32 and screen-relay references to connect and desktop docs by @await-ovo in https://github.com/web-infra-dev/midscene/pull/3463
+
+#### CI 与维护 ⚙️
+* chore(site): update readme by @yuyutaotao in https://github.com/web-infra-dev/midscene/pull/3460
+* chore(site): upgrade Rspress to 2.1.6 by @SoonIter in https://github.com/web-infra-dev/midscene/pull/3461
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.19.0...v1.19.1
+
+## v1.19.0
+
+### 亮点
+
+#### Grounding Benchmark 与模型选型指南
+
+在实际 E2E 测试场景中，真正困扰大家、决定执行稳定性的往往不是复杂规划（Planning），而是 **Grounding（元素定位）** 的准确率。针对这一核心痛点，我们推出了 **Midscene Grounding Benchmark**（`packages/benchmark-grounding`）及完整的[模型对比指南](https://www.midscenejs.com/zh/model-comparison)，覆盖 **10 个模型家族、共 35 款模型**，为模型选型提供全面、客观的量化指引：
+
+- **更贴近真实体感的评测报告**：围绕实际 E2E 场景中的 `aiLocate()` 定位能力，覆盖 200 道 Web 与 Mobile 题目（基础视觉、语义理解、逻辑推理及拒识边界），从准确率（Accuracy）、响应性能（Performance）、性价比（Economy）和综合平衡度（Balance）四个维度全面评估各模型表现。
+- **按分辨率估算成本**：支持按平台与截图分辨率估算单步定位与 E2E 测试的调用成本，辅助在预算内选择最稳的模型。
+- **测试用例开源、支持项目内复现**：全部 200 道评测用例与评测代码均已开源在 [packages/benchmark-grounding](https://github.com/web-infra-dev/midscene/tree/main/packages/benchmark-grounding)。你可以通过 `@midscene/cli`（`model benchmark-grounding`）在自己的项目中复现评测、自测新模型，并将结果合并进官方报告进行对比。
+
+#### Midscene Connect（`@midscene/connect`）：连接任意界面
+
+本次版本正式推出 `@midscene/connect`，全面改良了将任意屏幕与自定义硬件接入 Midscene 的体验——无论是机械臂、采集卡 + HID 模块、车载大屏、IoT 设备还是远程桌面，都能快速接入并自动化驱动：
+
+- **单文件定义设备**：在一个 `.mjs` 文件中提供 `screenshot` 截图源（PNG/JPEG Buffer、data URL 或 base64）以及内置输入原语（`tap`、`swipe`、`typeText` 等）或自定义动作即可完成接入。
+- **HTTP 服务与实时预览**：通过 `midscene-connect` 一键启动 HTTP 设备服务，支持在 Playground 中实时预览设备画面，并内置 Swagger UI 接口文档。
+- **完整生态打通**：支持通过 `@midscene/connect` SDK、YAML 用例直接驱动，也可通过 `midscene-test create --platform connect` 一键创建测试项目。详见[连接任意界面文档](https://www.midscenejs.com/zh/midscene-connect)。
+
+#### 重构 Midscene Test 报告体验
+
+本次版本重构了 Midscene Test 测试报告的整体体验，覆盖 Overview 总览页与报告详情页，让查看结果和定位问题更直观：
+
+- **Overview 总览页**：重新梳理了运行汇总、项目分组与用例步骤的信息层级，并支持通过顶栏的 `Overview` 面包屑随时返回总览。
+- **报告详情页**：重构了报告顶栏、步骤时间线与执行详情视图，新增深浅色主题切换，同时统一了侧边栏中的上下文命名与展示。
+- **键盘快捷导航**：支持使用 `j` / `k` 切换上下用例、`↑` / `↓` 切换执行步骤、`Esc` 返回 Overview 页面，减少频繁的鼠标操作。
+
+### 完整变更
+
+#### 新特性 🎉
+* feat(report): refine studio layout and report navigation by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3449
+* feat(cli): add grounding benchmark dataset and evaluation workflow by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3403
+* feat(connect): add @midscene/connect to serve any device over HTTP by @ottomao in https://github.com/web-infra-dev/midscene/pull/3430
+* feat(workflow): include localized highlights in Feishu release notifications by @yuyutaotao in https://github.com/web-infra-dev/midscene/pull/3454
+
+#### 问题修复 🐞
+* fix(ios): target the selected display in split view by @quanru in https://github.com/web-infra-dev/midscene/pull/3442
+
+#### 重构 ♻️
+* refactor(core): unify internal user context naming and report display by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3441
+
+#### 文档 📖
+* docs(site): homepage narrative by @ottomao in https://github.com/web-infra-dev/midscene/pull/3456
+* docs(site): update docs by @yuyutaotao in https://github.com/web-infra-dev/midscene/pull/3457
+
+#### 测试 🧪
+* test(web-integration): reduce visual ambiguity in caret insertion fixture by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3448
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.18.3...v1.19.0
+
+## v1.18.3
+
+### 完整变更
+
+#### 问题修复 🐞
+* fix(ios): allow located input when WDA cannot identify focus by @KyungLip in https://github.com/web-infra-dev/midscene/pull/3395
+* fix(core): normalize legacy YAML reference images into locate prompts by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3419
+* fix(workflow): leave room for retries in AI unit tests by @quanru in https://github.com/web-infra-dev/midscene/pull/3436
+* fix(test): preserve UTF-8 across terminal writes by @charles-ycg in https://github.com/web-infra-dev/midscene/pull/3425
+* fix(test): allow whitespace in `${{ NAME }}` and reject malformed references by @4yDX3906 in https://github.com/web-infra-dev/midscene/pull/3432
+* fix(harmony): align observation size with the captured viewport by @jiezhnust in https://github.com/web-infra-dev/midscene/pull/3408
+
+#### 重构 ♻️
+* refactor(core): assemble context and task prompts at model boundaries by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3429
+
+#### 文档 📖
+* docs(site): brand resource by @yuyutaotao in https://github.com/web-infra-dev/midscene/pull/3426
+* docs(site): update vision-driven E2E messaging in README and homepage by @ottomao in https://github.com/web-infra-dev/midscene/pull/3435
+
+#### 测试 🧪
+* test(web-integration): clarify typeOnly input assertion by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3437
+
+#### 新贡献者
+* @KyungLip made their first contribution in https://github.com/web-infra-dev/midscene/pull/3395
+* @charles-ycg made their first contribution in https://github.com/web-infra-dev/midscene/pull/3425
+* @4yDX3906 made their first contribution in https://github.com/web-infra-dev/midscene/pull/3432
+* @jiezhnust made their first contribution in https://github.com/web-infra-dev/midscene/pull/3408
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.18.2...v1.18.3
+
 ## v1.18.2
 
 ### 完整变更
@@ -2089,7 +2330,7 @@ await agent.aiTap("Copy Info"); // 复制联系人信息到剪贴板
 
 APIs: `aiBoolean`, `aiNumber`, `aiString`, `aiLocate`
 
-了解详情: [使用结构化 API 优化自动化代码](./basics#javascript-orchestration)
+了解详情: [使用结构化 API 优化自动化代码](./#core-instructions)
 
 ## v0.15 - Android 自动化上线！
 

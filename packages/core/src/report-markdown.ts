@@ -407,7 +407,7 @@ function tryExtractBase64(screenshot: unknown): string | undefined {
     const trimmedScreenshot = screenshot.trim();
     const dataUrlMatch = trimmedScreenshot.match(screenshotDataUrlPattern);
     if (dataUrlMatch) {
-      const format = dataUrlMatch[1].toLowerCase() === 'jpg' ? 'jpeg' : 'png';
+      const format = dataUrlMatch[1].toLowerCase() === 'png' ? 'png' : 'jpeg';
       const base64Body = dataUrlMatch[2].replace(/\s/g, '');
       if (!base64Body) {
         return undefined;
@@ -625,8 +625,8 @@ function renderExecution(
 
   lines.push('', `- Execution start: ${formatTime(execution.logTime)}`);
   lines.push(`- Task count: ${execution.tasks.length}`);
-  if (execution.aiActContext) {
-    appendTextSection(lines, 'AI Action Context', execution.aiActContext);
+  if (execution.userContext) {
+    appendTextSection(lines, 'Context', execution.userContext);
   }
 
   execution.tasks.forEach((task, taskIndex) => {

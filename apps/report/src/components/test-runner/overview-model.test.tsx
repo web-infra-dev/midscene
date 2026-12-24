@@ -5,28 +5,33 @@ import type {
 } from '@midscene/core';
 import { describe, expect, it } from '@rstest/core';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createTestReportFixture } from '../../../e2e/fixtures/test-report.mjs';
+import {
+  createOverviewReportFixture,
+  createTestReportFixture,
+} from '../../../e2e/fixtures/test-report.mjs';
+import type { PlaywrightTasks } from '../../types';
 import { buildRunnerVisualIndex, flattenRunnerCases } from './model';
+import {
+  OverviewCaseFilmstrip,
+  getCaseVisualFrames,
+  getThumbnailIndices,
+} from './overview-case-steps';
 import {
   type OverviewFilters,
   buildOverviewProjects,
-  changeOverviewSort,
   createOverviewState,
   fileAttention,
   fileDisplayName,
   fileRecoveredAfterFailure,
   filterOverviewProjects,
   getOverviewCaseSummary,
-  getOverviewProjectSort,
   getOverviewProjectStatus,
   getOverviewProjectSummary,
-  getOverviewStatusCounts,
   getSelectedOverviewProject,
   groupOverviewProjects,
   projectRecoveredAfterFailure,
   selectOverviewProject,
   toggleOverviewFiles,
-  toggleOverviewStatus,
 } from './overview-model';
 import { ProjectBreakdownTree } from './project-breakdown';
 import { ProjectNavigation } from './project-navigation';
@@ -52,8 +57,6 @@ const source = {
 const fixture = () => createTestReportFixture(source) as TestRunReportDump;
 const options: OverviewFilters = {
   query: '',
-  statuses: [],
-  projectSorts: new Map(),
 };
 const plan = (
   documentId: string,
@@ -65,6 +68,64 @@ const plan = (
   beforeAll: [],
   afterAll: [],
   cases: [],
+});
+
+describe('Overview screenshot evidence', () => {
+  const makeFrames = () => {
+    const item = flattenRunnerCases(fixture())[0];
+    const attempt = item.finalAttempt!;
+    const executions = (
+      [
+        [attempt.beforeEach[0], 6],
+        [attempt.steps[0], 1],
+        [attempt.afterEach[0], 3],
+      ] as const
+    ).map(([step, count]) => {
+      step.agentDetails = [{ reportId: 'report', executionId: step.id }];
+      return {
+        id: step.id,
+        tasks: Array.from({ length: count }, () => ({
+          type: step.node,
+          uiContext: { screenshot: { base64: 'data:image/png;base64,AA==' } },
+        })),
+      };
+    });
+    const index = buildRunnerVisualIndex([
+      {
+        reportId: 'report',
+        get: () => ({ executions }),
+      } as unknown as PlaywrightTasks,
+    ]);
+    return { item, attempt, index };
+  };
+
+  it('keeps original screenshot numbers and includes a failed step before successful teardown', () => {
+    const { item, attempt, index } = makeFrames();
+    item.status = 'failed';
+    attempt.steps[0].status = 'failed';
+    const frames = getCaseVisualFrames(item, index);
+    expect(frames).toHaveLength(10);
+    expect(getThumbnailIndices(frames)).toEqual([0, 3, 5, 6, 9]);
+    const html = renderToStaticMarkup(
+      <OverviewCaseFilmstrip item={item} frames={frames} onOpen={() => {}} />,
+    );
+    expect(html).toContain('Open screenshot 7: aiAct (failed step)');
+    expect(html).toContain('Open screenshot 10: order.cleanup"');
+    expect(html).toContain('View all 10 screenshots');
+  });
+
+  it('does not attribute a failure without screenshots to another step', () => {
+    const { item, attempt, index } = makeFrames();
+    item.status = 'failed';
+    attempt.steps[0].status = 'failed';
+    attempt.steps[0].agentDetails = [];
+    const frames = getCaseVisualFrames(item, index);
+    const html = renderToStaticMarkup(
+      <OverviewCaseFilmstrip item={item} frames={frames} onOpen={() => {}} />,
+    );
+    expect(html).not.toContain('(failed step)');
+    expect(html).toContain('Open screenshot 9: order.cleanup');
+  });
 });
 
 describe('Detailed Case summaries', () => {
@@ -86,21 +147,18 @@ describe('Detailed Case summaries', () => {
     };
     const summary = getOverviewCaseSummary(flattenRunnerCases(dump)[0]);
     expect(summary).toMatchObject({
+      label: attempt.steps[0].node,
       message: 'Expected cart count 1, received 0',
       tone: 'danger',
       stepId: attempt.steps[0].id,
     });
-    expect(summary?.label).toContain(attempt.steps[0].node);
+    expect(summary?.label).not.toContain('Step failed');
   });
 
-  it('identifies recovered errors as an earlier attempt rather than a current failure', () => {
-    const item = flattenRunnerCases(fixture())[0];
-    expect(getOverviewCaseSummary(item)).toMatchObject({
-      label: 'Earlier attempt · order.create',
-      message: 'Inventory was not ready.',
-      tone: 'warning',
-      stepId: 'attempt-1:steps:0',
-    });
+  it('omits earlier failures after a successful retry', () => {
+    expect(
+      getOverviewCaseSummary(flattenRunnerCases(fixture())[0]),
+    ).toBeUndefined();
   });
 
   it('shows a final cleanup error instead of a recovered Step failure', () => {
@@ -177,10 +235,11 @@ describe('Project → File → Case overview', () => {
     expect(projects[0].hasScopeError).toBe(false);
     const result = filterOverviewProjects(projects, {
       ...options,
-      statuses: ['failed'],
     });
     expect(result[0].files[0].cases.map((item) => item.status)).toEqual([
       'failed',
+      'passed',
+      'not-run',
     ]);
     expect(projects[0].issues).toEqual([]);
   });
@@ -236,8 +295,7 @@ describe('Project → File → Case overview', () => {
     expect(fileAttention(projects[0].files[0])).toContain('2 file attempts');
     expect(projects[0].cases[0].firstPass).toBe(true);
     expect(
-      filterOverviewProjects(projects, { ...options, statuses: ['passed'] })[0]
-        .files[0].cases,
+      filterOverviewProjects(projects, options)[0].files[0].cases,
     ).toHaveLength(1);
   });
 
@@ -333,13 +391,12 @@ describe('Project → File → Case overview', () => {
     );
     const result = filterOverviewProjects(projectsFor(dump), {
       ...options,
-      statuses: ['failed'],
     });
     expect(
       result[0].files
         .flatMap((file) => file.cases)
         .map((item) => item.testCase.caseId),
-    ).toEqual(['planned-case']);
+    ).toEqual(['checkout-case', 'first-pass-case', 'planned-case']);
   });
 
   it('keeps independent calls and cross-project files isolated even at the same source path', () => {
@@ -385,11 +442,10 @@ describe('Project → File → Case overview', () => {
       retryPassedCount: 0,
       passedCount: 2,
     });
-    expect(getOverviewStatusCounts([project], '')).toEqual({
-      all: 2,
-      failed: 0,
-      'not-run': 0,
-      passed: 2,
+    expect(project).toMatchObject({
+      passedCount: 2,
+      failedCount: 0,
+      notRunCount: 0,
     });
   });
 
@@ -407,11 +463,10 @@ describe('Project → File → Case overview', () => {
     });
     const result = filterOverviewProjects(projects, {
       ...options,
-      statuses: ['failed'],
     });
-    expect(result[0].files[0].cases).toEqual([]);
+    expect(result[0].files[0].cases).toHaveLength(2);
     expect(result[0].files[0].item.issues[0].message).toBe('Dispose failed');
-    expect(getOverviewStatusCounts(projects, '').failed).toBe(0);
+    expect(projects[0].failedCount).toBe(0);
   });
 
   it('keeps collection errors visible without inventing Cases or a 100% pass rate', () => {
@@ -426,13 +481,12 @@ describe('Project → File → Case overview', () => {
     const projects = projectsFor(dump);
     const result = filterOverviewProjects(projects, {
       ...options,
-      statuses: ['failed'],
       query: 'parse',
     });
     expect(result).toHaveLength(1);
     expect(result[0].files[0].cases).toEqual([]);
     expect(result[0].files[0].item.totalCaseCount).toBeUndefined();
-    expect(getOverviewStatusCounts(projects, 'parse').all).toBe(0);
+    expect(projects[0].cases).toHaveLength(0);
   });
 
   it('preserves Not run context under failed file scopes but does not count it as Failed', () => {
@@ -450,47 +504,23 @@ describe('Project → File → Case overview', () => {
     const projects = projectsFor(dump);
     const result = filterOverviewProjects(projects, {
       ...options,
-      statuses: ['failed'],
     });
     expect(result[0].files[0].cases.map((item) => item.status)).toEqual([
       'not-run',
+      'passed',
     ]);
-    const counts = getOverviewStatusCounts(projects, '');
-    expect(counts.failed).toBe(0);
-    expect(counts.all).toBe(counts.passed + counts.failed + counts['not-run']);
-  });
-
-  it('implements mutually exclusive All and OR status filters without an empty state', () => {
-    expect(toggleOverviewStatus([], 'all')).toEqual([]);
-    const failed = toggleOverviewStatus([], 'failed');
-    const both = toggleOverviewStatus(failed, 'passed');
-    expect(both).toEqual(['failed', 'passed']);
-    expect(toggleOverviewStatus(both, 'all')).toEqual([]);
-    expect(toggleOverviewStatus(failed, 'failed')).toEqual([]);
-    const allThree = toggleOverviewStatus(both, 'not-run');
-    expect(allThree).toHaveLength(3);
-    const dump = fixture();
-    dump.projects[0].documents[0].cases.push({
-      caseId: 'not-run',
-      name: 'Skipped',
-      caseIndex: 2,
-      status: 'not-run',
-      attempts: [],
+    expect(projects[0]).toMatchObject({
+      failedCount: 0,
+      notRunCount: 1,
+      passedCount: 1,
     });
-    expect(
-      filterOverviewProjects(projectsFor(dump), {
-        ...options,
-        statuses: allThree,
-      })[0].files[0].cases,
-    ).toHaveLength(3);
   });
 
-  it('combines search and status, matches parents/errors, and leaves full-file rates unchanged', () => {
+  it('searches parents and errors while leaving full-file rates unchanged', () => {
     const projects = projectsFor(fixture());
     const query = filterOverviewProjects(projects, {
       ...options,
       query: 'Web regression',
-      statuses: ['passed'],
     });
     expect(query[0].files[0].cases.map((item) => item.testCase.name)).toEqual([
       'Checkout with retry',
@@ -501,7 +531,6 @@ describe('Project → File → Case overview', () => {
     const retry = filterOverviewProjects(projects, {
       ...options,
       query: 'Inventory',
-      statuses: ['passed'],
     });
     expect(retry[0].files[0].cases[0].testCase.name).toBe(
       'Checkout with retry',
@@ -510,21 +539,15 @@ describe('Project → File → Case overview', () => {
       filterOverviewProjects(projects, {
         ...options,
         query: 'checkout.yaml',
-        statuses: ['passed'],
       })[0].files[0].cases,
     ).toHaveLength(2);
     expect(
       filterOverviewProjects(projects, { ...options, query: 'missing query' }),
     ).toEqual([]);
-    expect(getOverviewStatusCounts(projects, 'Inventory')).toEqual({
-      all: 1,
-      failed: 0,
-      'not-run': 0,
-      passed: 1,
-    });
+    expect(retry[0].files[0].cases).toHaveLength(1);
   });
 
-  it('sorts each Project independently and matches Markdown document order', () => {
+  it('preserves Project and File report order and sorts Cases by definition without mutating the dump', () => {
     const dump = fixture();
     const project = dump.projects[0];
     project.documents.push(extraFile('z-first', 'z.yaml', 200));
@@ -537,150 +560,24 @@ describe('Project → File → Case overview', () => {
     second.projectId = 'alpha';
     second.name = 'Alpha';
     dump.projects.push(second);
-    const projects = projectsFor(dump);
     const before = project.documents[0].cases.map((item) => item.caseId);
-    const byDuration = filterOverviewProjects(projects, {
-      ...options,
-      projectSorts: new Map([
-        [projects[0].key, { sort: 'duration', direction: 'desc' }],
-      ]),
-    });
-    expect(byDuration.map((item) => item.item.project.name)).toEqual([
+    const result = filterOverviewProjects(projectsFor(dump), options);
+    expect(result.map((item) => item.item.project.name)).toEqual([
       'Web regression',
       'Alpha',
     ]);
-    expect(byDuration[0].files.map((file) => file.item.sourcePath)).toEqual([
-      'checkout.yaml',
-      'z.yaml',
-    ]);
-    const reportOrder = filterOverviewProjects(projects, options);
-    expect(reportOrder[0].files.map((file) => file.item.sourcePath)).toEqual([
-      'checkout.yaml',
-      'z.yaml',
-    ]);
-    const reverseReportOrder = filterOverviewProjects(projects, {
-      ...options,
-      projectSorts: new Map([
-        [projects[0].key, { sort: 'file', direction: 'desc' }],
-      ]),
-    });
-    expect(
-      reverseReportOrder[0].files.map((file) => file.item.sourcePath),
-    ).toEqual(['z.yaml', 'checkout.yaml']);
-    expect(
-      reverseReportOrder[0].files[1].cases.map(
-        (item) => item.testCase.caseIndex,
-      ),
-    ).toEqual([0, 1]);
+    for (const item of result) {
+      expect(item.files.map((file) => file.item.sourcePath)).toEqual([
+        'checkout.yaml',
+        'z.yaml',
+      ]);
+      expect(
+        item.files[0].cases.map((item) => item.testCase.caseIndex),
+      ).toEqual([0, 1]);
+    }
     expect(project.documents[0].cases.map((item) => item.caseId)).toEqual(
       before,
     );
-    const state = createOverviewState(projects);
-    const duration = changeOverviewSort(state, projects[0].key, 'duration');
-    expect(getOverviewProjectSort(duration, projects[0].key)).toEqual({
-      sort: 'duration',
-      direction: 'desc',
-    });
-    expect(
-      getOverviewProjectSort(
-        changeOverviewSort(duration, projects[0].key, 'duration'),
-        projects[0].key,
-      ).direction,
-    ).toBe('asc');
-    expect(getOverviewProjectSort(duration, projects[1].key)).toEqual({
-      sort: 'file',
-      direction: 'asc',
-    });
-    const independentlySorted = filterOverviewProjects(
-      projects,
-      changeOverviewSort(state, projects[0].key, 'file'),
-    );
-    expect(
-      independentlySorted[0].files.map((file) => file.item.sourcePath),
-    ).toEqual(['z.yaml', 'checkout.yaml']);
-    expect(
-      independentlySorted[1].files.map((file) => file.item.sourcePath),
-    ).toEqual(['checkout.yaml', 'z.yaml']);
-    expect(state.projectSorts.size).toBe(0);
-  });
-
-  it.each(['asc', 'desc'] as const)(
-    'places unknown durations and rates last in %s order, retaining zero durations',
-    (direction) => {
-      const dump = fixture();
-      dump.projects[0].documents.push(
-        extraFile('unknown'),
-        extraFile('zero', 'zero.yaml', 0),
-      );
-      const projects = projectsFor(dump);
-      expect(
-        filterOverviewProjects(projects, {
-          ...options,
-          projectSorts: new Map([
-            [projects[0].key, { sort: 'duration', direction }],
-          ]),
-        })[0].files.at(-1)!.item.sourcePath,
-      ).toBe('unknown.yaml');
-      const byRate = filterOverviewProjects(projects, {
-        ...options,
-        projectSorts: new Map([
-          [projects[0].key, { sort: 'passed-rate', direction }],
-        ]),
-      })[0].files;
-      expect(byRate[0].item.sourcePath).toBe('checkout.yaml');
-      expect(byRate.map((file) => file.item.sourcePath)).toEqual([
-        'checkout.yaml',
-        'unknown.yaml',
-        'zero.yaml',
-      ]);
-    },
-  );
-
-  it('keeps Case pass-rate ties in definition order and Attention ranks distinct outcomes', () => {
-    const dump = fixture();
-    const document = dump.projects[0].documents[0];
-    document.cases.reverse();
-    document.cases.push(
-      {
-        caseId: 'pending',
-        name: 'Pending',
-        caseIndex: 3,
-        status: 'not-run',
-        attempts: [],
-      },
-      {
-        caseId: 'failed',
-        name: 'Failed',
-        caseIndex: 2,
-        status: 'failed',
-        attempts: [],
-      },
-    );
-    const projects = projectsFor(dump);
-    expect(
-      filterOverviewProjects(projects, {
-        ...options,
-        projectSorts: new Map([
-          [projects[0].key, { sort: 'passed-rate', direction: 'desc' }],
-        ]),
-      })[0].files[0].cases.map((item) => item.testCase.caseIndex),
-    ).toEqual([0, 1, 2, 3]);
-    expect(
-      filterOverviewProjects(projects, {
-        ...options,
-        projectSorts: new Map([
-          [projects[0].key, { sort: 'result', direction: 'asc' }],
-        ]),
-      })[0].files[0].cases.map((item) => item.testCase.caseIndex),
-    ).toEqual([2, 3, 0, 1]);
-    expect(
-      filterOverviewProjects(projects, {
-        ...options,
-        projectSorts: new Map([
-          [projects[0].key, { sort: 'result', direction: 'desc' }],
-        ]),
-      })[0].files[0].cases.map((item) => item.testCase.caseIndex),
-    ).toEqual([0, 1, 3, 2]);
   });
 
   it('keeps inline YAML and Agent-only source reports honest', () => {
@@ -712,9 +609,7 @@ describe('Project → File → Case overview', () => {
           visualIndex={buildRunnerVisualIndex([])}
           caseDisplayMode={displayMode}
           expandedFileKeys={state.expandedFileKeys}
-          projectSorts={state.projectSorts}
           query=""
-          onSortChange={() => {}}
           onToggleFile={() => {}}
           hasActiveFilters={false}
           onResetFilters={() => {}}
@@ -724,20 +619,112 @@ describe('Project → File → Case overview', () => {
       expect(html.match(/data-case-key=/g)).toHaveLength(2);
       expect(html).toContain('<table');
       expect(html).toContain('<colgroup>');
-      expect(html).toContain('aria-sort="ascending"');
-      expect(html).toContain('Sort by Files');
-      expect(html).toContain('Passed / Case');
+      expect(html).not.toContain('Sort by Files');
+      expect(html).not.toContain('Sort files');
       expect(html).toContain('Bad YAML');
       expect(html).not.toContain('0 / 0');
       expect(html.match(/title="checkout.yaml"/g)).toHaveLength(1);
       expect(html.includes('variant="overview"')).toBe(false);
-      expect(html.includes('runner-case-evidence-row')).toBe(
-        displayMode === 'detailed',
-      );
+      expect(html).toContain('Checkout with retry');
+      expect(html).not.toContain('Retry history');
+      expect(html).toContain('Verify cart summary');
+      expect(html).not.toContain('Inventory was not ready.');
+      expect(html).toContain('<small>1 retry</small>');
+      expect(html.includes('Open step 1:')).toBe(displayMode === 'detailed');
+      expect(html.includes('2 attempts')).toBe(displayMode === 'detailed');
+      expect(html).not.toContain('AI call');
     },
   );
 
-  it('keeps filtered rows concise without percentages, file match notes or Case error summaries', () => {
+  it('counts retries without the initial attempt', () => {
+    const dump = fixture();
+    const attempts = dump.projects[0].documents[0].cases[0].attempts;
+    attempts.unshift({ ...attempts[0], attemptId: 'initial' });
+    const projects = projectsFor(dump);
+    const state = createOverviewState(projects);
+    const html = renderToStaticMarkup(
+      <ProjectBreakdownTree
+        projects={filterOverviewProjects(projects, state)}
+        visualIndex={buildRunnerVisualIndex([])}
+        caseDisplayMode="compact"
+        expandedFileKeys={state.expandedFileKeys}
+        query=""
+        onToggleFile={() => {}}
+        hasActiveFilters={false}
+        onResetFilters={() => {}}
+        onOpenCase={() => {}}
+      />,
+    );
+    expect(html).toContain('<small>2 retries</small>');
+  });
+
+  it('summarizes blocked cases and empty files even when collapsed', () => {
+    const projects = projectsFor(
+      createOverviewReportFixture(source) as TestRunReportDump,
+    );
+    const state = createOverviewState(projects);
+    const render = (expandedFileKeys: Set<string>) =>
+      renderToStaticMarkup(
+        <ProjectBreakdownTree
+          projects={filterOverviewProjects(projects, state)}
+          visualIndex={buildRunnerVisualIndex([])}
+          caseDisplayMode="compact"
+          expandedFileKeys={expandedFileKeys}
+          query=""
+          onToggleFile={() => {}}
+          hasActiveFilters={false}
+          onResetFilters={() => {}}
+          onOpenCase={() => {}}
+        />,
+      );
+    const collapsed = render(new Set());
+    expect(collapsed).toContain('3/5 passed, 1 failed, 1 not run');
+    expect(collapsed).toContain('>Setup failed</button>');
+    expect(collapsed).not.toContain('>1 not run</span>');
+    expect(collapsed).toContain('aria-label="0 passed, 0 failed, 1 not run"');
+    expect(collapsed).not.toContain('>1 failed</span>');
+    expect(collapsed).toContain('aria-label="1 passed, 1 failed, 0 not run"');
+    expect(collapsed).toContain('Case count unknown');
+    expect(collapsed).toContain('No cases collected');
+    expect(collapsed).not.toContain('Expand file empty.yaml');
+    const expanded = render(new Set(state.expandedFileKeys));
+    expect(expanded).toContain('Open Blocked by document setup');
+    expect(expanded.match(/class="runner-file-duration"><\/td>/g)).toHaveLength(
+      2,
+    );
+    expect(expanded).toContain('>0ms</td>');
+    expect(expanded).not.toContain('Open the case to inspect');
+    expect(expanded).not.toContain('No cases were collected for this file.');
+    const mixed = projects[0].files.find((file) => file.failedCount === 1)!;
+    mixed.notRunCount = 1;
+    mixed.totalCaseCount = 3;
+    const mixedHtml = render(new Set());
+    expect(mixedHtml).not.toContain('>1 not run</span>');
+    expect(mixedHtml).toContain('aria-label="1 passed, 1 failed, 1 not run"');
+    expect(mixedHtml).not.toContain('>1 failed</span>');
+  });
+
+  it('keeps cases matched by file name without repeating the file path', () => {
+    const projects = projectsFor(fixture());
+    const state = { ...createOverviewState(projects), query: 'check' };
+    const html = renderToStaticMarkup(
+      <ProjectBreakdownTree
+        projects={filterOverviewProjects(projects, state)}
+        visualIndex={buildRunnerVisualIndex([])}
+        caseDisplayMode="compact"
+        expandedFileKeys={state.expandedFileKeys}
+        query={state.query}
+        onToggleFile={() => {}}
+        hasActiveFilters
+        onResetFilters={() => {}}
+        onOpenCase={() => {}}
+      />,
+    );
+    expect(html).toContain('Verify cart summary');
+    expect(html).not.toContain('Source file:');
+  });
+
+  it('keeps filtered rows concise with an inline failure summary', () => {
     const dump = fixture();
     const document = dump.projects[0].documents[0];
     const testCase = document.cases[0];
@@ -753,7 +740,7 @@ describe('Project → File → Case overview', () => {
     const projects = projectsFor(dump);
     const state = {
       ...createOverviewState(projects),
-      statuses: ['failed'] as const,
+      query: 'Detailed failure belongs',
     };
     const html = renderToStaticMarkup(
       <ProjectBreakdownTree
@@ -761,11 +748,7 @@ describe('Project → File → Case overview', () => {
         visualIndex={buildRunnerVisualIndex([])}
         caseDisplayMode="compact"
         expandedFileKeys={state.expandedFileKeys}
-        projectSorts={
-          new Map([[projects[0].key, { sort: 'result', direction: 'asc' }]])
-        }
-        query=""
-        onSortChange={() => {}}
+        query={state.query}
         onToggleFile={() => {}}
         hasActiveFilters
         onResetFilters={() => {}}
@@ -774,24 +757,11 @@ describe('Project → File → Case overview', () => {
     );
     expect(html.match(/data-case-key=/g)).toHaveLength(1);
     expect(html).toContain('at the failed Step');
-    expect(html).toContain('Passed / Case');
     expect(html).toContain('runner-file-case-total');
-    expect(html).not.toMatch(/\d+%/);
+    expect(html.replace(/<[^>]*>/g, '')).not.toMatch(/\d+%/);
     expect(html).not.toContain('matching of');
-    expect(html).not.toContain(
-      'Detailed failure belongs in the Case inspector',
-    );
-    const sortIcons = html.match(
-      /<span class="runner-file-sort-icon[\s\S]*?<\/button>/g,
-    )!;
-    expect(sortIcons).toHaveLength(4);
-    expect(
-      sortIcons
-        .slice(1)
-        .every(
-          (icon) => icon.includes('caret-up') && icon.includes('caret-down'),
-        ),
-    ).toBe(true);
+    expect(html).toContain('Detailed failure belongs in the Case inspector');
+    expect(html).not.toContain('runner-file-sort-icon');
   });
 });
 
@@ -915,7 +885,7 @@ describe('overview project navigation', () => {
         onToggleGroup={() => {}}
       />,
     );
-    expect(html).toContain('<h2>Projects</h2>');
+    expect(html).toContain('<h2>Project</h2>');
     for (const [label, count] of [
       ['Failed', 1],
       ['Passed', 3],
@@ -926,7 +896,8 @@ describe('overview project navigation', () => {
     expect(html.indexOf('Collapse Failed projects (1)')).toBeLessThan(
       html.indexOf('Collapse Passed projects (3)'),
     );
-    expect(html).not.toContain('Passed after retry');
+    expect(html).toContain('aria-label="Passed after retry"');
+    expect(html).not.toContain('runner-recovery-warning');
   });
 
   it('keeps a project with only file errors in the Failed navigation group', () => {
@@ -941,25 +912,32 @@ describe('overview project navigation', () => {
     expect(getOverviewProjectStatus(project)).toBe('failed');
   });
 
-  it('changes the selected project without carrying a different project’s status filter or resetting sorts', () => {
-    const projects = projectsFor(fixture());
-    const initial = changeOverviewSort(
-      createOverviewState(projects),
-      projects[0].key,
-      'duration',
-    );
-    const next = selectOverviewProject(
-      { ...initial, statuses: ['failed'] },
-      'another-project',
-    );
+  it('changes the selected project while preserving the query and expanded Files', () => {
+    const initial = {
+      ...createOverviewState(projectsFor(fixture())),
+      query: 'checkout',
+    };
+    const next = selectOverviewProject(initial, 'another-project');
     expect(next.selectedProjectKey).toBe('another-project');
-    expect(next.statuses).toEqual([]);
-    expect(next.projectSorts).toBe(initial.projectSorts);
+    expect(next.query).toBe('checkout');
     expect(next.expandedFileKeys).toBe(initial.expandedFileKeys);
   });
 });
 
 describe('visible File expansion', () => {
+  it('opens Files by default even when every Case passed on the first try', () => {
+    const dump = fixture();
+    const document = dump.projects[0].documents[0];
+    document.cases = [document.cases[1]];
+    const projects = projectsFor(dump);
+    const file = projects[0].files[0];
+    expect(file.status).toBe('passed');
+    expect(fileRecoveredAfterFailure(file)).toBe(false);
+    expect(createOverviewState(projects).expandedFileKeys.has(file.key)).toBe(
+      true,
+    );
+  });
+
   it('collapses all visible Files while preserving hidden Files and other Projects', () => {
     const initial = new Set(['web:a', 'web:b', 'web:hidden', 'mobile:a']);
     expect(toggleOverviewFiles(initial, ['web:a', 'web:b'])).toEqual(

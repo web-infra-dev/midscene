@@ -506,7 +506,7 @@ const loadReportVisuals = (
   }
 };
 
-const evenlySample = <T>(items: readonly T[], limit: number): T[] => {
+export const evenlySample = <T>(items: readonly T[], limit: number): T[] => {
   if (items.length <= limit) return [...items];
   if (limit <= 1) return [items.at(-1)!];
   const indices = new Set<number>();
@@ -533,25 +533,6 @@ export const getVisualFrames = (
   );
   return evenlySample(frames, limit);
 };
-
-export const getAttemptVisualFrames = (
-  attempt: TestRunReportAttempt | undefined,
-  index: RunnerVisualIndex,
-  limit = 6,
-): RunnerVisualFrame[] => {
-  if (!attempt) return [];
-  return getVisualFrames(
-    flattenAttemptSteps(attempt).flatMap((step) => step.agentDetails ?? []),
-    index,
-    limit,
-  );
-};
-
-export const getAllAttemptVisualFrames = (
-  attempt: TestRunReportAttempt | undefined,
-  index: RunnerVisualIndex,
-): RunnerVisualFrame[] =>
-  getAttemptVisualFrames(attempt, index, Number.POSITIVE_INFINITY);
 
 export const getStepForVisualFrame = (
   steps: readonly TestRunReportStep[],

@@ -119,11 +119,13 @@ interface BuildOptions {
   abortSignal?: AbortSignal;
 }
 
+export type ModelRuntimeSource = ModelRuntime | (() => ModelRuntime);
+
 interface PlanBuildContext {
   distanceUnit?: DistanceUnit;
   tasks: ExecutionTaskApply[];
-  planningModel: ModelRuntime;
-  locateModel: ModelRuntime;
+  planningModel: ModelRuntimeSource;
+  locateModel: ModelRuntimeSource;
   cacheable?: boolean;
   multimodalPrompt?: TMultimodalPrompt;
   deepLocate?: boolean;
@@ -166,8 +168,8 @@ export class TaskBuilder {
 
   public async build(
     plans: PlanningAction[],
-    planningModel: ModelRuntime,
-    locateModel: ModelRuntime,
+    planningModel: ModelRuntimeSource,
+    locateModel: ModelRuntimeSource,
     options?: BuildOptions,
   ): Promise<{ tasks: ExecutionTaskApply[] }> {
     const tasks: ExecutionTaskApply[] = [];
@@ -586,7 +588,7 @@ export class TaskBuilder {
 
           const cacheKey = buildLocateCacheKey(
             locateParam.prompt,
-            locateParam.context,
+            locateParam.userContext,
           );
           return {
             cacheKey,
@@ -628,7 +630,7 @@ export class TaskBuilder {
                 uiContext,
                 planLocatedElement,
               },
-              locateModel,
+              typeof locateModel === 'function' ? locateModel() : locateModel,
               abortSignal,
             );
             applyDump(locateResult.dump);
@@ -689,14 +691,17 @@ export class TaskBuilder {
               const feature = await this.interface.cacheFeatureForPoint(
                 pointForCache,
                 {
-                  context: locateParam.context,
+                  userContext: locateParam.userContext,
                   targetDescription:
                     typeof locateParam.prompt === 'string'
                       ? locateParam.prompt
                       : locateParam.prompt?.prompt,
                   modelRuntime: {
                     ...defaultModel,
-                    executionId: locateModel.executionId,
+                    executionId:
+                      typeof locateModel === 'function'
+                        ? locateModel().executionId
+                        : locateModel.executionId,
                   },
                 },
               );

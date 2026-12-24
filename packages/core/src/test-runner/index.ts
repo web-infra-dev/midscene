@@ -13,6 +13,8 @@ export * from './parser/normalize';
 export * from './parser/document-format';
 export * from './parser/types';
 export * from './project';
+export * from './step-references';
+export * from './step-outputs';
 export * from './reporting/types';
 export * from './reporting/test-plan';
 export * from './reporting/sanitize';

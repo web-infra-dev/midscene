@@ -1,5 +1,9 @@
 # Shared Agent APIs
 
+Use short names such as `act`, `query`, and `assert` in the Agent SDK and Midscene Test (`cases/steps`). Existing names such as `aiAct`, `aiQuery`, and `aiAssert` still work with the same arguments and results. Remove the `ai` prefix and lowercase the first letter, as in `aiWaitFor` → `waitFor`. Playwright fixtures and UI observations also support short names.
+
+`aiContexts` and `setAIContext()` accept both spellings. If you configure both `act` and `aiAct`, `act` takes precedence, even when set to an empty string.
+
 This page documents the shared APIs inherited by all platform Agents—covering configuration options, interaction methods, data extraction, element location, assertions and waiting, continuous observation, workflow execution, reporting and usage metrics, as well as lifecycle and runtime configuration.
 
 <a id="common"></a>
@@ -33,7 +37,7 @@ Device CLIs also accept serializable Agent options per invocation (function-valu
 
 ### Execution and waiting {#execution-options}
 
-- `replanningCycleLimit?: number` — Maximum number of `aiAct` replanning cycles. Default: `20` for standard models, `40` for UI-TARS models, and `100` for AutoGLM models. Prefer setting this Agent option directly (`MIDSCENE_REPLANNING_CYCLE_LIMIT` is retained only for backward compatibility).
+- `replanningCycleLimit?: number` — Maximum number of `act` replanning cycles. Default: `20` for standard models, `40` for UI-TARS models, and `100` for AutoGLM models. Prefer setting this Agent option directly (`MIDSCENE_REPLANNING_CYCLE_LIMIT` is retained only for backward compatibility).
 - `waitForActionReady?: (context: ActionReadyContext) => Promise<void>` — Customizes [readiness checks after each action](#action-ready).
 - `waitAfterAction?: number` — Fixed delay in milliseconds after each action. Default: `300`. See [Default waiting strategy](#default-waiting-strategy).
 - `useDeviceTime?: boolean` — Whether task timestamps use the target device's local time. Requires the underlying Device to implement `getDeviceLocalTimeString`; if unimplemented, Midscene logs a warning and falls back to the host system time. Default: `false`.
@@ -42,7 +46,7 @@ Device CLIs also accept serializable Agent options per invocation (function-valu
 
 **Readiness after each action**
 
-Configure `waitForActionReady` to control when the next step is allowed to start after an action completes. It runs after every atomic action (such as `Input` or `Tap`, including `aiAct` substeps and cache replay steps), but does not run on initial page load or read-only queries.
+Configure `waitForActionReady` to control when the next step is allowed to start after an action completes. It runs after every atomic action (such as `Input` or `Tap`, including `act` substeps and cache replay steps), but does not run on initial page load or read-only queries.
 
 The callback is invoked only after an action succeeds, and the SDK awaits the returned Promise before proceeding. Its `context` argument includes:
 - `action: { id, name, param }`: A unique `id` generated for each execution, along with the resolved action parameters and located target.
@@ -59,7 +63,7 @@ const agent = new PlaywrightAgent(page, {
   },
 });
 
-await agent.aiAct('Log in');
+await agent.act('Log in');
 ```
 
 Notes:
@@ -133,8 +137,8 @@ Set either Web timeout to `0` to skip its check. When a timeout is reached, Mids
 ### AI context {#ai-context-options}
 
 - `aiContexts?: { default?: string; [apiName]?: string }` — Agent-level AI background context. Default: `undefined`. For precedence rules, see [`context` and `aiContexts` precedence](#per-call-context).
-- `aiActContext?: string` (deprecated) — Legacy alias for `aiContexts.aiAct` (`aiContexts.aiAct` takes precedence when both are set). Use `aiContexts.aiAct` in new code. For best practices on writing context, see [Provide application knowledge to a GUI Agent](../provide-application-knowledge-to-gui-agent).
-- `aiActionContext?: string` (deprecated) — Older compatibility alias used only when neither `aiContexts.aiAct` nor `aiActContext` is set (resolved via `aiContexts.aiAct ?? aiActContext ?? aiActionContext`; an empty string `''` also overrides lower-priority aliases). Use `aiContexts.aiAct` in new code.
+- `aiActContext?: string` (deprecated) — Legacy alias for `aiContexts.act` (`aiContexts.act` takes precedence when both are set). Use `aiContexts.act` in new code. For best practices on writing context, see [Provide application knowledge to a GUI Agent](../provide-application-knowledge-to-gui-agent).
+- `aiActionContext?: string` (deprecated) — Older compatibility alias used only when neither `aiContexts.act` nor `aiActContext` is set (resolved via `aiContexts.act ?? aiContexts.aiAct ?? aiActContext ?? aiActionContext`; an empty string `''` also overrides lower-priority aliases). Use `aiContexts.act` in new code.
 
 ## Prompts and call options {#prompt-options}
 
@@ -168,7 +172,7 @@ Image-enabled prompts use the following object structure:
 - Example 1: Identify a tap target using a reference image
 
 ```javascript
-await agent.aiTap({
+await agent.tap({
   prompt: 'The specific logo',
   images: [
     {
@@ -182,7 +186,7 @@ await agent.aiTap({
 - Example 2: Assert page content using a reference image
 
 ```javascript
-await agent.aiAssert({
+await agent.assert({
   prompt: 'Whether there is a specific logo on the page.',
   images: [
     {
@@ -193,10 +197,10 @@ await agent.aiAssert({
 });
 ```
 
-- Example 3: Guide `aiAct` planning using a reference image
+- Example 3: Guide `act` planning using a reference image
 
 ```javascript
-await agent.aiAct({
+await agent.act({
   prompt: 'Tap the icon that matches the reference logo',
   images: [
     {
@@ -228,16 +232,16 @@ const defaultContext =
 const agent = new PlaywrightAgent(page, {
   aiContexts: {
     default: defaultContext,
-    aiAct: '', // Explicitly ignore the default context
-    aiQuery: 'When extracting an amount, return only the number without the currency symbol.',
-    aiBoolean: `${defaultContext}\n\nA product is on sale only when its current price is lower than its original price.`,
+    act: '', // Explicitly ignore the default context
+    query: 'When extracting an amount, return only the number without the currency symbol.',
+    boolean: `${defaultContext}\n\nA product is on sale only when its current price is lower than its original price.`,
   },
 });
 
-const isOnSale = await agent.aiBoolean('Is this product on sale?');
+const isOnSale = await agent.boolean('Is this product on sale?');
 ```
 
-Supported keys in `aiContexts` are `aiAct`, `aiTap`, `aiRightClick`, `aiMiddleClick`, `aiDoubleClick`, `aiHover`, `aiInput`, `aiKeyboardPress`, `aiScroll`, `aiPinch`, `aiLongPress`, `aiClearInput`, `aiLocate`, `aiQuery`, `aiBoolean`, `aiNumber`, `aiString`, `aiAsk`, `aiAssert`, and `aiWaitFor` (the `ai` and deprecated `aiAction` aliases share the `aiAct` context).
+Supported keys in `aiContexts` are `act`, `tap`, `rightClick`, `middleClick`, `doubleClick`, `hover`, `input`, `keyboardPress`, `scroll`, `pinch`, `longPress`, `clearInput`, `locate`, `query`, `boolean`, `number`, `string`, `ask`, `assert`, and `waitFor` (the `ai` and deprecated `aiAction` aliases share the `act` context).
 
 <a id="shared-types"></a>
 
@@ -245,7 +249,7 @@ Supported keys in `aiContexts` are `aiAct`, `aiTap`, `aiRightClick`, `aiMiddleCl
 
 ### `deepLocate` {#deep-locate}
 
-`deepLocate` is available on all APIs that perform element localization (including `aiAct`, `aiTap`, `aiHover`, `aiInput`, `aiKeyboardPress`, `aiScroll`, `aiDoubleClick`, `aiRightClick`, and `aiLocate`).
+`deepLocate` is available on all APIs that perform element localization (including `act`, `tap`, `hover`, `input`, `keyboardPress`, `scroll`, `doubleClick`, `rightClick`, and `locate`).
 
 When enabled, Midscene invokes the AI model twice to narrow down and locate the target element more accurately, which is helpful for small targets or elements that blend into their surroundings. Newer models (such as Qwen3.x, Doubao 2.0, and Gemini 3.5) generally achieve high accuracy without it, so enable it only when needed.
 
@@ -253,20 +257,20 @@ When enabled, Midscene invokes the AI model twice to narrow down and locate the 
 
 ```typescript
 // Enable deepLocate to accurately locate hard-to-identify elements
-await agent.aiTap('Shopping cart icon in the top right', { deepLocate: true });
+await agent.tap('Shopping cart icon in the top right', { deepLocate: true });
 ```
 
 :::note
 
 In earlier versions, the `deepThink` option name carried two different meanings across APIs:
 
-- In `aiAct()`, `deepThink` controlled **planning mode**, guiding deeper task decomposition and planning reasoning (see [`deepThink` planning mode](#aiact-deepthink)).
-- In single-step action methods such as `aiTap` and `aiHover`, the legacy `deepThink` option controlled **enhanced element localization**, which is now named `deepLocate`.
+- In `act()`, `deepThink` controlled **planning mode**, guiding deeper task decomposition and planning reasoning (see [`deepThink` planning mode](#aiact-deepthink)).
+- In single-step action methods such as `tap` and `hover`, the legacy `deepThink` option controlled **enhanced element localization**, which is now named `deepLocate`.
 
-To avoid ambiguity, since v1.5.1 `deepThink` is reserved exclusively for `aiAct()` planning mode, while enhanced localization is named `deepLocate` across all APIs:
+To avoid ambiguity, since v1.5.1 `deepThink` is reserved exclusively for `act()` planning mode, while enhanced localization is named `deepLocate` across all APIs:
 
-- In `aiAct()`, you can pass both `deepThink` (to control planning mode) and `deepLocate` (to enable Deep Locate).
-- In single-step methods such as `aiTap` and `aiHover`, use `deepLocate` (the legacy `deepThink` alias remains supported for backward compatibility).
+- In `act()`, you can pass both `deepThink` (to control planning mode) and `deepLocate` (to enable Deep Locate).
+- In single-step methods such as `tap` and `hover`, use `deepLocate` (the legacy `deepThink` alias remains supported for backward compatibility).
 
 :::
 
@@ -274,24 +278,24 @@ To avoid ambiguity, since v1.5.1 `deepThink` is reserved exclusively for `aiAct(
 
 ## Automatic planning {#planning-interaction}
 
-`agent.aiAct()` (and its shorthand alias `agent.ai()`) automatically plans and executes a sequence of steps from a natural-language instruction, whereas the instant interaction methods below (such as `aiTap` and `aiInput`) locate a target element and perform a single specified action directly.
+`agent.act()` automatically plans and executes a sequence of steps from a natural-language instruction, whereas the instant interaction methods below (such as `tap` and `input`) locate a target element and perform a single specified action directly.
 
 <a id="agentaiact-or-agentai"></a>
 
-### `aiAct()` or `ai()` {#agentaiact}
+### `act()` {#agentaiact}
 
-Describe your UI goal and optional assertions in natural language. During execution, Midscene continuously plans and performs actions based on the latest UI state until the goal is achieved; if an assertion included in the prompt fails, `aiAct` aborts immediately and throws an error.
+Describe your UI goal and optional assertions in natural language. During execution, Midscene continuously plans and performs actions based on the latest UI state until the goal is achieved; if an assertion included in the prompt fails, `act` aborts immediately and throws an error.
 
 :::info Backward compatibility
 
-This method was named `aiAction()` in earlier versions and remains supported as an alias. We recommend using `aiAct()` in new code for consistency.
+Existing code can still call `aiAct()`, `ai()`, or `aiAction()`.
 
 :::
 
 - Type
 
 ```typescript
-function aiAct(
+function act(
   prompt: string | object,
   options?: {
     cacheable?: boolean;
@@ -311,7 +315,7 @@ function ai(prompt: string, options?: Object): Promise<string | undefined>; // s
   - `prompt: string | object` — Natural-language description of the UI goal and optional assertions, or an [image-enabled prompt](#prompting-with-images).
   - `options?: object` — Optional configuration:
     - `cacheable?: boolean` — Whether this call can use the [cache](../caching.mdx). Default: `true`.
-    - `deepThink?: 'unset' | true | false` — Controls the planning strategy used by `aiAct`. See [`deepThink` planning mode](#aiact-deepthink).
+    - `deepThink?: 'unset' | true | false` — Controls the planning strategy used by `act`. See [`deepThink` planning mode](#aiact-deepthink).
     - `deepLocate?: boolean` — Whether to enable [Deep Locate](#deep-locate-deeplocate). Default: `false`.
     - `context?: string` — Additional context for this call. See [`context` and `aiContexts` precedence](#per-call-context).
     - `fileChooserAccept?: string | string[]` — File path(s) to supply when a file chooser dialog is triggered (accepts a single path or an array of paths). Supported on Web pages only (Playwright, Puppeteer, or Chrome Bridge) and not constrained by `fileChooserAllowedDir`.
@@ -319,8 +323,8 @@ function ai(prompt: string, options?: Object): Promise<string | undefined>; // s
       - **Note**: If a file chooser is triggered when `fileChooserAccept` is not set, the dialog is ignored so the page can continue operating normally.
       - **Note**: In Chrome Bridge mode, uploading local files requires enabling **Allow access to file URLs** on `chrome://extensions` > Midscene > **Details**, then reconnecting from the target `http(s)://` tab.
       - **Note**: Chrome Bridge mode does not support directory upload inputs (`webkitdirectory` / `directory`); use Playwright for directory uploads.
-    - `fileChooserAllowedDir?: string` — Explicitly authorizes the local directory that prompt-driven file uploads in this `aiAct` call may access (without this option, model-planned file uploads are rejected). Relative paths in the prompt are resolved against this directory and validated (including symlinks) to ensure they stay within it; absolute paths are also validated against this directory. Set this to your test suite's `fixtures` directory to prevent accidental uploads of sensitive files due to AI hallucinations or prompt injection.
-    - `abortSignal?: AbortSignal` — An [`AbortSignal`](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal) used to cancel the `aiAct` call. When triggered, Midscene stops the planning loop immediately and throws an error.
+    - `fileChooserAllowedDir?: string` — Explicitly authorizes the local directory that prompt-driven file uploads in this `act` call may access (without this option, model-planned file uploads are rejected). Relative paths in the prompt are resolved against this directory and validated (including symlinks) to ensure they stay within it; absolute paths are also validated against this directory. Set this to your test suite's `fixtures` directory to prevent accidental uploads of sensitive files due to AI hallucinations or prompt injection.
+    - `abortSignal?: AbortSignal` — An [`AbortSignal`](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal) used to cancel the `act` call. When triggered, Midscene stops the planning loop immediately and throws an error.
 
 - Return value:
 
@@ -330,7 +334,7 @@ function ai(prompt: string, options?: Object): Promise<string | undefined>; // s
 
 ```typescript
 // Perform actions and verify the result
-await agent.aiAct(
+await agent.act(
   'Search for headphones, add the first item to the cart, and confirm that the cart count changes to 1',
 );
 
@@ -342,12 +346,12 @@ await agent.ai(
 // Using abortSignal to enforce a 30-second timeout
 const controller = new AbortController();
 setTimeout(() => controller.abort('timeout'), 30000);
-await agent.aiAct('Fill in the form and submit', {
+await agent.act('Fill in the form and submit', {
   abortSignal: controller.signal,
 });
 
 // Enable deepThink planning mode for complex multi-step tasks
-await agent.aiAct(
+await agent.act(
   'Complete the GitHub account registration form with the region set to "Canada". Ensure no fields are missed and all fields pass validation. Fill in the fields without submitting the form, and finally return the values filled in',
   { deepThink: true },
 );
@@ -357,42 +361,42 @@ await agent.aiAct(
 
 **`deepThink` planning mode**
 
-`deepThink` controls the internal planning strategy of `aiAct`:
+`deepThink` controls the internal planning strategy of `act`:
 
-- By default (`false` or `'unset'`), `aiAct` plans the next step and locates the target element in a single model request.
-- When set to `true`, `aiAct` focuses on task decomposition and separates high-level task planning from element localization into distinct model calls. This improves stability on complex tasks at the cost of additional model calls and latency.
+- By default (`false` or `'unset'`), `act` plans the next step and locates the target element in a single model request.
+- When set to `true`, `act` focuses on task decomposition and separates high-level task planning from element localization into distinct model calls. This improves stability on complex tasks at the cost of additional model calls and latency.
 
 Note that `deepThink` only controls Midscene's planning pipeline, not the underlying model's native reasoning mode; see [Model-native reasoning](../model-config#model-native-reasoning) for the corresponding environment variables.
 
 <a id="upload-files-from-an-aiact-prompt"></a>
 
-**Upload files from an `aiAct` prompt**
+**Upload files from an `act` prompt**
 
-To let `aiAct` upload files referenced directly in a natural-language prompt, pass `fileChooserAllowedDir` (recommended: your test suite's `fixtures` directory). Midscene resolves both relative and absolute paths and verifies that they stay within the authorized directory before configuring the file chooser:
+To let `act` upload files referenced directly in a natural-language prompt, pass `fileChooserAllowedDir` (recommended: your test suite's `fixtures` directory). Midscene resolves both relative and absolute paths and verifies that they stay within the authorized directory before configuring the file chooser:
 
 ```typescript
 const agent = new PlaywrightAgent(page);
 
-await agent.aiAct(
+await agent.act(
   'First click the "Upload avatar" button and upload avatar.png. Then click the "Upload cover" button and upload cover.png. After uploading, confirm that the avatar displays a cat and the cover displays a beach.',
   { fileChooserAllowedDir: './fixtures' },
 );
 ```
 
-When uploading multiple files in a single `aiAct` call, state each relative file path alongside the specific upload action in the prompt (each planned upload replaces the previous file chooser path). Do not combine prompt-specified file paths with `options.fileChooserAccept`, as file chooser configurations planned by the model will overwrite `options.fileChooserAccept`.
+When uploading multiple files in a single `act` call, state each relative file path alongside the specific upload action in the prompt (each planned upload replaces the previous file chooser path). Do not combine prompt-specified file paths with `options.fileChooserAccept`, as file chooser configurations planned by the model will overwrite `options.fileChooserAccept`.
 
 This feature is supported on Web pages (Playwright, Puppeteer, and Chrome Bridge). When using Chrome Bridge for local file uploads, make sure **Allow access to file URLs** is enabled in `chrome://extensions` > Midscene > **Details**.
 
 ## Instant interactions {#instant-interactions}
 
-### `aiTap()` {#agentaitap}
+### `tap()` {#agentaitap}
 
 Tap a specified element.
 
 - Type
 
 ```typescript
-function aiTap(locate: string | object, options?: object): Promise<void>;
+function tap(locate: string | object, options?: object): Promise<void>;
 ```
 
 - Parameters:
@@ -415,26 +419,26 @@ function aiTap(locate: string | object, options?: object): Promise<void>;
 - Examples:
 
 ```typescript
-await agent.aiTap('The login button at the top of the page');
+await agent.tap('The login button at the top of the page');
 
 // Enable deepLocate to accurately locate the element
-await agent.aiTap('The login button at the top of the page', {
+await agent.tap('The login button at the top of the page', {
   deepLocate: true,
 });
 
 // File upload: tap the upload button and select files
-await agent.aiTap('Choose file button', { fileChooserAccept: ['./document.pdf'] });
-await agent.aiTap('Upload images', { fileChooserAccept: ['./image1.jpg', './image2.png'] });
+await agent.tap('Choose file button', { fileChooserAccept: ['./document.pdf'] });
+await agent.tap('Upload images', { fileChooserAccept: ['./image1.jpg', './image2.png'] });
 ```
 
-### `aiDoubleClick()` {#agentaidoubleclick}
+### `doubleClick()` {#agentaidoubleclick}
 
 Double-click a specified element.
 
 - Type
 
 ```typescript
-function aiDoubleClick(locate: string | object, options?: object): Promise<void>;
+function doubleClick(locate: string | object, options?: object): Promise<void>;
 ```
 
 - Parameters:
@@ -453,15 +457,15 @@ function aiDoubleClick(locate: string | object, options?: object): Promise<void>
 - Examples:
 
 ```typescript
-await agent.aiDoubleClick('The file name at the top of the page');
+await agent.doubleClick('The file name at the top of the page');
 
 // Enable deepLocate to accurately locate the element
-await agent.aiDoubleClick('The file name at the top of the page', {
+await agent.doubleClick('The file name at the top of the page', {
   deepLocate: true,
 });
 ```
 
-### `aiMiddleClick()` {#agentaimiddleclick}
+### `middleClick()` {#agentaimiddleclick}
 
 > Supported on Web pages and desktop (`@midscene/computer`) only; not supported on mobile devices (Android, iOS, or HarmonyOS).
 
@@ -470,7 +474,7 @@ Middle-click a specified element. The resulting behavior depends on the applicat
 - Type
 
 ```typescript
-function aiMiddleClick(locate: string | object, options?: object): Promise<void>;
+function middleClick(locate: string | object, options?: object): Promise<void>;
 ```
 
 - Parameters:
@@ -489,15 +493,15 @@ function aiMiddleClick(locate: string | object, options?: object): Promise<void>
 - Examples:
 
 ```typescript
-await agent.aiMiddleClick('The link in the search results');
+await agent.middleClick('The link in the search results');
 
 // Enable deepLocate to accurately locate the element
-await agent.aiMiddleClick('The link in the search results', {
+await agent.middleClick('The link in the search results', {
   deepLocate: true,
 });
 ```
 
-### `aiRightClick()` {#agentairightclick}
+### `rightClick()` {#agentairightclick}
 
 > Supported on Web pages and desktop (`@midscene/computer`) only; not supported on mobile devices (Android, iOS, or HarmonyOS).
 
@@ -506,7 +510,7 @@ Right-click a specified element. Note that Midscene cannot interact with the bro
 - Type
 
 ```typescript
-function aiRightClick(locate: string | object, options?: object): Promise<void>;
+function rightClick(locate: string | object, options?: object): Promise<void>;
 ```
 
 - Parameters:
@@ -525,15 +529,15 @@ function aiRightClick(locate: string | object, options?: object): Promise<void>;
 - Examples:
 
 ```typescript
-await agent.aiRightClick('The file name at the top of the page');
+await agent.rightClick('The file name at the top of the page');
 
 // Enable deepLocate to accurately locate the element
-await agent.aiRightClick('The file name at the top of the page', {
+await agent.rightClick('The file name at the top of the page', {
   deepLocate: true,
 });
 ```
 
-### `aiHover()` {#agentaihover}
+### `hover()` {#agentaihover}
 
 > Supported on Web pages and desktop (`@midscene/computer`) only; not supported on mobile devices (Android, iOS, or HarmonyOS).
 
@@ -542,7 +546,7 @@ Move the mouse pointer over a specified element.
 - Type
 
 ```typescript
-function aiHover(locate: string | object, options?: object): Promise<void>;
+function hover(locate: string | object, options?: object): Promise<void>;
 ```
 
 - Parameters:
@@ -561,17 +565,17 @@ function aiHover(locate: string | object, options?: object): Promise<void>;
 - Examples:
 
 ```typescript
-await agent.aiHover('The version number of the current page');
+await agent.hover('The version number of the current page');
 ```
 
-### `aiLongPress()` {#agentailongpress}
+### `longPress()` {#agentailongpress}
 
 Long-press (press and hold) a specified element, commonly used to open context menus, enter multi-select mode, or trigger other long-press gestures.
 
 - Type
 
 ```typescript
-function aiLongPress(
+function longPress(
   locate: string | object,
   opt?: {
     duration?: number;
@@ -600,10 +604,10 @@ function aiLongPress(
 
 ```typescript
 // Long-press an article to open its context menu
-await agent.aiLongPress('the first article on the homepage');
+await agent.longPress('the first article on the homepage');
 
 // Long-press with a custom hold duration
-await agent.aiLongPress('the message bubble', { duration: 2000 });
+await agent.longPress('the message bubble', { duration: 2000 });
 ```
 
 :::info Platform support
@@ -612,7 +616,7 @@ await agent.aiLongPress('the message bubble', { duration: 2000 });
 
 :::
 
-### `aiInput()` {#agentaiinput}
+### `input()` {#agentaiinput}
 
 Enter text into a specified input field.
 
@@ -620,7 +624,7 @@ Enter text into a specified input field.
 
 ```typescript
 // Recommended: locate first, followed by options (including value)
-function aiInput(
+function input(
   locate: string | object,
   opt: {
     value: string | number;
@@ -635,7 +639,7 @@ function aiInput(
 ): Promise<void>;
 
 // Legacy signature (backward compatible)
-function aiInput(
+function input(
   value: string | number,
   locate: string | object,
   options?: object,
@@ -661,13 +665,13 @@ function aiInput(
       - `'legacy'` (default): Preserves each platform's historical default input behavior so existing tests behave identically after upgrading.
       - `'sequential'`: Always sends characters one Unicode code point at a time (even when `keyboardTypeDelay` is omitted or `0`).
       - `'bulk'`: Sends the entire string in a single platform input call when supported. On Web, `'replace'` mode selects the existing text and calls `insertText`, firing a single insertion `input` event (instead of a clear event followed by per-character `input` events); on other platforms, Midscene makes a single call to the underlying input backend (though the OS or driver may still dispatch multiple events to the application).
-      - `'bulk'` requires `keyboardTypeDelay` to be omitted or set to `0` (passing a positive value throws an error; negative or non-finite values throw an error under all strategies). Action-level options override Device or Agent defaults, so you can pass `keyboardTypeDelay: 0` on a single `aiInput` call to use `'bulk'` when a positive delay is configured globally.
+      - `'bulk'` requires `keyboardTypeDelay` to be omitted or set to `0` (passing a positive value throws an error; negative or non-finite values throw an error under all strategies). Action-level options override Device or Agent defaults, so you can pass `keyboardTypeDelay: 0` on a single `input` call to use `'bulk'` when a positive delay is configured globally.
     - `mode?: 'replace' | 'clear' | 'typeOnly'` — Input mode. Default: `'replace'`:
       - `'replace'`: Clear the input field first, then enter the new text.
       - `'typeOnly'`: Enter the text directly without clearing the field first.
       - `'clear'`: Clear the input field without entering new text.
 
-  On iOS, when WDA cannot identify a located input, `clear` and `replace` can use a Select All item exposed by WDA. If the menu is closed, WDA can reopen it using a unique input element identified before the tap. If Select All is unavailable, WDA sends a single batch of Backspaces. Clearing is best effort and skips model verification. A successful deletion request allows replacement to proceed even if some text remains. WDA errors propagate. `typeOnly` types at the cursor without clearing.
+  On iOS, when WDA cannot identify a located input, Midscene polls WDA for a visible keyboard to cover presentation animations; if the keyboard is still absent from the WDA accessibility tree while the foreground app is unchanged, Midscene logs a warning and proceeds with text input. For `clear` and `replace`, Midscene can use a Select All item exposed by WDA. If the menu is closed, WDA can reopen it using a unique input element identified before the tap. If Select All is unavailable, WDA sends a single batch of Backspaces. Clearing is best effort and skips model verification. A successful deletion request allows replacement to proceed even if some text remains. WDA errors propagate. `typeOnly` types at the cursor without clearing.
 
   Platform-specific behavior under the default `inputStrategy: 'legacy'`:
 
@@ -694,26 +698,26 @@ function aiInput(
 
 ```typescript
 // Recommended
-await agent.aiInput('The search input box', { value: 'Hello World' });
+await agent.input('The search input box', { value: 'Hello World' });
 
 // Legacy signature (not recommended)
-await agent.aiInput('Hello World', 'The search input box');
+await agent.input('Hello World', 'The search input box');
 ```
 
 :::note Signature update
 
-Prefer the new signature `aiInput(locate, opt)` with the locate prompt first. The legacy signature `aiInput(value, locate, options)` remains supported for backward compatibility, but new code should use `aiInput(locate, opt)`.
+Prefer the new signature `input(locate, opt)` with the locate prompt first. The legacy signature `input(value, locate, options)` remains supported for backward compatibility, but new code should use `input(locate, opt)`.
 
 :::
 
-### `aiClearInput()` {#agentaiclearinput}
+### `clearInput()` {#agentaiclearinput}
 
 Clear the contents of a specified input field. Useful when you need clearing as a standalone step (for example, to test empty-field validation messages or to separate clearing and typing into distinct steps).
 
 - Type
 
 ```typescript
-function aiClearInput(
+function clearInput(
   locate: string | object,
   opt?: {
     deepLocate?: boolean;
@@ -740,20 +744,20 @@ function aiClearInput(
 
 ```typescript
 // Clear the search box
-await agent.aiClearInput('the search input field');
+await agent.clearInput('the search input field');
 
 // Clear and then type a new value as separate steps
-await agent.aiClearInput('the email input');
-await agent.aiInput('the email input', { value: 'user@example.com' });
+await agent.clearInput('the email input');
+await agent.input('the email input', { value: 'user@example.com' });
 ```
 
-:::info Choosing between `aiClearInput` and `aiInput`
+:::info Choosing between `clearInput` and `input`
 
-`aiInput(locate, { value: '...' })` already clears the field before typing by default (`mode: 'replace'`). Only call `aiClearInput` when you specifically need clearing as an isolated step.
+`input(locate, { value: '...' })` already clears the field before typing by default (`mode: 'replace'`). Only call `clearInput` when you specifically need clearing as an isolated step.
 
 :::
 
-### `aiKeyboardPress()` {#agentaikeyboardpress}
+### `keyboardPress()` {#agentaikeyboardpress}
 
 Press a specified keyboard key or key combination.
 
@@ -761,7 +765,7 @@ Press a specified keyboard key or key combination.
 
 ```typescript
 // Recommended: locate first, followed by options (including keyName)
-function aiKeyboardPress(
+function keyboardPress(
   locate: string | object | undefined,
   opt: {
     keyName: string;
@@ -772,7 +776,7 @@ function aiKeyboardPress(
 ): Promise<void>;
 
 // Legacy signature (backward compatible)
-function aiKeyboardPress(
+function keyboardPress(
   key: string,
   locate?: string | object,
   options?: object,
@@ -784,7 +788,7 @@ function aiKeyboardPress(
   **Recommended usage:**
   - `locate: string | object | undefined` — Optional natural-language description of the target element, or an [image-enabled prompt](#prompting-with-images). Pass `undefined` to send the key press directly to the currently focused element without AI localization or a preliminary click.
   - `opt: object` — Configuration:
-    - `keyName: string` — **Required.** Key name to press (such as `'Enter'`, `'Tab'`, or `'Escape'`; use `aiInput()` to enter regular text). Web and desktop (`Computer`) devices support modifier shortcuts joined with `'+'` (such as `'Control+A'` or `'Shift+Enter'`); see the [shared key-name definitions](https://github.com/web-infra-dev/midscene/blob/main/packages/shared/src/us-keyboard-layout.ts) for candidate key names on non-mobile platforms (actual support varies by platform). Built-in Android, iOS, and HarmonyOS devices support single keys only (HarmonyOS supports common control keys plus `A`–`Z` and `0`–`9`, and does not treat shifted characters without dedicated key codes such as `'?'` as key names); passing unsupported keys or key combinations on mobile throws an error.
+    - `keyName: string` — **Required.** Key name to press (such as `'Enter'`, `'Tab'`, or `'Escape'`; use `input()` to enter regular text). Web and desktop (`Computer`) devices support modifier shortcuts joined with `'+'` (such as `'Control+A'` or `'Shift+Enter'`); see the [shared key-name definitions](https://github.com/web-infra-dev/midscene/blob/main/packages/shared/src/us-keyboard-layout.ts) for candidate key names on non-mobile platforms (actual support varies by platform). Built-in Android, iOS, and HarmonyOS devices support single keys only (HarmonyOS supports common control keys plus `A`–`Z` and `0`–`9`, and does not treat shifted characters without dedicated key codes such as `'?'` as key names); passing unsupported keys or key combinations on mobile throws an error.
     - `deepLocate?: boolean` — Whether to enable [Deep Locate](#deep-locate-deeplocate) (the legacy `deepThink` alias remains supported). Default: `false`.
     - `context?: string` — Additional context for this call. See [`context` and `aiContexts` precedence](#per-call-context).
     - `xpath?: string` — XPath of the target element. When provided, Midscene tries the XPath first before falling back to the cache and AI model. Default: `undefined`.
@@ -803,23 +807,23 @@ function aiKeyboardPress(
 
 ```typescript
 // Recommended
-await agent.aiKeyboardPress('The search input box', { keyName: 'Enter' });
-await agent.aiKeyboardPress('The search input box', { keyName: 'Control+A' });
+await agent.keyboardPress('The search input box', { keyName: 'Enter' });
+await agent.keyboardPress('The search input box', { keyName: 'Control+A' });
 
 // Send a key press directly to the currently focused element (no location or click)
-await agent.aiKeyboardPress(undefined, { keyName: 'Control+X' });
+await agent.keyboardPress(undefined, { keyName: 'Control+X' });
 
 // Legacy signature (not recommended)
-await agent.aiKeyboardPress('Enter', 'The search input box');
+await agent.keyboardPress('Enter', 'The search input box');
 ```
 
 :::note Signature update
 
-Prefer the new signature `aiKeyboardPress(locate, opt)` with the optional locate prompt first. Pass `undefined` as the first argument when the key press should act on the current focus without locating or clicking an element (a valid model configuration is still validated before execution, even though no localization request is sent). The legacy signature `aiKeyboardPress(key, locate, options)` remains supported for backward compatibility.
+Prefer the new signature `keyboardPress(locate, opt)` with the optional locate prompt first. Pass `undefined` as the first argument when the key press should act on the current focus without locating or clicking an element (a valid model configuration is still validated before execution, even though no localization request is sent). The legacy signature `keyboardPress(key, locate, options)` remains supported for backward compatibility.
 
 :::
 
-### `aiScroll()` {#agentaiscroll}
+### `scroll()` {#agentaiscroll}
 
 Scroll the page or a specified scrollable container.
 
@@ -827,7 +831,7 @@ Scroll the page or a specified scrollable container.
 
 ```typescript
 // Recommended: locate first, followed by scroll options
-function aiScroll(
+function scroll(
   locate: string | object | undefined,
   opt: {
     scrollType?: 'singleAction' | 'scrollToBottom' | 'scrollToTop' | 'scrollToRight' | 'scrollToLeft';
@@ -840,7 +844,7 @@ function aiScroll(
 ): Promise<void>;
 
 // Legacy signature (backward compatible)
-function aiScroll(
+function scroll(
   scrollParam: PlanningActionParamScroll,
   locate?: string | object,
   options?: object,
@@ -873,14 +877,14 @@ function aiScroll(
 
 ```typescript
 // Recommended
-await agent.aiScroll('The form panel', {
+await agent.scroll('The form panel', {
   scrollType: 'singleAction',
   direction: 'up',
   distance: 100,
 });
 
 // Legacy signature (not recommended)
-await agent.aiScroll(
+await agent.scroll(
   { scrollType: 'singleAction', direction: 'up', distance: 100 },
   'The form panel',
 );
@@ -905,25 +909,25 @@ This default distance is designed to keep part of the previous screen in view fo
 Keep `distance` within the available screen dimensions; an excessive distance can cause the gesture to fail. When scrolling inside a dialog or a smaller scrollable container, pass both `locate` and an appropriate `distance`:
 
 ```typescript
-await agent.aiScroll('The list inside the dialog', { direction: 'down', distance: 100 });
+await agent.scroll('The list inside the dialog', { direction: 'down', distance: 100 });
 ```
 
-If you need a fast fling gesture or exact start/end coordinates, use the platform `Swipe` action (which accepts a `duration`); `aiScroll` is designed for browsing content.
+If you need a fast fling gesture or exact start/end coordinates, use the platform `Swipe` action (which accepts a `duration`); `scroll` is designed for browsing content.
 
 :::note Signature update
 
-Prefer the new signature `aiScroll(locate, opt)` with the optional locate prompt first. The legacy signature `aiScroll(scrollParam, locate, options)` remains supported for backward compatibility.
+Prefer the new signature `scroll(locate, opt)` with the optional locate prompt first. The legacy signature `scroll(scrollParam, locate, options)` remains supported for backward compatibility.
 
 :::
 
-### `aiPinch()` {#agentaipinch}
+### `pinch()` {#agentaipinch}
 
 Perform a two-finger pinch or spread gesture to zoom out or in. Supported on Android, iOS, and Chromium-based Web browsers.
 
 - Type
 
 ```typescript
-function aiPinch(
+function pinch(
   locate: string | object | undefined,
   opt: {
     direction: 'in' | 'out';
@@ -956,13 +960,13 @@ function aiPinch(
 
 ```typescript
 // Zoom in on the map (spread fingers apart)
-await agent.aiPinch('the map area', { direction: 'out', distance: 200 });
+await agent.pinch('the map area', { direction: 'out', distance: 200 });
 
 // Zoom out at the center of the screen (pinch fingers together)
-await agent.aiPinch(undefined, { direction: 'in' });
+await agent.pinch(undefined, { direction: 'in' });
 
 // Zoom in with a custom gesture duration
-await agent.aiPinch('the image', { direction: 'out', distance: 300, duration: 1000 });
+await agent.pinch('the image', { direction: 'out', distance: 300, duration: 1000 });
 ```
 
 :::info Platform support
@@ -978,16 +982,16 @@ await agent.aiPinch('the image', { direction: 'out', distance: 300, duration: 10
 
 ## Data extraction {#extraction-location-assertion}
 
-### `aiAsk()` {#agentaiask}
+### `ask()` {#agentaiask}
 
 Ask the AI model a question about the current UI and return its answer as a string.
 
-`aiAsk()` shares the same underlying query and return behavior as `aiString()`, though they can still be configured with separate Agent-level contexts via `aiContexts.aiAsk` and `aiContexts.aiString`.
+`ask()` shares the same underlying query and return behavior as `string()`, though they can still be configured with separate Agent-level contexts via `aiContexts.ask` and `aiContexts.string`.
 
 - Type
 
 ```typescript
-function aiAsk(prompt: string | object, options?: object): Promise<string>;
+function ask(prompt: string | object, options?: object): Promise<string>;
 ```
 
 - Parameters:
@@ -1005,20 +1009,20 @@ function aiAsk(prompt: string | object, options?: object): Promise<string>;
 - Examples:
 
 ```typescript
-const result = await agent.aiAsk('What should I focus on testing on this page?');
+const result = await agent.ask('What should I focus on testing on this page?');
 console.log(result);
 ```
 
-To extract structured data (such as objects or arrays) instead of a free-form string, use `aiQuery()` below.
+To extract structured data (such as objects or arrays) instead of a free-form string, use `query()` below.
 
-### `aiQuery()` {#agentaiquery}
+### `query()` {#agentaiquery}
 
 Extract structured data from the current UI. Describe the desired data and its return format in `dataDemand` (supporting strings, numbers, booleans, objects, or arrays), and Midscene returns a matching value.
 
 - Type
 
 ```typescript
-function aiQuery<T>(dataDemand: string | object, options?: object): Promise<T>;
+function query<T>(dataDemand: string | object, options?: object): Promise<T>;
 ```
 
 - Parameters:
@@ -1036,7 +1040,7 @@ function aiQuery<T>(dataDemand: string | object, options?: object): Promise<T>;
 - Examples:
 
 ```typescript
-const dataA = await agent.aiQuery({
+const dataA = await agent.query({
   time: 'The date and time displayed in the top-left corner, string',
   userInfo: 'User information in the format {name: string}',
   tableFields: 'An array of table field names, string[]',
@@ -1047,30 +1051,30 @@ const dataA = await agent.aiQuery({
 // You can also describe the expected return format using a plain string:
 
 // dataB is an array of strings
-const dataB = await agent.aiQuery('string[], list of task names');
+const dataB = await agent.query('string[], list of task names');
 
 // dataC is an array of objects
-const dataC = await agent.aiQuery(
+const dataC = await agent.query(
   '{name: string, age: string}[], table data records',
 );
 
 // Enable domIncluded to extract DOM attributes not visible in screenshots (such as avatarUrl)
-const dataD = await agent.aiQuery(
+const dataD = await agent.query(
   '{name: string, age: string, avatarUrl: string}[], table data records',
   { domIncluded: true },
 );
 ```
 
-In addition to `aiQuery()`, Midscene provides three shorthand methods—`aiBoolean()`, `aiNumber()`, and `aiString()`—for extracting primitive values directly.
+In addition to `query()`, Midscene provides three shorthand methods—`boolean()`, `number()`, and `string()`—for extracting primitive values directly.
 
-### `aiBoolean()` {#agentaiboolean}
+### `boolean()` {#agentaiboolean}
 
 Extract a boolean value from the current UI.
 
 - Type
 
 ```typescript
-function aiBoolean(prompt: string | object, options?: object): Promise<boolean>;
+function boolean(prompt: string | object, options?: object): Promise<boolean>;
 ```
 
 - Parameters:
@@ -1088,15 +1092,15 @@ function aiBoolean(prompt: string | object, options?: object): Promise<boolean>;
 - Examples:
 
 ```typescript
-const boolA = await agent.aiBoolean('Whether there is a login dialog');
+const boolA = await agent.boolean('Whether there is a login dialog');
 
 // Enable domIncluded to inspect DOM attributes
-const boolB = await agent.aiBoolean('Whether the login button has a link', {
+const boolB = await agent.boolean('Whether the login button has a link', {
   domIncluded: true,
 });
 ```
 
-### `aiNumber()` {#agentainumber}
+### `number()` {#agentainumber}
 
 Extract a numeric value from the current UI.
 
@@ -1105,7 +1109,7 @@ On a live page, if the information needed to answer is missing and the screen sh
 - Type
 
 ```typescript
-function aiNumber(prompt: string | object, options?: object): Promise<number>;
+function number(prompt: string | object, options?: object): Promise<number>;
 ```
 
 - Parameters:
@@ -1123,25 +1127,25 @@ function aiNumber(prompt: string | object, options?: object): Promise<number>;
 - Examples:
 
 ```typescript
-const numberA = await agent.aiNumber('The remaining points of the account');
+const numberA = await agent.number('The remaining points of the account');
 
 // Enable domIncluded to extract a numeric DOM attribute
-const numberB = await agent.aiNumber(
+const numberB = await agent.number(
   'The value attribute of the remaining points element',
   { domIncluded: true },
 );
 ```
 
-### `aiString()` {#agentaistring}
+### `string()` {#agentaistring}
 
 Extract a string value from the current UI.
 
-`aiString()` shares the same underlying query and return behavior as `aiAsk()`, though they can still be configured with separate Agent-level contexts via `aiContexts.aiString` and `aiContexts.aiAsk`.
+`string()` shares the same underlying query and return behavior as `ask()`, though they can still be configured with separate Agent-level contexts via `aiContexts.string` and `aiContexts.ask`.
 
 - Type
 
 ```typescript
-function aiString(prompt: string | object, options?: object): Promise<string>;
+function string(prompt: string | object, options?: object): Promise<string>;
 ```
 
 - Parameters:
@@ -1159,10 +1163,10 @@ function aiString(prompt: string | object, options?: object): Promise<string>;
 - Examples:
 
 ```typescript
-const stringA = await agent.aiString('The name of the first item in the list');
+const stringA = await agent.string('The name of the first item in the list');
 
 // Enable domIncluded to extract a link URL from DOM attributes
-const stringB = await agent.aiString('The link of the first item in the list', {
+const stringB = await agent.string('The link of the first item in the list', {
   domIncluded: true,
 });
 ```
@@ -1171,14 +1175,14 @@ const stringB = await agent.aiString('The link of the first item in the list', {
 
 <a id="more-apis"></a>
 
-### `aiLocate()` {#agentailocate}
+### `locate()` {#agentailocate}
 
 Locate an element on the current UI using natural language and return its coordinates.
 
 - Type
 
 ```typescript
-function aiLocate(
+function locate(
   locate: string | object,
   options?: object,
 ): Promise<{
@@ -1201,6 +1205,7 @@ function aiLocate(
     - `context?: string` — Additional context for this call. See [`context` and `aiContexts` precedence](#per-call-context).
     - `xpath?: string` — XPath of the target element. When provided, Midscene tries the XPath first before falling back to the cache and AI model. Default: `undefined`.
     - `cacheable?: boolean` — Whether this call can use the [cache](../caching.mdx). Default: `true`.
+    - `abortSignal?: AbortSignal` — Cancels this locate operation and passes cancellation to the model request.
 
 - Return value:
 
@@ -1212,7 +1217,7 @@ function aiLocate(
 - Examples:
 
 ```typescript
-const locateInfo = await agent.aiLocate(
+const locateInfo = await agent.locate(
   'The login button at the top of the page',
 );
 console.log(locateInfo);
@@ -1220,14 +1225,14 @@ console.log(locateInfo);
 
 ## Assertions and waiting {#assertions-waiting}
 
-### `aiAssert()` {#agentaiassert}
+### `assert()` {#agentaiassert}
 
 Verify an assertion described in natural language against the current UI. If the assertion fails, the SDK throws an error containing both the optional `errorMsg` and the detailed reason provided by the AI model.
 
 - Type
 
 ```typescript
-function aiAssert(
+function assert(
   assertion: string | object,
   errorMsg?: string,
   options?: object,
@@ -1250,15 +1255,15 @@ function aiAssert(
 - Example:
 
 ```typescript
-await agent.aiAssert('The price of "Sauce Labs Onesie" is 7.99');
+await agent.assert('The price of "Sauce Labs Onesie" is 7.99');
 ```
 
 :::info
 
-For assertions that require strict, deterministic value checks, you can also extract structured data with `aiQuery()` first and validate it using your test runner's native `expect`:
+For assertions that require strict, deterministic value checks, you can also extract structured data with `query()` first and validate it using your test runner's native `expect`:
 
 ```typescript
-const items = await agent.aiQuery(
+const items = await agent.query(
   '{name: string, price: number}[], return product names and prices',
 );
 const onesieItem = items.find((item) => item.name === 'Sauce Labs Onesie');
@@ -1268,14 +1273,14 @@ expect(onesieItem.price).toBe(7.99);
 
 :::
 
-### `aiWaitFor()` {#agentaiwaitfor}
+### `waitFor()` {#agentaiwaitfor}
 
 Poll until a condition described in natural language becomes true on the UI. To avoid excessive model calls, consecutive checks are started at least `checkIntervalMs` apart.
 
 - Type
 
 ```typescript
-function aiWaitFor(
+function waitFor(
   assertion: string,
   options?: {
     timeoutMs?: number;
@@ -1301,12 +1306,12 @@ function aiWaitFor(
 
 ```typescript
 // Basic usage
-await agent.aiWaitFor(
+await agent.waitFor(
   'At least one headphone product is displayed on the page',
 );
 
 // Custom timeout and check interval
-await agent.aiWaitFor('The shopping cart icon shows a quantity of 2', {
+await agent.waitFor('The shopping cart icon shows a quantity of 2', {
   timeoutMs: 30000,      // Wait up to 30 seconds
   checkIntervalMs: 5000, // Check every 5 seconds
 });
@@ -1314,7 +1319,7 @@ await agent.aiWaitFor('The shopping cart icon shows a quantity of 2', {
 
 :::info
 
-Each `aiWaitFor()` check invokes the AI model and consumes tokens. When your application or framework exposes a deterministic readiness signal, prefer awaiting that signal directly.
+Each `waitFor()` check invokes the AI model and consumes tokens. When your application or framework exposes a deterministic readiness signal, prefer awaiting that signal directly.
 
 :::
 
@@ -1322,7 +1327,7 @@ Each `aiWaitFor()` check invokes the AI model and consumes tokens. When your app
 
 | Mechanism | Use case |
 | --- | --- |
-| [`agent.aiWaitFor(condition)`](#agentaiwaitfor) | Wait for a visible UI condition at a specific step using AI. |
+| [`agent.waitFor(condition)`](#agentaiwaitfor) | Wait for a visible UI condition at a specific step using AI. |
 | [`browserAgent.waitForNewPage(action)`](../sdk/playwright#wait-for-new-page) | Attach a listener before running `action`, then wait for and return the newly opened page (Playwright / Puppeteer). |
 | [`waitForActionReady`](#action-ready) | Globally customize when to proceed after every atomic action completes. |
 
@@ -1349,16 +1354,16 @@ function startObserving(options?: {
 - `observer.bufferedFrameCount: number` — Number of frames currently buffered during recording.
 - `observer.stop(): Promise<UIObservation>` — Stops recording and returns a `UIObservation` instance.
 
-`UIObservation` holds the captured frames (frozen once `stop()` is called). You can invoke `aiQuery()`, `aiBoolean()`, `aiNumber()`, `aiString()`, `aiAsk()`, and `aiAssert()` on `UIObservation`. Because these methods inspect recorded image frames rather than the live page DOM, `domIncluded` is not supported (rejected by TypeScript at compile time and throws at runtime).
+`UIObservation` holds the captured frames (frozen once `stop()` is called). You can invoke `query()`, `boolean()`, `number()`, `string()`, `ask()`, and `assert()` on `UIObservation`. Because these methods inspect recorded image frames rather than the live page DOM, `domIncluded` is not supported (rejected by TypeScript at compile time and throws at runtime).
 
 `UIObservation` also exposes `frameCount`, `startedAt`, and `endedAt`. When finished, call `observation.dispose()` to delete temporary frame files on disk (`agent.destroy()` also cleans up any remaining frame files).
 
 ```typescript
 const observer = await agent.startObserving();
-await agent.aiAct('submit the form');
+await agent.act('submit the form');
 const observation = await observer.stop();
-await observation.aiAssert('a success toast appeared during submission');
-const toastCount = await observation.aiNumber(
+await observation.assert('a success toast appeared during submission');
+const toastCount = await observation.number(
   'how many success toasts appeared?',
 );
 await observation.dispose();
@@ -1377,7 +1382,7 @@ Sampling and resource management:
 
 ### `runYaml()` {#agentrunyaml}
 
-Parse and execute a YAML automation script (running only its `tasks` section), returning the results of all `aiQuery` steps in the script.
+`runYaml()` executes only the `tasks` section of a [legacy YAML script](../automate-with-scripts-in-yaml) (`tasks/flow`). It does not support the Midscene Test `cases/steps` syntax. Keep the `ai` prefix in action names such as `aiAct` and `aiQuery`.
 
 - Type
 
@@ -1400,7 +1405,7 @@ const { result } = await agent.runYaml(`
 tasks:
   - name: search weather
     flow:
-      - ai: input 'weather today' in input box, click search button
+      - aiAct: input 'weather today' in input box, click search button
       - sleep: 3000
 
   - name: query weather
@@ -1409,12 +1414,6 @@ tasks:
 `);
 console.log(result);
 ```
-
-:::info
-
-For full YAML script syntax and configuration, see [Automate with scripts in YAML](../automate-with-scripts-in-yaml).
-
-:::
 
 ### `runGherkinScenario()` {#agentrungherkinscenario}
 
@@ -1446,8 +1445,8 @@ function runGherkinScenario(
   - `options?: object` — Optional runtime configuration:
     - `context?: string` — Additional AI context applied to every step in this scenario run (takes precedence over `aiContexts[apiName]` and `aiContexts.default` on the Agent).
     - `abortSignal?: AbortSignal` — Optional signal to abort the scenario run.
-    - `deepThink?: 'unset' | true | false` — Forwarded to the underlying `aiAct` calls for `Given` and `When` steps.
-    - `deepLocate?: boolean` — Forwarded to the underlying `aiAct` calls for `Given` and `When` steps.
+    - `deepThink?: 'unset' | true | false` — Forwarded to the underlying `act` calls for `Given` and `When` steps.
+    - `deepLocate?: boolean` — Forwarded to the underlying `act` calls for `Given` and `When` steps.
 
 - Return value:
 
@@ -1485,23 +1484,23 @@ function setAIContext(
 
 - Parameters:
 
-  - `target` — Pass `'default'` to set the shared fallback context across all AI methods, or pass a specific API name (such as `'aiAct'`, `'aiTap'`, `'aiQuery'`, or `'aiAssert'`).
+  - `target` — Pass `'default'` to set the shared fallback context across all AI methods, or pass a specific API name (such as `'act'`, `'tap'`, `'query'`, or `'assert'`).
   - `context` — Background context provided to the AI model (such as domain facts, rules, constraints, or output format requirements). For a specific API `target`, pass `''` to explicitly block the shared `aiContexts.default`, or pass `undefined` to clear the API-specific override and inherit `aiContexts.default` again; for the `'default'` target, pass `undefined` to remove the shared fallback.
 
 - Example:
 
 ```typescript
 agent.setAIContext('default', 'Prices are displayed in USD.');
-agent.setAIContext('aiQuery', 'Return monetary values without currency symbols.');
-agent.setAIContext('aiQuery', '');        // Explicitly ignore aiContexts.default for aiQuery
-agent.setAIContext('aiQuery', undefined); // Inherit aiContexts.default again for aiQuery
+agent.setAIContext('query', 'Return monetary values without currency symbols.');
+agent.setAIContext('query', '');        // Explicitly ignore aiContexts.default for query
+agent.setAIContext('query', undefined); // Inherit aiContexts.default again for query
 ```
 
 <a id="agentsetaiactcontext"></a>
 
 **`setAIActContext()` (deprecated)**
 
-Sets the background context for subsequent `agent.aiAct()` or `agent.ai()` calls (does not affect instant interaction methods such as `aiTap()`). Equivalent to `agent.setAIContext('aiAct', context)` and overwrites any existing `aiContexts.aiAct` value; use `agent.setAIContext('aiAct', context)` in new code.
+Sets the background context for subsequent `agent.act()` or `agent.ai()` calls (does not affect instant interaction methods such as `tap()`). Equivalent to `agent.setAIContext('act', context)` and overwrites any existing `aiContexts.act` value; use `agent.setAIContext('act', context)` in new code.
 
 - Type
 
@@ -1521,7 +1520,7 @@ agent.setAIActContext('Close the cookie consent dialog first if it exists');
 
 :::info
 
-Both `agent.setAIActContext()` and the older `agent.setAIActionContext()` are retained only for backward compatibility; use `agent.setAIContext('aiAct', context)` in new code.
+Both `agent.setAIActContext()` and the older `agent.setAIActionContext()` are retained only for backward compatibility; use `agent.setAIContext('act', context)` in new code.
 
 :::
 
@@ -1551,9 +1550,9 @@ function freezePageContext(): Promise<void>;
 await agent.freezePageContext();
 
 const results = await Promise.all([
-  agent.aiQuery('Username input box value'),
-  agent.aiQuery('Password input box value'),
-  agent.aiLocate('Login button'),
+  agent.query('Username input box value'),
+  agent.query('Password input box value'),
+  agent.locate('Login button'),
 ]);
 console.log(results);
 
@@ -1725,7 +1724,7 @@ interface MidsceneUsageMetrics {
 - Example
 
 ```typescript
-await agent.aiAct('search for headphones');
+await agent.act('search for headphones');
 const usage = agent.metrics;
 console.log(usage.totalTokens, usage.byIntent, usage.byModel);
 ```

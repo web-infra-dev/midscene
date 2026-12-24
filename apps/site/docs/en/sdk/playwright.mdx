@@ -37,7 +37,7 @@ new PlaywrightPageAgent(page: Page, options?: PlaywrightPageAgentOpt)
 const agent = new PlaywrightPageAgent(page, {
   forceSameTabNavigation: false,
 });
-await agent.aiAct('Click the login button');
+await agent.act('Click the login button');
 ```
 
 The Agent stays bound to the supplied page. By default, `forceSameTabNavigation: true` intercepts `window.open` and links with `target="_blank"` to open them in the current page. Set it to `false` to preserve new tabs; the Agent will not automatically switch to them.
@@ -139,11 +139,11 @@ const agent = await PlaywrightBrowserAgent.create(context, {
   autoFollowNewPage: false,
 });
 const newPage = await agent.waitForNewPage(
-  () => agent.aiTap('Open details'),
+  () => agent.tap('Open details'),
   { timeout: 10000 },
 );
 await agent.setActivePage(newPage);
-await agent.aiAssert('The details page is open');
+await agent.assert('The details page is open');
 ```
 
 ## Configuration options {#web-options}
@@ -164,7 +164,7 @@ Both Agents also accept [shared Agent options](../reference/#agent-options), inc
 | `afterInvokeAction` | `(actionName: string, param: any) => Promise<void>` | Unset | Callback after an action |
 | `testRunner` | `PlaywrightTestRunnerOptions` | Unset | Supplies base URL, cookie, and storage-state settings to Midscene Test’s Playwright Nodes; this is not Playwright Test fixture configuration |
 
-`inputStrategy: 'bulk'` requires `keyboardTypeDelay` to be omitted or set to `0`. Use `'sequential'` for delayed input. To wait for application readiness, use `aiWaitFor()` or Playwright’s own waiting APIs.
+`inputStrategy: 'bulk'` requires `keyboardTypeDelay` to be omitted or set to `0`. Use `'sequential'` for delayed input. To wait for application readiness, use `waitFor()` or Playwright’s own waiting APIs.
 
 ## Lifecycle {#lifecycle}
 
@@ -178,7 +178,7 @@ The Playwright Device’s `destroy()` does not close the supplied Page, BrowserC
 
 ```typescript
 try {
-  await agent.aiAct('Submit the form');
+  await agent.act('Submit the form');
 } finally {
   await agent.destroy();
   // The caller closes page, context, or browser according to resource ownership.

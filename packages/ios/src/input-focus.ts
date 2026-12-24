@@ -1,3 +1,4 @@
+import { sleep } from '@midscene/core/utils';
 import { WebDriverRequestError } from '@midscene/webdriver';
 
 /** Session-relative WDA transport, shared by input discovery and recovery. */
@@ -65,6 +66,13 @@ async function activeInput(
 
 export class InputFocusUnavailableError extends Error {}
 
+export function isRequestTimeoutError(error: unknown): boolean {
+  return (
+    error instanceof WebDriverRequestError &&
+    /^Request timeout after \d+ms$/.test(error.message)
+  );
+}
+
 /** Wait for a focus owner before clearing or synthesizing text events. */
 export async function waitForInputFocus(request: InputRequest): Promise<void> {
   const deadline = Date.now() + 3000;
@@ -78,8 +86,7 @@ export async function waitForInputFocus(request: InputRequest): Promise<void> {
       if (
         observedMissingFocus &&
         Date.now() >= deadline &&
-        error instanceof WebDriverRequestError &&
-        /^Request timeout after \d+ms$/.test(error.message)
+        isRequestTimeoutError(error)
       )
         break;
       throw error;
@@ -89,14 +96,49 @@ export async function waitForInputFocus(request: InputRequest): Promise<void> {
     if (target) return;
     const remaining = deadline - Date.now();
     if (remaining > 0) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, Math.min(50, remaining)),
-      );
+      await sleep(Math.min(50, remaining));
     }
   }
   throw new InputFocusUnavailableError(
     'Timed out waiting for iOS input focus after 3000ms.',
   );
+}
+
+/** Poll WDA keyboard visibility within a bounded window to cover presentation animations. */
+export async function waitForKeyboardVisible(
+  checkVisible: (options?: { timeout?: number }) => Promise<boolean>,
+  timeoutMs: number,
+  pollIntervalMs = 150,
+): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  let observedHidden = false;
+  while (true) {
+    const remaining = deadline - Date.now();
+    if (observedHidden && remaining <= 0) {
+      return false;
+    }
+    try {
+      const visible = await checkVisible(
+        remaining > 0 ? { timeout: remaining } : undefined,
+      );
+      if (visible) return true;
+    } catch (error) {
+      if (
+        observedHidden &&
+        Date.now() >= deadline &&
+        isRequestTimeoutError(error)
+      ) {
+        return false;
+      }
+      throw error;
+    }
+    observedHidden = true;
+    const waitMs = Math.min(pollIntervalMs, deadline - Date.now());
+    if (waitMs <= 0) {
+      return false;
+    }
+    await sleep(waitMs);
+  }
 }
 
 async function identifiedInputs(

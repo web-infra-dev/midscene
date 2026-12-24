@@ -61,6 +61,16 @@ const index: TestRunReportSourceIndex = {
 };
 
 describe('independent test plan', () => {
+  test('uses the Playwright intent before inline code in the plan', () => {
+    const doc = document();
+    const step = doc.cases[0].definition.steps[0];
+    step.node = 'playwright';
+    step.input = { script: 'await page.reload()', intent: 'Refresh the map' };
+    expect(buildTestRunReportPlan(doc).cases[0].steps[0].title).toBe(
+      'Refresh the map',
+    );
+  });
+
   test('snapshots all phases and selection without retaining mutable inputs', () => {
     const original = document();
     const plan = buildTestRunReportPlan(original, {
@@ -107,11 +117,14 @@ describe('independent test plan', () => {
 
   test('retains planned Case steps and links setup results when beforeAll fails without creating attempts', async () => {
     const original = document();
+    original.lifecycle.beforeAll[0].aliasFor = 'initialize';
+    original.cases[0].definition.steps[0].aliasFor = 'preview';
     const execution = await runWorkflowDocument(original, {
       retry: 3,
       resolveNode: () =>
         defineNode({
           name: 'setup',
+          aliasFor: 'initialize',
           execute() {
             throw new Error('wrong debugger title');
           },
@@ -153,11 +166,18 @@ describe('independent test plan', () => {
     );
     const report = dump.projects[0].documents[0];
     expect(report.plan?.retry).toEqual({ scope: 'case', count: 3 });
+    expect(report.beforeAll[0]).toMatchObject({
+      node: 'initialize',
+      sourceNode: 'setup',
+    });
+    expect(report.plan?.cases[1].steps[0]).not.toHaveProperty('sourceNode');
     expect(report.beforeAll[0].planStepId).toBe(report.plan?.beforeAll[0].id);
     expect(report.cases[0]).toMatchObject({
       status: 'not-run',
       attempts: [],
-      plan: { steps: [{ node: 'body', title: 'Preview map' }] },
+      plan: {
+        steps: [{ node: 'preview', sourceNode: 'body', title: 'Preview map' }],
+      },
     });
     expect(report.cases[1].attempts).toEqual([]);
   });

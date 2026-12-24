@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 
-const DEFAULT_WIDTH = 320;
+const DEFAULT_WIDTH = 300;
 const MIN_WIDTH = 240;
 // Leave room for the embedded trace sidebar, resize handle, and Player.
 const MIN_DETAIL_WIDTH = 616;
@@ -26,8 +26,11 @@ export function clampExecutionSidebar(width: number, layoutWidth: number) {
   return Math.min(max, Math.max(min, width));
 }
 
-export function useExecutionSidebar(body: RefObject<HTMLDivElement>) {
-  const [width, setWidth] = useState(DEFAULT_WIDTH);
+export function useExecutionSidebar(
+  body: RefObject<HTMLDivElement>,
+  defaultWidth = DEFAULT_WIDTH,
+) {
+  const [width, setWidth] = useState(defaultWidth);
   const [layoutWidth, setLayoutWidth] = useState(0);
   const drag = useRef<{ pointerId: number; x: number; width: number }>();
 
@@ -86,7 +89,7 @@ export function useExecutionSidebar(body: RefObject<HTMLDivElement>) {
         drag.current = undefined;
       },
       onDoubleClick() {
-        resize(DEFAULT_WIDTH);
+        resize(defaultWidth);
       },
       onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))

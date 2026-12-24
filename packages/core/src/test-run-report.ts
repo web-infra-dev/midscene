@@ -169,6 +169,8 @@ export interface TestRunReportPlannedStep {
   phase: TestRunReportStepPhase;
   stepIndex: number;
   node: string;
+  /** Original YAML key when the reported Node name differs. */
+  sourceNode?: string;
   title?: string;
   input: TestRunReportValue;
   inputMode: 'template' | 'resolved';
@@ -205,6 +207,8 @@ interface TestRunReportStepBase {
   phase: TestRunReportStepPhase;
   stepIndex: number;
   node: string;
+  /** Original YAML key when the reported Node name differs. */
+  sourceNode?: string;
   title?: string;
   continuedAfterError: boolean;
   /** Time spent waiting for a cancelled operation before this Step started. */
@@ -215,6 +219,8 @@ interface TestRunReportStepBase {
     data?: TestRunReportValue;
   };
   error?: TestRunReportError;
+  /** An optional model suggestion for this failed Step, independent of its error. */
+  aiAnalysis?: string;
   agentDetails?: TestRunReportAgentDetail[];
   agentDetailDiagnostic?: string;
   /** Usage survives even when screenshots or execution detail storage fails. */

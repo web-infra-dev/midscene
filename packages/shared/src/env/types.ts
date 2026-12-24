@@ -415,6 +415,7 @@ export type TModelFamily =
   | 'tencent-hy'
   | 'kimi'
   | 'kimi3'
+  | 'muse-ember'
   | 'xiaomi-mimo';
 
 export const MODEL_FAMILY_VALUES: TModelFamily[] = [
@@ -442,6 +443,7 @@ export const MODEL_FAMILY_VALUES: TModelFamily[] = [
   'tencent-hy',
   'kimi',
   'kimi3',
+  'muse-ember',
   'xiaomi-mimo',
 ];
 

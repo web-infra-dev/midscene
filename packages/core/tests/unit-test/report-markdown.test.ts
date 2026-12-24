@@ -262,7 +262,7 @@ describe('report-markdown', () => {
         {
           logTime: 1710000000000,
           name: 'agent execution',
-          aiActContext: 'Complete checkout.',
+          userContext: 'Complete checkout.',
           tasks: [
             createTask({
               taskId: 'task-agent-context',
@@ -321,7 +321,7 @@ describe('report-markdown', () => {
     expect(result.markdown).toContain('### Model Usage');
     expect(result.markdown).toContain('req-main');
     expect(result.markdown).toContain('req-search');
-    expect(result.markdown).toContain('### AI Action Context');
+    expect(result.markdown).toContain('### Context');
     expect(result.markdown).toContain('Complete checkout.');
     expect(result.markdown).toContain('### Param');
     expect(result.markdown).toContain('"prompt": "Submit"');
@@ -433,6 +433,35 @@ describe('report-markdown', () => {
     expect(result.attachments[1].suggestedFileName).toContain('recorder-1');
     expect(result.attachments[1].suggestedFileName).not.toBe(
       result.attachments[0].suggestedFileName,
+    );
+  });
+
+  it('keeps JPEG data URL screenshots labeled as jpeg', () => {
+    const execution: IExecutionDump = {
+      logTime: 1710000000000,
+      name: 'recorder jpeg string screenshot',
+      tasks: [
+        createTask({
+          taskId: 'task-recorder-jpeg-string',
+          recorder: [
+            {
+              type: 'screenshot',
+              ts: 1710000000050,
+              timing: 'after action',
+              screenshot: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+            },
+          ],
+        }),
+      ],
+    };
+
+    const result = executionToMarkdown(execution);
+
+    expect(result.attachments).toHaveLength(1);
+    expect(result.attachments[0].mimeType).toBe('image/jpeg');
+    expect(result.attachments[0].suggestedFileName).toMatch(/\.jpeg$/);
+    expect(result.attachments[0].base64Data).toBe(
+      'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
     );
   });
 

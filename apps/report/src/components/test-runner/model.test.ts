@@ -8,25 +8,22 @@ import { describe, expect, it } from '@rstest/core';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PlaywrightTasks } from '../../types';
-import { CaseWorkspace, getWorkspaceStepSummary } from './case-workspace';
-import {
-  CaseExecutionToolbar,
-  CaseWorkspaceHeader,
-} from './case-workspace-header';
+import { AttemptSelect } from './attempt-select';
+import { CaseWorkspace } from './case-workspace';
+import { CaseWorkspaceHeader } from './case-workspace-header';
 import { ErrorCards } from './error-card';
 import { collectReportIssues } from './issues';
 import {
   buildRunnerStepIndex,
   buildRunnerVisualIndex,
   flattenRunnerCases,
-  getAllAttemptVisualFrames,
-  getAttemptVisualFrames,
   getCaseFailure,
   getCaseSearchMatch,
   getCaseTokenSummary,
   getDefaultVisualFrameForStep,
   getRunnerHealth,
   getStepForVisualFrame,
+  getVisualFrames,
   groupRunnerProjects,
   positionAttemptVisualFrames,
 } from './model';
@@ -427,11 +424,13 @@ describe('Midscene Test hybrid report model', () => {
       }),
     );
     expect(standalone).not.toContain('runner-back-button');
+    expect(standalone).not.toContain('>Overview<');
     expect(standalone).not.toContain('Copy case link');
     expect(standalone).not.toContain('runner-attempt-switcher');
-    expect(standalone).toContain('run time');
-    expect(standalone).toContain('model calls');
-    expect(standalone).toContain('tokens');
+    expect(standalone).not.toContain('runner-single-run-info');
+    expect(standalone).not.toContain('Run information');
+    expect(standalone).not.toContain('run time');
+    expect(standalone).not.toContain('aria-label="Run model token usage"');
     expect(standalone).not.toContain('Run diagnostics');
     expect(standalone).toContain('Browser cleanup failed');
     expect(standalone).toContain('View all 3 issues');
@@ -444,6 +443,7 @@ describe('Midscene Test hybrid report model', () => {
       createElement(CaseWorkspaceHeader, props),
     );
     expect(regular).toContain('runner-back-button');
+    expect(regular).not.toContain('aria-label="Case model token usage"');
     expect(regular).not.toContain('Copy case link');
     expect(regular).not.toContain('Run information');
     expect(regular).not.toContain('Attempt 1');
@@ -451,7 +451,7 @@ describe('Midscene Test hybrid report model', () => {
     expect(regular).not.toContain('runner-step-status is-success');
   });
 
-  it('shows cumulative Case tokens before Case time, including retries and per-case hooks only', () => {
+  it('shows cumulative Case tokens, including retries and per-case hooks only', () => {
     const run = structuredClone(dump);
     const item = flattenRunnerCases(run)[1];
     item.document.beforeAll = [
@@ -494,10 +494,9 @@ describe('Midscene Test hybrid report model', () => {
         onBack() {},
       }),
     );
-    expect(markup).toContain('Tokens<strong>3,550</strong>');
-    expect(markup.indexOf('Tokens<strong>')).toBeLessThan(
-      markup.indexOf('Case time'),
-    );
+    expect(markup).not.toContain('aria-label="passed after retry"');
+    expect(markup).toContain('title="3,550 tokens"');
+    expect(markup).toContain('Case model token usage');
   });
 
   it.each(['complete', 'partial', 'unknown'] as const)(
@@ -512,9 +511,12 @@ describe('Midscene Test hybrid report model', () => {
           onBack() {},
         }),
       );
-      expect(markup).toContain(
-        `Tokens<strong>${status === 'unknown' ? '—' : '1,234'}</strong>`,
-      );
+      if (status === 'unknown') {
+        expect(markup).not.toContain('Case model token usage');
+        expect(markup).not.toContain('Token usage unavailable');
+      } else {
+        expect(markup).toContain('title="1,234 tokens"');
+      }
       expect(markup.includes('(partial)')).toBe(status === 'partial');
     },
   );
@@ -575,19 +577,20 @@ describe('Midscene Test hybrid report model', () => {
       }),
     );
     expect(markup).toContain('Review case results: 2 of 4 passed');
-    expect(markup).toContain('<span>Passed</span><strong>2</strong>');
+    expect(markup).toContain('2 Passed');
     expect(markup).toContain(
       '1 of 2 passed Cases had earlier failed attempts.',
     );
     expect(markup).toContain(
-      '<span>Passed after retry</span><strong>1</strong>',
+      '1 of 2 passed Cases had earlier failed attempts.',
     );
-    expect(markup).toContain('<span>Not run</span><strong>1</strong>');
+    expect(markup).toContain('1 Not run');
     for (const outcome of ['Failed', 'Not run'])
       expect(markup).toContain(`1 ${outcome}`);
-    expect(markup).toContain('tokens<strong>—</strong>');
+    expect(markup).not.toContain('Run model token usage');
+    expect(markup).not.toContain('<strong>—</strong>');
     expect(markup).not.toContain('runner-overview-outcome-message');
-    expect(markup).toContain('>run failed</span>');
+    expect(markup).toContain('Run failed');
     expect(markup).not.toContain('>Run failed</span>');
     expect(markup).not.toContain('model time');
     expect(markup).not.toContain('model calls');
@@ -613,7 +616,8 @@ describe('Midscene Test hybrid report model', () => {
       }),
     );
     expect(markup).toContain('Review case results: 0 of 0 passed');
-    expect(markup).toContain('tokens<strong>—</strong>');
+    expect(markup).not.toContain('Run model token usage');
+    expect(markup).not.toContain('<strong>—</strong>');
     for (const outcome of ['Passed', 'Failed', 'Not run'])
       expect(markup).toContain(`0 ${outcome}`);
     expect(markup).not.toContain('flex-grow:');
@@ -640,24 +644,31 @@ describe('Midscene Test hybrid report model', () => {
       }),
     );
     expect(markup).toContain('Review case results: 2 of 2 passed');
-    expect(markup).toContain('<span>Passed</span><strong>2</strong>');
-    expect(markup).toContain('>run passed</span>');
+    expect(markup).toContain('2 Passed');
+    expect(markup).toContain('Run passed');
     expect(markup).toContain(
       '2 of 2 passed Cases had earlier failed attempts.',
     );
     expect(markup).toContain(
-      '<span>Passed after retry</span><strong>2</strong>',
+      '2 of 2 passed Cases had earlier failed attempts.',
     );
   });
 
-  it('marks partial token totals and distinguishes a measured zero from unknown usage', () => {
-    for (const status of ['complete', 'partial'] as const) {
+  it('hides zero and unknown token totals while retaining partial usage indicators', () => {
+    for (const [status, totalTokens] of [
+      ['complete', 0],
+      ['partial', 0],
+      ['unknown', 0],
+      ['unknown', 42],
+      ['partial', 42],
+    ] as const) {
       const markup = renderToStaticMarkup(
         createElement(RunSummary, {
           dump: {
             ...dump,
             metrics: {
               ...dump.metrics,
+              totalTokens,
               collection: {
                 status,
                 expectedExecutionCount: 1,
@@ -671,37 +682,33 @@ describe('Midscene Test hybrid report model', () => {
           onReviewOutcome() {},
         }),
       );
-      expect(markup).toContain('tokens<strong>0</strong>');
-      expect(markup.includes('(partial)')).toBe(status === 'partial');
+      if (status === 'unknown' || totalTokens === 0) {
+        expect(markup).not.toContain('Run model token usage');
+        expect(markup).not.toContain('<strong>—</strong>');
+      } else {
+        expect(markup).toContain('<strong>42</strong>');
+        expect(markup).toContain('(partial)');
+      }
     }
   });
 
-  it('keeps attempt comparison in standalone reports with retries', () => {
+  it('keeps attempt comparison available with retries', () => {
     const item = flattenRunnerCases(dump)[1];
     const props = {
       item,
-      standaloneRun: dump,
       selectedAttempt: item.finalAttempt,
-      stepSummary: { total: 12, passed: 11, failed: 1, timeout: 0 },
-      backLabel: 'Overview',
-      onBack() {},
       onSelectAttempt() {},
     };
-    const markup = renderToStaticMarkup(
-      createElement(CaseExecutionToolbar, { ...props, viewSwitch: null }),
-    );
+    const markup = renderToStaticMarkup(createElement(AttemptSelect, props));
     expect(markup).not.toContain('runner-back-button');
     expect(markup).toContain('Attempt 2');
     expect(markup).not.toContain('Original failure');
     expect(markup).not.toContain('Final result');
     expect(markup).not.toContain('· failed');
     expect(markup).toContain('aria-label="Attempts"');
-    expect(markup).toContain('role="combobox"');
-    expect(markup).toContain('runner-select-chevron');
-    expect(markup).toContain('<dt>Total steps</dt><dd>12</dd>');
+    expect(markup).toContain('aria-pressed="true"');
     const firstAttemptMarkup = renderToStaticMarkup(
-      createElement(CaseExecutionToolbar, {
-        viewSwitch: null,
+      createElement(AttemptSelect, {
         ...props,
         selectedAttempt: item.testCase.attempts[0],
       }),
@@ -729,28 +736,10 @@ describe('Midscene Test hybrid report model', () => {
         backLabel: 'Overview',
       }),
     );
-    expect(markup).toMatch(
-      /aria-label="Execution"[\s\S]*runner-detail-panel-heading[\s\S]*aria-label="Execution view"[\s\S]*aria-label="Attempts"[\s\S]*<dt>Total steps<\/dt><dd>0<\/dd>/,
-    );
+    expect(markup).toContain('aria-label="Attempts"');
+    expect(markup).toContain('aria-label="Execution view"');
+    expect(markup).toContain('No steps were recorded in this Attempt.');
     expect(markup).toContain('Attempt 2');
-  });
-
-  it('keeps timeout failures separate in the detail step summary', () => {
-    expect(
-      getWorkspaceStepSummary([
-        step('passed'),
-        step('failed', 'failed', {
-          error: { name: 'Error', message: 'Regular failure' },
-        }),
-        step('timeout', 'failed', {
-          error: {
-            name: 'StepTimeoutError',
-            code: 'STEP_TIMEOUT',
-            message: 'Step timed out after 1000ms.',
-          },
-        }),
-      ]),
-    ).toEqual({ total: 3, passed: 1, failed: 1, timeout: 1, notRun: 0 });
   });
 
   it('preserves step deep links when choosing the initial page', () => {
@@ -1068,7 +1057,10 @@ describe('Midscene Test hybrid report model', () => {
     ]);
 
     expect(reportReadCount).toBe(0);
-    const sampledFrames = getAttemptVisualFrames(visualAttempt, visualIndex);
+    const details = visualAttempt.steps.flatMap(
+      (step) => step.agentDetails ?? [],
+    );
+    const sampledFrames = getVisualFrames(details, visualIndex, 6);
     expect(sampledFrames).toHaveLength(6);
     expect(sampledFrames.at(0)).toMatchObject({
       reportId: 'report-1',
@@ -1077,12 +1069,12 @@ describe('Midscene Test hybrid report model', () => {
       capturedAt: Date.parse(at(5)),
     });
     expect(sampledFrames.at(-1)?.capturedAt).toBe(Date.parse(at(12)));
-    expect(getAllAttemptVisualFrames(visualAttempt, visualIndex)).toHaveLength(
-      8,
-    );
+    expect(
+      getVisualFrames(details, visualIndex, Number.POSITIVE_INFINITY),
+    ).toHaveLength(8);
 
     expect(reportReadCount).toBe(1);
-    getAttemptVisualFrames(visualAttempt, visualIndex);
+    getVisualFrames(details, visualIndex, 6);
     expect(reportReadCount).toBe(1);
   });
 

@@ -42,9 +42,9 @@ async function main() {
     await page.goto('https://todomvc.com/examples/react/dist/#/');
     const agent = new PlaywrightAgent(page);
     try {
-      await agent.aiWaitFor('The TodoMVC input is visible');
-      await agent.aiAct('Add a todo named Try Midscene, then mark it completed');
-      await agent.aiAssert('A todo named Try Midscene is marked completed');
+      await agent.waitFor('The TodoMVC input is visible');
+      await agent.act('Add a todo named Try Midscene, then mark it completed');
+      await agent.assert('A todo named Try Midscene is marked completed');
     } finally {
       await agent.destroy();
     }
@@ -103,9 +103,9 @@ async function main() {
     await page.goto('https://todomvc.com/examples/react/dist/#/');
     const agent = new PuppeteerAgent(page);
     try {
-      await agent.aiWaitFor('The TodoMVC input is visible');
-      await agent.aiAct('Add a todo named Try Midscene, then mark it completed');
-      await agent.aiAssert('A todo named Try Midscene is marked completed');
+      await agent.waitFor('The TodoMVC input is visible');
+      await agent.act('Add a todo named Try Midscene, then mark it completed');
+      await agent.assert('A todo named Try Midscene is marked completed');
     } finally {
       await agent.destroy();
     }
@@ -162,9 +162,9 @@ async function main() {
   const agent = new AgentOverChromeBridge({ closeNewTabsAfterDisconnect: true });
   try {
     await agent.connectNewTabWithUrl('https://todomvc.com/examples/react/dist/#/');
-    await agent.aiWaitFor('The TodoMVC input is visible');
-    await agent.aiAct('Add a todo named Try Midscene, then mark it completed');
-    await agent.aiAssert('A todo named Try Midscene is marked completed');
+    await agent.waitFor('The TodoMVC input is visible');
+    await agent.act('Add a todo named Try Midscene, then mark it completed');
+    await agent.assert('A todo named Try Midscene is marked completed');
   } finally {
     await agent.destroy();
   }
@@ -218,9 +218,9 @@ async function main() {
   const agent = await agentFromAdbDevice();
   try {
     await agent.launch('https://todomvc.com/examples/react/dist/#/');
-    await agent.aiWaitFor('The TodoMVC input is visible');
-    await agent.aiAct('Add a todo named Try Midscene, then mark it completed');
-    await agent.aiAssert('A todo named Try Midscene is marked completed');
+    await agent.waitFor('The TodoMVC input is visible');
+    await agent.act('Add a todo named Try Midscene, then mark it completed');
+    await agent.assert('A todo named Try Midscene is marked completed');
   } finally {
     await agent.destroy();
   }
@@ -277,9 +277,9 @@ async function main() {
   });
   try {
     await agent.launch('https://todomvc.com/examples/react/dist/#/');
-    await agent.aiWaitFor('The TodoMVC input is visible');
-    await agent.aiAct('Add a todo named Try Midscene, then mark it completed');
-    await agent.aiAssert('A todo named Try Midscene is marked completed');
+    await agent.waitFor('The TodoMVC input is visible');
+    await agent.act('Add a todo named Try Midscene, then mark it completed');
+    await agent.assert('A todo named Try Midscene is marked completed');
   } finally {
     await agent.destroy();
   }
@@ -333,9 +333,9 @@ async function main() {
   const agent = await agentFromHdcDevice();
   try {
     await agent.launch('https://todomvc.com/examples/react/dist/#/');
-    await agent.aiWaitFor('The TodoMVC input is visible');
-    await agent.aiAct('Add a todo named Try Midscene, then mark it completed');
-    await agent.aiAssert('A todo named Try Midscene is marked completed');
+    await agent.waitFor('The TodoMVC input is visible');
+    await agent.act('Add a todo named Try Midscene, then mark it completed');
+    await agent.assert('A todo named Try Midscene is marked completed');
   } finally {
     await agent.destroy();
   }
@@ -388,10 +388,10 @@ import { agentForComputer } from '@midscene/computer';
 async function main() {
   const agent = await agentForComputer();
   try {
-    await agent.aiAct('Open a browser and navigate to https://todomvc.com/examples/react/dist/#/');
-    await agent.aiWaitFor('The TodoMVC input is visible');
-    await agent.aiAct('Add a todo named Try Midscene, then mark it completed');
-    await agent.aiAssert('A todo named Try Midscene is marked completed');
+    await agent.act('Open a browser and navigate to https://todomvc.com/examples/react/dist/#/');
+    await agent.waitFor('The TodoMVC input is visible');
+    await agent.act('Add a todo named Try Midscene, then mark it completed');
+    await agent.assert('A todo named Try Midscene is marked completed');
   } finally {
     await agent.destroy();
   }
@@ -438,7 +438,7 @@ These reports are designed for inspecting GUI Agent execution details; when inte
 Working with the SDK involves two core concepts:
 
 - **Device**: Communicates with the underlying browser or device, providing low-level capabilities such as taking screenshots, clicking, and typing. For example, `AndroidDevice` connects to and controls an Android device over `adb`.
-- **Agent**: Combines a Device's low-level capabilities with an AI model to understand the UI and execute tasks. Your code primarily calls Agent methods such as `aiAct`, `aiAssert`, and `aiQuery`.
+- **Agent**: Combines a Device's low-level capabilities with an AI model to understand the UI and execute tasks. Your code primarily calls Agent methods such as `act`, `assert`, and `query`.
 
 You can instantiate a Device manually and pass it to the corresponding Agent, or use the SDK's convenience factory functions such as `agentFromAdbDevice()`, `agentFromWebDriverAgent()`, `agentFromHdcDevice()`, and `agentForComputer()`. These factories create and connect the Device internally and return a ready-to-use Agent.
 
@@ -458,4 +458,4 @@ Manage the lifecycle of externally created resources separately. For example, th
 
 Each platform-specific Agent inherits from the base `Agent` class and extends it with platform-specific capabilities. For example, Web Agents integrate with browser `Page` objects, Android Agents provide system navigation methods such as `back()` and `home()`, and iOS Agents communicate with devices through WebDriverAgent.
 
-As a result, core AI methods like `aiAct` and `aiAssert` work consistently across platforms, while device connections, system-level actions, and resource cleanup remain platform-specific. Refer to the respective platform guides for detailed configuration options and limitations.
+As a result, core AI methods like `act` and `assert` work consistently across platforms, while device connections, system-level actions, and resource cleanup remain platform-specific. Refer to the respective platform guides for detailed configuration options and limitations.

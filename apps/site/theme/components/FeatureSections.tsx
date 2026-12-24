@@ -1,8 +1,8 @@
 import { Link } from '@rspress/core/theme-original';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useI18n, useI18nUrl } from '../i18n';
-import { FeatureCard, FeatureCardGrid, FeatureCardImage } from './FeatureCard';
+import { GroundingModelShowcase } from './GroundingModelShowcase';
 import { HomeChapter } from './HomeChapter';
 import { PlatformHub } from './PlatformHub';
 import { SectionDivider } from './SectionDivider';
@@ -10,7 +10,6 @@ import { TestExecution } from './TestExecution';
 import { TestFramework } from './TestFramework';
 import { TestProject } from './TestProject';
 import { TestingToolkit } from './TestingToolkit';
-import { TiltCard } from './TiltCard';
 
 interface FeatureSectionProps {
   hideHeading?: boolean;
@@ -84,33 +83,52 @@ function FeatureSection({
 
 interface BenchmarkLinkCardProps {
   href: string;
-  score: string;
+  value: string;
+  secondaryValue?: string;
+  secondaryNote?: string;
   title: string;
   details: string;
 }
 
 function BenchmarkLinkCard({
   href,
-  score,
+  value,
+  secondaryValue,
+  secondaryNote,
   title,
   details,
 }: BenchmarkLinkCardProps) {
   return (
-    <TiltCard href={href} className="home-benchmark-card">
-      <div className="home-benchmark-card__visual">
-        <img
-          className="home-benchmark-card__mark"
-          src="/images/brand/midscene-icon.png"
-          alt=""
+    <Link href={href} className="bench-strip__item">
+      <div className="bench-strip__top">
+        <div className="bench-strip__values">
+          <strong>{value}</strong>
+          {secondaryValue && (
+            <>
+              <span className="bench-strip__sep" aria-hidden="true">
+                /
+              </span>
+              <span className="bench-strip__cost">
+                <strong>{secondaryValue}</strong>
+                {secondaryNote && (
+                  <span className="bench-strip__cost-note">
+                    {secondaryNote}
+                  </span>
+                )}
+              </span>
+            </>
+          )}
+        </div>
+        <ArrowUpRight
+          className="bench-strip__arrow"
+          size={14}
+          strokeWidth={1.75}
           aria-hidden="true"
         />
-        <strong>{score}</strong>
-        <span>{details}</span>
       </div>
-      <div className="home-benchmark-card__content">
-        <h3>{title}</h3>
-      </div>
-    </TiltCard>
+      <div className="bench-strip__title">{title}</div>
+      <div className="bench-strip__meta">{details}</div>
+    </Link>
   );
 }
 
@@ -158,7 +176,6 @@ export function AgentModels({
   hideHeading = false,
 }: { hideHeading?: boolean }) {
   const t = useI18n();
-  const tUrl = useI18nUrl();
   return (
     <FeatureSection
       eyebrow={t('modelsTitle')}
@@ -166,36 +183,7 @@ export function AgentModels({
       variant="models"
       hideHeading={hideHeading}
     >
-      <FeatureCardGrid>
-        <FeatureCard
-          href={tUrl('/model-selection')}
-          title={t('modelSupportedName')}
-          description={t('modelSupportedDesc')}
-          actionLabel={t('modelSupportedLink')}
-        >
-          <FeatureCardImage
-            light="/images/models/supported-models-light.svg"
-            dark="/images/models/supported-models-dark.svg"
-          />
-        </FeatureCard>
-        <FeatureCard
-          href={tUrl('/app-control-bench-report')}
-          title={t('modelCostName')}
-          description={t('modelCostDesc')}
-          actionLabel={t('modelCostReport')}
-        >
-          <div className="home-model-cost">
-            <span className="home-model-cost__eyebrow">
-              {t('modelCostExample')}
-            </span>
-            <div className="home-model-cost__amount">
-              <strong>$0.59</strong>
-              <span>{t('modelCostTasks')}</span>
-            </div>
-            <span>{t('modelCostMetric')}</span>
-          </div>
-        </FeatureCard>
-      </FeatureCardGrid>
+      <GroundingModelShowcase showChatGptApiCredit />
     </FeatureSection>
   );
 }
@@ -212,24 +200,26 @@ export function AgentBenchmarks({
       variant="benchmarks"
       hideHeading={hideHeading}
     >
-      <div className="home-benchmark-grid">
+      <div className="bench-strip">
         <BenchmarkLinkCard
           href={tUrl(t('featureBenchmarkLink'))}
-          score="93.1%"
-          title="AndroidWorld Benchmark"
-          details={`${t('benchmark')} 93.1% · Pass@3 97.4%`}
+          value="93.1%"
+          title="AndroidWorld"
+          details={`${t('benchmark')} · Pass@3 97.4%`}
         />
         <BenchmarkLinkCard
           href={tUrl(t('featureMobileWorldBenchmarkLink'))}
-          score="78.6%"
-          title="MobileWorld Benchmark"
-          details="78.6% · GUI-ONLY"
+          value="78.6%"
+          title="MobileWorld"
+          details="Pass@1 · 92 / 117 tasks"
         />
         <BenchmarkLinkCard
           href={tUrl(t('featureAppControlBenchLink'))}
-          score="96.7%"
-          title="AppControlBench Benchmark"
-          details="Pass@1 96.7% · 58 PASS"
+          value="96.7%"
+          secondaryValue="$0.59"
+          secondaryNote={t('benchmarkAppControlCostNote')}
+          title="AppControlBench"
+          details="Pass@1 · 58 / 60 tasks"
         />
       </div>
     </FeatureSection>

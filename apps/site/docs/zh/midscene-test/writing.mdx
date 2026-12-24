@@ -13,8 +13,8 @@ beforeEach:
 cases:
   - name: 搜索商品
     steps:
-      - aiAct: 在搜索框输入“马克杯”，点击搜索按钮
-      - aiAssert: 搜索结果中包含马克杯
+      - act: 在搜索框输入“马克杯”，点击搜索按钮
+      - assert: 搜索结果中包含马克杯
 ```
 
 在 Midscene Test 中，我们遵循以下术语定义：
@@ -23,30 +23,30 @@ cases:
 - **Step（步骤）**：`steps` 列表下（或生命周期钩子内）的单次 Node 调用，每个步骤只调用一个 Node。
 - **Hook（生命周期钩子）**：在用例执行前后运行的准备与清理步骤（如 `beforeAll`、`beforeEach`、`afterEach`、`afterAll`）。
 
-上面的示例使用了字符串简写形式：`gotoUrl` 后的字符串会作为 `url` 参数传入，`aiAct` 和 `aiAssert` 后的字符串会作为 `prompt` 参数传入。如果需要传入更多参数，可以使用下文介绍的对象写法。某个 Node 是否支持字符串简写，以项目的 Node Spec 为准。
+上面的示例使用了字符串简写形式：`gotoUrl` 后的字符串会作为 `url` 参数传入，`act` 和 `assert` 后的字符串会作为 `prompt` 参数传入。如果需要传入更多参数，可以使用下文介绍的对象写法。某个 Node 是否支持字符串简写，以项目的 Node Spec 为准。
 
 ## 用例设计约定 {#用例设计约定}
 
 Midscene Test 采用顺序执行与显式状态共享的设计，使每个 Node 的输入参数、执行上下文和依赖关系保持清晰：
 
 * **按声明顺序线性执行**：YAML 仅描述线性的测试步骤，不引入 DAG、条件分支或循环语法。如果遇到需要复杂动态编排的场景，建议在外部通过代码生成确定的线性 YAML 步骤序列，再交由 Midscene Test 执行。
-* **每一个语句（步骤）都是无状态且独立的**：每一个步骤都是一次完全独立的 Node 语句调用，步骤之间不存在隐式的状态和数据传递（不支持跨步骤输出引用语法）。每次调用仅依赖当前步骤显式声明的输入参数以及项目级别的 `context`。如果你需要在步骤之间显式共享数据，请通过自定义 Node 读写执行项目共享的 `context`。
+* **每一个语句（步骤）都是无状态且独立的**：每一个步骤都是一次独立的 Node 调用，不隐式继承前序步骤的对话历史。需要复用前一步的数据时，在 YAML 中通过 `$.name` 与 `${{ steps.<name>.data }}` 显式引用；需要跨步骤共享连接或复杂资源时，通过自定义 Node 读写执行项目共享的 `context`。
 
 基于这一约定，每个 AI 步骤的自然语言指令也应当独立完整。例如，下面的断言使用“上一步的图标”来指代检查目标，依赖前一步的指令文本，属于错误写法：
 
 ```yaml
 steps:
-  - aiAct: 点击商品详情页的收藏星标，将其点亮
+  - act: 点击商品详情页的收藏星标，将其点亮
   # ❌ 错误：断言不会继承前一步的指令上下文，无法通过“上一步的图标”明确识别目标。
-  - aiAssert: 上一步的图标已经点亮
+  - assert: 上一步的图标已经点亮
 ```
 
 正确的做法是在断言中直接写明检查对象与预期状态，使该步骤本身就能表达完整的检查条件：
 
 ```yaml
 steps:
-  - aiAct: 点击商品详情页的收藏星标，将其点亮
-  - aiAssert: 商品详情页的收藏星标处于点亮状态
+  - act: 点击商品详情页的收藏星标，将其点亮
+  - assert: 商品详情页的收藏星标处于点亮状态
 ```
 
 简言之，虽然界面本身会保留前一步操作后的画面，但每条自然语言指令都应明确写出目标元素，避免使用“上一步”“刚才那个”等指代词。
@@ -57,7 +57,7 @@ Midscene Test 将每一种可在 YAML 中调用的能力称为 **Node（节点�
 
 Node 既可以在用例的 `steps` 中调用，也可以在 `beforeEach`、`afterEach` 等[生命周期钩子](./execution#yaml-中的生命周期钩子)中调用，语法完全一致。
 
-Midscene Test 注入了 Midscene GUI Agent 上的能力：`aiAct` 根据自然语言操作界面，`aiAssert` 验证预期结果，`aiWaitFor` 等待界面出现指定状态；同时提供了框架内置的 `wait` 等待指定时长。
+Midscene Test 注入了 Midscene GUI Agent 上的能力：`act` 根据自然语言操作界面，`assert` 验证预期结果，`waitFor` 等待界面出现指定状态；同时提供了框架内置的 `wait` 等待指定时长。
 
 在 GUI Agent 的能力之外，Midscene 还为各个平台预置了专用操作。例如：
 - **Web**：`gotoUrl` 打开网页、`setCookies` 设置 Cookie、`setViewportSize` 调整浏览器视口大小。
@@ -67,19 +67,19 @@ Midscene Test 注入了 Midscene GUI Agent 上的能力：`aiAct` 根据自然�
 
 ### 常用 Node
 
-日常编写用例时，主要使用 `aiAct` 描述操作，使用 `aiAssert` 验证结果：
+日常编写用例时，主要使用 `act` 描述操作，使用 `assert` 验证结果：
 
 | Node | 用途 | 编写方式 |
 | --- | --- | --- |
-| `aiAct` | 根据自然语言完成界面操作，可包含连续的多个动作。 | 描述要执行的操作，例如“搜索马克杯，将第一个商品加入购物车”。 |
-| `aiAssert` | 检查界面是否符合预期；若不符合，则该步骤失败。 | 描述界面上可观察到的预期结果，例如“购物车中有一件马克杯”。 |
+| `act` | 根据自然语言完成界面操作，可包含连续的多个动作。 | 描述要执行的操作，例如“搜索马克杯，将第一个商品加入购物车”。 |
+| `assert` | 检查界面是否符合预期；若不符合，则该步骤失败。 | 描述界面上可观察到的预期结果，例如“购物车中有一件马克杯”。 |
 
-界面操作执行完成并不代表测试通过，应在关键节点使用 `aiAssert` 明确验证预期结果。如果需要自定义断言失败时的报错提示，可以将参数展开为对象形式：
+界面操作执行完成并不代表测试通过，应在关键节点使用 `assert` 明确验证预期结果。如果需要自定义断言失败时的报错提示，可以将参数展开为对象形式：
 
 ```yaml
 steps:
-  - aiAct: 搜索马克杯，将第一个商品加入购物车
-  - aiAssert:
+  - act: 搜索马克杯，将第一个商品加入购物车
+  - assert:
       prompt: 购物车中有一件马克杯
       message: 加购后购物车内容不符合预期
 ```
@@ -109,11 +109,11 @@ steps:
       quantity: 2
 ```
 
-参数值同样支持嵌套对象或数组。例如向 `aiAct` 传入参考图片时，文本和图片列表共同构成 `prompt` 对象，而 `options` 作为同级字段单独配置：
+参数值同样支持嵌套对象或数组。例如向 `act` 传入参考图片时，文本和图片列表共同构成 `prompt` 对象，而 `options` 作为同级字段单独配置：
 
 ```yaml
 steps:
-  - aiAct:
+  - act:
       prompt:
         prompt: 按照参考图完成设置
         images:
@@ -139,8 +139,8 @@ steps:
 
 | Node | Description |
 | --- | --- |
-| aiAct | Perform interface operations from natural language. |
-| aiAssert | Check whether the interface matches an expectation. |
+| act | Perform interface operations from natural language. |
+| assert | Check whether the interface matches an expectation. |
 | gotoUrl | Navigate the current browser Page to an absolute HTTP(S) URL or a relative path. |
 
 ## Node Details
@@ -203,7 +203,8 @@ steps:
         continue-on-error: true
 ```
 
-`$` 支持以下两个字段：
+`$` 支持以下三个字段：
+- `name`：为当前步骤命名，供同作用域内的后续步骤通过 `${{ steps.<name>.data }}` 引用其输出。
 - `timeout`：当前步骤的超时时间，单位为毫秒。
 - `continue-on-error`：设为 `true` 时，若当前步骤执行失败，允许继续执行当前阶段的后续步骤（默认值为 `false`）。但如果底层操作未能正常退出或资源清理出现异常，执行仍会中止。
 
@@ -211,24 +212,35 @@ steps:
 
 步骤超时并不意味着底层的异步操作已立即终止。在进入当前阶段的下一个步骤前，框架会等待已超时的操作彻底退出（默认最多等待 30 秒，独立计时，不占用下一步的超时时间）；若等待超时后仍未退出，则会停止执行后续步骤。底层操作退出后虽然可以继续使用 Agent，但页面或业务状态可能已处于中间态，仍需在后续步骤中确认或重置，详见[超时与取消机制](./execution#超时与取消机制)。
 
-### 使用项目变量与环境变量
+### 使用变量与跨步骤引用
 
-Midscene Test 会在步骤执行前递归解析 Node 输入参数中的变量占位符：
+Midscene Test 使用统一的 `${{ ... }}` 占位符语法，在步骤执行前递归解析 Node 输入参数：
 
 ```yaml
 steps:
   - launch:
-      uri: ${appUri}
+      uri: ${{ vars.appUri }}
+  - string:
+      prompt: 提取当前页面的订单号
+      $:
+        name: orderId
   - api.createOrder:
-      baseURL: ${{TEST_API_BASE_URL}}
+      baseURL: ${{ env.TEST_API_BASE_URL }}
       payload:
-        count: ${orderCount}
+        orderId: ${{ steps.orderId.data.value }}
+        count: ${{ vars.order.count }}
 ```
 
-变量解析遵循以下规则：
-- `${name}`：读取当前执行项目的 `variables` 配置。若整个字段值仅由 `${name}` 构成（未与其他文本拼接），则会保留变量的原始 JSON 类型（如数字、布尔值、对象或数组）；对象或数组变量只能作为完整字段值使用，不支持嵌入到字符串中拼接。
-- `${{ENV_NAME}}`：读取环境变量，解析结果始终为字符串。
-- 引用未定义的变量会在用例收集阶段直接报错。变量替换仅作用于 Node 的输入参数，不作用于 `$` 控制字段。
+内置三个命名空间：
+- `${{ env.NAME }}`：读取环境变量，结果始终为字符串。
+- `${{ vars.name }}`：读取当前执行项目的 `variables` 配置，支持嵌套属性与数组下标（如 `${{ vars.items[0].name }}`）。整字段引用会保留原始 JSON 类型；嵌入字符串时仅支持原始类型。
+- `${{ steps.<name>.data }}`：读取同作用域内前面已命名步骤的输出数据，同样支持嵌套属性与数组下标（如 `${{ steps.order.data.items[0].name }}`）。内置的 `boolean`、`number`、`string`、`ask`（及其 `ai*` 别名）返回 `{ value }`，通过 `${{ steps.<name>.data.value }}` 读取。整字段引用保留原始类型且隔离拷贝；嵌入字符串时对象和数组自动序列化为 JSON。
+
+作用域与校验规则：
+- 仅按执行顺序单向可见：`beforeAll` 对全文件可见，`beforeEach` → `steps` → `afterEach` 仅在当前用例单次执行内可见，`afterAll` 仅见 `beforeAll`；用例重试会自动清空旧的步骤输出。
+- 引用未定义的变量、不可达的步骤名会在收集阶段报错；运行时上游步骤失败、未执行或字段不存在会直接报错。所有替换均为单次解析，结果不会再次求值，且不作用于 `$` 控制字段。
+- 旧写法 `${name}` 和 `${{ ENV_NAME }}` 仍保持兼容并打印弃用提示，建议逐步迁移至 `${{ vars.name }}` 和 `${{ env.ENV_NAME }}`。
+- 避免在 `javascript`、`runAdbShell` 等可执行脚本或命令字符串中直接拼接动态值（例如含引号的 `O'Brien`），以免引发语法错误或脚本/命令注入；高风险场景建议改用自定义 Node 参数传递。
 
 关于用例中步骤执行的无状态设计，请参阅[用例设计约定](#用例设计约定)。
 
@@ -241,7 +253,7 @@ cases:
   - name: Android 冒烟下单
     tags: [smoke, android]
     steps:
-      - aiAct: 完成下单
+      - act: 完成下单
 ```
 
 工程维护者可以在各个执行项目（Project）中配置 `tags.include` 与 `tags.exclude`：排除规则（`exclude`）始终优先；当包含规则（`include`）非空时，用例只需命中其中任意一个标签即会被选中执行。

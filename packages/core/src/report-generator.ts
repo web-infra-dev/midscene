@@ -11,8 +11,6 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import {
   appendFile as appendFileAsync,
   readFile as readFileAsync,
-  rename as renameAsync,
-  unlink as unlinkAsync,
   writeFile as writeFileAsync,
 } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
@@ -38,7 +36,10 @@ import {
 } from './dump/html-utils';
 import { normalizeStoredImageRef } from './dump/image-reference';
 import { readReportArtifactManifest } from './dump/report-artifact-reader';
-import { ReportArtifactStore } from './dump/report-artifact-store';
+import {
+  ReportArtifactStore,
+  writeReportArtifactFile,
+} from './dump/report-artifact-store';
 import { compactReportDumps } from './dump/report-dump-compactor';
 import { type ImageUrlRef, ReportImageStore } from './dump/screenshot-store';
 import type { WorkflowReportSource } from './test-runner/engine/types';
@@ -374,16 +375,7 @@ ${generateDumpScriptTag(renderedDump, this.getDumpScriptAttributes())}
 ${images.join('\n')}
 ${generateTestRunReportScriptTag(dump)}
 ${generateAgentReportComment(agentDump)}`;
-      mkdirSync(dirname(this.reportPath), { recursive: true });
-      const temporaryPath = `${this.reportPath}.runner-${uuid()}.tmp`;
-      try {
-        await writeFileAsync(temporaryPath, contents);
-        await renameAsync(temporaryPath, this.reportPath);
-      } finally {
-        await unlinkAsync(temporaryPath).catch((error) => {
-          if (error.code !== 'ENOENT') throw error;
-        });
-      }
+      await writeReportArtifactFile(this.reportPath, contents);
       this.initialized = true;
       if (!this.firstWriteDone) {
         this.firstWriteDone = true;

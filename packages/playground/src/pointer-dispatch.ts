@@ -1,13 +1,7 @@
-import type {
-  InputPrimitives,
-  KeyboardInputPrimitives,
-  PointerInputPrimitives,
-  PointerPoint,
-  TouchInputPrimitives,
-} from '@midscene/core/device';
+import type { InputPrimitives, PointerPoint } from '@midscene/core/device';
 import {
+  inputPrimitiveMapOf,
   normalizePinchParam,
-  resolveSwipeInputPrimitive,
 } from '@midscene/core/device';
 
 /**
@@ -68,46 +62,6 @@ function ensureCapability<T>(
   return fn as NonNullable<T>;
 }
 
-function getPointerInput(input: InputPrimitives): PointerInputPrimitives {
-  if (!input.pointer) {
-    throw new PointerInputError(
-      'Pointer input is not supported on this device',
-      404,
-    );
-  }
-  return input.pointer;
-}
-
-function getKeyboardInput(input: InputPrimitives): KeyboardInputPrimitives {
-  if (!input.keyboard) {
-    throw new PointerInputError(
-      'Keyboard input is not supported on this device',
-      404,
-    );
-  }
-  return input.keyboard;
-}
-
-function getTouchInput(input: InputPrimitives): TouchInputPrimitives {
-  if (!input.touch) {
-    throw new PointerInputError(
-      'Touch input is not supported on this device',
-      404,
-    );
-  }
-  return input.touch;
-}
-
-function getScrollInput(input: InputPrimitives) {
-  if (!input.scroll) {
-    throw new PointerInputError(
-      'Scroll input is not supported on this device',
-      404,
-    );
-  }
-  return input.scroll;
-}
-
 /**
  * Translate an `/interact` request body into device input primitive calls.
  *
@@ -125,25 +79,24 @@ export async function dispatchPointer(
     throw new PointerInputError('actionType is required', 400);
   }
 
+  const primitives = inputPrimitiveMapOf(input);
+
   switch (actionType) {
     case 'Tap': {
-      const pointer = getPointerInput(input);
-      return ensureCapability(pointer.tap, 'Tap')(requirePoint(body), {
+      return ensureCapability(primitives.tap, 'Tap')(requirePoint(body), {
         duration: optionalNumber(body.duration, 'duration'),
       });
     }
 
     case 'DoubleClick': {
-      const pointer = getPointerInput(input);
       return ensureCapability(
-        pointer.doubleClick,
+        primitives.doubleClick,
         'DoubleClick',
       )(requirePoint(body));
     }
 
     case 'LongPress': {
-      const pointer = getPointerInput(input);
-      return ensureCapability(pointer.longPress, 'LongPress')(
+      return ensureCapability(primitives.longPress, 'LongPress')(
         requirePoint(body),
         {
           duration: optionalNumber(body.duration, 'duration'),
@@ -152,8 +105,7 @@ export async function dispatchPointer(
     }
 
     case 'Swipe': {
-      const swipe = resolveSwipeInputPrimitive(input);
-      return ensureCapability(swipe?.swipe, 'Swipe')(
+      return ensureCapability(primitives.swipe, 'Swipe')(
         requirePoint(body),
         requirePoint(body, 'endX', 'endY'),
         {
@@ -164,23 +116,20 @@ export async function dispatchPointer(
     }
 
     case 'DragAndDrop': {
-      const pointer = getPointerInput(input);
-      return ensureCapability(pointer.dragAndDrop, 'DragAndDrop')(
+      return ensureCapability(primitives.dragAndDrop, 'DragAndDrop')(
         requirePoint(body),
         requirePoint(body, 'endX', 'endY'),
       );
     }
 
     case 'KeyboardPress': {
-      const keyboard = getKeyboardInput(input);
       return ensureCapability(
-        keyboard.keyboardPress,
+        primitives.keyboardPress,
         'KeyboardPress',
       )(requireString(body.keyName, 'keyName'));
     }
 
     case 'Input': {
-      const keyboard = getKeyboardInput(input);
       const value = requireString(body.value, 'value');
       const at =
         typeof body.x === 'number' && typeof body.y === 'number'
@@ -202,11 +151,11 @@ export async function dispatchPointer(
           }
         : undefined;
       if (mode === 'clear') {
-        await ensureCapability(keyboard.clearInput, 'ClearInput')(target);
+        await ensureCapability(primitives.clearInput, 'ClearInput')(target);
         return;
       }
       if (!value) return;
-      return ensureCapability(keyboard.typeText, 'Input')(value, {
+      return ensureCapability(primitives.typeText, 'Input')(value, {
         autoDismissKeyboard,
         target,
         replace: mode !== 'typeOnly',
@@ -214,7 +163,6 @@ export async function dispatchPointer(
     }
 
     case 'Scroll': {
-      const scroll = getScrollInput(input);
       const x =
         typeof body.x === 'number' ? requireNumber(body.x, 'x') : undefined;
       const y =
@@ -239,7 +187,7 @@ export async function dispatchPointer(
           ? requireNumber(body.distance, 'distance')
           : undefined;
       return ensureCapability(
-        scroll.scroll,
+        primitives.scroll,
         'Scroll',
       )({
         direction,
@@ -265,7 +213,6 @@ export async function dispatchPointer(
         }
         return d;
       })();
-      const touch = getTouchInput(input);
       const { startDistance, endDistance, duration } = normalizePinchParam(
         {
           locate: {
@@ -278,7 +225,7 @@ export async function dispatchPointer(
         },
         await getScreenSize(),
       );
-      return ensureCapability(touch.pinch, 'Pinch')(center, {
+      return ensureCapability(primitives.pinch, 'Pinch')(center, {
         startDistance,
         endDistance,
         duration,

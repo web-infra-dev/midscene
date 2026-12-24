@@ -1,4 +1,8 @@
-import { isAgentAIContextKey } from '@midscene/shared/agent-tools/agent-context';
+import {
+  API_NAMES,
+  isAgentAIContextKey,
+  legacyContextKey,
+} from '@midscene/shared/agent-tools/agent-context';
 import { assertReportGenerationOptions } from '../report-generator';
 import type { AgentAIContexts, AgentOpt } from '../types';
 
@@ -47,11 +51,17 @@ export function normalizeAgentOptions(
         : undefined;
   if (deprecatedAiActContextOption) {
     warn(
-      `Agent option "${deprecatedAiActContextOption}" is deprecated; use "aiContexts.aiAct" instead. When both are provided, "aiContexts.aiAct" takes precedence.`,
+      `Agent option "${deprecatedAiActContextOption}" is deprecated; use "aiContexts.act" instead. The compatibility key "aiContexts.aiAct" takes precedence over the deprecated option.`,
     );
   }
 
   const normalizedAIContexts: AgentAIContexts = { ...options.aiContexts };
+  for (const key of API_NAMES) {
+    if (normalizedAIContexts[key] !== undefined) {
+      normalizedAIContexts[legacyContextKey(key)] = normalizedAIContexts[key];
+    }
+    delete normalizedAIContexts[key];
+  }
   const resolvedAiActContext =
     normalizedAIContexts.aiAct ??
     options.aiActContext ??

@@ -33,6 +33,23 @@ const step: TestRunReportStep = {
 };
 
 describe('one home for errors and supporting information', () => {
+  it('keeps a single header issue concise with access to its full details', () => {
+    const issue: ReportIssue = {
+      id: 'cleanup',
+      severity: 'error',
+      code: 'RESOURCE_CLEANUP_FAILED',
+      message: 'Missing result. Diagnostics: {"outcome":"missing_result"}',
+    };
+    const html = renderToStaticMarkup(
+      <ErrorCards compact issues={[issue]} label="Other issues" />,
+    );
+    expect(html).toContain('Resource cleanup failed');
+    expect(html).toContain('Missing result.');
+    expect(html).not.toContain('missing_result');
+    expect(html).toContain('View details');
+    expect(html).toContain('aria-haspopup="dialog"');
+  });
+
   it('renders the core message once and keeps technical details collapsed in its card', () => {
     const issues = getStepIssues(step);
     const html = renderToStaticMarkup(
@@ -332,7 +349,7 @@ describe('one home for errors and supporting information', () => {
             ],
           },
         }}
-        tab="logs"
+        tab="io"
         onChange={() => {}}
       />,
     );
@@ -342,7 +359,7 @@ describe('one home for errors and supporting information', () => {
     expect(html).not.toContain('Debugger Tool');
   });
 
-  it('keeps operation ordering, exact timestamps and pending failures in the event table', () => {
+  it('keeps operation ordering, exact timestamps and pending failures in the event timeline', () => {
     const html = renderToStaticMarkup(
       <EvidenceTabs
         step={{
@@ -367,12 +384,11 @@ describe('one home for errors and supporting information', () => {
             ],
           },
         }}
-        tab="logs"
+        tab="io"
         onChange={() => {}}
       />,
     );
-    expect(html).toContain('<table aria-label="Operation events">');
-    expect(html).toContain('<th scope="col">Time</th>');
+    expect(html).toContain('aria-label="Operation events"');
     expect(html).toContain(`dateTime="${step.startedAt}"`);
     expect(html).toContain('title="resource:');
     expect(html).toContain('Operation ID: op');
@@ -380,10 +396,8 @@ describe('one home for errors and supporting information', () => {
     expect(html.indexOf('cancel-requested')).toBeLessThan(
       html.indexOf('runner-returned'),
     );
-    expect(html).toContain('Execution still running');
-    expect(html).toContain('>pending</span>');
-    expect(html).toContain('>failed</span>');
-    expect(html).toContain('<span class="runner-muted">-</span>');
+    expect(html).toContain('Still running');
+    expect(html).toContain('>Failed</span>');
   });
 
   it('explains every operation and event while preserving raw names in hover hints', () => {
@@ -438,7 +452,7 @@ describe('one home for errors and supporting information', () => {
             })),
           },
         }}
-        tab="logs"
+        tab="io"
         onChange={() => {}}
       />,
     );
@@ -459,44 +473,69 @@ describe('one home for errors and supporting information', () => {
     expect(html).not.toContain('<small>Execution still running</small>');
   });
 
+  it.each([
+    ['2026-10-09T06:00:01.000Z', '-1.00s'],
+    ['2026-10-09T06:00:00.001Z', '-1ms'],
+    ['2026-10-09T06:00:00.000Z', '0ms'],
+    ['2026-10-09T05:59:59.750Z', '+250ms'],
+  ])(
+    'formats step start relative to attempt start %s',
+    (attemptStartedAt, expected) => {
+      const html = renderToStaticMarkup(
+        <EvidenceTabs
+          step={step}
+          attemptStartedAt={attemptStartedAt}
+          tab="io"
+          onChange={() => {}}
+        />,
+      );
+      expect(html).toContain(`<dt>Started</dt><dd>${expected}</dd>`);
+    },
+  );
+
   it('retains start and completion facts when no operation snapshot exists', () => {
     const html = renderToStaticMarkup(
-      <EvidenceTabs step={step} tab="logs" onChange={() => {}} />,
+      <EvidenceTabs step={step} tab="io" onChange={() => {}} />,
     );
-    expect(html).toContain('Step started: aiAssert');
-    expect(html).toContain('Step ended in 1.00 s');
-    expect(html).toContain(`dateTime="${step.endedAt}"`);
-    expect(html).toContain('>failed</span>');
-    expect(html).toContain('Run step</span>');
     expect(html).toContain('>Started</span>');
+    expect(html).toContain(`dateTime="${step.endedAt}"`);
+    expect(html).toContain('>Failed</span>');
+    expect(html).toContain('Run step</span>');
     expect(html).toContain('>Finished</span>');
   });
 
-  it('shows the same empty state for uncaptured events and steps that did not run', () => {
-    const emptySteps: TestRunReportStep[] = [
-      { ...step, operations: { capturedAt: step.endedAt, events: [] } },
-      {
-        id: 'not-run',
-        node: 'aiAssert',
-        phase: 'steps',
-        stepIndex: 0,
-        status: 'not-run',
-        continuedAfterError: false,
-        notRunReason: 'Blocked by failure.',
-      },
-    ];
-    for (const empty of emptySteps) {
-      const html = renderToStaticMarkup(
-        <EvidenceTabs step={empty} tab="logs" onChange={() => {}} />,
-      );
-      expect(html).toContain('runner-events-empty');
-      expect(html).toContain('No operation events were recorded.');
-      expect(html).not.toContain('<table');
-      expect(html).not.toContain('Step started');
-    }
+  it('shows empty state for uncaptured snapshots and omits empty events for not-run steps', () => {
+    const uncaptured = renderToStaticMarkup(
+      <EvidenceTabs
+        step={{ ...step, operations: { capturedAt: step.endedAt, events: [] } }}
+        tab="io"
+        onChange={() => {}}
+      />,
+    );
+    expect(uncaptured).toContain('runner-events-empty');
+    expect(uncaptured).toContain('No operation events were recorded.');
+    expect(uncaptured).not.toContain('<table');
+
+    const notRun = renderToStaticMarkup(
+      <EvidenceTabs
+        step={{
+          id: 'not-run',
+          node: 'aiAssert',
+          phase: 'steps',
+          stepIndex: 0,
+          status: 'not-run',
+          continuedAfterError: false,
+          notRunReason: 'Blocked by failure.',
+        }}
+        tab="io"
+        onChange={() => {}}
+      />,
+    );
+    expect(notRun).not.toContain('runner-events-disclosure');
+    expect(notRun).not.toContain('<table');
   });
 
-  it('shows plan configuration on the node without duplicating identical input', () => {
+  it('shows plan timeout in the compact metadata strip without duplicating identical input', () => {
     const html = renderToStaticMarkup(
       <EvidenceTabs
         step={step}
@@ -514,10 +553,75 @@ describe('one home for errors and supporting information', () => {
         onChange={() => {}}
       />,
     );
-    expect(html).toContain('Configuration');
-    expect(html).toContain('beforeAll');
-    expect(html).toContain('1m 0s');
-    expect(html).not.toContain('Planned input');
+    expect(html).toContain('runner-step-meta-strip');
+    expect(html).toContain('Timeout');
+    expect(html).toContain('1m0s');
+    expect(html).not.toContain('Properties');
+    expect(html).not.toContain('Continue on error');
+    expect(html).not.toContain('Template');
     expect(html.match(/Check the title/g)).toHaveLength(1);
+  });
+
+  it('offers an inline template toggle inside Input when resolved input differs from planned input', () => {
+    const html = renderToStaticMarkup(
+      <EvidenceTabs
+        step={step}
+        plannedStep={{
+          id: 'plan:setup:1',
+          phase: 'beforeAll',
+          stepIndex: 1,
+          node: 'aiAssert',
+          input: { value: { prompt: '${expectedTitle}' } },
+          inputMode: 'template',
+          timeoutMs: 60000,
+          continueOnError: true,
+        }}
+        tab="io"
+        onChange={() => {}}
+      />,
+    );
+    expect(html).toContain('runner-input-mode-switch');
+    expect(html).toContain('>Resolved</button>');
+    expect(html).toContain('>Template</button>');
+    expect(html).toContain('Continue on error');
+  });
+});
+
+describe('detail event summary', () => {
+  it('auto-expands pending events with timing and capture boundary without repeating attempt metadata', () => {
+    const html = renderToStaticMarkup(
+      <EvidenceTabs
+        step={{
+          ...step,
+          operations: {
+            capturedAt: step.endedAt,
+            events: [
+              {
+                operationId: 'actual-operation',
+                operationKind: 'node',
+                kind: 'runner-returned',
+                at: step.endedAt,
+                status: 'failed',
+                pending: true,
+              },
+            ],
+          },
+        }}
+        attemptNumber={2}
+        attemptCount={3}
+        attemptStartedAt="2026-10-09T05:59:58.000Z"
+        tab="io"
+        onChange={() => {}}
+      />,
+    );
+    expect(html).not.toContain('2 of 3');
+    expect(html).toContain('<small>1</small>');
+    expect(html).toContain('open=""');
+    expect(html).toContain('Operation ID: actual-operation');
+    expect(html).toContain('>Failed</span>');
+    expect(html).toContain('>Still running</span>');
+    expect(html).toContain('+2.00s');
+    expect(html).toContain('dateTime="2026-10-09T06:00:01.000Z"');
+    expect(html).not.toContain('Context acquired');
   });
 });

@@ -13,8 +13,8 @@ beforeEach:
 cases:
   - name: Search for a product
     steps:
-      - aiAct: Enter "mug" in the search box and click the Search button
-      - aiAssert: The search results include mugs
+      - act: Enter "mug" in the search box and click the Search button
+      - assert: The search results include mugs
 ```
 
 In Midscene Test, we follow these terminology definitions:
@@ -23,30 +23,30 @@ In Midscene Test, we follow these terminology definitions:
 - **Step**: A single operation within `steps` (or within lifecycle hooks), which invokes exactly one Node.
 - **Hook**: Life cycle steps (`beforeAll`, `beforeEach`, `afterEach`, `afterAll`) that run around Cases.
 
-This example uses string shorthand: text after `gotoUrl` becomes `url`, while text after `aiAct` and `aiAssert` becomes `prompt`. To supply additional parameters, use the object form shown below. Check the project Node Spec for shorthand support.
+This example uses string shorthand: text after `gotoUrl` becomes `url`, while text after `act` and `assert` becomes `prompt`. To supply additional parameters, use the object form shown below. Check the project Node Spec for shorthand support.
 
 ## Test case design conventions {#test-case-design-conventions}
 
 Midscene Test uses sequential execution and explicit state sharing to make each Node's inputs, execution context, and dependencies clear. YAML cases follow these design choices:
 
 - **Execute in declaration order**: YAML describes a linear sequence of test steps, without DAG, branch, or loop syntax. For scenarios that require complex orchestration, we recommend building YAML script generation at a higher layer. That layer resolves the orchestration into an explicit sequence of steps for Midscene Test to execute.
-- **Each statement (step) is stateless and independent**: Each step is a fully self-contained Node invocation, without any implicit state or output propagation between steps (there is no syntax to reference previous step outputs in YAML). Each step relies solely on its declared inputs and the project-level `context`. If you need to share data explicitly across steps, implement custom Nodes that read and write to the project's shared `context`.
+- **Each statement (step) is stateless and independent**: Each step is a self-contained Node invocation and does not implicitly inherit previous conversation history. To reuse an earlier step's output, reference it explicitly in YAML with `$.name` and `${{ steps.<name>.data }}`. To share connections or live resources across steps, read and write the project's shared `context` in custom Nodes.
 
 For example, the following assertion incorrectly refers to "the icon from the previous step", relying on the previous instruction to identify its target:
 
 ```yaml
 steps:
-  - aiAct: Click the favorite star on the product details page to activate it
+  - act: Click the favorite star on the product details page to activate it
   # ❌ Incorrect: the assertion does not inherit the previous instruction's context, so "the icon from the previous step" does not identify its target.
-  - aiAssert: The icon from the previous step is active
+  - assert: The icon from the previous step is active
 ```
 
 Name the target and its expected state explicitly so the assertion expresses the complete check on its own:
 
 ```yaml
 steps:
-  - aiAct: Click the favorite star on the product details page to activate it
-  - aiAssert: The favorite star on the product details page is active
+  - act: Click the favorite star on the product details page to activate it
+  - assert: The favorite star on the product details page is active
 ```
 
 The interface retains the effects of previous actions, but each Node's instruction should describe its target independently, without references such as "the previous step" or "that item".
@@ -57,7 +57,7 @@ Midscene Test calls each capability you can invoke from YAML a **Node**.
 
 Nodes can be called from Case `steps` or from [lifecycle hooks](./execution#yaml-lifecycle-hooks) such as `beforeEach` and `afterEach`, using the same syntax.
 
-Midscene Test injects capabilities from the Midscene GUI Agent: `aiAct` operates the interface from natural-language instructions, `aiAssert` checks an expected result, and `aiWaitFor` waits for an observable condition; it also includes the framework-provided `wait` to pause for a specified duration.
+Midscene Test injects capabilities from the Midscene GUI Agent: `act` operates the interface from natural-language instructions, `assert` checks an expected result, and `waitFor` waits for an observable condition; it also includes the framework-provided `wait` to pause for a specified duration.
 
 Alongside these GUI Agent capabilities, Midscene provides platform-specific operations. For example:
 - **Web**: `gotoUrl` opens a page, `setCookies` sets cookies, and `setViewportSize` adjusts the browser viewport.
@@ -67,19 +67,19 @@ The project scaffold explicitly registers the official Nodes for the selected pl
 
 ### Common Nodes
 
-Most test steps rely on `aiAct` to perform actions and `aiAssert` to check expected outcomes:
+Most test steps rely on `act` to perform actions and `assert` to check expected outcomes:
 
 | Node | Purpose | What to write |
 | --- | --- | --- |
-| `aiAct` | Perform interface operations from natural language, including multiple actions. | Describe what to do, such as "Search for mugs and add the first product to the cart". |
-| `aiAssert` | Check whether the interface matches an expectation; fail the step if it does not. | Describe an observable result, such as "The cart contains one mug". |
+| `act` | Perform interface operations from natural language, including multiple actions. | Describe what to do, such as "Search for mugs and add the first product to the cart". |
+| `assert` | Check whether the interface matches an expectation; fail the step if it does not. | Describe an observable result, such as "The cart contains one mug". |
 
-Completing an action does not establish that the test passed. Always use `aiAssert` to check the expected result explicitly. To provide a custom assertion failure message, expand the parameters into an object:
+Completing an action does not establish that the test passed. Always use `assert` to check the expected result explicitly. To provide a custom assertion failure message, expand the parameters into an object:
 
 ```yaml
 steps:
-  - aiAct: Search for mugs and add the first product to the cart
-  - aiAssert:
+  - act: Search for mugs and add the first product to the cart
+  - assert:
       prompt: The cart contains one mug
       message: The cart contents do not match the expected result
 ```
@@ -109,11 +109,11 @@ steps:
       quantity: 2
 ```
 
-Parameters can also contain nested objects or arrays. When passing a reference image to `aiAct`, the text and images form one `prompt` value, while `options` is a separate field:
+Parameters can also contain nested objects or arrays. When passing a reference image to `act`, the text and images form one `prompt` value, while `options` is a separate field:
 
 ```yaml
 steps:
-  - aiAct:
+  - act:
       prompt:
         prompt: Match the page to the reference image
         images:
@@ -139,8 +139,8 @@ The Nodes registered by different platforms, Execution Projects, and package ver
 
 | Node | Description |
 | --- | --- |
-| aiAct | Perform interface operations from natural language. |
-| aiAssert | Check whether the interface matches an expectation. |
+| act | Perform interface operations from natural language. |
+| assert | Check whether the interface matches an expectation. |
 | gotoUrl | Navigate the current browser Page to an absolute HTTP(S) URL or a relative path. |
 
 ## Node Details
@@ -204,6 +204,7 @@ steps:
 ```
 
 The following fields are supported:
+- `name`: Names the Step so later Steps in the same scope can reference its output via `${{ steps.<name>.data }}`.
 - `timeout`: Step timeout in milliseconds.
 - `continue-on-error`: when set to `true`, allows subsequent Steps in the current phase to run after this Step fails. The default is `false`. Unfinished operations or resource cleanup problems still stop execution.
 
@@ -211,24 +212,35 @@ The following fields are supported:
 
 A timeout does not mean the underlying operation has stopped. Before continuing with subsequent Steps in the same phase, the framework waits for cancelled operations to finish, for up to 30 seconds by default. If they remain unfinished, later Steps do not start. This wait is recorded separately and does not consume the next Step's timeout budget. Once the operation finishes, the Agent can be used again, but the case must still verify or reset page and business state. See [Timeouts and cancellation](./execution#timeouts-and-cancellation).
 
-### Use Project variables and environment variables
+### Variables and step outputs
 
-Midscene Test recursively resolves Node input before execution:
+Midscene Test uses a unified `${{ ... }}` placeholder syntax to recursively resolve Node inputs before execution:
 
 ```yaml
 steps:
   - launch:
-      uri: ${appUri}
+      uri: ${{ vars.appUri }}
+  - string:
+      prompt: Extract the order ID on the current page
+      $:
+        name: orderId
   - api.createOrder:
-      baseURL: ${{TEST_API_BASE_URL}}
+      baseURL: ${{ env.TEST_API_BASE_URL }}
       payload:
-        count: ${orderCount}
+        orderId: ${{ steps.orderId.data.value }}
+        count: ${{ vars.order.count }}
 ```
 
-- `${name}` reads a value from the current Execution Project's `variables`. When the placeholder occupies the entire scalar, it preserves the original JSON type.
-- `${{ENV_NAME}}` reads an environment variable. The result is always a string.
-- An object or array variable can be used as a complete value, but it cannot be embedded in a longer string.
-- An undefined variable fails during collection. Variables are resolved only in Node input, not in `$`.
+Three built-in namespaces are supported:
+- `${{ env.NAME }}` reads an environment variable. The result is always a string.
+- `${{ vars.name }}` reads from the current Execution Project's `variables`, supporting nested properties and array indices (such as `${{ vars.items[0].name }}`). A whole-field placeholder preserves the original JSON type; embedded placeholders must resolve to primitives.
+- `${{ steps.<name>.data }}` reads the output of an earlier named Step in the same scope, supporting nested properties and array indices (such as `${{ steps.order.data.items[0].name }}`). Built-in `boolean`, `number`, `string`, and `ask` (and their `ai*` aliases) return `{ value }`, read via `${{ steps.<name>.data.value }}`. A whole-field reference preserves the value's type with an isolated copy; objects and arrays embedded in text are serialized as JSON.
+
+Scope and validation rules:
+- Visibility is strictly forward-only: `beforeAll` is visible across the document, `beforeEach` → `steps` → `afterEach` is scoped to a single Case attempt, and `afterAll` sees only `beforeAll`. Retries start with a fresh Step output store.
+- Undefined variables and unreachable Step names fail during collection; failed, unexecuted, or missing Step fields fail at runtime. Substitutions are single-pass (resolved values are never re-evaluated) and apply only to Node inputs, not `$`.
+- Legacy `${name}` and `${{ ENV_NAME }}` forms remain supported with deprecation warnings; migrate to `${{ vars.name }}` and `${{ env.ENV_NAME }}`.
+- Avoid interpolating dynamic values directly into executable scripts or shell commands (such as `javascript` or `runAdbShell`): values containing quotes (like `O'Brien`) can break syntax or cause script/command injection. Pass such inputs through structured parameters in a custom Node instead.
 
 See [Test case design conventions](#test-case-design-conventions) for details on stateless and independent step execution.
 
@@ -239,7 +251,7 @@ cases:
   - name: Android smoke test for placing an order
     tags: [smoke, android]
     steps:
-      - aiAct: Complete the order
+      - act: Complete the order
 ```
 
 Framework maintainers configure `tags.include` and `tags.exclude` for each Execution Project. Exclusions always take precedence. When the include list is not empty, a Case is selected if it matches any included tag.

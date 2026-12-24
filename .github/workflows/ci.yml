@@ -216,7 +216,7 @@ jobs:
     - name: Setup Puppeteer browser
       uses: ./.github/actions/setup-puppeteer-browser
     - name: Build integration projects
-      run: pnpm exec nx run-many --target=build --projects="@midscene/report,@midscene/cli,@midscene/test"
+      run: pnpm exec nx run-many --target=build --projects="@midscene/report,@midscene/cli,@midscene/test,@midscene/connect"
     - name: Test repository scripts
       run: pnpm run test:scripts
 

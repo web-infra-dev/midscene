@@ -8,10 +8,38 @@ import {
 } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import {
+  type ReportArtifactGroup,
   type ReportArtifactManifest,
   parseReportArtifactManifest,
 } from '@midscene/shared/report-artifact';
 import { uuid } from '@midscene/shared/utils';
+
+const WINDOWS_RENAME_RETRY_DELAYS_MS = [25, 50, 100];
+
+/** Retry transient Windows file locks without removing the previous report. */
+export async function renameWithRetry(
+  source: string,
+  destination: string,
+): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rename(source, destination);
+      return;
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      const delayMs = WINDOWS_RENAME_RETRY_DELAYS_MS[attempt];
+      if (
+        process.platform !== 'win32' ||
+        delayMs === undefined ||
+        (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY')
+      ) {
+        throw error;
+      }
+      // An open handle can briefly block the source or destination on Windows.
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+}
 
 /** Publish individual files atomically; readers never observe truncated JSON. */
 export async function writeReportArtifactFile(
@@ -22,7 +50,7 @@ export async function writeReportArtifactFile(
   const temporary = `${path}.${uuid()}.tmp`;
   try {
     await writeFile(temporary, content, 'utf8');
-    await rename(temporary, path);
+    await renameWithRetry(temporary, path);
   } finally {
     await unlink(temporary).catch((error) => {
       if (error.code !== 'ENOENT') throw error;
@@ -69,10 +97,41 @@ export async function withReportArtifactLock<T>(
   }
 }
 
+/* One recorder owns each group and serializes its writes. Publish paths only
+ * after the corresponding data file is on disk. */
+export class ReportArtifactGroupStore {
+  readonly group: ReportArtifactGroup;
+  private readonly executionPaths = new Map<string, string>();
+
+  constructor(
+    private readonly root: string,
+    id: string,
+  ) {
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id))
+      throw new Error('Invalid report artifact ID');
+    this.group = { id, status: 'running', attributes: {}, dumps: [] };
+  }
+
+  async writeExecution(
+    key: string,
+    serialized: string,
+    attributes: Record<string, string>,
+  ): Promise<void> {
+    const existing = this.executionPaths.get(key);
+    const path =
+      existing ?? `data/${this.group.id}/${this.executionPaths.size + 1}.json`;
+    await writeReportArtifactFile(join(this.root, path), serialized);
+    this.group.attributes = attributes;
+    if (!existing) {
+      this.executionPaths.set(key, path);
+      this.group.dumps.push(path);
+    }
+  }
+}
+
 /** Stores report data without rendering HTML or owning execution resources. */
 export class ReportArtifactStore {
-  private readonly executionPaths = new Map<string, string>();
-  private nextExecution = 0;
+  private readonly store: ReportArtifactGroupStore;
   private readonly manifest: ReportArtifactManifest;
   private queue: Promise<void> = Promise.resolve();
   private hasPublished = false;
@@ -85,15 +144,14 @@ export class ReportArtifactStore {
     private readonly reuseExistingReport = false,
     entry = 'index.html',
   ) {
-    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(reportId))
-      throw new Error('Invalid report artifact ID');
+    this.store = new ReportArtifactGroupStore(root, reportId);
     this.manifest = {
       schemaVersion: 1,
       kind,
       status: 'running',
       reportId,
       entry,
-      groups: [{ id: reportId, status: 'running', attributes: {}, dumps: [] }],
+      groups: [this.store.group],
     };
   }
 
@@ -104,15 +162,7 @@ export class ReportArtifactStore {
   ): Promise<void> {
     this.assertOpen();
     this.queue = this.queue.then(async () => {
-      let path = this.executionPaths.get(key);
-      if (!path) {
-        path = `data/${this.manifest.reportId}/${++this.nextExecution}.json`;
-        this.executionPaths.set(key, path);
-      }
-      await writeReportArtifactFile(join(this.root, path), serialized);
-      const group = this.manifest.groups[0];
-      group.attributes = attributes;
-      if (!group.dumps.includes(path)) group.dumps.push(path);
+      await this.store.writeExecution(key, serialized, attributes);
       await this.publish();
     });
     await this.queue;
@@ -132,7 +182,7 @@ export class ReportArtifactStore {
   async finalize(): Promise<void> {
     if (!this.finalization) {
       this.finalization = this.queue = this.queue.then(async () => {
-        this.manifest.groups[0].status = 'complete';
+        this.store.group.status = 'complete';
         await this.publish();
       });
     }

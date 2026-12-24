@@ -30,7 +30,10 @@ import { createImgBase64ByFormat } from '@midscene/shared/img';
 import { getDebug } from '@midscene/shared/logger';
 import { normalizeForComparison } from '@midscene/shared/utils';
 import { WDAManager } from '@midscene/webdriver';
-import { InputFocusUnavailableError } from './input-focus';
+import {
+  InputFocusUnavailableError,
+  waitForKeyboardVisible,
+} from './input-focus';
 import { IOSWebDriverClient as WebDriverAgentBackend } from './ios-webdriver-client';
 import { MjpegFrameSource } from './mjpeg-frame-source';
 import {
@@ -54,6 +57,8 @@ const DEFAULT_WDA_MJPEG_PORT = 9100;
 // WDA sends every Backspace even after the field is empty. Cap the batch
 // at 50 to keep short-field clears fast when Select All is unavailable.
 const customInputBackspaceCount = 50;
+const keyboardVisibilityWaitMs = 1000;
+const keyboardVisibilityPollIntervalMs = 150;
 const keyboardFollowUpMaxAgeMs = 30_000;
 const keyboardFollowUpKeys: ReadonlySet<string> = new Set([
   'enter',
@@ -68,8 +73,6 @@ type PendingKeyboardFollowUp = {
 
 export class IOSDevice implements AbstractInterface {
   private deviceId: string;
-  private devicePixelRatio = 1;
-  private devicePixelRatioInitialized = false;
   private destroyed = false;
   private description: string | undefined;
   private customActions?: DeviceAction<any>[];
@@ -426,6 +429,17 @@ export class IOSDevice implements AbstractInterface {
         await this.wdaBackend.createSession();
       }
 
+      const displayId = this.options?.wdaDisplayId;
+      if (displayId !== undefined) {
+        await this.wdaBackend.selectDisplay(displayId);
+      }
+
+      if (this.options?.defaultActiveApplication) {
+        await this.wdaBackend.setDefaultActiveApplication(
+          this.options.defaultActiveApplication,
+        );
+      }
+
       // Try to get real device info from WebDriverAgent
       const deviceInfo = await this.wdaBackend.getDeviceInfo();
       if (deviceInfo?.udid) {
@@ -449,6 +463,7 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
 `;
       debugDevice('iOS device connected successfully', this.description);
     } catch (e) {
+      if (!this.options?.sessionId) await this.wdaBackend.deleteSession();
       debugDevice(`Failed to connect to iOS device: ${e}`);
       throw new Error(`Unable to connect to iOS device ${this.deviceId}: ${e}`);
     }
@@ -530,39 +545,8 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
     };
   }
 
-  private async initializeDevicePixelRatio(): Promise<void> {
-    if (this.devicePixelRatioInitialized) {
-      return;
-    }
-
-    // Get real device pixel ratio from WebDriverAgent /wda/screen endpoint
-    const apiScale = await this.wdaBackend.getScreenScale();
-
-    assert(
-      apiScale && apiScale > 0,
-      'Failed to get device pixel ratio from WebDriverAgent API',
-    );
-
-    debugDevice(`Got screen scale from WebDriverAgent API: ${apiScale}`);
-    this.devicePixelRatio = apiScale;
-    this.devicePixelRatioInitialized = true;
-  }
-
-  async getScreenSize(): Promise<{
-    width: number;
-    height: number;
-    scale: number;
-  }> {
-    // Ensure device pixel ratio is initialized
-    await this.initializeDevicePixelRatio();
-
-    const windowSize = await this.wdaBackend.getWindowSize();
-
-    return {
-      width: windowSize.width,
-      height: windowSize.height,
-      scale: this.devicePixelRatio,
-    };
+  async getScreenSize() {
+    return this.wdaBackend.getDisplaySize(this.options?.wdaDisplayId);
   }
 
   async size(): Promise<Size> {
@@ -691,6 +675,20 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
     });
   }
 
+  private async ensureKeyboardInputReady(typingApp: string): Promise<void> {
+    const keyboardVisible = await waitForKeyboardVisible(
+      (options) => this.wdaBackend.isKeyboardVisible(options),
+      keyboardVisibilityWaitMs,
+      keyboardVisibilityPollIntervalMs,
+    );
+    await this.checkInputApp(typingApp, 'no text was sent');
+    if (!keyboardVisible) {
+      debugDeviceWarning(
+        `iOS keyboard was not detected in the WDA accessibility tree for "${typingApp}"; proceeding with text input. If text is not entered, verify the target is editable.`,
+      );
+    }
+  }
+
   private async prepareTextInput(
     typingApp: string | undefined,
     mode: 'clear' | 'replace' | 'typeOnly',
@@ -713,14 +711,7 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
       }
     }
     assert(typingApp, 'Cannot confirm the foreground app for keyboard input');
-    assert(
-      await this.wdaBackend.isKeyboardVisible(),
-      'Keyboard is not visible; no text was sent',
-    );
-    assert(
-      (await this.foregroundApp()) === typingApp,
-      'Foreground App changed during input; no text was sent',
-    );
+    await this.ensureKeyboardInputReady(typingApp);
     if (mode !== 'typeOnly') {
       assert(
         point,
@@ -739,10 +730,14 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
     }
   }
 
-  private async checkInputApp(expected: string): Promise<void> {
+  private async checkInputApp(
+    expected: string,
+    detail?: string,
+  ): Promise<void> {
+    const suffix = detail ? `; ${detail}` : '';
     assert(
       (await this.foregroundApp()) === expected,
-      'Foreground App changed during input',
+      `Foreground App changed during input${suffix}`,
     );
   }
 
@@ -792,7 +787,10 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
             delayAfterLast: resolvedInputOptions.inputStrategy === 'legacy',
           },
         );
-      } else if (replaceLocated && text !== text.trim()) {
+      } else if (text !== text.trim()) {
+        // Preserve leading and trailing whitespace in bulk mode (including
+        // append/replace:false and targetless typing) since wdaBackend.typeText
+        // trims its input.
         await this.wdaBackend.typeRawKeys([text]);
       } else {
         await this.wdaBackend.typeText(text);
@@ -1114,7 +1112,7 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
 
   async appSwitcher(): Promise<void> {
     this.invalidatePendingKeyboardFollowUp('app switcher');
-    await this.wdaBackend.appSwitcher();
+    await this.wdaBackend.appSwitcher(this.options?.wdaDisplayId);
   }
 
   /**

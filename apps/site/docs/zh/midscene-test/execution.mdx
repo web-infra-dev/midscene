@@ -27,7 +27,7 @@
 | `afterEach` | 每条用例每次执行后运行（无论成败或重试） | 清理当次用例执行产生的数据或状态 |
 | `afterAll` | 当前 YAML 文件的所有用例结束后执行一次 | 清理当前文件所有用例共用的测试数据 |
 
-在下面的 Web 示例中，每条用例开始前都会打开商城首页，结束后清除 Cookie。其中 `data.prepare` 和 `data.cleanup` 是团队自行实现并注册的自定义 Node，分别用于准备和清理测试商品；`gotoUrl`、`clearCookies`、`aiAct` 和 `aiAssert` 则是 Web 脚手架默认注册的官方 Node：
+在下面的 Web 示例中，每条用例开始前都会打开商城首页，结束后清除 Cookie。其中 `data.prepare` 和 `data.cleanup` 是团队自行实现并注册的自定义 Node，分别用于准备和清理测试商品；`gotoUrl`、`clearCookies`、`act` 和 `assert` 则是 Web 脚手架默认注册的官方 Node：
 
 ```yaml filename=cases/search.yaml
 beforeAll:
@@ -39,13 +39,13 @@ beforeEach:
 cases:
   - name: 搜索马克杯
     steps:
-      - aiAct: 搜索马克杯
-      - aiAssert: 搜索结果中包含马克杯
+      - act: 搜索马克杯
+      - assert: 搜索结果中包含马克杯
 
   - name: 搜索水壶
     steps:
-      - aiAct: 搜索水壶
-      - aiAssert: 搜索结果中包含水壶
+      - act: 搜索水壶
+      - assert: 搜索结果中包含水壶
 
 afterEach:
   - clearCookies: {}

@@ -28,6 +28,10 @@ export interface NodeReportTrace {
 /** Collects report references produced while the current Step is executing. */
 export interface NodeReportCollector {
   addTrace(trace: NodeReportTrace): void;
+  /** Step timeout in epoch milliseconds. Absent when the Step has no deadline. */
+  readonly deadlineAt?: number;
+  /** Attach a model suggestion to this Step only. Ignored for successful Steps. */
+  setFailureAnalysis?(analysis: string): void;
   /** Read-only capture after the Step settles, independently of resource cleanup.
    * Immutable dumps must freeze inputs before I/O. Other sources must be marked
    * partial. Capture should honor its dedicated cancellation signal.
@@ -41,6 +45,9 @@ export interface NodeReportCollector {
 }
 
 interface NodeExecutionContextBase<TInput = unknown, TContext = unknown> {
+  /** Absolute path of the workflow that defined this step, when file-backed. */
+  sourceFile?: string;
+
   /** The validated node input without `$`. */
   input: TInput;
 
@@ -97,11 +104,16 @@ export interface DefineNodeOptions<
   TContext = unknown,
 > {
   name: string;
+  /** Canonical name for display. The original name still selects the implementation. */
+  aliasFor?: string;
   title?: string;
   description?: string;
   /** Object field populated by string shorthand. Omit or set false to disable it. */
   stringInputKey?: string | false;
   inputSchema?: NodeInputSchema;
+  /** Documentation for output.data. The Runner does not validate output against this schema. */
+  outputSchema?: z.ZodType;
+  outputDescription?: string;
   execute(
     ctx: NodeExecutionContext<TInput, TContext>,
   ): NodeExecutionReturn<TData>;

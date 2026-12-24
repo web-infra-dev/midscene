@@ -1,7 +1,9 @@
 import { WorkflowParseError } from '../errors';
+import { isValidStepName } from '../step-references';
 import type { NormalizedStep, NormalizedStepMeta } from './types';
 
 interface StringInputNodeDefinition {
+  aliasFor?: string;
   stringInputKey?: string | false;
 }
 
@@ -9,7 +11,7 @@ export type ResolveNodeForNormalization = (
   name: string,
 ) => StringInputNodeDefinition | undefined;
 
-const supportedMetaKeys = new Set(['timeout', 'continue-on-error']);
+const supportedMetaKeys = new Set(['timeout', 'continue-on-error', 'name']);
 
 function isMapping(value: unknown): value is Record<string, unknown> {
   return (
@@ -65,10 +67,20 @@ function normalizeMeta(value: unknown, index: number): NormalizedStepMeta {
     );
   }
 
-  return {
+  const meta: NormalizedStepMeta = {
     ...(timeout === undefined ? {} : { timeoutMs: timeout }),
     continueOnError: continueOnError ?? false,
   };
+  if (Object.hasOwn(value, 'name')) {
+    const { name } = value;
+    if (!isValidStepName(name))
+      throw new WorkflowParseError(
+        `${formatStep(index)} "$.name" must match /^[A-Za-z_][A-Za-z0-9_-]*$/ and cannot be "__proto__", "constructor", or "prototype".`,
+        { index },
+      );
+    meta.name = name;
+  }
+  return meta;
 }
 
 export function normalizeStep(
@@ -98,19 +110,23 @@ export function normalizeStep(
     );
   }
 
+  const resolvedNode = resolveNode?.(node);
+  const alias = resolvedNode?.aliasFor
+    ? { aliasFor: resolvedNode.aliasFor }
+    : {};
   if (typeof rawValue === 'string') {
-    const resolvedNode = resolveNode?.(node);
     const stringInputKey = resolvedNode
       ? resolvedNode.stringInputKey
       : 'prompt';
     if (stringInputKey === false || stringInputKey === undefined) {
       throw new WorkflowParseError(
-        `${formatStep(index)} node "${node}" does not accept string shorthand.`,
+        `${formatStep(index)} node "${resolvedNode?.aliasFor ?? node}" does not accept string shorthand.`,
         { index, node },
       );
     }
     return {
       node,
+      ...alias,
       input: { [stringInputKey]: rawValue },
       meta: { continueOnError: false },
     };
@@ -127,6 +143,7 @@ export function normalizeStep(
 
   return {
     node,
+    ...alias,
     input,
     meta: normalizeMeta(rawMeta, index),
   };

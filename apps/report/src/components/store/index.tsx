@@ -24,21 +24,6 @@ const { create } = Z;
 export const isElementField = (value: unknown): value is LocateResultElement =>
   Boolean(value) && typeof value === 'object' && Boolean((value as any).center);
 
-export const useBlackboardPreference = create<{
-  markerVisible: boolean;
-  elementsVisible: boolean;
-  setMarkerVisible: (visible: boolean) => void;
-  setTextsVisible: (visible: boolean) => void;
-}>((set) => ({
-  markerVisible: true,
-  elementsVisible: true,
-  setMarkerVisible: (visible: boolean) => {
-    set({ markerVisible: visible });
-  },
-  setTextsVisible: (visible: boolean) => {
-    set({ elementsVisible: visible });
-  },
-}));
 export interface HistoryItem {
   type: 'aiAct' | 'aiQuery' | 'aiAssert';
   prompt: string;
@@ -156,7 +141,21 @@ export const useExecutionDump = create<DumpStoreType>((set, get) => {
       if (dump && dump.executions.length > 0) {
         // Extract only metadata (dimensions, version, model info) — no .base64 reads
         const metaInfo = extractDumpMetaInfo(dump);
-        if (!metaInfo) return;
+        if (!metaInfo) {
+          // A screenshot-only Step has a recorder but no UI context for replay.
+          const [execution] = dump.executions;
+          const [task] = execution.tasks;
+          if (
+            dump.executions.length === 1 &&
+            execution.tasks.length === 1 &&
+            task.type === 'Log' &&
+            task.subType === 'Screenshot' &&
+            task.recorder?.length
+          ) {
+            get().setActiveTask(task);
+          }
+          return;
+        }
 
         set({
           _executionDumpLoadId: ++_executionDumpLoadId,
