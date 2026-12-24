@@ -269,7 +269,7 @@ describe('Midscene Test report manifest', () => {
     const failedWithWarning = {
       ...step(),
       status: 'failed' as const,
-      error: { name: 'Error', message: 'Final assertion failed' },
+      error: new WorkflowError('Final assertion failed'),
       report: {
         traces: [],
         warnings: [
