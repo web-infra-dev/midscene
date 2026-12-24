@@ -724,6 +724,43 @@ describe('runCollectedCase', () => {
     });
   });
 
+  it('preserves warnings emitted before a Step throws', async () => {
+    const registry = new NodeRegistry([
+      defineNode({
+        name: 'warn.then-fail',
+        execute({ report }) {
+          report.addWarning?.({
+            code: 'DEGRADED_RETRY',
+            title: 'Fallback attempt started',
+            message: 'Initial selector timed out.',
+          });
+          throw new Error('Final assertion failed');
+        },
+      }),
+    ]);
+
+    const result = await runCollectedCase(collected([step('warn.then-fail')]), {
+      resolveNode: registry.require.bind(registry),
+    });
+
+    expect(result.status).toBe('failed');
+    expect(result.steps[0]).toMatchObject({
+      status: 'failed',
+      error: {
+        message: expect.stringContaining('Final assertion failed'),
+      },
+      report: {
+        warnings: [
+          {
+            code: 'DEGRADED_RETRY',
+            title: 'Fallback attempt started',
+            message: 'Initial selector timed out.',
+          },
+        ],
+      },
+    });
+  });
+
   it('fails a Step that registers an invalid report warning', async () => {
     const registry = new NodeRegistry([
       defineNode({

@@ -10,6 +10,8 @@ import { getStepIssueTitle } from './issue-presentation';
 export interface ReportIssue {
   id: string;
   severity: 'error' | 'warning' | 'info';
+  /** Marks node-emitted step warnings so presentation never treats their code as a built-in runner code. */
+  origin?: 'step-warning';
   code: string;
   message: string;
   title?: string;
@@ -49,6 +51,68 @@ export function splitIssue(issue: ReportIssue): ReportIssue[] {
   );
 }
 
+function collectStepWarnings(step: TestRunReportStep): ReportIssue[] {
+  if (step.status === 'not-run') return [];
+  return (step.warnings ?? []).flatMap((warning, index) => {
+    const title = warning.title?.trim();
+    if (!title) return [];
+    const code = warning.code?.trim() || 'STEP_WARNING';
+    const message = warning.message?.trim() ?? '';
+    return [
+      {
+        id: `${step.id}:warning:${index}`,
+        severity: 'warning' as const,
+        origin: 'step-warning' as const,
+        code,
+        title,
+        message,
+      },
+    ];
+  });
+}
+
+function collectEvidenceIssues(step: TestRunReportStep): ReportIssue[] {
+  if (step.status === 'not-run') return [];
+  const evidenceIssues: ReportIssue[] = [];
+  for (const [index, error] of (
+    step.evidenceCollection?.errors ?? []
+  ).entries())
+    evidenceIssues.push({
+      id: `${step.id}:evidence:${index}`,
+      severity: 'warning',
+      code: error.code ?? 'EVIDENCE_COLLECTION_FAILED',
+      message: error.message,
+      error,
+    });
+  if (step.agentDetailDiagnostic)
+    evidenceIssues.push({
+      id: `${step.id}:reference`,
+      severity: 'warning',
+      code: 'AGENT_DETAIL_UNAVAILABLE',
+      message: step.agentDetailDiagnostic,
+    });
+  if (
+    step.evidenceCollection &&
+    step.evidenceCollection.status !== 'complete' &&
+    !evidenceIssues.some((issue) => issue.severity === 'warning')
+  )
+    evidenceIssues.push({
+      id: `${step.id}:partial`,
+      severity: 'warning',
+      code: 'PARTIAL_EVIDENCE',
+      message: 'Execution evidence is incomplete at the capture boundary.',
+      context: { capturedAt: step.evidenceCollection.capturedAt },
+    });
+  if (step.evidenceCollection?.capturedAt)
+    for (const issue of evidenceIssues)
+      if (issue.severity === 'warning')
+        issue.context = {
+          ...issue.context,
+          capturedAt: step.evidenceCollection.capturedAt,
+        };
+  return evidenceIssues;
+}
+
 export function getStepIssues(
   step: TestRunReportStep,
   blockedStepCount = 0,
@@ -72,63 +136,7 @@ export function getStepIssues(
       message: step.error.message,
       error: step.error,
     });
-  const stepWarnings: ReportIssue[] =
-    step.status === 'not-run'
-      ? []
-      : (step.warnings ?? []).flatMap((warning, index) => {
-          const title = warning.title?.trim();
-          if (!title) return [];
-          const code = warning.code?.trim() || 'STEP_WARNING';
-          const message = warning.message?.trim() || title;
-          return [
-            {
-              id: `${step.id}:warning:${index}`,
-              severity: 'warning' as const,
-              code,
-              title,
-              message,
-            },
-          ];
-        });
-  const evidenceIssues: ReportIssue[] = [];
-  if (step.status !== 'not-run') {
-    for (const [index, error] of (
-      step.evidenceCollection?.errors ?? []
-    ).entries())
-      evidenceIssues.push({
-        id: `${step.id}:evidence:${index}`,
-        severity: 'warning',
-        code: error.code ?? 'EVIDENCE_COLLECTION_FAILED',
-        message: error.message,
-        error,
-      });
-    if (step.agentDetailDiagnostic)
-      evidenceIssues.push({
-        id: `${step.id}:reference`,
-        severity: 'warning',
-        code: 'AGENT_DETAIL_UNAVAILABLE',
-        message: step.agentDetailDiagnostic,
-      });
-    if (
-      step.evidenceCollection &&
-      step.evidenceCollection.status !== 'complete' &&
-      !evidenceIssues.some((issue) => issue.severity === 'warning')
-    )
-      evidenceIssues.push({
-        id: `${step.id}:partial`,
-        severity: 'warning',
-        code: 'PARTIAL_EVIDENCE',
-        message: 'Execution evidence is incomplete at the capture boundary.',
-        context: { capturedAt: step.evidenceCollection.capturedAt },
-      });
-  }
-  for (const issue of evidenceIssues)
-    if (issue.severity === 'warning' && step.evidenceCollection?.capturedAt)
-      issue.context = {
-        ...issue.context,
-        capturedAt: step.evidenceCollection.capturedAt,
-      };
-  issues.push(...stepWarnings, ...evidenceIssues);
+  issues.push(...collectStepWarnings(step), ...collectEvidenceIssues(step));
   const collection = step.metrics?.collection;
   if (
     step.status !== 'not-run' &&

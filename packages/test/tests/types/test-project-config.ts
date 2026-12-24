@@ -1,5 +1,6 @@
 import { AndroidAgent } from '@midscene/android';
 import { runAdbShellInputSchema } from '@midscene/android/test';
+import type { TestRunReportStep } from '@midscene/core';
 import type {
   aiActOptionsInputSchema,
   locateOptionsInputSchema,
@@ -553,7 +554,19 @@ defineNode({
       addTrace() {},
       onSnapshot() {},
     };
+    // @ts-expect-error not-run Steps cannot carry execution warnings.
+    const invalidNotRunStep: TestRunReportStep = {
+      id: 'step-not-run',
+      phase: 'steps',
+      stepIndex: 0,
+      node: 'playwright',
+      status: 'not-run',
+      notRunReason: 'Skipped',
+      continuedAfterError: false,
+      warnings: [{ title: 'Should not compile' }],
+    };
     void minimalReport;
+    void invalidNotRunStep;
   },
 });
 

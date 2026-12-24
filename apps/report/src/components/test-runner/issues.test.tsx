@@ -257,6 +257,7 @@ describe('node and non-node error cards', () => {
       {
         id: 'playwright-fallback:warning:0',
         severity: 'warning',
+        origin: 'step-warning',
         code: 'EXPECT_FALLBACK',
         title: 'Expectation verified via AI fallback',
         message: 'Playwright expect failed; screenshot assertion passed.',
@@ -264,9 +265,10 @@ describe('node and non-node error cards', () => {
       {
         id: 'playwright-fallback:warning:1',
         severity: 'warning',
+        origin: 'step-warning',
         code: 'STEP_WARNING',
         title: 'Title-only warning',
-        message: 'Title-only warning',
+        message: '',
       },
       expect.objectContaining({
         id: 'playwright-fallback:partial',
@@ -290,6 +292,40 @@ describe('node and non-node error cards', () => {
     expect(titleOnlyHtml).toContain('runner-error-card is-warning');
     expect(titleOnlyHtml).toContain('data-issue-code="STEP_WARNING"');
     expect(titleOnlyHtml.match(/Title-only warning/g)).toHaveLength(1);
+    expect(titleOnlyHtml).not.toContain('runner-error-body');
+  });
+  it('keeps custom warning text even when code matches a built-in runner code and keeps warnings on failed Steps', () => {
+    const step: TestRunReportStep = {
+      ...failed('custom-code', 'playwright', 'Final failure'),
+      warnings: [
+        {
+          code: 'MODEL_METRICS_UNKNOWN',
+          title: 'Custom quota check degraded',
+          message: 'Billing endpoint returned cached data.',
+        },
+        {
+          code: 'NOT_RUN',
+          title: 'Sub-check skipped by node',
+          message: 'Optional audit skipped.',
+        },
+      ],
+    };
+    const issues = getStepIssues(step);
+    expect(issues.map((issue) => [issue.severity, issue.code])).toEqual([
+      ['error', 'Final failure'],
+      ['warning', 'MODEL_METRICS_UNKNOWN'],
+      ['warning', 'NOT_RUN'],
+    ]);
+    const metricCollisionHtml = renderToStaticMarkup(
+      <ErrorCards issues={[issues[1]]} label="Node issues" />,
+    );
+    expect(metricCollisionHtml).toContain('Custom quota check degraded');
+    expect(metricCollisionHtml).toContain(
+      'Billing endpoint returned cached data.',
+    );
+    expect(metricCollisionHtml).not.toContain(
+      'The report could not collect reliable model usage totals.',
+    );
   });
   it('does not manufacture missing-reference warnings for not-run nodes', () => {
     const issues = getStepIssues({

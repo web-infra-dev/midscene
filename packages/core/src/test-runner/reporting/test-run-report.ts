@@ -14,7 +14,6 @@ import type {
   TestRunReportSource,
   TestRunReportSourceIndex,
   TestRunReportStep,
-  TestRunReportStepWarning,
 } from '../../test-run-report';
 import type {
   CaseRunResult,
@@ -26,6 +25,7 @@ import {
   sanitizeReportError,
   sanitizeReportText,
   sanitizeReportValue,
+  sanitizeStepWarnings,
 } from './sanitize';
 import { reportStepTitle } from './test-plan';
 import type { RunReportCaseInput, RunReportInput } from './types';
@@ -231,36 +231,7 @@ const buildStep = (
     context.missingMetrics.add(reason);
   }
 
-  const warningKeys = new Set<string>();
-  const warnings: TestRunReportStepWarning[] = [];
-  for (const warning of step.report?.warnings ?? []) {
-    if (
-      !warning ||
-      typeof warning !== 'object' ||
-      typeof warning.title !== 'string' ||
-      warning.title.trim().length === 0
-    ) {
-      continue;
-    }
-    const code =
-      typeof warning.code === 'string' && warning.code.trim()
-        ? sanitizeReportText(warning.code.trim(), 200)
-        : undefined;
-    const title = sanitizeReportText(warning.title.trim(), 500);
-    const message =
-      typeof warning.message === 'string' && warning.message.trim()
-        ? sanitizeReportText(warning.message.trim())
-        : undefined;
-    const key = JSON.stringify([code ?? '', title, message ?? '']);
-    if (warningKeys.has(key)) continue;
-    warningKeys.add(key);
-    warnings.push({
-      ...(code ? { code } : {}),
-      title,
-      ...(message ? { message } : {}),
-    });
-    if (warnings.length >= 50) break;
-  }
+  const warnings = sanitizeStepWarnings(step.report?.warnings);
 
   const title = reportStepTitle(step.node, step.input);
   return {

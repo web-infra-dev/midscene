@@ -225,8 +225,6 @@ interface TestRunReportStepBase {
     data?: TestRunReportValue;
   };
   error?: TestRunReportError;
-  /** Structured warnings emitted while this Step executed. */
-  warnings?: TestRunReportStepWarning[];
   /** An optional model suggestion for this failed Step, independent of its error. */
   aiAnalysis?: string;
   agentDetails?: TestRunReportAgentDetail[];
@@ -250,6 +248,8 @@ export type TestRunReportStep = TestRunReportStepBase &
         startedAt: string;
         endedAt: string;
         durationMs: number;
+        /** Structured warnings emitted while this Step executed. */
+        warnings?: TestRunReportStepWarning[];
         notRunReason?: never;
         blockedBy?: never;
       }
@@ -260,6 +260,7 @@ export type TestRunReportStep = TestRunReportStepBase &
         startedAt?: never;
         endedAt?: never;
         durationMs?: never;
+        warnings?: never;
       }
   );
 

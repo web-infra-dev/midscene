@@ -131,6 +131,7 @@ describe('case evidence inspection', () => {
               startedAt: undefined,
               endedAt: undefined,
               durationMs: undefined,
+              warnings: undefined,
               notRunReason: 'Previous step failed.',
             }
           : { ...step, status, error },

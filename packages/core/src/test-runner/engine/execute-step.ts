@@ -16,6 +16,11 @@ import type {
 } from '../node/types';
 import type { NormalizedStep } from '../parser/types';
 import {
+  MAX_STEP_WARNINGS,
+  normalizeStepWarning,
+  stepWarningKey,
+} from '../reporting/sanitize';
+import {
   type StepOutputStore,
   type StoredStepOutput,
   snapshotStepData,
@@ -253,8 +258,6 @@ type StepExecutionTarget =
   | { scope: 'case'; case: NodeCaseContext }
   | { scope: 'document'; document: NodeDocumentContext };
 
-const MAX_STEP_WARNINGS = 50;
-
 function createNodeReportCollector(
   node: string,
   timeoutMs?: number,
@@ -318,19 +321,10 @@ function createNodeReportCollector(
             new TypeError('Report warning message must be a string.'),
           );
         }
-        const code = warning.code?.trim();
-        const title = warning.title.trim();
-        const message = warning.message?.trim();
-        const key = JSON.stringify([code ?? '', title, message ?? '']);
+        const normalized = normalizeStepWarning(warning);
+        const key = stepWarningKey(normalized);
         if (warnings.has(key) || warnings.size >= MAX_STEP_WARNINGS) return;
-        warnings.set(
-          key,
-          Object.freeze({
-            ...(code ? { code } : {}),
-            title,
-            ...(message ? { message } : {}),
-          }),
-        );
+        warnings.set(key, normalized);
       },
       onSnapshot(capture: Parameters<NodeReportCollector['onSnapshot']>[0]) {
         if (!accepting || typeof capture !== 'function')

@@ -265,6 +265,37 @@ describe('Midscene Test report manifest', () => {
     expect(steps[1].warnings).toBeUndefined();
   });
 
+  it('preserves step warnings alongside error on failed Steps', () => {
+    const failedWithWarning = {
+      ...step(),
+      status: 'failed' as const,
+      error: { name: 'Error', message: 'Final assertion failed' },
+      report: {
+        traces: [],
+        warnings: [
+          {
+            code: 'DEGRADED_RETRY',
+            title: 'Fallback attempt started',
+            message: 'Initial selector timed out.',
+          },
+        ],
+      },
+    };
+    const encoded = JSON.parse(JSON.stringify(result([failedWithWarning])));
+    const manifest = buildTestRunReportDump(encoded, index);
+    const failedStep =
+      manifest.projects[0].documents[0].cases[0].attempts[0].steps[0];
+    expect(failedStep.status).toBe('failed');
+    expect(failedStep.error?.message).toBe('Final assertion failed');
+    expect(failedStep.warnings).toEqual([
+      {
+        code: 'DEGRADED_RETRY',
+        title: 'Fallback attempt started',
+        message: 'Initial selector timed out.',
+      },
+    ]);
+  });
+
   it('maps a Step trace to exactly one Agent report and keeps input and output values', () => {
     const manifest = buildTestRunReportDump(result([step()]), index);
     const reportStep =
