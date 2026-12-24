@@ -3,6 +3,7 @@ import type { ModelRuntime } from '@/ai-model/models';
 import { compareScrollStates } from '@/ai-model/workflows/planning/scroll-review';
 import {
   type TMultimodalPrompt,
+  type TUserPrompt,
   findActionInActionSpaceOrThrow,
   userPromptToMultimodalPrompt,
   userPromptToString,
@@ -31,7 +32,8 @@ import { ServiceError } from '@/types';
 import { getDebug } from '@midscene/shared/logger';
 import { assert } from '@midscene/shared/utils';
 import type { ActionReadiness } from './action-readiness';
-import type { TaskCache } from './task-cache';
+import { buildLocateCacheKey } from './prompt-context';
+import type { LocateCache, MatchCacheResult, TaskCache } from './task-cache';
 import { withUsageIntent } from './usage-intent';
 import {
   ifLocateParamHasLocatedPixelResult,
@@ -125,6 +127,11 @@ interface TaskBuilderDeps {
   operationResource?: object;
 }
 
+interface LocateCacheLookup {
+  cacheKey: TUserPrompt;
+  record: MatchCacheResult<LocateCache> | undefined;
+}
+
 interface BuildOptions {
   observeScrollProgress?: boolean;
   distanceUnit?: DistanceUnit;
@@ -134,12 +141,14 @@ interface BuildOptions {
   abortSignal?: AbortSignal;
 }
 
+export type ModelRuntimeSource = ModelRuntime | (() => ModelRuntime);
+
 interface PlanBuildContext {
   observeScrollProgress?: boolean;
   distanceUnit?: DistanceUnit;
   tasks: ExecutionTaskApply[];
-  planningModel: ModelRuntime;
-  locateModel: ModelRuntime;
+  planningModel: ModelRuntimeSource;
+  locateModel: ModelRuntimeSource;
   cacheable?: boolean;
   multimodalPrompt?: TMultimodalPrompt;
   deepLocate?: boolean;
@@ -182,8 +191,8 @@ export class TaskBuilder {
 
   public async build(
     plans: PlanningAction[],
-    planningModel: ModelRuntime,
-    locateModel: ModelRuntime,
+    planningModel: ModelRuntimeSource,
+    locateModel: ModelRuntimeSource,
     options?: BuildOptions,
   ): Promise<{ tasks: ExecutionTaskApply[] }> {
     const tasks: ExecutionTaskApply[] = [];
@@ -636,15 +645,24 @@ export class TaskBuilder {
 
         const isXpathHit = !!elementFromXpath;
 
-        const cachePrompt = locateParam.prompt;
-        const locateCacheEnabled = locateParam.cacheable !== false;
-        const locateCacheRecord = locateCacheEnabled
-          ? this.taskCache?.matchLocateCache(cachePrompt)
-          : undefined;
-        const cacheEntry = locateCacheRecord?.cacheContent?.cache;
+        const locateCache: LocateCacheLookup | undefined = (() => {
+          if (!this.taskCache || locateParam.cacheable === false) {
+            return undefined;
+          }
+
+          const cacheKey = buildLocateCacheKey(
+            locateParam.prompt,
+            locateParam.userContext,
+          );
+          return {
+            cacheKey,
+            record: this.taskCache.matchLocateCache(cacheKey),
+          };
+        })();
+        const cacheEntry = locateCache?.record?.cacheContent?.cache;
 
         const elementFromCacheResult =
-          !locateCacheEnabled || isPlanDirectHit || isXpathHit
+          !locateCache || isPlanDirectHit || isXpathHit
             ? null
             : await matchElementFromCache(
                 {
@@ -652,7 +670,7 @@ export class TaskBuilder {
                   interfaceInstance: this.interface,
                 },
                 cacheEntry,
-                cachePrompt,
+                locateParam.prompt,
               );
 
         // elementFromCacheResult is in logical coordinates, which should be transformed to screenshot coordinates;
@@ -676,7 +694,7 @@ export class TaskBuilder {
                 uiContext,
                 planLocatedElement,
               },
-              locateModel,
+              typeof locateModel === 'function' ? locateModel() : locateModel,
               abortSignal,
             );
             applyDump(locateResult.dump);
@@ -708,9 +726,7 @@ export class TaskBuilder {
         }
 
         // Check if locate cache already exists (for planHitFlag case)
-        const locateCacheAlreadyExists = hasNonEmptyCache(
-          locateCacheRecord?.cacheContent?.cache,
-        );
+        const locateCacheAlreadyExists = hasNonEmptyCache(cacheEntry);
 
         let currentCacheEntry: ElementCacheFeature | undefined;
         // Write cache if:
@@ -724,7 +740,7 @@ export class TaskBuilder {
           this.taskCache &&
           !isCacheHit &&
           (!isPlanDirectHit || !locateCacheAlreadyExists) &&
-          locateCacheEnabled
+          locateCache
         ) {
           if (this.interface.cacheFeatureForPoint) {
             try {
@@ -739,35 +755,39 @@ export class TaskBuilder {
               const feature = await this.interface.cacheFeatureForPoint(
                 pointForCache,
                 {
+                  userContext: locateParam.userContext,
                   targetDescription:
                     typeof locateParam.prompt === 'string'
                       ? locateParam.prompt
                       : locateParam.prompt?.prompt,
                   modelRuntime: {
                     ...defaultModel,
-                    executionId: locateModel.executionId,
+                    executionId:
+                      typeof locateModel === 'function'
+                        ? locateModel().executionId
+                        : locateModel.executionId,
                   },
                 },
               );
               if (hasNonEmptyCache(feature)) {
                 debug(
-                  'update cache, prompt: %s, cache: %o',
-                  cachePrompt,
+                  'update cache, cacheKey: %s, cache: %o',
+                  locateCache.cacheKey,
                   feature,
                 );
                 currentCacheEntry = feature;
                 this.taskCache.updateOrAppendCacheRecord(
                   {
                     type: 'locate',
-                    prompt: cachePrompt,
+                    prompt: locateCache.cacheKey,
                     cache: feature,
                   },
-                  locateCacheRecord,
+                  locateCache.record,
                 );
               } else {
                 debug(
-                  'no cache data returned, skip cache update, prompt: %s',
-                  cachePrompt,
+                  'no cache data returned, skip cache update, cacheKey: %s',
+                  locateCache.cacheKey,
                 );
               }
             } catch (error) {
@@ -815,29 +835,12 @@ export class TaskBuilder {
           };
         }
 
-        const promptDisplay = locateParam.promptDisplay;
-        const elementForAction = promptDisplay
-          ? {
-              ...element,
-              description: promptDisplay,
-            }
-          : element;
-
-        if (promptDisplay && locateDump?.matchedElement) {
-          locateDump.matchedElement = locateDump.matchedElement.map(
-            (matchedElement) => ({
-              ...matchedElement,
-              description: promptDisplay,
-            }),
-          );
-        }
-
-        onResult?.(elementForAction);
+        onResult?.(element);
 
         return {
           output: {
             element: {
-              ...elementForAction,
+              ...element,
               // backward compatibility for aiLocate, which return value needs a dpr field
               dpr: uiContext.deprecatedDpr,
             },

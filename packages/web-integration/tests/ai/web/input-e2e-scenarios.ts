@@ -124,7 +124,7 @@ const editableFields = [
     description: 'Rich text editor',
     eventTypes: ['beforeinput', 'input'],
     id: 'rich-editor',
-    insertedValue: 'Charl[inserted]ie rich text',
+    insertedValue: 'Orang[inserted]e rich text',
     replacementValue: 'Rich text replaced',
     selector: '#rich-editor',
   },
@@ -242,7 +242,7 @@ const typeOnlyScenario: InputE2EScenario = {
       ),
     );
     await harness.aiAssert(
-      'The state summary shows the inserted marker in the middle of all three values: Alpha[inserted] value, Bravo[inserted] notes, and Charl[inserted]ie rich text.',
+      'The state summary shows these exact values: Text input value: Alpha[inserted] value; Textarea value: Bravo[inserted] notes; Rich text value: Orang[inserted]e rich text.',
     );
   },
 };

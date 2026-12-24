@@ -3,6 +3,7 @@ import path from 'node:path';
 import semver from 'semver';
 import {
   buildReleaseNotification,
+  changeTitlePattern,
   formatReleaseNotes,
 } from './format-release-notes.mjs';
 
@@ -59,7 +60,7 @@ export const readHighlights = (root, version, releaseType) => {
   return highlights;
 };
 
-// Keep fenced examples intact when changing headings.
+// Keep fenced examples intact when transforming Markdown.
 const mapMarkdownLines = (markdown, transform) => {
   let fence;
   return markdown
@@ -105,7 +106,14 @@ export const replaceGeneratedNotes = (existing, generated) => {
       'Changelog must contain exactly one release-notes:start/end region',
     );
   }
-  return `${existing.slice(0, start + notesStart.length)}\n\n${generated}${generated ? '\n\n' : ''}${existing.slice(end)}`;
+  // MDX parses bare ${{ ... }} in PR titles as JSX. Skip existing code spans.
+  const mdx = mapMarkdownLines(generated, (line) => {
+    if (!changeTitlePattern.test(line)) return line;
+    return line.replace(/(`+).*?\1|\$\{\{[^{}`]+\}\}/g, (match, code) =>
+      code ? match : `\`${match}\``,
+    );
+  });
+  return `${existing.slice(0, start + notesStart.length)}\n\n${mdx}${mdx ? '\n\n' : ''}${existing.slice(end)}`;
 };
 
 const composeArchive = (version, highlight, rawNotes, language) =>
@@ -232,8 +240,12 @@ export const prepareReleaseNotes = async ({
   });
   fs.mkdirSync(outputDirectory, { recursive: true });
   fs.writeFileSync(path.join(outputDirectory, 'release-notes.md'), githubBody);
+  const notification = {
+    ...buildReleaseNotification(body),
+    highlights,
+  };
   fs.writeFileSync(
     path.join(outputDirectory, 'release-notification.json'),
-    `${JSON.stringify(buildReleaseNotification(body), null, 2)}\n`,
+    `${JSON.stringify(notification, null, 2)}\n`,
   );
 };

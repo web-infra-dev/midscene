@@ -9,13 +9,14 @@ import { antLingAdapters } from './ant-ling/adapter';
 import { autoGlmAdapters } from './auto-glm/adapter';
 import { deepSeekAdapters } from './deepseek/adapter';
 import { defaultOpenAICompatibleAdapterConfig } from './default';
-import { doubaoAdapters } from './doubao';
+import { doubaoAdapters } from './doubao/adapter';
 import { geminiAdapters } from './gemini';
 import { glmAdapters } from './glm';
 import { gptAdapters } from './gpt';
 import { jevAdapters } from './jev/adapter';
 import { kimiAdapters } from './kimi';
 import { mimoAdapters } from './mimo';
+import { museEmberAdapters } from './muse-ember';
 import { qwenAdapters } from './qwen';
 import { stepFunAdapters } from './stepfun';
 import { tencentHyAdapters } from './tencent-hy';
@@ -36,6 +37,7 @@ export const MODEL_ADAPTER_CONFIGS = {
   ...tencentHyAdapters,
   ...kimiAdapters,
   ...mimoAdapters,
+  ...museEmberAdapters,
 } satisfies Record<TModelFamily, ModelAdapterDefinition>;
 
 type ModelAdapterCacheKey = TModelFamily | 'default';

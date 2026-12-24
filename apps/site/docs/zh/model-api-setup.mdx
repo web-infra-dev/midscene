@@ -6,6 +6,7 @@ import GeminiModelCard from './common/model-cards/gemini.mdx';
 import GptModelCard from './common/model-cards/gpt.mdx';
 import KimiModelCard from './common/model-cards/kimi.mdx';
 import XiaomiMimoModelCard from './common/model-cards/xiaomi-mimo.mdx';
+import MuseEmberModelCard from './common/model-cards/muse-ember.mdx';
 import GlmVModelCard from './common/model-cards/glm-v.mdx';
 import StepFunModelCard from './common/model-cards/stepfun.mdx';
 import AntLingModelCard from './common/model-cards/ant-ling.mdx';
@@ -108,7 +109,7 @@ Midscene 从 v1.12.0 开始支持 DeepSeek。
 
 | 模型<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` | 备注 |
 | --- | --- | --- |
-| **Gemini 4 Argon**<br />`gemini-4-argon` | `gemini` | — |
+| **Gemini Helium**<br />`gemini-helium` | `gemini` | — |
 | **Gemini 3.x 系列**<br />`gemini-3.5-flash` `gemini-3-flash-preview` | `gemini` | — |
 
 </div>
@@ -186,7 +187,7 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON='{"service_tier":"fast"}'
 
 </ModelConfigSection>
 
-<ModelConfigSection description="MiMo V2.6 Pro">
+<ModelConfigSection description="MiMo V2.6 Flash">
 
 ### 小米 MiMo 系列 {#xiaomi-mimo}
 
@@ -194,13 +195,31 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON='{"service_tier":"fast"}'
 
 | 模型<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` | 备注 |
 | --- | --- | --- |
-| **V2.x 系列**<br />`mimo-v2.6-pro` `mimo-v2.6-flash` `mimo-v2.6-pro-ultraspeed` `mimo-v2.5` | `xiaomi-mimo` | 2.6 全系列支持多模态；2.5 仅 Omni 系列支持多模态输入。 |
+| **V2.x 系列**<br />`mimo-v2.6-flash` `mimo-v2.6-pro-ultraspeed` `mimo-v2.5` | `xiaomi-mimo` | 2.6 全系列支持多模态；2.5 仅 Omni 系列支持多模态输入。 |
 
 </div>
 
-配置示例（`mimo-v2.6-pro`）：
+配置示例（`mimo-v2.6-flash`）：
 
 <XiaomiMimoModelCard />
+
+</ModelConfigSection>
+
+<ModelConfigSection description="Muse Ember 1.1">
+
+### Meta Muse Ember {#muse-ember}
+
+<div className="model-series-table">
+
+| 模型<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` |
+| --- | --- |
+| `muse-ember-1.1` | `muse-ember` |
+
+</div>
+
+配置示例（`muse-ember-1.1`）：
+
+<MuseEmberModelCard />
 
 </ModelConfigSection>
 
@@ -306,8 +325,8 @@ Midscene 对 Jev 的支持是实验性的。
 将相应模型职责配置为 Jev 后，各类任务的处理方式如下：
 
 - **定位**：由 Jev 执行元素定位。
-- **Insight**：`aiBoolean`、`aiAssert` 和 `aiWaitFor` 由 Jev 执行判断；`aiQuery`、`aiString`、`aiNumber` 和 `aiAsk` 由通用默认模型处理。
-- **任务规划**：`aiAct` 中，单击、双击、返回等简单动作由 Jev 规划；输入、滚动等复杂动作由默认模型规划。
+- **Insight**：`boolean`、`assert` 和 `waitFor` 由 Jev 执行判断；`query`、`string`、`number` 和 `ask` 由通用默认模型处理。
+- **任务规划**：`act` 中，单击、双击、返回等简单动作由 Jev 规划；输入、滚动等复杂动作由默认模型规划。
 
 上述模型选择依据任务所需的能力。Jev 请求失败时，不会自动切换至默认模型。
 
@@ -391,7 +410,7 @@ AutoGLM 提供了两个版本的模型，通过 `MIDSCENE_MODEL_FAMILY` 区分�
 请根据你的应用语言选择合适的版本。
 
 :::info
-AutoGLM 更适合移动端交互。`aiAssert` 和 `aiQuery` 等 API 需要理解页面。使用这些 API 时，请通过 `MIDSCENE_INSIGHT_MODEL_...` 环境变量配置独立的 Insight 模型。详情请参考[模型选择指南](./model-selection)。
+AutoGLM 更适合移动端交互。`assert` 和 `query` 等 API 需要理解页面。使用这些 API 时，请通过 `MIDSCENE_INSIGHT_MODEL_...` 环境变量配置独立的 Insight 模型。详情请参考[模型选择指南](./model-selection)。
 :::
 
 **了解更多关于智谱 AutoGLM**

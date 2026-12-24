@@ -64,6 +64,7 @@ export type {
 export {
   Agent,
   type AgentOpt,
+  type ActOptions,
   type AiActOptions,
   type GherkinStepKeyword,
   type MidsceneUsageMetrics,

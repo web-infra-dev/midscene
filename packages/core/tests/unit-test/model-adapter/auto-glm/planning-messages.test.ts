@@ -126,8 +126,7 @@ describe('createAutoGlmPlanner messages', () => {
         ],
       },
       createPlanOptions({
-        actionContext:
-          '<CONTEXT>\nprefer the primary submit button\n</CONTEXT>',
+        userContext: 'prefer the primary submit button',
         conversationHistory,
         abortSignal: abortController.signal,
       }),

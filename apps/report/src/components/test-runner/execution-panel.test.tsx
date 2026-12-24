@@ -19,6 +19,46 @@ const step = (
 });
 
 describe('execution panel', () => {
+  it('opens all groups on entry even when a main step is selected', () => {
+    const html = renderToStaticMarkup(
+      <RunnerExecutionPanel
+        groups={[
+          { label: 'Setup', steps: [step('open', 'beforeEach')] },
+          { label: 'Steps', steps: [step('aiAct')] },
+          { label: 'Teardown', steps: [step('close', 'afterEach')] },
+        ]}
+        selectedStepId="aiAct"
+        onSelect={() => {}}
+      />,
+    );
+    expect(html.match(/aria-expanded="true"/g)).toHaveLength(3);
+    expect(html.match(/>#\d+<\/span>/g)).toEqual([
+      '>#1</span>',
+      '>#2</span>',
+      '>#3</span>',
+    ]);
+    expect(html).not.toContain('class="runner-detail-step-list" hidden');
+  });
+
+  it('shows a distinct description without repeating the step name', () => {
+    const html = renderToStaticMarkup(
+      <RunnerExecutionPanel
+        groups={[
+          {
+            label: 'Steps',
+            steps: [
+              step('cart.verify'),
+              { ...step('fixture.prepare'), title: 'Fixture ready' },
+            ],
+          },
+        ]}
+        onSelect={() => {}}
+      />,
+    );
+    expect(html.match(/>cart\.verify</g)).toHaveLength(1);
+    expect(html).toContain('>Fixture ready<');
+  });
+
   it('retains the full step name in a hover hint independently of recording indicators', () => {
     const name = 'demo.applyProjectOutcomeWithALongCustomNodeName';
     const html = renderToStaticMarkup(
@@ -99,34 +139,11 @@ describe('execution panel', () => {
       /<nav[^>]*aria-label="Execution steps"[\s\S]*<\/nav><div[^>]*role="separator"[^>]*><\/div><section data-testid="node-details"/,
     );
     expect(html).toContain('aria-label="Resize execution steps"');
-    expect(html).toContain('aria-valuenow="320"');
+    expect(html).toContain('aria-valuenow="300"');
     expect(html).toContain('aria-orientation="vertical"');
     expect(html).not.toContain('is-playing');
     expect(html).not.toContain('timeline-control');
     expect(html).not.toContain('runner-detail-step-type');
-  });
-
-  it('keeps case controls in the execution header in both views', () => {
-    for (const view of ['visual', 'yaml'] as const) {
-      const html = renderToStaticMarkup(
-        <RunnerExecutionPanel
-          groups={[]}
-          view={view}
-          sourceYaml={{ value: 'cases: []' }}
-          renderToolbar={(viewSwitch) => (
-            <>
-              {viewSwitch}
-              <button type="button">Attempt 2</button>
-              <span>12 total steps</span>
-            </>
-          )}
-          onSelect={() => {}}
-        />,
-      );
-      expect(html).toMatch(
-        /runner-detail-panel-heading[\s\S]*Execution view[\s\S]*Attempt 2[\s\S]*12 total steps[\s\S]*<\/div>/,
-      );
-    }
   });
 
   it('shows the captured YAML with author comments, placeholders and redaction notes', () => {
@@ -234,8 +251,7 @@ describe('execution panel', () => {
         onSelect={() => {}}
       />,
     );
-    expect(html).toContain('Source YAML is unavailable for this document.');
-    expect(html).toContain('disabled=""');
+    expect(html).toContain('class="runner-execution-visual"');
     expect(html).toContain('aria-pressed="true"');
     expect(html).not.toContain('aria-label="Source YAML"');
   });

@@ -26,9 +26,12 @@ import {
   sanitizeReportText,
   sanitizeReportValue,
 } from './sanitize';
+import { reportStepTitle } from './test-plan';
 import type { RunReportCaseInput, RunReportInput } from './types';
 
 const exactMidsceneDetailNodes = new Set([
+  'act',
+  'assert',
   'aiAct',
   'aiAssert',
   'recordToReport',
@@ -69,13 +72,19 @@ const buildStep = (
   plan?: TestRunReportPlannedStep,
 ): TestRunReportStep => {
   const stepId = `${executionId}:${step.phase}:${step.stepIndex}`;
+  const node = {
+    node: step.node,
+    ...(plan?.sourceNode && plan.node === step.node
+      ? { sourceNode: plan.sourceNode }
+      : {}),
+  };
   if (step.status === 'not-run')
     return {
       id: stepId,
       ...(plan ? { planStepId: plan.id, title: plan.title } : {}),
       phase: step.phase,
       stepIndex: step.stepIndex,
-      node: step.node,
+      ...node,
       status: 'not-run',
       notRunReason: sanitizeReportText(step.notRunReason),
       ...(step.blockedBy ? { blockedBy: step.blockedBy } : {}),
@@ -221,25 +230,14 @@ const buildStep = (
     context.missingMetrics.add(reason);
   }
 
-  const input = step.input as Record<string, unknown> | undefined;
-  const candidateTitle =
-    input?.prompt ?? input?.script ?? input?.scenario ?? input?.title;
-  const prompt =
-    typeof candidateTitle === 'string'
-      ? candidateTitle
-      : typeof candidateTitle === 'object' &&
-          candidateTitle !== null &&
-          'prompt' in candidateTitle &&
-          typeof candidateTitle.prompt === 'string'
-        ? candidateTitle.prompt
-        : undefined;
+  const title = reportStepTitle(step.node, step.input);
   return {
     id: stepId,
     ...(plan ? { planStepId: plan.id } : {}),
     phase: step.phase,
     stepIndex: step.stepIndex,
-    node: step.node,
-    ...(prompt ? { title: sanitizeReportText(prompt, 240) } : {}),
+    ...node,
+    ...(title ? { title } : {}),
     status: step.status,
     continuedAfterError: step.continuedAfterError,
     ...(step.waitForPreviousOperationMs
@@ -270,6 +268,9 @@ const buildStep = (
         }
       : {}),
     ...(step.error ? { error: sanitizeReportError(step.error) } : {}),
+    ...(step.status === 'failed' && step.report?.aiAnalysis
+      ? { aiAnalysis: sanitizeReportText(step.report.aiAnalysis, 1200) }
+      : {}),
     ...(details.length > 0 ? { agentDetails: details } : {}),
     ...(agentDetailDiagnostic ? { agentDetailDiagnostic } : {}),
     ...(usage.length || missingUsage.length

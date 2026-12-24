@@ -140,7 +140,17 @@ export const legacyAgentTestRunnerNodeDefinitions: readonly AgentTestRunnerNodeD
     legacyValidationErrorNodeDefinition,
   ];
 
-const insightNodes = new Set(['aiBoolean', 'aiNumber', 'aiString', 'aiAsk']);
+// The compiler keeps the dispatch key, while completed steps use the display name.
+const insightNodes = new Set([
+  'boolean',
+  'number',
+  'string',
+  'ask',
+  'aiBoolean',
+  'aiNumber',
+  'aiString',
+  'aiAsk',
+]);
 
 /** Keep Test's { value } contract; only the legacy output view unwraps insights. */
 export function getLegacyYamlResultData(

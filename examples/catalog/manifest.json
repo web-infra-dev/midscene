@@ -55,6 +55,15 @@
       "verification": "desktop",
       "referenceCase": "computer/vitest-demo/tests/desktop.test.ts",
       "referenceCommit": "be546aa0da0d533da4faa223e946f25fc8670a55"
+    },
+    {
+      "id": "test-connect",
+      "sourceDir": "test/connect",
+      "examplePath": "midscene-test-connect-demo",
+      "projectName": "midscene-test-connect-demo",
+      "exposure": "create",
+      "platform": "connect",
+      "verification": "device"
     }
   ]
 }

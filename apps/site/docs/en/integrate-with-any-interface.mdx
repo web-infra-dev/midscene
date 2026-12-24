@@ -2,6 +2,12 @@ import SetupEnv from './common/setup-env.mdx';
 
 # Integrate with any interface
 
+:::info Prefer Midscene Connect for connecting custom devices
+For new device integrations, use [Midscene Connect](./midscene-connect) (`@midscene/connect`). You can describe a device in one `.mjs` file, serve it over HTTP, and drive it from the Agent SDK, CLI, or Playground without implementing `AbstractInterface`.
+
+Implementing `AbstractInterface` directly is no longer the recommended path for connecting custom devices. This page remains available for maintaining existing `AbstractInterface` implementations and referencing low-level APIs such as `defineAction`.
+:::
+
 You can use Midscene Agent to control any interface—such as IoT devices, in-house apps, and in-vehicle displays—by implementing a UI operation class that conforms to `AbstractInterface`.
 
 After implementing the UI operation class, you get the full capabilities of Midscene Agent:
@@ -246,7 +252,7 @@ const device = new SampleDevice();
 await device.launch();
 const agent = new Agent(device);
 
-await agent.aiAct('click the button');
+await agent.act('click the button');
 ```
 
 ### Step 6. Invoke your class in Midscene CLI and YAML script
@@ -293,7 +299,7 @@ const device = new SampleDevice({
 
 const agent = new Agent(device, {
   aiContexts: {
-    aiAct: 'Dismiss pop-ups before every task.',
+    act: 'Dismiss pop-ups before every task.',
   },
   generateReport: true,
   customActions: [], // optional additional custom DeviceAction list
@@ -302,7 +308,7 @@ const agent = new Agent(device, {
 
 - `device: AbstractInterface` (required): Any class that fulfills `screenshotBase64`, `size`, and `actionSpace`. This is where you translate Midscene actions into real I/O calls for your hardware or desktop app.
 - `options?: PageAgentOpt`: Shares the same option bag as the browser and mobile agents described in the [API constructors](./reference/#common-parameters). Commonly used fields include `generateReport`, `reportFileName`, `aiContexts`, `cacheId`, `modelConfig`, `createOpenAIClient`, `customActions`, and `onTaskStartTip`. For guidance on writing and supplying context, see [Provide application knowledge to a GUI Agent](./provide-application-knowledge-to-gui-agent).
-- The resulting agent instantly unlocks the regular automation surfaces: `aiAct`/`aiTap` APIs, YAML runner (`interface` block), [playground](#playgroundforagent-function), Skills CLI support, and reporting pipeline.
+- The resulting agent instantly unlocks the regular automation surfaces: `act`/`tap` APIs, YAML runner (`interface` block), [playground](#playgroundforagent-function), Skills CLI support, and reporting pipeline.
 
 ### `AbstractInterface` class
 
@@ -369,11 +375,11 @@ These are the predefined action spaces for the most common interfaces and device
 
 You can find the parameters of the actions in the type definition of these functions.
 
-* `defineActionTap()`: define the tap action. This is also the function to invoke for the `aiTap` method.
+* `defineActionTap()`: define the tap action. This is also the function to invoke for the `tap` method.
 * `defineActionDoubleClick()`: define the double click action
-* `defineActionInput()`: define the input action. This is also the function to invoke for the `aiInput` method. This is also the function to invoke for the `aiInput` method.
-* `defineActionKeyboardPress()`: define the keyboard press action. This is also the function to invoke for the `aiKeyboardPress` method.
-* `defineActionScroll()`: define the scroll action. This is also the function to invoke for the `aiScroll` method.
+* `defineActionInput()`: define the input action. This is also the function to invoke for the `input` method. This is also the function to invoke for the `input` method.
+* `defineActionKeyboardPress()`: define the keyboard press action. This is also the function to invoke for the `keyboardPress` method.
+* `defineActionScroll()`: define the scroll action. This is also the function to invoke for the `scroll` method.
 * `defineActionDragAndDrop()`: define the drag and drop action
 * `defineActionLongPress()`: define the long press action
 * `defineActionSwipe()`: define the swipe action

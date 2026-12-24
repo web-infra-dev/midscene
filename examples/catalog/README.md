@@ -1,6 +1,6 @@
 # Example catalog
 
-`test/` contains the five `midscene-test create` starters: Web, Android, iOS, HarmonyOS, and Computer. Every starter uses `@midscene/test`. The CLI packages only entries marked `create` in `manifest.json`.
+`test/` contains the six `midscene-test create` starters: Web, Android, iOS, HarmonyOS, Computer, and Connect. Every starter uses `@midscene/test`. The CLI packages only entries marked `create` in `manifest.json`.
 
 The Web starter follows the TodoMVC Test Runner example, including deterministic seed/check/capture Nodes and an AI case. The device and desktop starters follow the TodoMVC cases in `midscene-example`. Each manifest entry records the reference case and commit. Other integrations remain in `midscene-example`; they are not copied into `create`.
 

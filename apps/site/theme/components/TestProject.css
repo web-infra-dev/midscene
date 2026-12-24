@@ -15,7 +15,7 @@
   margin: 0;
   padding: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px 56px;
+  gap: 16px 36px;
   align-items: start;
   list-style: none;
 }
@@ -34,7 +34,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   margin: 0;
 }
 
@@ -46,7 +46,7 @@
 
 .home-project__role {
   color: var(--framework-strong);
-  font-family: "Chivo Mono", var(--rp-font-family-mono, monospace);
+  font-family: var(--home-font-mono);
   font-size: 12px;
   line-height: 20px;
   text-transform: uppercase;
@@ -55,8 +55,8 @@
 .home-project__card-head p {
   margin: 0;
   color: var(--framework-muted);
-  font-size: 14px;
-  line-height: 22px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .home-project__card-code {
@@ -66,8 +66,8 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--framework-border);
-  border-radius: 8px;
-  background: var(--rp-code-block-bg);
+  border-radius: var(--home-radius);
+  background: var(--framework-cell);
 }
 
 .home-project__card-code .rp-codeblock {
@@ -82,7 +82,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.75;
 }
 
@@ -96,7 +96,15 @@
   align-self: flex-start;
 }
 
-@media (max-width: 640px) {
+.home-project__arrow {
+  position: absolute;
+  left: -27px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--home-subtle);
+}
+
+@container (max-width: 640px) {
   .home-project__flow {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -106,17 +114,7 @@
     grid-column: auto;
     grid-row: auto;
   }
-}
 
-.home-project__arrow {
-  position: absolute;
-  left: -42px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--framework-muted);
-}
-
-@media (max-width: 640px) {
   .home-project__arrow {
     display: none;
   }

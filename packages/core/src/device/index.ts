@@ -212,6 +212,8 @@ export interface ComputerInputPrimitives extends InputPrimitives {
 export abstract class AbstractInterface {
   abstract interfaceType: string;
 
+  /** Capture a screenshot and its logical coordinate size in one observation. */
+  captureScreenshotWithSize?(): Promise<{ screenshot: string; size: Size }>;
   abstract screenshotBase64(): Promise<string>;
   abstract size(): Promise<Size>;
   abstract actionSpace(): DeviceAction[];
@@ -220,6 +222,7 @@ export abstract class AbstractInterface {
     center: [number, number],
     options?: {
       targetDescription?: string;
+      userContext?: string;
       modelRuntime?: ModelRuntime;
     },
   ): Promise<ElementCacheFeature>;
@@ -430,7 +433,7 @@ export const registerFileChooserAcceptParamSchema = z.object({
   files: z
     .union([z.string(), z.array(z.string())])
     .describe(
-      "File path(s) within the current aiAct call's fileChooserAllowedDir to use whenever a later action triggers a file chooser. fileChooserAllowedDir must be provided for this action. This setting replaces any previously registered file path(s).",
+      "File path(s) within the current act call's fileChooserAllowedDir to use whenever a later action triggers a file chooser. fileChooserAllowedDir must be provided for this action. This setting replaces any previously registered file path(s).",
     ),
 });
 export type RegisterFileChooserAcceptParam = {
@@ -446,7 +449,7 @@ export const defineActionRegisterFileChooserAccept = (
   >({
     name: 'RegisterFileChooserAccept',
     description:
-      'Configure files for file chooser dialogs triggered by later actions in this aiAct',
+      'Configure files for file chooser dialogs triggered by later actions in this act call',
     interfaceAlias: 'registerFileChooserAccept',
     paramSchema: registerFileChooserAcceptParamSchema,
     sample: {
@@ -1297,8 +1300,8 @@ export function defineActionsFromInputPrimitives(
     actions.push(defineActionPinch({ pinch: touch.pinch, size: options.size }));
   }
 
-  if (system && options.systemActions) {
-    const { systemActions } = options;
+  if (system) {
+    const systemActions = options.systemActions ?? defaultSystemInputActions;
     if (system.backButton && systemActions.backButton) {
       actions.push(
         defineSystemInputAction(systemActions.backButton, system.backButton),
@@ -1403,3 +1406,23 @@ export type {
 } from './device-options';
 
 export { resolveDefaultMobileScroll } from './mobile-scroll';
+
+export * from './input-primitive-map';
+
+export const defaultSystemInputActions = {
+  backButton: {
+    name: 'BackButton',
+    supportedBySystemOne: true,
+    description: 'Trigger the system "back" operation on the device',
+  },
+  homeButton: {
+    name: 'HomeButton',
+    supportedBySystemOne: true,
+    description: 'Go to the home screen of the device',
+  },
+  recentAppsButton: {
+    name: 'RecentAppsButton',
+    supportedBySystemOne: true,
+    description: 'Open the recent apps view of the device',
+  },
+};

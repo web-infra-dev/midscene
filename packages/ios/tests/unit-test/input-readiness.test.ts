@@ -1,16 +1,12 @@
+import * as CoreUtils from '@midscene/core/utils';
 import { WebDriverRequestError } from '@midscene/webdriver';
-import {
-  type MockInstance,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  rs,
-} from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { IOSAgent } from '../../src/agent';
 import { IOSDevice } from '../../src/device';
-import { InputFocusUnavailableError } from '../../src/input-focus';
+import {
+  InputFocusUnavailableError,
+  waitForKeyboardVisible,
+} from '../../src/input-focus';
 import { IOSWebDriverClient } from '../../src/ios-webdriver-client';
 
 const noFocus = () =>
@@ -20,7 +16,7 @@ const noFocus = () =>
 
 describe('iOS input focus readiness', () => {
   let client: IOSWebDriverClient;
-  let request: MockInstance<IOSWebDriverClient['makeRequest']>;
+  let request: ReturnType<typeof rs.spyOn>;
 
   beforeEach(() => {
     client = new IOSWebDriverClient({ host: 'localhost', port: 8100 });
@@ -37,7 +33,9 @@ describe('iOS input focus readiness', () => {
       .mockResolvedValueOnce({ value: [] })
       .mockResolvedValueOnce({ value: [{ ELEMENT: 'switcher' }] });
     expect(await client.isKeyboardVisible()).toBe(true);
-    expect(request.mock.calls[1][2].value).toContain('下一个键盘');
+    expect(request.mock.calls[1][2]).toEqual(
+      expect.objectContaining({ value: expect.stringContaining('下一个键盘') }),
+    );
   });
 
   it.each(['closed menu', 'paste only', 'unidentified field'] as const)(
@@ -118,7 +116,17 @@ describe('iOS input focus readiness', () => {
         .mockResolvedValueOnce({ value: null }) // Open menu
         .mockResolvedValueOnce({ value: [] }) // First poll
         .mockImplementationOnce(async (_method, _path, _body, options) => {
-          const timeout = options?.timeout;
+          if (
+            typeof options !== 'object' ||
+            options === null ||
+            !('timeout' in options) ||
+            typeof options.timeout !== 'number'
+          ) {
+            throw new Error(
+              'Menu poll requests must include a numeric timeout',
+            );
+          }
+          const { timeout } = options;
           expect(timeout).toBe(1100);
           await new Promise((resolve) => setTimeout(resolve, timeout));
           throw new WebDriverRequestError(`Request timeout after ${timeout}ms`);
@@ -170,11 +178,11 @@ describe('iOS input focus readiness', () => {
       .mockResolvedValueOnce({ value: [{ ELEMENT: 'select-all' }] })
       .mockResolvedValueOnce({ value: null });
     expect(await client.selectAllFromMenu('field')).toBe(true);
-    expect(request.mock.calls.map((call) => call[3]?.timeout)).toEqual([
-      1200,
+    expect(request.mock.calls.map((call) => call[3])).toEqual([
+      expect.objectContaining({ timeout: 1200 }),
       undefined,
-      950,
-      500,
+      expect.objectContaining({ timeout: 950 }),
+      expect.objectContaining({ timeout: 500 }),
       undefined,
     ]);
   });
@@ -301,5 +309,90 @@ describe('iOS input focus readiness', () => {
       expect(options.timeout).toBeGreaterThan(0);
       expect(options.timeout).toBeLessThanOrEqual(3000);
     }
+  });
+
+  it('waitForKeyboardVisible propagates an initial timeout, returns false on a trailing deadline timeout, and stops immediately once visible', async () => {
+    let now = 0;
+    rs.spyOn(Date, 'now').mockImplementation(() => now);
+    rs.spyOn(CoreUtils, 'sleep').mockImplementation(async (ms) => {
+      now += ms;
+    });
+
+    // Initial timeout (never observed hidden) must propagate.
+    await expect(
+      waitForKeyboardVisible(
+        async () => {
+          throw new WebDriverRequestError('Request timeout after 1000ms');
+        },
+        1000,
+        150,
+      ),
+    ).rejects.toThrow('Request timeout after 1000ms');
+
+    // Trailing timeout after observing hidden returns false cleanly.
+    now = 0;
+    let calls = 0;
+    await expect(
+      waitForKeyboardVisible(
+        async () => {
+          calls += 1;
+          if (calls === 1) {
+            now += 800;
+            return false;
+          }
+          now = 1000;
+          throw new WebDriverRequestError('Request timeout after 50ms');
+        },
+        1000,
+        150,
+      ),
+    ).resolves.toBe(false);
+    expect(calls).toBe(2);
+
+    // Stops immediately when visible.
+    now = 0;
+    let visibleCalls = 0;
+    await expect(
+      waitForKeyboardVisible(
+        async () => {
+          visibleCalls += 1;
+          return true;
+        },
+        1000,
+        150,
+      ),
+    ).resolves.toBe(true);
+    expect(visibleCalls).toBe(1);
+  });
+
+  it('sends leading and trailing spaces intact to /wda/keys in bulk append mode', async () => {
+    const device = new IOSDevice({ autoDismissKeyboard: false });
+    const backend = (device as any).wdaBackend as IOSWebDriverClient;
+    (backend as any).sessionId = 'session';
+    const keys: string[] = [];
+    rs.spyOn(backend as any, 'makeRequest').mockImplementation(
+      async (method, path, data) => {
+        const endpoint = String(path);
+        if (
+          method === 'GET' &&
+          endpoint === '/session/session/element/active'
+        ) {
+          return { value: { ELEMENT: 'field' } };
+        }
+        if (method === 'POST' && endpoint === '/session/session/wda/keys') {
+          keys.push(...(data as { value: string[] }).value);
+          return { value: null };
+        }
+        throw new Error(`Unexpected WDA request: ${method} ${endpoint}`);
+      },
+    );
+
+    const value = '  hello  world  ';
+    await device.inputPrimitives.keyboard.typeText(value, {
+      replace: false,
+      autoDismissKeyboard: false,
+    });
+
+    expect(keys.join('')).toBe(value);
   });
 });

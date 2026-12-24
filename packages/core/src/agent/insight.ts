@@ -1,6 +1,10 @@
 import type { TUserPrompt } from '@/ai-model/index';
 import type { ModelTaskType } from '@/ai-model/model-adapter/types';
 import type { ModelRuntime } from '@/ai-model/models';
+import {
+  type InsightOptions,
+  queryInputFromPrompt,
+} from '@/ai-model/workflows/insight/query-input';
 import type {
   AgentAssertResult,
   AssertOptions,
@@ -11,7 +15,6 @@ import type {
 } from '@/types';
 import type { AiApiName } from '@midscene/shared/agent-tools/agent-context';
 import { TaskExecutionError, type TaskExecutor } from './tasks';
-import { parsePrompt } from './utils';
 
 const defaultQueryOptions: QueryOptions = {
   domIncluded: false,
@@ -20,7 +23,7 @@ const defaultQueryOptions: QueryOptions = {
 
 type InsightTaskExecutor = Pick<TaskExecutor, 'createTypeQueryExecution'>;
 
-type InsightContextOptions = { context?: string };
+type PublicContextOptions = { context?: string };
 
 /** Execute read-only AI operations against either live or fixed UI context. */
 export class Insight implements InsightAPI {
@@ -29,32 +32,29 @@ export class Insight implements InsightAPI {
     private readonly resolveModelRuntime: (
       taskType: ModelTaskType,
     ) => ModelRuntime,
-    private readonly resolveAgentContext: (
+    private readonly resolveAgentUserContext: (
       apiName: AiApiName,
-      callContext?: string,
+      callUserContext?: string,
     ) => string | undefined,
     private readonly getUIContext?: () => UIContext,
   ) {}
 
-  private resolveContext(
+  private resolveUserContext(
     apiName: AiApiName,
-    options?: InsightContextOptions,
+    options?: PublicContextOptions,
   ): string | undefined {
-    return this.resolveAgentContext(apiName, options?.context);
+    return this.resolveAgentUserContext(apiName, options?.context);
   }
 
-  private withContext<T extends InsightContextOptions>(
+  private withUserContext<T extends PublicContextOptions>(
     apiName: AiApiName,
     options: T,
-  ): T {
-    const resolvedContext = this.resolveContext(apiName, options);
-    if (resolvedContext === undefined) {
-      return options;
-    }
-
+  ): Omit<T, 'context'> & { userContext?: string } {
+    const userContext = this.resolveUserContext(apiName, options);
+    const { context: _context, ...restOptions } = options;
     return {
-      ...options,
-      context: resolvedContext,
+      ...restOptions,
+      ...(userContext !== undefined ? { userContext } : {}),
     };
   }
 
@@ -74,53 +74,73 @@ export class Insight implements InsightAPI {
     };
   }
 
+  // Compatibility methods forward dynamically so subclasses can override the short API.
   async aiQuery<ReturnType = any>(
+    demand: ServiceExtractParam,
+    options: QueryOptions = defaultQueryOptions,
+  ): Promise<ReturnType> {
+    return this.query<ReturnType>(demand, options);
+  }
+
+  aiBoolean(...args: Parameters<typeof this.boolean>) {
+    return this.boolean(...args);
+  }
+
+  aiNumber(...args: Parameters<typeof this.number>) {
+    return this.number(...args);
+  }
+
+  aiString(...args: Parameters<typeof this.string>) {
+    return this.string(...args);
+  }
+
+  aiAsk(...args: Parameters<typeof this.ask>) {
+    return this.ask(...args);
+  }
+
+  aiAssert(...args: Parameters<typeof this.assert>) {
+    return this.assert(...args);
+  }
+
+  async query<ReturnType = any>(
     demand: ServiceExtractParam,
     options: QueryOptions = defaultQueryOptions,
   ): Promise<ReturnType> {
     const modelRuntime = this.resolveModelRuntime('extract');
     const executionOptions = this.executionOptions();
-    const serviceOptions = this.withContext('aiQuery', options);
-    const { output } = executionOptions
-      ? await this.taskExecutor.createTypeQueryExecution(
-          'Query',
-          demand,
-          modelRuntime,
-          serviceOptions,
-          undefined,
-          executionOptions,
-        )
-      : await this.taskExecutor.createTypeQueryExecution(
-          'Query',
-          demand,
-          modelRuntime,
-          serviceOptions,
-        );
+    const serviceOptions = this.withUserContext('aiQuery', options);
+    const { output } = await this.taskExecutor.createTypeQueryExecution(
+      'Query',
+      { demand },
+      modelRuntime,
+      serviceOptions,
+      executionOptions,
+    );
     return output as ReturnType;
   }
 
-  async aiBoolean(
+  async boolean(
     prompt: TUserPrompt,
     options: QueryOptions = defaultQueryOptions,
   ): Promise<boolean> {
     return this.queryPrimitive('Boolean', 'aiBoolean', prompt, options);
   }
 
-  async aiNumber(
+  async number(
     prompt: TUserPrompt,
     options: QueryOptions = defaultQueryOptions,
   ): Promise<number> {
     return this.queryPrimitive('Number', 'aiNumber', prompt, options);
   }
 
-  async aiString(
+  async string(
     prompt: TUserPrompt,
     options: QueryOptions = defaultQueryOptions,
   ): Promise<string> {
     return this.queryPrimitive('String', 'aiString', prompt, options);
   }
 
-  async aiAsk(
+  async ask(
     prompt: TUserPrompt,
     options: QueryOptions = defaultQueryOptions,
   ): Promise<string> {
@@ -133,34 +153,31 @@ export class Insight implements InsightAPI {
     prompt: TUserPrompt,
     options: QueryOptions,
   ): Promise<ReturnType> {
-    const { textPrompt, multimodalPrompt } = parsePrompt(prompt);
-    const serviceOptions = this.withContext(apiName, options);
+    const serviceOptions = this.withUserContext(apiName, options);
     const { output } = await this.taskExecutor.createTypeQueryExecution(
       type,
-      textPrompt,
+      queryInputFromPrompt(prompt),
       this.resolveModelRuntime(type === 'Boolean' ? 'boolean' : 'extract'),
       serviceOptions,
-      multimodalPrompt,
       this.executionOptions(),
     );
     return output as ReturnType;
   }
 
-  async aiAssert(
+  async assert(
     assertion: TUserPrompt,
     message?: string,
     options?: AssertOptions,
   ): Promise<AgentAssertResult | undefined> {
-    const contextOptions = this.withContext('aiAssert', options ?? {});
-    const serviceOptions: QueryOptions = {
+    const userContextOptions = this.withUserContext('aiAssert', options ?? {});
+    const serviceOptions: InsightOptions = {
       domIncluded: options?.domIncluded ?? defaultQueryOptions.domIncluded,
       screenshotIncluded:
         options?.screenshotIncluded ?? defaultQueryOptions.screenshotIncluded,
-      ...(contextOptions.context !== undefined
-        ? { context: contextOptions.context }
+      ...(userContextOptions.userContext !== undefined
+        ? { userContext: userContextOptions.userContext }
         : {}),
     };
-    const { textPrompt, multimodalPrompt } = parsePrompt(assertion);
     const assertionText =
       typeof assertion === 'string' ? assertion : assertion.prompt;
 
@@ -168,10 +185,9 @@ export class Insight implements InsightAPI {
       const { output, thought } =
         await this.taskExecutor.createTypeQueryExecution<boolean>(
           'Assert',
-          textPrompt,
+          queryInputFromPrompt(assertion),
           this.resolveModelRuntime('boolean'),
           serviceOptions,
-          multimodalPrompt,
           this.executionOptions(options, true),
         );
 

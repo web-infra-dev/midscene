@@ -8,8 +8,8 @@ import {
 } from '@midscene/core/internal/test-runner';
 import { describe, expect, it } from '@rstest/core';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { AttemptSelect } from './attempt-select';
 import { CaseWorkspace } from './case-workspace';
-import { CaseExecutionToolbar } from './case-workspace-header';
 import {
   getCaseWorkspaceDocument,
   getCaseWorkspaceDocumentAttemptIndex,
@@ -253,13 +253,13 @@ describe('whole-file retry report projection and viewer', () => {
         />,
       );
       expect(html).toContain('aria-label="File attempts"');
-      expect(html).toContain('role="combobox"');
+      expect(html).toContain('aria-pressed="true"');
+      expect(html).toContain('File attempt 2');
       expect(html).toContain('File attempt 1');
       expect(html).toContain(`${failure} failed`);
 
       const retryHeader = renderToStaticMarkup(
-        <CaseExecutionToolbar
-          viewSwitch={null}
+        <AttemptSelect
           item={item}
           selectedDocumentAttemptIndex={1}
           onSelectAttempt={() => {}}

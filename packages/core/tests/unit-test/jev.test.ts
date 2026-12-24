@@ -205,6 +205,23 @@ describe('Jev model fallback', () => {
 });
 
 describe('Jev requests and coordinates', () => {
+  it('preserves HTTP status through the common model caller for retry classification', async () => {
+    const fetchMock = rs
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response('Invalid image dimensions', { status: 400 }),
+      );
+    await expect(
+      callSystemOneAI(
+        {
+          state: {},
+          questions: { answer: { type: 'noul', instructions: 'True?' } },
+        },
+        getModelRuntime(jevConfig),
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
   it.each([undefined, 'custom-version'])(
     'sends the Midscene version regardless of a custom version header (%s)',
     async (version) => {
@@ -474,10 +491,10 @@ describe('Jev requests and coordinates', () => {
       }),
     );
     const result = await AiExtractElementInfo({
-      taskType: 'boolean',
-      dataQuery: { Boolean: 'matches' },
+      type: 'Boolean',
+      input: { demand: 'matches' },
       uiContext: await context(),
-      extractOption: { screenshotIncluded: false, context: 'context' },
+      extractOption: { screenshotIncluded: false, userContext: 'context' },
       pageDescription: 'DOM',
       modelRuntime: getModelRuntime({
         ...jevConfig,
@@ -500,12 +517,13 @@ describe('Jev requests and coordinates', () => {
       .mockResolvedValue(response());
     const ui = await context(500, 400);
     await AiExtractElementInfo({
-      taskType: 'boolean',
-      dataQuery: { StatementIsTruthy: 'appeared' },
-      uiContext: { ...ui, screenshotSequence: [ui.screenshot, ui.screenshot] },
-      multimodalPrompt: {
+      type: 'Assert',
+      input: {
+        demand: 'appeared',
         images: [{ name: 'target', url: await image(50, 50) }],
       },
+      uiContext: { ...ui, screenshotSequence: [ui.screenshot, ui.screenshot] },
+
       modelRuntime: getModelRuntime(jevConfig),
     });
     const body = JSON.parse(fetchMock.mock.calls[0][1]?.body as string);
@@ -663,8 +681,8 @@ describe('Jev requests and coordinates', () => {
     };
     const runtime = resolveModelForTaskType(configs, 'insight', 'extract');
     const result = await AiExtractElementInfo({
-      taskType: 'extract',
-      dataQuery: 'extract text',
+      type: 'Query',
+      input: { demand: 'extract text' },
       uiContext: await context(),
       modelRuntime: runtime,
     });
@@ -1110,7 +1128,7 @@ describe('Jev planning', () => {
     const planOptions = {
       ...opts,
       actionSpace,
-      actionContext: 'Existing context',
+      userContext: 'Existing context',
       getDefaultModelRuntime: () => ({
         ...base,
         adapter: {

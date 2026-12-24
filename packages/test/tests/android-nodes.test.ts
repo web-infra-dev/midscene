@@ -52,6 +52,9 @@ describe('AndroidAgent Nodes', () => {
       expect.arrayContaining(['mobile.launch', 'mobile.aiAct', 'mobile.wait']),
     );
     expect(registry.get('launch')).toBeUndefined();
+    const outputSchema = registry.require('mobile.runAdbShell').outputSchema!;
+    expect(outputSchema.safeParse({ stdout: 'ok' }).success).toBe(true);
+    expect(outputSchema.safeParse({ stdout: 1 }).success).toBe(false);
     const result = await runCollectedCase(
       collected([
         {

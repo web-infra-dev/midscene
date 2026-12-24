@@ -1,5 +1,9 @@
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
+import {
+  type ReportArtifactManifest,
+  parseReportArtifactManifest,
+} from '@midscene/shared/report-artifact';
 import { uuid } from '@midscene/shared/utils';
 import { createExecutionContext } from '#yaml-execution-context';
 import type { IReportGenerator } from '../report-generator';
@@ -11,7 +15,7 @@ import {
 } from './execution-recorder';
 import { normalizeStoredImageRef } from './image-reference';
 import {
-  ReportArtifactStore,
+  ReportArtifactGroupStore,
   writeReportArtifactFile,
 } from './report-artifact-store';
 import { type ImageUrlRef, ReportImageStore } from './screenshot-store';
@@ -23,8 +27,56 @@ const host = globalThis as typeof globalThis & {
 host[contextKey] ??= createExecutionContext<ReportSession>();
 const context = host[contextKey];
 
+/** ReportSession exclusively creates the records directory. Only its
+ * recorders contribute to this manifest, so disk is never an input. */
+class SessionManifest {
+  private readonly manifest: ReportArtifactManifest = {
+    schemaVersion: 1,
+    kind: 'test',
+    reportId: uuid(),
+    entry: 'index.html',
+    status: 'running',
+    groups: [],
+  };
+  private tail = Promise.resolve();
+  private scheduled = false;
+
+  constructor(private readonly directory: string) {}
+
+  createGroup(id: string): ReportArtifactGroupStore {
+    const store = new ReportArtifactGroupStore(this.directory, id);
+    this.manifest.groups.push(store.group);
+    return store;
+  }
+
+  flush(): Promise<void> {
+    if (!this.scheduled) {
+      this.scheduled = true;
+      const write = () => {
+        // Updates after this snapshot need a new flush behind this write.
+        this.scheduled = false;
+        const manifest = this.manifest;
+        manifest.status = manifest.groups.every(
+          (group) => group.status === 'complete',
+        )
+          ? 'complete'
+          : 'running';
+        parseReportArtifactManifest(manifest);
+        return writeReportArtifactFile(
+          join(this.directory, 'report.json'),
+          JSON.stringify(manifest),
+        );
+      };
+      // A failed write rejects its callers, but cannot block a later snapshot.
+      this.tail = this.tail.then(write, write);
+    }
+    return this.tail;
+  }
+}
+
 /** The execution host owns the records; Agents do not publish independent pages. */
 export class ReportSession {
+  private progress?: SessionManifest;
   private readonly writers = new Set<ReportSourceRecorder>();
   private ended = false;
   private completion?: Promise<WorkflowReportSource[]>;
@@ -40,17 +92,22 @@ export class ReportSession {
     this.ownership ??= (async () => {
       await mkdir(dirname(this.directory), { recursive: true });
       await mkdir(this.directory);
+      this.progress = new SessionManifest(this.directory);
     })();
     await this.ownership;
     return context.run(this, callback);
   }
 
   createRecorder(isBusy: () => boolean): ReportSourceRecorder {
-    if (!this.ownership)
+    if (!this.progress)
       throw new Error('Start the report session before creating a writer.');
     if (this.ended)
       throw new Error('Cannot add a writer to an ended report session.');
-    const writer = new ReportSourceRecorder(this.directory, isBusy);
+    const writer = new ReportSourceRecorder(
+      this.directory,
+      this.progress,
+      isBusy,
+    );
     this.writers.add(writer);
     return writer;
   }
@@ -59,14 +116,16 @@ export class ReportSession {
   async finish(): Promise<WorkflowReportSource[]> {
     this.ended = true;
     this.completion ??= (async () => {
-      const sources: WorkflowReportSource[] = [];
-      for (const writer of this.writers) {
-        const source = await writer.captureUncollected();
-        if (source) sources.push(source);
-        if (!writer.isBusy()) await writer.finalize();
-        else await writer.flush();
-      }
-      return sources;
+      if (!this.progress) return [];
+      const writers = [...this.writers];
+      const idle = writers.filter((writer) => !writer.isBusy());
+      // Seal idle streams first, then freeze busy evidence before any await.
+      const closing = ReportSourceRecorder.finalizeAll(idle, this.progress);
+      const [, ...sources] = await Promise.all([
+        closing,
+        ...writers.map((writer) => writer.captureUncollected()),
+      ]);
+      return sources.filter((source) => source !== undefined);
     })();
     return this.completion;
   }
@@ -76,6 +135,7 @@ export class ReportSession {
     if (!this.completion)
       throw new Error('Finish the report session before pruning it.');
     await this.completion;
+    if (!this.progress) return;
     if (!this.writers.size) {
       await rm(this.directory, { recursive: true, force: true });
       return;
@@ -105,7 +165,7 @@ class ReportSourceRecorder implements IReportGenerator {
   private readonly recorder = new ExecutionRecorder();
   private readonly id = uuid();
   private readonly images: ReportImageStore;
-  private readonly store: ReportArtifactStore;
+  private readonly store: ReportArtifactGroupStore;
   private readonly collected = new Set<string>();
   private sourcePath?: string;
   private queue: Promise<void> = Promise.resolve();
@@ -114,6 +174,7 @@ class ReportSourceRecorder implements IReportGenerator {
 
   constructor(
     private readonly directory: string,
+    private readonly progress: SessionManifest,
     private busy: (() => boolean) | undefined,
   ) {
     this.images = new ReportImageStore({
@@ -121,7 +182,7 @@ class ReportSourceRecorder implements IReportGenerator {
       reportPath: join(directory, `${this.id}.json`),
       screenshotsDir: join(directory, 'screenshots'),
     });
-    this.store = new ReportArtifactStore(directory, this.id, 'test', true);
+    this.store = progress.createGroup(this.id);
   }
 
   getReportPath(): undefined {
@@ -155,6 +216,7 @@ class ReportSourceRecorder implements IReportGenerator {
           ]),
         ),
       );
+      await this.progress.flush();
     });
   }
 
@@ -241,7 +303,11 @@ class ReportSourceRecorder implements IReportGenerator {
       this.uncollectedSource = undefined;
       return source;
     }
-    return this.capturePending();
+    // A busy recorder stays open. Drain queued progress without waiting on
+    // the device, even if every execution already has a snapshot.
+    const source = await this.capturePending();
+    await this.flush();
+    return source;
   }
 
   private async capturePending(): Promise<WorkflowReportSource | undefined> {
@@ -255,19 +321,38 @@ class ReportSourceRecorder implements IReportGenerator {
     await this.queue;
   }
 
-  async finalize(): Promise<undefined> {
-    if (!this.finalization)
-      this.finalization = (async () => {
-        await this.flush();
-        // Preserve setup/teardown evidence before releasing executions. The
-        // Session can collect this lightweight source after Agent.destroy().
-        this.uncollectedSource = await this.capturePending();
-        await this.store.finalize();
-        this.recorder.clear();
-        this.collected.clear();
-        this.busy = undefined;
-        return undefined;
-      })();
-    return this.finalization;
+  finalize(): Promise<undefined> {
+    return (
+      this.finalization ??
+      ReportSourceRecorder.finalizeAll([this], this.progress)
+    );
+  }
+
+  static finalizeAll(
+    writers: ReportSourceRecorder[],
+    progress: SessionManifest,
+  ): Promise<undefined> {
+    const pending = writers.filter((writer) => !writer.finalization);
+    if (!pending.length) return Promise.resolve(undefined);
+
+    // Seal all participating streams before awaiting I/O. Concurrent Agent
+    // finalizers share the result of the single manifest publication.
+    const done = (async () => {
+      for (const writer of pending) {
+        await writer.flush();
+        // Preserve setup/teardown evidence for later collection by the host.
+        writer.uncollectedSource = await writer.capturePending();
+      }
+      for (const writer of pending) writer.store.group.status = 'complete';
+      await progress.flush();
+      for (const writer of pending) {
+        writer.recorder.clear();
+        writer.collected.clear();
+        writer.busy = undefined;
+      }
+      return undefined;
+    })();
+    for (const writer of pending) writer.finalization = done;
+    return done;
   }
 }

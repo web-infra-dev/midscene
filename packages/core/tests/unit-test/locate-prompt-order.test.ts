@@ -3,6 +3,7 @@ import {
   parseLocatePromptOrder,
 } from '@/ai-model/model-adapter/locate-prompt-order';
 import { ResolvedModelAdapter } from '@/ai-model/model-adapter/resolve';
+import { getModelAdapter } from '@/ai-model/models';
 import { callGenerativeAI } from '@/ai-model/service-caller/index';
 import {
   AiLocateElement,
@@ -53,15 +54,22 @@ describe('locate prompt order', () => {
   });
 
   it('places the prompt before the image for element locate', async () => {
-    await AiLocateElement({
+    const result = await AiLocateElement({
       uiContext: createFakeContext(),
-      targetElementDescription: 'the Submit button',
+      targetElementDescription: { prompt: 'the Submit button' },
+      userContext: 'Use the main panel.',
       modelRuntime,
     });
 
+    expect(result.parseResult.element?.description).toBe('the Submit button');
     expect(rs.mocked(callGenerativeAI).mock.calls[0][0]).toMatchObject([
       { role: 'system', content: expect.any(String) },
-      { role: 'user', content: expect.any(String) },
+      {
+        role: 'user',
+        content: expect.stringContaining(
+          '<CONTEXT>\nUse the main panel.\n</CONTEXT>',
+        ),
+      },
       { role: 'user', content: [{ type: 'image' }] },
     ]);
   });
@@ -70,12 +78,18 @@ describe('locate prompt order', () => {
     await AiLocateSection({
       uiContext: createFakeContext(),
       sectionDescription: 'the row containing Apollo',
+      userContext: 'Use the main panel.',
       modelRuntime,
     });
 
     expect(rs.mocked(callGenerativeAI).mock.calls[0][0]).toMatchObject([
       { role: 'system', content: expect.any(String) },
-      { role: 'user', content: expect.any(String) },
+      {
+        role: 'user',
+        content: expect.stringContaining(
+          '<CONTEXT>\nUse the main panel.\n</CONTEXT>\n\n<LOCATE_TARGET>\nthe row containing Apollo\n</LOCATE_TARGET>',
+        ),
+      },
       { role: 'user', content: [{ type: 'image' }] },
     ]);
   });
@@ -102,6 +116,29 @@ describe('locate message assembly', () => {
       reference,
     ]);
   });
+
+  it.each(['doubao-seed', 'doubao-vision'] as const)(
+    'puts the task before the screenshot and keeps references last for %s',
+    (family) => {
+      const { locate } = getModelAdapter(family);
+      if (locate.kind !== 'standard') {
+        throw new Error(`${family} should use standard locate`);
+      }
+      expect(
+        buildLocateMessages(locate.promptOrder, {
+          ...input,
+          references: [reference],
+        }),
+      ).toEqual([
+        { role: 'system', content: 'rules' },
+        {
+          role: 'user',
+          content: [{ type: 'text', text: 'target' }, screenshot],
+        },
+        reference,
+      ]);
+    },
+  );
 
   it('emits instructions and task as separate user messages and skips absent references', () => {
     for (const layout of [

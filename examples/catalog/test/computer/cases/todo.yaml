@@ -1,6 +1,6 @@
 beforeEach:
   - todo.setup: {}
-  - aiAssert:
+  - assert:
       prompt: >-
         The React TodoMVC page shows the "What needs to be done?" input and no
         Todo items, including completed items. The list is unfiltered: All is
@@ -15,17 +15,17 @@ beforeEach:
 cases:
   - name: Manage TodoMVC on the desktop
     steps:
-      - aiAssert: The Todo input box is visible
-      - aiAct: Type "Learn JS today" in the new Todo input and press Enter
-      - aiAct: Type "Learn Rust tomorrow" in the new Todo input and press Enter
-      - aiAct: Type "Learning AI the day after tomorrow" in the new Todo input and press Enter
-      - aiAssert: >-
+      - assert: The Todo input box is visible
+      - act: Type "Learn JS today" in the new Todo input and press Enter
+      - act: Type "Learn Rust tomorrow" in the new Todo input and press Enter
+      - act: Type "Learning AI the day after tomorrow" in the new Todo input and press Enter
+      - assert: >-
           The Todo list contains "Learn JS today", "Learn Rust tomorrow",
           and "Learning AI the day after tomorrow".
-      - aiAct: Hover over the second Todo, "Learn Rust tomorrow", then click its delete button
-      - aiAct: Complete the second remaining Todo, "Learning AI the day after tomorrow"
-      - aiAct: Select the Completed filter below the Todo list
-      - aiAssert: >-
+      - act: Hover over the second Todo, "Learn Rust tomorrow", then click its delete button
+      - act: Complete the second remaining Todo, "Learning AI the day after tomorrow"
+      - act: Select the Completed filter below the Todo list
+      - assert: >-
           The Completed list shows exactly one Todo,
           "Learning AI the day after tomorrow".
-      - aiAssert: The input placeholder says "What needs to be done?"
+      - assert: The input placeholder says "What needs to be done?"

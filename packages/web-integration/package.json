@@ -8,7 +8,7 @@
     "Browser use",
     "Android use"
   ],
-  "version": "1.18.2",
+  "version": "1.21.2",
   "repository": "https://github.com/web-infra-dev/midscene",
   "homepage": "https://www.midscenejs.com/",
   "main": "./dist/lib/index.js",
@@ -108,6 +108,7 @@
     "cors": "^2.8.5",
     "dayjs": "^1.11.11",
     "dotenv": "^16.4.5",
+    "esbuild": "0.28.2",
     "http-server": "14.1.1",
     "puppeteer-core": "24.43.1",
     "semver": "7.8.6",

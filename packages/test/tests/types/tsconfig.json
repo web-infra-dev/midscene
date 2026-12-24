@@ -5,5 +5,5 @@
     "rootDir": "../..",
     "strict": true
   },
-  "include": ["./test-project-config.ts"]
+  "include": ["./test-project-config.ts", "../../examples/custom-web-node/*.ts"]
 }

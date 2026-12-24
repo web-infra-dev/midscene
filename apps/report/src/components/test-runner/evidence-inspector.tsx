@@ -1,4 +1,10 @@
-import { EyeOutlined, PictureOutlined } from '@ant-design/icons';
+import {
+  BulbOutlined,
+  DownOutlined,
+  EyeOutlined,
+  PictureOutlined,
+  UpOutlined,
+} from '@ant-design/icons';
 import type {
   TestRunReportAttempt,
   TestRunReportError,
@@ -19,9 +25,13 @@ import type {
 } from './model';
 import { getStepDisplayName, isStepTimeout } from './model';
 import { StatusBadge } from './status-badge';
+import { StepStatus, formatDuration } from './view-primitives';
 
 export function RunnerEvidenceInspector({
   item,
+  stepNumber,
+  onPrevious,
+  onNext,
   attempt,
   step,
   plannedStep,
@@ -35,6 +45,9 @@ export function RunnerEvidenceInspector({
   onTabChange,
 }: {
   item: RunnerCaseView;
+  stepNumber?: number;
+  onPrevious?(): void;
+  onNext?(): void;
   attempt?: TestRunReportAttempt;
   step: TestRunReportStep;
   plannedStep?: TestRunReportPlannedStep;
@@ -53,6 +66,7 @@ export function RunnerEvidenceInspector({
     ),
   );
   const stepDescription = getStepDisplayName(step);
+  const analysis = step.status === 'failed' && step.aiAnalysis?.trim();
   const nodeIssues = [
     ...(issues ?? getStepIssues(step)),
     ...getAgentReportIssues(step, reports),
@@ -122,42 +136,84 @@ export function RunnerEvidenceInspector({
   ) : undefined;
 
   return (
-    <section className="runner-detail-evidence-panel">
+    <section
+      className={`runner-detail-evidence-panel${hasAgentTrace ? ' has-agent-trace' : ''}`}
+    >
       <header className="runner-detail-evidence-heading">
         <div className="runner-detail-evidence-title">
+          <span className="runner-step-number">
+            #{stepNumber ?? step.stepIndex + 1}
+          </span>
           <h2>{step.node}</h2>
-          <StatusBadge
-            label={
-              isStepTimeout(step)
-                ? 'Timeout'
-                : step.status === 'not-run'
-                  ? 'Not run'
-                  : step.status
-            }
-            tone={
-              step.status === 'success'
-                ? 'success'
-                : step.status === 'failed'
-                  ? 'failed'
-                  : 'neutral'
-            }
-            quiet
-          />
+          {step.status === 'success' ? (
+            <StepStatus status={step.status} successLabel="Success" />
+          ) : (
+            <StatusBadge
+              label={
+                isStepTimeout(step)
+                  ? 'Timeout'
+                  : step.status === 'not-run'
+                    ? 'Not run'
+                    : 'Failed'
+              }
+              tone={step.status === 'failed' ? 'failed' : 'neutral'}
+              quiet
+            />
+          )}
+          <span className="runner-step-metrics">
+            {formatDuration(
+              step.status === 'not-run' ? undefined : step.durationMs,
+            )}
+          </span>
+          <div className="runner-step-navigation">
+            <button
+              type="button"
+              aria-label="Previous step"
+              disabled={!onPrevious}
+              onClick={onPrevious}
+            >
+              <UpOutlined />
+            </button>
+            <button
+              type="button"
+              aria-label="Next step"
+              disabled={!onNext}
+              onClick={onNext}
+            >
+              <DownOutlined />
+            </button>
+          </div>
         </div>
         {stepDescription !== step.node ? (
           <p className="runner-detail-step-description">{stepDescription}</p>
         ) : null}
       </header>
-      <ErrorCards
-        issues={nodeIssues}
-        label="Node issues"
-        navigableStepIds={stepIds}
-        currentStepId={step.id}
-      />
+      {analysis ? (
+        <aside className="runner-failure-analysis">
+          <strong>
+            <BulbOutlined aria-hidden="true" />
+            {/[\u4e00-\u9fff]/.test(analysis) ? 'AI 分析' : 'AI analysis'}
+          </strong>
+          <p>{analysis}</p>
+        </aside>
+      ) : null}
+      {recordContent ? (
+        <ErrorCards
+          issues={nodeIssues}
+          label="Node issues"
+          navigableStepIds={stepIds}
+          currentStepId={step.id}
+        />
+      ) : null}
       <section className="runner-detail-inspector">
         <div className="runner-detail-tabs-row">
           <EvidenceTabs
             step={step}
+            attemptNumber={
+              attempt ? item.testCase.attempts.indexOf(attempt) + 1 : undefined
+            }
+            attemptCount={item.testCase.attempts.length}
+            attemptStartedAt={attempt?.startedAt}
             plannedStep={plannedStep}
             issues={nodeIssues}
             navigableStepIds={stepIds}

@@ -12,7 +12,7 @@ rs.mock('@/agent/utils', { spy: true });
 import { Agent, type AgentOpt, type PlanningCache } from '@/agent';
 import { commonContextParser } from '@/agent/utils';
 import { standardPlan } from '@/ai-model/workflows/planning';
-import { defineActionTap } from '@/device';
+import { defineActionKeyboardPress, defineActionTap } from '@/device';
 import { ScreenshotItem } from '@/screenshot-item';
 import type { ActionReadyContext, DeviceAction } from '@/types';
 import { uuid } from '@midscene/shared/utils';
@@ -37,6 +37,9 @@ function setup(options: AgentOpt = {}, interfaceType = 'android') {
   const call = rs.fn(async () => 'saved');
   const actions: DeviceAction[] = [
     { name: 'Submit', interfaceAlias: 'submit', delayBeforeRunner: 0, call },
+    defineActionKeyboardPress(async () => {
+      await call();
+    }),
     {
       ...defineActionTap(async () => {
         await call();
@@ -97,6 +100,100 @@ function seedPlan(agent: Agent) {
 }
 
 describe('Agent action readiness', () => {
+  it.each(['playwright', 'android', 'ios', 'computer', 'harmony'])(
+    'dispatches deterministic actions without models on %s',
+    async (interfaceType) => {
+      const { agent, call, device } = setup({ modelConfig: {} }, interfaceType);
+      const resolve = rs.spyOn(agent as any, 'resolveModelRuntime');
+      rs.mocked(commonContextParser).mockResolvedValue(uiContext);
+      await agent.callActionInActionSpace('Tap', {
+        locate: {
+          locatedPixelResult: { center: [30, 40] },
+          cacheable: false,
+        },
+      });
+      await agent.callActionInActionSpace('Submit', {});
+      await agent.callActionInActionSpace('KeyboardPress', {
+        keyName: 'Enter',
+      });
+      await agent.callActionInActionSpace('Sleep', { timeMs: 1 });
+      expect(call).toHaveBeenCalledTimes(3);
+      expect(resolve).not.toHaveBeenCalled();
+      expect(commonContextParser).toHaveBeenCalled();
+      expect(device.beforeInvokeAction).toHaveBeenCalledTimes(4);
+      expect(device.afterInvokeAction).toHaveBeenCalledTimes(4);
+      expect(device.defaultActionWait).toHaveBeenCalledTimes(4);
+      const tasks = agent.dump.executions.flatMap(
+        (execution) => execution.tasks,
+      );
+      for (const name of ['Tap', 'Submit', 'KeyboardPress', 'Sleep']) {
+        expect(tasks).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ subType: name, status: 'finished' }),
+          ]),
+        );
+      }
+      expect(
+        tasks.some((task) =>
+          task.recorder?.some((item) => item.type === 'screenshot'),
+        ),
+      ).toBe(true);
+      await agent.destroy();
+    },
+  );
+
+  it('cancels model-free Sleep while retaining the execution record', async () => {
+    const { agent } = setup({ modelConfig: {} });
+    const controller = new AbortController();
+    const started = deferred();
+    rs.spyOn(agent.interface, 'beforeInvokeAction').mockImplementation(
+      async () => {
+        started.resolve();
+      },
+    );
+    const pending = agent.callActionInActionSpace(
+      'Sleep',
+      { timeMs: 60_000 },
+      controller.signal,
+    );
+    const rejection = expect(pending).rejects.toThrow(
+      'cancel deterministic sleep',
+    );
+    await started.promise;
+    controller.abort(new Error('cancel deterministic sleep'));
+    await rejection;
+    expect(
+      agent.dump.executions.flatMap((execution) => execution.tasks),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          subType: 'Sleep',
+          status: 'failed',
+          error: expect.objectContaining({
+            message: expect.stringContaining('cancel deterministic sleep'),
+          }),
+        }),
+      ]),
+    );
+    await agent.destroy();
+  });
+
+  it.each(['playwright', 'android'])(
+    'still reports missing model configuration when a target needs AI on %s',
+    async (interfaceType) => {
+      const { agent, device, call } = setup({ modelConfig: {} }, interfaceType);
+      rs.mocked(commonContextParser).mockResolvedValue(uiContext);
+      device.rectMatchesCacheFeature.mockResolvedValue(undefined as never);
+      await expect(
+        agent.callActionInActionSpace('Tap', {
+          locate: { prompt: 'unknown button', cacheable: false },
+        }),
+      ).rejects.toThrow('MIDSCENE_MODEL_NAME');
+      expect(call).not.toHaveBeenCalled();
+      await agent.destroy();
+    },
+  );
+
   beforeEach(() => {
     rs.mocked(commonContextParser).mockResolvedValue(uiContext);
   });

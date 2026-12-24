@@ -1,0 +1,7 @@
+cases:
+  - name: Add and complete a TodoMVC item
+    steps:
+      - todo.complete:
+          task: Review the Jev pull request
+      - todo.verifyCompleted:
+          task: Review the Jev pull request

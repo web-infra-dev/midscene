@@ -1,6 +1,6 @@
 # 示例模板清单
 
-`test/` 包含 Web、Android、iOS、HarmonyOS 和 Computer 五个 `midscene-test create` 起步模板，均使用 `@midscene/test`。CLI 只打包 `manifest.json` 中标为 `create` 的模板。
+`test/` 包含 Web、Android、iOS、HarmonyOS、Computer 和 Connect 六个 `midscene-test create` 起步模板，均使用 `@midscene/test`。CLI 只打包 `manifest.json` 中标为 `create` 的模板。
 
 Web 模板参考 TodoMVC Test Runner 示例，包含确定性的初始化、校验、状态记录 Node，以及 AI 用例。设备和桌面模板参考 `midscene-example` 中的 TodoMVC 用例。manifest 记录了每个模板的参考用例及提交。其他集成示例继续留在 `midscene-example`，不进入 `create`。
 

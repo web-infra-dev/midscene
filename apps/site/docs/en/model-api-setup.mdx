@@ -6,6 +6,7 @@ import GeminiModelCard from './common/model-cards/gemini.mdx';
 import GptModelCard from './common/model-cards/gpt.mdx';
 import KimiModelCard from './common/model-cards/kimi.mdx';
 import XiaomiMimoModelCard from './common/model-cards/xiaomi-mimo.mdx';
+import MuseEmberModelCard from './common/model-cards/muse-ember.mdx';
 import GlmVModelCard from './common/model-cards/glm-v.mdx';
 import StepFunModelCard from './common/model-cards/stepfun.mdx';
 import AntLingModelCard from './common/model-cards/ant-ling.mdx';
@@ -108,7 +109,7 @@ Configuration example (`deepseek-flash`):
 
 | Model<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` | Notes |
 | --- | --- | --- |
-| **Gemini 4 Argon**<br />`gemini-4-argon` | `gemini` | — |
+| **Gemini Helium**<br />`gemini-helium` | `gemini` | — |
 | **Gemini 3.x series**<br />`gemini-3.5-flash` `gemini-3-flash-preview` | `gemini` | — |
 
 </div>
@@ -186,7 +187,7 @@ Configuration example (`kimi-k3`):
 
 </ModelConfigSection>
 
-<ModelConfigSection description="MiMo V2.6 Pro">
+<ModelConfigSection description="MiMo V2.6 Flash">
 
 ### Xiaomi MiMo Series {#xiaomi-mimo}
 
@@ -194,13 +195,31 @@ Configuration example (`kimi-k3`):
 
 | Model<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` | Notes |
 | --- | --- | --- |
-| **V2.x series**<br />`mimo-v2.6-pro` `mimo-v2.6-flash` `mimo-v2.6-pro-ultraspeed` `mimo-v2.5` | `xiaomi-mimo` | All 2.6 models support multimodal input; for 2.5, only the Omni series supports multimodal input. |
+| **V2.x series**<br />`mimo-v2.6-flash` `mimo-v2.6-pro-ultraspeed` `mimo-v2.5` | `xiaomi-mimo` | All 2.6 models support multimodal input; for 2.5, only the Omni series supports multimodal input. |
 
 </div>
 
-Configuration example (`mimo-v2.6-pro`):
+Configuration example (`mimo-v2.6-flash`):
 
 <XiaomiMimoModelCard />
+
+</ModelConfigSection>
+
+<ModelConfigSection description="Muse Ember 1.1">
+
+### Meta Muse Ember {#muse-ember}
+
+<div className="model-series-table">
+
+| Model<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` |
+| --- | --- |
+| `muse-ember-1.1` | `muse-ember` |
+
+</div>
+
+Configuration example (`muse-ember-1.1`):
+
+<MuseEmberModelCard />
 
 </ModelConfigSection>
 
@@ -306,8 +325,8 @@ Copy the following configuration to use Jev for Planning, Locate, and Insight:
 When the corresponding model role is configured to use Jev, tasks are handled as follows:
 
 - **Locate**: Jev performs element localization.
-- **Insight**: Jev evaluates `aiBoolean`, `aiAssert`, and `aiWaitFor`. The general-purpose default model handles `aiQuery`, `aiString`, `aiNumber`, and `aiAsk`.
-- **Planning**: In `aiAct`, Jev plans simple actions such as clicking, double-clicking, and going back. The default model plans complex actions such as input and scrolling.
+- **Insight**: Jev evaluates `boolean`, `assert`, and `waitFor`. The general-purpose default model handles `query`, `string`, `number`, and `ask`.
+- **Planning**: In `act`, Jev plans simple actions such as clicking, double-clicking, and going back. The default model plans complex actions such as input and scrolling.
 
 Model selection is based on the capabilities required by each task. Failed Jev requests do not automatically switch to the default model.
 
@@ -391,7 +410,7 @@ AutoGLM provides two model versions, distinguished by `MIDSCENE_MODEL_FAMILY`:
 Choose the appropriate version based on your application language.
 
 :::info
-AutoGLM is best suited for mobile interaction. APIs such as `aiAssert` and `aiQuery` require page understanding. When using these APIs, configure a separate Insight model with the `MIDSCENE_INSIGHT_MODEL_...` environment variables. See [Model Selection Guide](./model-selection) for details.
+AutoGLM is best suited for mobile interaction. APIs such as `assert` and `query` require page understanding. When using these APIs, configure a separate Insight model with the `MIDSCENE_INSIGHT_MODEL_...` environment variables. See [Model Selection Guide](./model-selection) for details.
 :::
 
 **Learn more about Zhipu AutoGLM**

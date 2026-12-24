@@ -1,6 +1,7 @@
 import { PuppeteerAgent } from '@/puppeteer';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import type { Page } from 'puppeteer';
+import { cleanupPuppeteerTest } from './cleanup';
 import { launchPage } from './utils';
 
 rs.setConfig({
@@ -31,11 +32,7 @@ describe('parameter validation', () => {
   });
 
   afterEach(async () => {
-    try {
-      await agent?.destroy();
-    } finally {
-      await resetFn?.();
-    }
+    await cleanupPuppeteerTest([agent], resetFn);
   });
 
   it('should reject invalid enum parameter values', async () => {

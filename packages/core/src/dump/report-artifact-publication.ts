@@ -11,7 +11,10 @@ import {
 } from 'node:fs';
 import { link, rename, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { withReportArtifactLock } from './report-artifact-store';
+import {
+  renameWithRetry,
+  withReportArtifactLock,
+} from './report-artifact-store';
 
 function publicationLockName(destination: string): string {
   const id = createHash('sha256').update(resolve(destination)).digest('hex');
@@ -39,7 +42,7 @@ export async function publishReportArtifact(
         if (overwrite) await rm(destination, { recursive: true, force: true });
         await rename(prepared, destination);
       } else if (overwrite) {
-        await rename(prepared, destination);
+        await renameWithRetry(prepared, destination);
       } else {
         // Unlike rename, link cannot replace a file created after the check.
         await link(prepared, destination);

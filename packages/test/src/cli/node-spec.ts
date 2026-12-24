@@ -13,13 +13,18 @@ const GENERATED_COMMENT =
 export const sortNodesForSpec = (
   nodes: readonly NodeDefinition<any, any, any>[],
 ): NodeDefinition<any, any, any>[] => {
-  const priority = (name: string) =>
-    name === 'aiAct' ? 0 : name === 'aiAssert' ? 1 : 2;
-  return [...nodes].sort(
-    (left, right) =>
-      priority(left.name) - priority(right.name) ||
-      (left.name < right.name ? -1 : left.name > right.name ? 1 : 0),
-  );
+  const first = ['act', 'assert', 'query', 'aiAct', 'aiAssert'];
+  const priority = (name: string) => {
+    const index = first.indexOf(name);
+    return index < 0 ? first.length : index;
+  };
+  return nodes
+    .filter((node) => !node.aliasFor)
+    .sort(
+      (left, right) =>
+        priority(left.name) - priority(right.name) ||
+        (left.name < right.name ? -1 : left.name > right.name ? 1 : 0),
+    );
 };
 
 const escapeTableCell = (value: string): string =>
@@ -29,16 +34,19 @@ const escapeTableCell = (value: string): string =>
     .replace(/\|/g, '\\|')
     .replace(/\r\n|\r|\n/g, '<br>');
 
-const renderNodeOverview = (
-  nodes: readonly NodeDefinition<any, any, any>[],
-): string => {
+interface SpecEntry {
+  node: NodeDefinition<any, any, any>;
+  formerNames: string;
+}
+
+const renderNodeOverview = (nodes: readonly SpecEntry[]): string => {
   const heading = '## Available Nodes';
   if (nodes.length === 0) {
     return `${heading}\n\nNo nodes are registered by the current Test Project.`;
   }
   const rows = nodes.map(
-    (node) =>
-      `| ${escapeTableCell(node.name)} | ${escapeTableCell(node.description || 'Description not declared.')} |`,
+    ({ node, formerNames }) =>
+      `| ${escapeTableCell(node.name + formerNames)} | ${escapeTableCell(node.description || 'Description not declared.')} |`,
   );
   return `${heading}\n\nThis table lists all available Nodes. See [Node Details](#node-details) below for each Node's usage and input schema.\n\n${['| Node | Description |', '| --- | --- |', ...rows].join('\n')}`;
 };
@@ -90,13 +98,20 @@ cases:
       - node.name:
           prompt: Describe the task.
           $:
+            name: first
             timeout: 30000
             continue-on-error: false
 \`\`\`
 
 A Node may map a string step value to one declared input field. Each Node section states whether it supports this shorthand and names the target field.
 
-Each Node's returned \`data\` is saved on that Step's result. Results are not named or automatically passed to later Steps. A failed Case does not stop later Cases by default; \`test.bail\` controls early stopping across the run.`;
+Use \`\${{ env.NAME }}\` for environment strings, \`\${{ vars.name }}\` for Project variables, and \`\${{ steps.<name>.data }}\` for the output of an earlier Step named with \`$.name\`. Project variables and Step outputs support nested paths such as \`\${{ vars.items[0].name }}\` and \`\${{ steps.first.data.items[0].name }}\`.
+
+Whole-field references preserve the value's type. In text, Project variables must be primitives and Step output objects and arrays must be JSON-serializable. Substituted values are never evaluated as templates.
+
+Named Step outputs must be cloneable data. Each whole-field consumer gets its own copy via \`structuredClone\`. Keep live handles and functions in Project context. For \`boolean\`, \`number\`, \`string\`, and \`ask\`, use \`\${{ steps.<name>.data.value }}\`.
+
+A failed Case does not stop later Cases by default. \`test.bail\` controls early stopping across the run.`;
 
 const sortJsonValue = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(sortJsonValue);
@@ -109,9 +124,13 @@ const sortJsonValue = (value: unknown): unknown => {
   );
 };
 
-const assertSelfContainedRefs = (value: unknown, node: string): void => {
+const assertSelfContainedRefs = (
+  value: unknown,
+  node: string,
+  io: 'input' | 'output',
+): void => {
   if (Array.isArray(value)) {
-    for (const child of value) assertSelfContainedRefs(child, node);
+    for (const child of value) assertSelfContainedRefs(child, node, io);
     return;
   }
   if (typeof value !== 'object' || value === null) return;
@@ -119,24 +138,27 @@ const assertSelfContainedRefs = (value: unknown, node: string): void => {
   for (const [key, child] of Object.entries(value)) {
     if (key === '$ref' && typeof child === 'string' && !child.startsWith('#')) {
       throw new Error(
-        `Cannot describe node "${node}": inputSchema generated an external $ref.`,
+        `Cannot describe node "${node}": ${io}Schema generated an external $ref.`,
       );
     }
-    assertSelfContainedRefs(child, node);
+    assertSelfContainedRefs(child, node, io);
   }
 };
 
-const toJsonSchema = (node: NodeDefinition<any, any, any>): unknown => {
+const renderSchema = (
+  node: NodeDefinition<any, any, any>,
+  io: 'input' | 'output',
+): string => {
   try {
-    const schema = z.toJSONSchema(node.inputSchema!, {
+    const schema = z.toJSONSchema(node[`${io}Schema`]!, {
       target: 'draft-2020-12',
-      io: 'input',
+      io,
       unrepresentable: 'throw',
       cycles: 'ref',
       reused: 'ref',
     });
-    assertSelfContainedRefs(schema, node.name);
-    return sortJsonValue(schema);
+    assertSelfContainedRefs(schema, node.name, io);
+    return `\`\`\`json\n${JSON.stringify(sortJsonValue(schema), null, 2)}\n\`\`\``;
   } catch (error) {
     if (
       error instanceof Error &&
@@ -145,17 +167,17 @@ const toJsonSchema = (node: NodeDefinition<any, any, any>): unknown => {
       throw error;
     }
     throw new Error(
-      `Cannot describe node "${node.name}": inputSchema contains a Zod type that cannot be represented as JSON Schema.`,
+      `Cannot describe node "${node.name}": ${io}Schema contains a Zod type that cannot be represented as JSON Schema.`,
       { cause: error },
     );
   }
 };
 
 const renderNode = (
-  node: NodeDefinition<any, any, any>,
+  { node, formerNames }: SpecEntry,
   warnings: string[],
 ): string => {
-  const sections = [`### \`${node.name}\``];
+  const sections = [`### \`${node.name}\`${formerNames}`];
 
   if (node.title) sections.push(`**Title:** ${node.title.trim()}`);
   if (node.description) {
@@ -177,9 +199,7 @@ const renderNode = (
 
   sections.push('#### Input Schema');
   if (node.inputSchema) {
-    sections.push(
-      `\`\`\`json\n${JSON.stringify(toJsonSchema(node), null, 2)}\n\`\`\``,
-    );
+    sections.push(renderSchema(node, 'input'));
   } else {
     warnings.push(`node "${node.name}" has no inputSchema`);
     sections.push(
@@ -187,6 +207,11 @@ const renderNode = (
     );
   }
 
+  if (node.outputDescription || node.outputSchema) {
+    sections.push('#### Output');
+    if (node.outputDescription) sections.push(node.outputDescription.trim());
+    if (node.outputSchema) sections.push(renderSchema(node, 'output'));
+  }
   return sections.join('\n\n');
 };
 
@@ -195,7 +220,20 @@ export const renderNodeSpec = (
   location?: NodeSpecLocation,
 ): NodeSpecDocument => {
   const warnings: string[] = [];
-  const sortedNodes = sortNodesForSpec(nodes);
+  const aliases = new Map<string, string[]>();
+  for (const { name, aliasFor } of nodes) {
+    if (!aliasFor) continue;
+    const names = aliases.get(aliasFor) ?? [];
+    names.push(`\`${name}\``);
+    aliases.set(aliasFor, names);
+  }
+  const sortedNodes = sortNodesForSpec(nodes).map((node) => {
+    const names = aliases.get(node.name);
+    return {
+      node,
+      formerNames: names ? ` (formerly ${names.sort().join(', ')})` : '',
+    };
+  });
   const sections = [
     GENERATED_COMMENT,
     '# Midscene Test Node Spec',

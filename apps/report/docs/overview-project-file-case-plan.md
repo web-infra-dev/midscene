@@ -24,7 +24,7 @@
 
 - [总览视图模型](../src/components/test-runner/overview-model.ts)：File 身份、统计、筛选、排序和 Detailed 摘要。
 - [总览页面](../src/components/test-runner/run-overview.tsx)、[Project 导航](../src/components/test-runner/project-navigation.tsx)、[File / Case 表格](../src/components/test-runner/project-breakdown.tsx)：布局和交互。
-- [页面样式入口](../src/components/test-runner/index.less)：共享状态标签独立维护在 status-badge.less；首页布局、表格和空态集中在 figma-overview.less。
+- [页面样式入口](../src/components/test-runner/index.less)：共享状态标签独立维护在 status-badge.less；首页布局、表格和空态集中在 studio.less。
 - [总览单元测试](../src/components/test-runner/overview-model.test.tsx)：作用域错误、Not run 上下文、空文件、统计、排序和摘要。
 - [旧 YAML 报告测试](../tests/legacy-yaml-report.test.ts)：真实执行结果、路由与 Agent 记录关联。
 - [总览浏览器用例](../e2e/midscene-test-overview.yaml)、[报告浏览器用例](../e2e/midscene-test-report.yaml)：项目选择、独立排序、筛选、详情返回、时间线和失败定位。保留 aiAssert / aiTap / aiHover 路径，DOM 检查仅用于列对齐和溢出等布局机制。

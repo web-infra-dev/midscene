@@ -150,6 +150,7 @@ function screenshot(name) {
     );
 }
 const results = [];
+let runError;
 try {
   run('bash', [
     path.join(root, `packages/${platform}/scripts/build-scroll-probe.sh`),
@@ -539,26 +540,57 @@ try {
   }
   save('summary.json', { passed: true, trials: results.length });
 } catch (error) {
-  save('failure.json', {
-    message: error.message,
-    stack: error.stack,
-    cause: String(error.cause ?? ''),
-  });
-  throw error;
-} finally {
+  runError = error instanceof Error ? error : new Error(String(error));
+}
+
+const cleanupFailures = [];
+async function attemptCleanup(step, cleanup) {
   try {
-    if (platform === 'android' && previousSize) {
-      try {
-        adb('shell', 'wm', 'size', previousSize);
-      } finally {
-        if (previousDensity) adb('shell', 'wm', 'density', previousDensity);
-      }
-    }
-    if (platform === 'ios' && previousOrientation)
-      await wda(`/session/${session}/orientation`, {
-        orientation: previousOrientation,
-      });
-  } finally {
-    await device?.destroy();
+    await cleanup();
+  } catch (error) {
+    cleanupFailures.push({
+      step,
+      error: error instanceof Error ? error : new Error(String(error)),
+    });
   }
+}
+
+if (platform === 'android' && previousSize) {
+  await attemptCleanup('restore-size', () =>
+    adb('shell', 'wm', 'size', previousSize),
+  );
+  if (previousDensity) {
+    await attemptCleanup('restore-density', () =>
+      adb('shell', 'wm', 'density', previousDensity),
+    );
+  }
+}
+if (platform === 'ios' && previousOrientation) {
+  await attemptCleanup('restore-orientation', () =>
+    wda(`/session/${session}/orientation`, {
+      orientation: previousOrientation,
+    }),
+  );
+}
+if (device) {
+  await attemptCleanup('destroy-device', () => device.destroy());
+}
+
+// The summary describes the assertions, not the cleanup outcome.
+const failure = runError ?? cleanupFailures[0]?.error;
+if (failure) {
+  save('failure.json', {
+    message: failure.message,
+    stack: failure.stack,
+    cause: String(failure.cause ?? ''),
+    ...(cleanupFailures.length
+      ? {
+          cleanupErrors: cleanupFailures.map(({ step, error }) => ({
+            step,
+            message: error.message,
+          })),
+        }
+      : {}),
+  });
+  throw failure;
 }

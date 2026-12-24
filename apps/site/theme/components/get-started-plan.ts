@@ -31,7 +31,7 @@ export const llmLabels: Record<(typeof llms)[number], string> = {
   gemini: 'Gemini 3.5 Flash',
   gpt: 'GPT-6 Sol',
   kimi: 'Kimi K3',
-  'xiaomi-mimo': 'MiMo V2.6 Pro',
+  'xiaomi-mimo': 'MiMo V2.6 Flash',
   'glm-v': 'GLM-5V-Turbo',
   'ant-ling': 'Ling-3.2-flash',
   'tencent-hy': 'Tencent HY4',

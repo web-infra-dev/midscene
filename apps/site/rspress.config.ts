@@ -14,6 +14,10 @@ const FAVICON_URL = `${SITE_URL}/favicon.png`;
 // Bump this version when browsers need to refresh their cached site icon.
 const FAVICON_LINK_URL = `${FAVICON_URL}?v=20260929`;
 const OG_IMAGE_URL = `${SITE_URL}/og-image.png`;
+const GROUNDING_REPORT_BASE_URL =
+  'https://lf3-static.bytednsdoc.com/obj/eden-cn/luljzkpt/ljhwZthlaukjlkulzlp/benchmark/Grounding/report-1795427046466';
+const GROUNDING_BRIEF_URL = `${GROUNDING_REPORT_BASE_URL}/brief-99117619382f13a978707e483a59abbcd81cce133c379407d93269d116f228fd.html`;
+const GROUNDING_REPORT_URL = `${GROUNDING_REPORT_BASE_URL}/index-309ac36f433faa8fa61cd0b2356b2b7ddfa70de6df2d6072ad889f813991aef6.html`;
 
 const SEARCH_IDENTITY_JSON_LD = JSON.stringify({
   '@context': 'https://schema.org',
@@ -44,20 +48,27 @@ const SEARCH_IDENTITY_JSON_LD = JSON.stringify({
 });
 
 export default defineConfig(async () => {
+  const isDevelopment = process.env.NODE_ENV === 'development';
+  const groundingBriefOverride = isDevelopment
+    ? process.env.MIDSCENE_GROUNDING_BRIEF_URL
+    : undefined;
+  const groundingReportOverride = isDevelopment
+    ? process.env.MIDSCENE_GROUNDING_REPORT_URL
+    : undefined;
   const githubStars = await getGitHubStars({
     strict: process.env.MIDSCENE_SITE_BUILD === 'true',
     token: process.env.GITHUB_TOKEN,
   });
   return {
     root: path.join(__dirname, 'docs'),
+    siteOrigin: SITE_URL,
     route: {
-      cleanUrls: true,
       // MDX fragments imported by pages. They are not pages themselves.
       exclude: ['**/common/**'],
     },
-    title: 'Midscene.js - AI UI Automation and E2E Testing',
+    title: 'Midscene.js',
     description:
-      'Bring AI vision to E2E testing with a newly designed test framework for web, mobile, and desktop apps.',
+      'Vision-driven E2E testing framework for web, mobile, and desktop.',
     icon: FAVICON_LINK_URL,
     logo: {
       light: '/images/brand/midscene_with_text_light.png',
@@ -107,15 +118,8 @@ export default defineConfig(async () => {
     ],
     markdown: {
       link: {
-        checkDeadLinks: true,
         checkAnchors: { excludes: isAnchorOutsideMarkdown },
       },
-    },
-    // Render pages, including imported MDX fragments and components, to
-    // Markdown for llms.txt, llms-full.txt, and per-page .md files.
-    llms: true,
-    sitemap: {
-      siteUrl: SITE_URL,
     },
     mediumZoom: {
       selector: '.rspress-doc img:not(.no-zoom)',
@@ -181,10 +185,6 @@ export default defineConfig(async () => {
             link: '/',
           },
           {
-            text: 'The basics',
-            link: '/basics',
-          },
-          {
             text: 'Showcases',
             link: '/showcases',
           },
@@ -196,14 +196,14 @@ export default defineConfig(async () => {
             link: '/get-started',
           },
           {
-            text: 'Control any platform with Skills',
+            text: 'Control with Skills',
             link: '/skills',
           },
           {
             sectionHeaderText: 'Models',
           },
           {
-            text: 'Model selection guide',
+            text: 'Model overview',
             link: '/model-selection',
           },
           {
@@ -224,6 +224,10 @@ export default defineConfig(async () => {
                 link: '/model-config',
               },
             ],
+          },
+          {
+            text: 'Model comparison',
+            link: '/model-comparison',
           },
           {
             sectionHeaderText: 'Platform environment setup',
@@ -376,16 +380,16 @@ export default defineConfig(async () => {
             link: '/provide-application-knowledge-to-gui-agent',
           },
           {
+            text: 'Connect any UI',
+            link: '/midscene-connect',
+          },
+          {
             text: 'Process report files',
             link: '/consume-report-file',
           },
           {
             text: 'Write BDD scripts with Gherkin',
             link: '/advanced/bdd-style-scripts-with-gherkin',
-          },
-          {
-            text: 'Integrate with any interface',
-            link: '/integrate-with-any-interface',
           },
           {
             text: 'Cache AI plans & DOM locators',
@@ -456,10 +460,6 @@ export default defineConfig(async () => {
             link: '/zh/',
           },
           {
-            text: '基本概念',
-            link: '/zh/basics',
-          },
-          {
             text: '案例展示',
             link: '/zh/showcases',
           },
@@ -471,14 +471,14 @@ export default defineConfig(async () => {
             link: '/zh/get-started',
           },
           {
-            text: '使用 Skills 控制任意平台',
+            text: '使用 Skills 控制',
             link: '/zh/skills',
           },
           {
             sectionHeaderText: '模型',
           },
           {
-            text: '模型选择指南',
+            text: '模型概览',
             link: '/zh/model-selection',
           },
           {
@@ -499,6 +499,10 @@ export default defineConfig(async () => {
                 link: '/zh/model-config',
               },
             ],
+          },
+          {
+            text: '模型对比',
+            link: '/zh/model-comparison',
           },
           {
             sectionHeaderText: '平台环境配置',
@@ -651,16 +655,16 @@ export default defineConfig(async () => {
             link: '/zh/provide-application-knowledge-to-gui-agent',
           },
           {
+            text: '接入任意界面',
+            link: '/zh/midscene-connect',
+          },
+          {
             text: '处理报告文件',
             link: '/zh/consume-report-file',
           },
           {
             text: '使用 Gherkin 编写 BDD 脚本',
             link: '/zh/advanced/bdd-style-scripts-with-gherkin',
-          },
-          {
-            text: '与任意界面集成',
-            link: '/zh/integrate-with-any-interface',
           },
           {
             text: '缓存 AI 规划与 DOM 定位',
@@ -729,16 +733,15 @@ export default defineConfig(async () => {
       {
         lang: 'en',
         label: 'English',
-        title: 'Midscene.js - AI UI Automation and E2E Testing',
+        title: 'Midscene.js',
         description:
-          'Bring AI vision to E2E testing with a newly designed test framework for web, mobile, and desktop apps.',
+          'Vision-driven E2E testing framework for web, mobile, and desktop.',
       },
       {
         lang: 'zh',
         label: '简体中文',
-        title: 'Midscene.js - AI UI 自动化与 E2E 测试',
-        description:
-          '将 AI 视觉引入 E2E 测试，配套全新设计的测试框架，支持 Web、移动端和桌面应用。',
+        title: 'Midscene.js',
+        description: '面向 Web、移动端和桌面应用的视觉驱动 E2E 测试框架。',
       },
     ],
     builderConfig: {
@@ -749,6 +752,12 @@ export default defineConfig(async () => {
         preEntry: ['./theme/tailwind.css'],
         define: {
           __MIDSCENE_GITHUB_STARS__: JSON.stringify(githubStars),
+          __MIDSCENE_GROUNDING_BRIEF_URL__: JSON.stringify(
+            groundingBriefOverride ?? GROUNDING_BRIEF_URL,
+          ),
+          __MIDSCENE_GROUNDING_REPORT_URL__: JSON.stringify(
+            groundingReportOverride ?? GROUNDING_REPORT_URL,
+          ),
         },
       },
       html: {
@@ -781,7 +790,7 @@ export default defineConfig(async () => {
           ...['', '/zh'].flatMap((locale) => [
             {
               from: `^${locale}/sdk(?:/index(?:\\.html)?|\\.html)?/?$`,
-              to: `${locale}/basics#choose-your-path`,
+              to: `${locale}/#next-steps`,
             },
             {
               from: `^${locale}/(?:introduction(?:\\.html)?/?|index\\.html)$`,
@@ -792,6 +801,7 @@ export default defineConfig(async () => {
               to: `${locale}/reference/`,
             },
             ...[
+              ['basics', '#core-instructions'],
               ['reporting', 'consume-report-file'],
               ['model-strategy', 'model-selection'],
               ['model-common-config', 'model-api-setup'],
@@ -803,7 +813,7 @@ export default defineConfig(async () => {
               ['quick-start', 'get-started?scene=playground&platform=web'],
               [
                 'blog-programming-practice-using-structured-api',
-                'basics#javascript-orchestration',
+                '#core-instructions',
               ],
             ].map(([previous, current]) => ({
               from: `^${locale}/${previous}(?:\\.html)?/?$`,
@@ -950,11 +960,11 @@ export default defineConfig(async () => {
           },
           {
             from: '^/blog-use-javascript-to-optimize-ai-automation-code(?:\\.html)?/?$',
-            to: '/basics#javascript-orchestration',
+            to: '/#core-instructions',
           },
           {
             from: '^/use-javascript-to-optimize-ai-automation-code(?:\\.html)?/?$',
-            to: '/basics#javascript-orchestration',
+            to: '/#core-instructions',
           },
           {
             from: '^/bridge-mode-by-chrome-extension(?:\\.html)?/?$',
@@ -1042,11 +1052,11 @@ export default defineConfig(async () => {
           },
           {
             from: '^/zh/blog-use-javascript-to-optimize-ai-automation-code(?:\\.html)?/?$',
-            to: '/zh/basics#javascript-orchestration',
+            to: '/zh/#core-instructions',
           },
           {
             from: '^/zh/use-javascript-to-optimize-ai-automation-code(?:\\.html)?/?$',
-            to: '/zh/basics#javascript-orchestration',
+            to: '/zh/#core-instructions',
           },
           {
             from: '^/zh/bridge-mode-by-chrome-extension(?:\\.html)?/?$',

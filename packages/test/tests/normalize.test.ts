@@ -59,14 +59,22 @@ describe('step normalization', () => {
       normalizeStep({
         'http.request': {
           prompt: 'create an order',
-          $: { timeout: 20_000, 'continue-on-error': true },
+          $: {
+            timeout: 20_000,
+            'continue-on-error': true,
+            name: '_order-1',
+          },
           method: 'POST',
         },
       }),
     ).toEqual({
       node: 'http.request',
       input: { prompt: 'create an order', method: 'POST' },
-      meta: { timeoutMs: 20_000, continueOnError: true },
+      meta: {
+        timeoutMs: 20_000,
+        continueOnError: true,
+        name: '_order-1',
+      },
     });
   });
 
@@ -74,6 +82,29 @@ describe('step normalization', () => {
     'rejects invalid shorthand value %j',
     (value) => {
       expect(() => normalizeStep({ node: value })).toThrow(WorkflowParseError);
+    },
+  );
+
+  it.each([
+    null,
+    10,
+    '',
+    '1step',
+    'a.b',
+    'a b',
+    '${var}',
+    '${{ steps.x.data }}',
+    undefined,
+  ])('rejects invalid step name %j', (name) => {
+    expect(() => normalizeStep({ node: { $: { name } } })).toThrow('$.name');
+  });
+
+  it.each(['__proto__', 'constructor', 'prototype'])(
+    'rejects reserved step name %s at declaration',
+    (name) => {
+      expect(() => normalizeSteps([{ node: { $: { name } } }])).toThrow(
+        WorkflowParseError,
+      );
     },
   );
 

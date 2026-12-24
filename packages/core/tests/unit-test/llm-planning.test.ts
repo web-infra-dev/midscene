@@ -52,29 +52,19 @@ describe('llm planning - doubao', () => {
     rs.unstubAllEnvs();
   });
 
-  it('adapts doubao locate result to pixel bbox', () => {
+  it('adapts doubao locate result to a pixel point', () => {
     const locateAdapter = getModelAdapter('doubao-vision').locate;
     if (locateAdapter.kind !== 'standard') {
       throw new Error('doubao-vision should use standard locate adapter');
     }
-    const locate = {
-      id: 'test',
-      prompt: 'test',
-      bbox_2d: [123, 123, 923, 923] as [number, number, number, number],
-    };
 
     const locatedPoint = locateAdapter.element.resultCodec.toPixelResult(
-      locate.bbox_2d,
+      '<point>123 923</point>',
       {
-        preparedSize: { width: 1000, height: 1000 },
+        preparedSize: { width: 2000, height: 1000 },
       },
-    ).rect;
-    expect(locatedPoint).toEqual({
-      left: 123,
-      top: 123,
-      width: 801,
-      height: 801,
-    });
+    ).center;
+    expect(locatedPoint).toEqual([246, 923]);
   });
 
   it('throws when adapting an undefined locate value', () => {

@@ -35,11 +35,11 @@ const todoSetup = defineNode<typeof todoSetupInputSchema, void, FileContext>({
   inputSchema: todoSetupInputSchema,
   async execute({ context, signal }) {
     signal.throwIfAborted();
-    await context.agent.aiAct(
+    await context.agent.act(
       'Open a browser and navigate to https://todomvc.com/examples/react/dist/#/. On macOS use Safari with Cmd+Space and Cmd+L; on Windows or Linux use Chrome with the Windows key and Ctrl+L. Ensure the All filter is selected if filters are visible. Only navigate and select All; leave every Todo unchanged.',
       { abortSignal: signal },
     );
-    await context.agent.aiWaitFor(
+    await context.agent.waitFor(
       'The React TodoMVC page has loaded and the "What needs to be done?" input is visible.',
       { timeoutMs: 30_000, abortSignal: signal },
     );

@@ -5,6 +5,7 @@ import { sleep } from '@midscene/core/utils';
 import { uuid } from '@midscene/shared/utils';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import yaml from 'js-yaml';
+import { cleanupPuppeteerTest } from './cleanup';
 import { getFixturePath } from './test-utils';
 import { launchPage } from './utils';
 
@@ -18,16 +19,7 @@ describe('Cache Configuration Tests', () => {
   let resetFn: () => Promise<void>;
   let agent: PuppeteerAgent;
   afterEach(async () => {
-    if (agent) {
-      try {
-        await agent.destroy();
-      } catch (e) {
-        console.warn('agent destroy error', e);
-      }
-    }
-    if (resetFn) {
-      await resetFn();
-    }
+    await cleanupPuppeteerTest([agent], resetFn);
   });
 
   it('should work with explicit cache ID (read-write mode)', async () => {
@@ -231,33 +223,14 @@ describe('Cache Operation Tests', () => {
   let agent2: PuppeteerAgent;
   let cacheFilePathToCleanup: string | undefined;
   afterEach(async () => {
-    if (agent) {
-      try {
-        await agent.destroy();
-      } catch (e) {
-        console.warn('agent destroy error', e);
+    const cleanupCacheFilePath = cacheFilePathToCleanup;
+    cacheFilePathToCleanup = undefined;
+    try {
+      await cleanupPuppeteerTest([agent, agent1, agent2], resetFn);
+    } finally {
+      if (cleanupCacheFilePath && fs.existsSync(cleanupCacheFilePath)) {
+        fs.unlinkSync(cleanupCacheFilePath);
       }
-    }
-    if (agent1) {
-      try {
-        await agent1.destroy();
-      } catch (e) {
-        console.warn('agent1 destroy error', e);
-      }
-    }
-    if (agent2) {
-      try {
-        await agent2.destroy();
-      } catch (e) {
-        console.warn('agent2 destroy error', e);
-      }
-    }
-    if (resetFn) {
-      await resetFn();
-    }
-    if (cacheFilePathToCleanup && fs.existsSync(cacheFilePathToCleanup)) {
-      fs.unlinkSync(cacheFilePathToCleanup);
-      cacheFilePathToCleanup = undefined;
     }
   });
 
@@ -364,7 +337,8 @@ describe('Cache Operation Tests', () => {
     const prompt = 'click the title';
     const cacheId = `stale-plan-cache-${uuid()}`;
     const staleCache = new TaskCache(cacheId, true);
-    cacheFilePathToCleanup = staleCache.cacheFilePath;
+    const cacheFilePath = staleCache.cacheFilePath;
+    cacheFilePathToCleanup = cacheFilePath;
     staleCache.appendCache({
       type: 'plan',
       prompt,
@@ -390,7 +364,7 @@ describe('Cache Operation Tests', () => {
     expect(firstLoadPlanningSpy).not.toHaveBeenCalled();
 
     const cacheContent = yaml.load(
-      fs.readFileSync(cacheFilePathToCleanup!, 'utf-8'),
+      fs.readFileSync(cacheFilePath!, 'utf-8'),
     ) as {
       caches: Array<{
         type: string;
@@ -465,30 +439,7 @@ describe('Cache Edge Cases', () => {
   let agent1: PuppeteerAgent;
   let agent2: PuppeteerAgent;
   afterEach(async () => {
-    if (agent) {
-      try {
-        await agent.destroy();
-      } catch (e) {
-        console.warn('agent destroy error', e);
-      }
-    }
-    if (agent1) {
-      try {
-        await agent1.destroy();
-      } catch (e) {
-        console.warn('agent1 destroy error', e);
-      }
-    }
-    if (agent2) {
-      try {
-        await agent2.destroy();
-      } catch (e) {
-        console.warn('agent2 destroy error', e);
-      }
-    }
-    if (resetFn) {
-      await resetFn();
-    }
+    await cleanupPuppeteerTest([agent, agent1, agent2], resetFn);
   });
 
   it('should handle very long cache IDs by truncating', async () => {

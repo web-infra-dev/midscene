@@ -1,0 +1,5 @@
+cases:
+  - name: Check the connected device screen
+    steps:
+      - assert: The device screen is powered on and displays a clear interface.
+      - ask: Describe the main content currently shown on the screen.

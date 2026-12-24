@@ -80,12 +80,12 @@ Pass the shortcut through the `keyName` option. Join modifiers and the primary k
 
 ```typescript
 // Send Control+S to the element that already has focus.
-await agent.aiKeyboardPress(undefined, {
+await agent.keyboardPress(undefined, {
   keyName: 'Control+S',
 });
 
 // Locate the terminal first, then send Control+Shift+P.
-await agent.aiKeyboardPress('the terminal window', {
+await agent.keyboardPress('the terminal window', {
   keyName: 'Control+Shift+P',
 });
 ```
@@ -96,7 +96,7 @@ When the target already has focus, pass `undefined` as the first argument. This 
 
 ## What data is sent to AI model?
 
-The screenshot will be sent to the AI model. In some cases, like setting the `domIncluded` option to `true` when calling `aiAsk` or `aiQuery`, the DOM information will also be sent.
+The screenshot will be sent to the AI model. In some cases, like setting the `domIncluded` option to `true` when calling `ask` or `query`, the DOM information will also be sent.
 
 ⁠If you are worried about data privacy issues, please refer to [Data Privacy](./data-privacy)
 
@@ -158,9 +158,9 @@ Azure AD / keyless auth (`DefaultAzureCredential`) is not supported. Use an API 
 
 ## Clicks are offset when using Azure OpenAI
 
-With a GPT-5 family model, you may find that the same script clicks the correct spot on the official OpenAI API but a consistently offset spot on Azure OpenAI's Chat Completions API. The offset scales with resolution: it appears at large screenshots (e.g. `1920x1080`) and disappears at small ones (e.g. `1280x600`).
+With a GPT family model, you may find that the same script clicks the correct spot on the official OpenAI API but a consistently offset spot on Azure OpenAI's Chat Completions API. The offset scales with resolution: it appears at large screenshots (e.g. `1920x1080`) and disappears at small ones (e.g. `1280x600`).
 
-We observed that this issue is related to image handling in Azure's Chat Completions API. GPT-5 returns absolute coordinates based on the screenshot it actually sees, and Midscene sends the screenshot with `"detail": "original"` so the model sees the full-resolution image (see the [GPT-5 notes](./model-api-setup#gpt)). In affected Chat Completions requests, Azure does not honor `"detail": "original"`, so it downscales large images server-side (the short side is capped at 768). The model then answers in the downscaled coordinate space while Midscene maps coordinates against the original resolution, producing a proportional offset. You can confirm `original` is not taking effect by checking token usage: when `original` works, image token consumption is noticeably higher.
+We observed that this issue is related to image handling in Azure's Chat Completions API. GPT returns absolute coordinates based on the screenshot it actually sees, and Midscene sends the screenshot with `"detail": "original"` so the model sees the full-resolution image (see the [GPT notes](./model-api-setup#gpt)). In affected Chat Completions requests, Azure does not honor `"detail": "original"`, so it downscales large images server-side (the short side is capped at 768). The model then answers in the downscaled coordinate space while Midscene maps coordinates against the original resolution, producing a proportional offset. You can confirm `original` is not taking effect by checking token usage: when `original` works, image token consumption is noticeably higher.
 
 We have verified that `"detail": "original"` works correctly with Azure's Responses API, so we recommend switching to the Responses protocol first:
 
@@ -172,13 +172,13 @@ Confirm that your model supports the Responses API and use its corresponding Bas
 
 If you cannot switch protocols yet, you can also:
 
-1. Use the official OpenAI GPT-5, or configure a separate model dedicated to grounding (localization) and keep the Azure GPT-5 only as the planning model.
+1. Use the official OpenAI GPT, or configure a separate model dedicated to grounding (localization) and keep the Azure GPT only as the planning model.
 2. Pre-shrink the screenshot with the `screenshotShrinkFactor` agent option so the image stays under Azure's downscale threshold and no server-side resizing happens. See [`screenshotShrinkFactor`](./reference/#common).
 
 ## How to improve the running time?
 
 There are several ways to improve the running time:
-1. Use instant action interface like `agent.aiTap('Login Button')` instead of `agent.ai('Click Login Button')`.
+1. Use instant action interface like `agent.tap('Login Button')` instead of `agent.act('Click Login Button')`.
 2. Use a lower resolution if possible, this will reduce the input token cost.
 3. Change to a faster model service
 4. Use caching to accelerate the debug process. Read more about it in [Caching](./caching).
@@ -254,19 +254,19 @@ Verify that the `MIDSCENE_MODEL_FAMILY` parameter is set correctly in your model
 
 If the positioning result randomly lands on unrelated elements and varies significantly between runs, the model usually cannot understand the semantics behind the icon button.
 
-For example, `aiTap('profile center')` is a functional description, and the model may not know the specific appearance of a profile icon. In contrast, `aiTap('person avatar icon')` is a visual description, so the model can locate the element based on its visual characteristics.
+For example, `tap('profile center')` is a functional description, and the model may not know the specific appearance of a profile icon. In contrast, `tap('person avatar icon')` is a visual description, so the model can locate the element based on its visual characteristics.
 
 Solution: optimize prompts by combining visual features and position information to describe the element.
 
 ```typescript
 // ❌ Using only a functional description
-await agent.aiTap('profile center');
+await agent.tap('profile center');
 
 // ✅ Using a visual description
-await agent.aiTap('person avatar icon');
+await agent.tap('person avatar icon');
 
 // ✅ Combining visual features and position information
-await agent.aiTap('person avatar icon in the top right corner of the page');
+await agent.tap('person avatar icon in the top right corner of the page');
 ```
 
 ### 5. Enable `deepLocate`
@@ -276,7 +276,7 @@ If the positioning result lands near the target element but is still off by a fe
 Solution: enabling `deepLocate` can significantly improve positioning accuracy.
 
 ```typescript
-await agent.aiTap('Login button', {
+await agent.tap('Login button', {
   deepLocate: true
 });
 ```
@@ -289,9 +289,9 @@ If you are running Midscene in a web browser, you can try increasing the DPR to 
 
 Keep in mind that this will consume more tokens.
 
-## The model plans the wrong scroll or swipe direction in aiAct {#scroll-and-swipe-directions}
+## The model plans the wrong scroll or swipe direction in act {#scroll-and-swipe-directions}
 
-If the model plans the wrong scroll or swipe direction in `aiAct()`, the cause may be ambiguity in the natural-language instruction.
+If the model plans the wrong scroll or swipe direction in `act()`, the cause may be ambiguity in the natural-language instruction.
 
 For example, “scroll down” can mean several things:
 

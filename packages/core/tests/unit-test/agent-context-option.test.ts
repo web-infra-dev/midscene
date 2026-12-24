@@ -128,6 +128,38 @@ describe('Agent per-call context option', () => {
     );
   });
 
+  it.each(['aiBoolean', 'aiNumber', 'aiString', 'aiAsk'] as const)(
+    'keeps %s text, images and conversion options in one input',
+    async (api) => {
+      const { agent, taskExecutor } = createAgentStub();
+      const prompt = {
+        prompt: 'Compare the visible result with the reference',
+        images: [{ name: 'reference', url: 'https://example.com/ref.png' }],
+        convertHttpImage2Base64: true,
+      };
+      await agent[api](prompt, { context: 'Only inspect the main panel.' });
+
+      expect(taskExecutor.createTypeQueryExecution.mock.calls[0]?.[1]).toEqual({
+        demand: prompt.prompt,
+        images: prompt.images,
+        convertHttpImage2Base64: true,
+      });
+      expect(taskExecutor.createTypeQueryExecution.mock.calls[0]?.[3]).toEqual({
+        userContext: 'Only inspect the main panel.',
+      });
+      expect(prompt.images[0].url).toBe('https://example.com/ref.png');
+    },
+  );
+
+  it('preserves structured query fields named prompt and images as data demands', async () => {
+    const { agent, taskExecutor } = createAgentStub();
+    const demand = { prompt: 'The prompt label', images: 'The image count' };
+    await agent.aiQuery(demand);
+    expect(taskExecutor.createTypeQueryExecution.mock.calls[0]?.[1]).toEqual({
+      demand,
+    });
+  });
+
   it('applies middle-click context defaults, API overrides and explicit blank context', async () => {
     const { agent } = createAgentStub();
     const dispatch = rs
@@ -137,7 +169,7 @@ describe('Agent per-call context option', () => {
     expect(dispatch).toHaveBeenLastCalledWith(
       'MiddleClick',
       expect.objectContaining({
-        locate: expect.objectContaining({ context: 'Default context.' }),
+        locate: expect.objectContaining({ userContext: 'Default context.' }),
       }),
     );
     agent.setAIContext('aiMiddleClick', 'Middle-click context.');
@@ -145,14 +177,18 @@ describe('Agent per-call context option', () => {
     expect(dispatch).toHaveBeenLastCalledWith(
       'MiddleClick',
       expect.objectContaining({
-        locate: expect.objectContaining({ context: 'Middle-click context.' }),
+        locate: expect.objectContaining({
+          userContext: 'Middle-click context.',
+        }),
       }),
     );
     await agent.aiMiddleClick('target', { context: '' });
     expect(dispatch).toHaveBeenLastCalledWith(
       'MiddleClick',
       expect.objectContaining({
-        locate: expect.not.objectContaining({ context: expect.any(String) }),
+        locate: expect.not.objectContaining({
+          userContext: expect.any(String),
+        }),
       }),
     );
   });
@@ -381,14 +417,13 @@ describe('Agent per-call context option', () => {
 
     expect(taskExecutor.createTypeQueryExecution).toHaveBeenCalledWith(
       'Assert',
-      'The success toast is visible',
+      { demand: 'The success toast is visible' },
       expect.objectContaining(defaultModel),
       {
-        context: 'The current user is a logged-in buyer.',
+        userContext: 'The current user is a logged-in buyer.',
         domIncluded: false,
         screenshotIncluded: true,
       },
-      undefined,
       {
         abortSignal: undefined,
       },
@@ -410,14 +445,13 @@ describe('Agent per-call context option', () => {
 
     expect(taskExecutor.createTypeQueryExecution).toHaveBeenCalledWith(
       'Assert',
-      'The success toast is visible',
+      { demand: 'The success toast is visible' },
       expect.objectContaining(defaultModel),
       {
-        context: 'Default context.',
+        userContext: 'Default context.',
         domIncluded: false,
         screenshotIncluded: true,
       },
-      undefined,
       {
         abortSignal: abortController.signal,
       },
@@ -440,18 +474,16 @@ describe('Agent per-call context option', () => {
     });
 
     const locatePlans = taskExecutor.runPlans.mock.calls[0]?.[1] as
-      | Array<{ param: { prompt: string } }>
+      | Array<{ param: { prompt: string; userContext?: string } }>
       | undefined;
-    expect(locatePlans?.[0]?.param.prompt).toContain(
-      '<CONTEXT>\nUse the cart footer.\n</CONTEXT>',
-    );
+    expect(locatePlans?.[0]?.param.userContext).toBe('Use the cart footer.');
     expect(taskExecutor.createTypeQueryExecution.mock.calls[0]?.[3]).toEqual({
-      context: 'The cart has one item.',
+      userContext: 'The cart has one item.',
     });
     expect(taskExecutor.waitFor).toHaveBeenCalledWith(
       'The order is complete',
       {
-        context: 'The order id is 42.',
+        userContext: 'The order id is 42.',
         timeoutMs: 1000,
         checkIntervalMs: 100,
       },
@@ -473,16 +505,14 @@ describe('Agent per-call context option', () => {
     await agent.aiWaitFor('The order is complete');
 
     const locatePlans = taskExecutor.runPlans.mock.calls[0]?.[1] as
-      | Array<{ param: { prompt: string } }>
+      | Array<{ param: { prompt: string; userContext?: string } }>
       | undefined;
-    expect(locatePlans?.[0]?.param.prompt).toContain(
-      '<CONTEXT>\nLocate context.\n</CONTEXT>',
-    );
+    expect(locatePlans?.[0]?.param.userContext).toBe('Locate context.');
     expect(taskExecutor.createTypeQueryExecution.mock.calls[0]?.[3]).toEqual(
-      expect.objectContaining({ context: 'Boolean context.' }),
+      expect.objectContaining({ userContext: 'Boolean context.' }),
     );
     expect(taskExecutor.waitFor.mock.calls[0]?.[1]).toEqual({
-      context: 'Wait context.',
+      userContext: 'Wait context.',
       timeoutMs: 15_000,
       checkIntervalMs: 3_000,
     });
@@ -498,7 +528,7 @@ describe('Agent per-call context option', () => {
     await agent.aiBoolean('The checkout button is enabled');
 
     expect(taskExecutor.createTypeQueryExecution.mock.calls[0]?.[3]).toEqual(
-      expect.objectContaining({ context: 'Default context.' }),
+      expect.objectContaining({ userContext: 'Default context.' }),
     );
   });
 
@@ -512,7 +542,7 @@ describe('Agent per-call context option', () => {
     await agent.aiBoolean('The checkout button is enabled');
 
     expect(taskExecutor.createTypeQueryExecution.mock.calls[0]?.[3]).toEqual(
-      expect.objectContaining({ context: '' }),
+      expect.objectContaining({ userContext: '' }),
     );
   });
 
@@ -527,7 +557,7 @@ describe('Agent per-call context option', () => {
     await agent.aiAsk('What is the order status?');
 
     expect(taskExecutor.createTypeQueryExecution.mock.calls[0]?.[3]).toEqual(
-      expect.objectContaining({ context: 'Ask context.' }),
+      expect.objectContaining({ userContext: 'Ask context.' }),
     );
   });
 
@@ -545,13 +575,13 @@ describe('Agent per-call context option', () => {
     await agent.aiBoolean('Third check');
 
     expect(taskExecutor.createTypeQueryExecution.mock.calls[0]?.[3]).toEqual(
-      expect.objectContaining({ context: 'Runtime Boolean context.' }),
+      expect.objectContaining({ userContext: 'Runtime Boolean context.' }),
     );
     expect(taskExecutor.createTypeQueryExecution.mock.calls[1]?.[3]).toEqual(
-      expect.objectContaining({ context: 'New default context.' }),
+      expect.objectContaining({ userContext: 'New default context.' }),
     );
     expect(taskExecutor.createTypeQueryExecution.mock.calls[2]?.[3]).toEqual(
-      expect.objectContaining({ context: '' }),
+      expect.objectContaining({ userContext: '' }),
     );
   });
 
@@ -609,5 +639,49 @@ describe('Agent per-call context option', () => {
       message:
         'Assertion failed: The success toast is visible\nReason: The expected toast was not visible',
     });
+  });
+});
+
+describe('short Agent methods', () => {
+  it('prioritizes explicit blank short contexts over prefixed keys', () => {
+    const agent = new Agent(createInterfaceStub(), {
+      generateReport: false,
+      aiContexts: { act: '', aiAct: 'old', query: 'new', aiQuery: 'old' },
+    });
+    expect((agent as any).opts.aiContexts).toMatchObject({
+      aiAct: '',
+      aiQuery: 'new',
+    });
+  });
+
+  it('forwards legacy methods through the matching short methods', async () => {
+    const { agent } = createAgentStub();
+    const act = rs.spyOn(agent, 'act').mockResolvedValue('done');
+    await expect(agent.ai('task')).resolves.toBe('done');
+    await expect(agent.aiAction('task')).resolves.toBe('done');
+    await expect(agent.aiAct('task')).resolves.toBe('done');
+    expect(act).toHaveBeenCalledTimes(3);
+    const assert = rs
+      .spyOn(agent, 'assert')
+      .mockRejectedValue(new Error('not ready'));
+    await expect(agent.aiAssert('ready', 'message')).rejects.toThrow(
+      'not ready',
+    );
+    expect(assert).toHaveBeenCalledWith('ready', 'message');
+  });
+
+  it('shares context and execution across both spellings', async () => {
+    const { agent, taskExecutor } = createAgentStub();
+    agent.setAIContext('query', 'Only visible rows');
+    await agent.aiQuery('row count');
+    await agent.query<number>('row count');
+    const calls = taskExecutor.createTypeQueryExecution.mock.calls;
+    expect(calls[0]?.[3]).toMatchObject({ userContext: 'Only visible rows' });
+    expect(calls[1]?.[3]).toEqual(calls[0]?.[3]);
+    agent.setAIContext('aiQuery', undefined);
+    await agent.query('row count');
+    expect(
+      taskExecutor.createTypeQueryExecution.mock.calls[2]?.[3],
+    ).toMatchObject({ userContext: 'Default context.' });
   });
 });

@@ -24,6 +24,7 @@ import type {
 
 interface FileProjectState {
   prepared: PreparedExecutionProject;
+  detectedPlatform?: string;
   cases: TestProjectCaseRunResult[];
   documents: WorkflowDocumentRunResult[];
   runtime?: ProjectRuntime;
@@ -88,7 +89,7 @@ export async function runPreparedFiles(
     options.signal.aborted || options.shouldBail() || state.fatal;
   const invalid = (state: FileProjectState) =>
     options.preflightFailed || state.prepared.collectionErrors.length > 0;
-  const unresolved = () => {
+  const stopForUnresolvedResources = () => {
     if (resourcesUnresolved) return;
     resourcesUnresolved = true;
     options.onInfrastructureError(
@@ -98,6 +99,53 @@ export async function runPreparedFiles(
       ),
     );
   };
+  const unresolved = (state: FileProjectState) => {
+    // Isolated files own their resources: the owning Project already stopped
+    // dispatch and the pending admission stays held until actual release, so
+    // global concurrency remains bounded. Aborting the run here would also
+    // cancel unrelated files that are still running in other Projects.
+    if (state.prepared.project.fileSetup !== undefined) return;
+    stopForUnresolvedResources();
+  };
+  // Admissions still held by unresolved resources after their owner settled.
+  let heldAdmissions = 0;
+  const releaseAfter = (settled: Promise<unknown>, done: () => void) => {
+    heldAdmissions++;
+    const finish = () => {
+      heldAdmissions--;
+      done();
+    };
+    void settled.then(finish, (error) => {
+      options.onInfrastructureError(error);
+      finish();
+    });
+  };
+  const hasQueuedFiles = () =>
+    states.some(
+      (state) =>
+        !invalid(state) &&
+        !state.finished &&
+        !stopped(state) &&
+        state.cursor < state.prepared.invocations.length,
+    );
+  /** Resolves true when a held admission is released within the bound. */
+  const waitForHeldAdmission = (changed: Promise<void>) =>
+    new Promise<boolean>((resolve) => {
+      // Keep the timer ref'd: a stuck cleanup Promise holds no active handle,
+      // and settle() always clears it on release, abort, or timeout.
+      const timer = setTimeout(
+        () => settle(false),
+        options.teardownTimeoutMs(),
+      );
+      const onAbort = () => settle(true);
+      function settle(released: boolean) {
+        clearTimeout(timer);
+        options.signal.removeEventListener('abort', onAbort);
+        resolve(released);
+      }
+      options.signal.addEventListener('abort', onAbort, { once: true });
+      void changed.then(() => settle(true));
+    });
   const finalizeProject = (state: FileProjectState) => {
     const { prepared } = state;
     const completed = new Set(state.cases.map((item) => item.caseId));
@@ -167,15 +215,15 @@ export async function runPreparedFiles(
       state.lifecycle.cleanup?.status === 'pending' ||
       state.lifecycle.pendingOperations?.length
     ) {
-      unresolved();
+      unresolved(state);
       // A result snapshot can precede actual resource release.
-      void Promise.all([
-        waitForScopeOperations(state.runtime.signal),
-        getResourceCleanupCompletion(state.runtime.signal),
-      ]).then(releaseProject, (error) => {
-        options.onInfrastructureError(error);
-        releaseProject();
-      });
+      releaseAfter(
+        Promise.all([
+          waitForScopeOperations(state.runtime.signal),
+          getResourceCleanupCompletion(state.runtime.signal),
+        ]),
+        releaseProject,
+      );
     } else {
       releaseProject();
       finalizeProject(state);
@@ -257,6 +305,18 @@ export async function runPreparedFiles(
           { projectName: project.name, phase: 'setup' },
           () => state.runtime!.start(),
         );
+        if (
+          !prepared.platform &&
+          state.runtime.context &&
+          typeof state.runtime.context === 'object' &&
+          'platform' in state.runtime.context
+        ) {
+          const candidate = (state.runtime.context as { platform?: unknown })
+            .platform;
+          if (typeof candidate === 'string' && candidate.trim()) {
+            state.detectedPlatform = candidate.trim();
+          }
+        }
         options.onEvent?.({
           type: 'project-phase',
           projectName: project.name,
@@ -310,7 +370,7 @@ export async function runPreparedFiles(
         teardownTimeoutMs: options.teardownTimeoutMs,
         onUnresolvedResources: () => {
           fileResourcesPending = true;
-          unresolved();
+          unresolved(state);
         },
       });
     } catch (error) {
@@ -338,13 +398,7 @@ export async function runPreparedFiles(
       ) {
         // A returned pending snapshot does not release the actual admission.
         // At shutdown this may conservatively wait for siblings in the Project.
-        void waitForScopeOperations(state.runtime.signal).then(
-          release,
-          (error) => {
-            options.onInfrastructureError(error);
-            release();
-          },
-        );
+        releaseAfter(waitForScopeOperations(state.runtime.signal), release);
       } else release();
       wake?.();
     }
@@ -368,7 +422,15 @@ export async function runPreparedFiles(
         settled();
       });
     }
-    if (!running.size) break;
+    if (!running.size) {
+      // Unresolved isolated resources may hold the only file or Project slot
+      // after their owner settled. Wait a bounded time for the release rather
+      // than ending early and misreporting queued files as bailed.
+      if (!heldAdmissions || !hasQueuedFiles()) break;
+      if (await waitForHeldAdmission(changed)) continue;
+      stopForUnresolvedResources();
+      break;
+    }
     await changed;
   }
   wake = undefined;

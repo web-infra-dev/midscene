@@ -12,7 +12,7 @@ import type {
 } from '@midscene/shared/types';
 import type OpenAI from 'openai';
 import type { z } from 'zod';
-import type { TUserPrompt } from './common';
+import type { TMultimodalPrompt, TUserPrompt } from './common';
 import type { ScreenshotItem } from './screenshot-item';
 import type {
   DetailedLocateParam,
@@ -370,6 +370,19 @@ export interface InsightAPI<
   QueryOpt extends QueryOptions = QueryOptions,
   AssertOpt extends AssertOptions = AssertOptions,
 > {
+  query<ReturnType = any>(
+    demand: ServiceExtractParam,
+    options?: QueryOpt,
+  ): Promise<ReturnType>;
+  boolean(prompt: TUserPrompt, options?: QueryOpt): Promise<boolean>;
+  number(prompt: TUserPrompt, options?: QueryOpt): Promise<number>;
+  string(prompt: TUserPrompt, options?: QueryOpt): Promise<string>;
+  ask(prompt: TUserPrompt, options?: QueryOpt): Promise<string>;
+  assert(
+    assertion: TUserPrompt,
+    message?: string,
+    options?: AssertOpt,
+  ): Promise<AgentAssertResult | undefined>;
   aiQuery<ReturnType = any>(
     demand: ServiceExtractParam,
     options?: QueryOpt,
@@ -601,6 +614,11 @@ export interface RecordToReportOptions {
    * Custom screenshots to display under a single report entry.
    */
   screenshots?: RecordToReportScreenshot[];
+  /**
+   * Optional cancellation signal. When aborted, stops before publishing dump
+   * updates so late captures cannot be attributed to a subsequent step.
+   */
+  abortSignal?: AbortSignal;
 }
 
 export type ExecutionTaskType = 'Planning' | 'Insight' | 'Action Space' | 'Log';
@@ -739,7 +757,7 @@ export interface IExecutionDump extends DumpMeta {
   name: string;
   description?: string;
   tasks: ExecutionTask[];
-  aiActContext?: string;
+  userContext?: string;
 }
 
 /*
@@ -764,10 +782,10 @@ export type ExecutionTaskInsightLocate =
 /*
 task - service-query
 */
-export interface ExecutionTaskInsightQueryParam {
+export interface ExecutionTaskInsightQueryParam extends TMultimodalPrompt {
   dataDemand: ServiceExtractParam;
   domIncluded?: boolean | 'visible-only';
-  context?: string;
+  userContext?: string;
 }
 
 export interface ExecutionTaskInsightQueryOutput {
@@ -833,7 +851,7 @@ export interface ExecutionTaskPlanningParam {
   userInstruction: TUserPrompt;
   userInstructionDisplay?: string;
   replanningCycleLimit?: number;
-  aiActContext?: string;
+  userContext?: string;
   imagesIncludeCount?: number;
   effort?: AiActEffort;
   subGoalStatus?: string;
@@ -1098,14 +1116,14 @@ export interface AgentOpt {
    */
   aiContexts?: AgentAIContexts;
   /**
-   * Compatibility alias for `aiContexts.aiAct`. `aiContexts.aiAct` takes
+   * Compatibility alias for `aiContexts.act`. `aiContexts.act` takes
    * precedence when both are provided.
-   * @deprecated Use `aiContexts.aiAct` instead.
+   * @deprecated Use `aiContexts.act` instead.
    */
   aiActContext?: string;
   /**
-   * Older compatibility alias for `aiContexts.aiAct`.
-   * @deprecated Use `aiContexts.aiAct` instead.
+   * Older compatibility alias for `aiContexts.act`.
+   * @deprecated Use `aiContexts.act` instead.
    */
   aiActionContext?: string;
   /* custom report file name */
@@ -1114,7 +1132,7 @@ export interface AgentOpt {
   modelConfig?: TModelConfig;
   cache?: Cache;
   /**
-   * Maximum number of replanning cycles for aiAct.
+   * Maximum number of replanning cycles for act.
    * Defaults are resolved by the active model adapter: 20 for standard planning,
    * 40 for UI-TARS, and 100 for Auto-GLM.
    * If omitted, the agent will also read `MIDSCENE_REPLANNING_CYCLE_LIMIT` for backward compatibility.

@@ -665,7 +665,7 @@ function renderCliVerboseEventText(
           return renderLinesOnce(context, [
             {
               key: `aiAct:command_failed:${event.error ?? 'unknown'}`,
-              text: `[Midscene][aiAct] Failed${error}`,
+              text: `[Midscene][act] Failed${error}`,
             },
           ]);
         }

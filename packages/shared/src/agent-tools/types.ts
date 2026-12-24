@@ -214,6 +214,10 @@ export interface BaseAgent {
     actionName: string,
     params?: unknown,
   ) => Promise<unknown>;
+  act?: BaseAgent['aiAction'];
+  aiAct?: BaseAgent['aiAction'];
+  assert?: BaseAgent['aiAssert'];
+  waitFor?: BaseAgent['aiWaitFor'];
   aiAction?: (
     description: UserPromptLike,
     params?: Record<string, unknown>,

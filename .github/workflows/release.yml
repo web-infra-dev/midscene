@@ -52,11 +52,7 @@ jobs:
       with:
         ref: ${{ github.event.inputs.branch }}
         fetch-depth: 0
-    - name: Pushing to the protected branch 'protected'
-      uses: zhoushaw/push-protected@f36ef70ae5f2e6bbd4f7b04da4f1fa3c11bc5a01 # v2
-      with:
-        token: ${{ secrets.PUSH_TO_PROTECTED_BRANCH }}
-        branch: ${{ github.event.inputs.branch }}
+        persist-credentials: false
     - name: Setup pnpm
       uses: pnpm/action-setup@eae0cfeb286e66ffb5155f1a79b90583a127a68b # v2.4.1
       with:
@@ -116,6 +112,17 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y cmake pkg-config freerdp3-dev
 
+    # The App must be installed on this repository and allowed by its branch
+    # and tag rules to push release commits/tags. Mint its one-hour token after
+    # dependency setup, immediately before the release script needs it.
+    - name: Generate release GitHub App token
+      id: release-token
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+      with:
+        client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+        private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+        permission-contents: write
+
     - name: release
       # Auth to npm uses npm Trusted Publishers via the OIDC token from
       # `id-token: write`. No NPM_TOKEN is needed; the npm CLI bundled with
@@ -127,7 +134,16 @@ jobs:
       env:
         RELEASE_VERSION_INPUT: ${{ github.event.inputs.version }}
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        RELEASE_PUSH_TOKEN: ${{ steps.release-token.outputs.token }}
       run: |
+        : "${RELEASE_PUSH_TOKEN:?Release GitHub App token is required}"
+        # Git does not read GITHUB_TOKEN. Supply the App credential only to
+        # this process and its children, without persisting it in .git/config.
+        RELEASE_GIT_AUTH=$(printf 'x-access-token:%s' "$RELEASE_PUSH_TOKEN" | base64 | tr -d '\n')
+        echo "::add-mask::$RELEASE_GIT_AUTH"
+        export GIT_CONFIG_COUNT=1
+        export GIT_CONFIG_KEY_0="http.${GITHUB_SERVER_URL}/.extraheader"
+        export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $RELEASE_GIT_AUTH"
         if [[ "$RELEASE_VERSION_INPUT" == pre* ]]; then
           export NPM_CONFIG_PROVENANCE=false
           echo "Disabled npm provenance for prerelease workflow dispatch."
@@ -252,10 +268,6 @@ jobs:
         - runner: '"macos-15"'
           platform: darwin
           arch: arm64
-        - runner: '"macos-15-intel"'
-          os: macos-15-intel
-          platform: darwin
-          arch: x64
     # Same miette-graphical workaround as the `release` job above.
     env:
       COLUMNS: '120'
@@ -663,7 +675,8 @@ jobs:
       continue-on-error: true
       env:
         # All internal and external groups are configured as a JSON array of
-        # {"url":"...","secret":"..."} webhook targets.
+        # {"url":"...","secret":"...","language":"zh"} webhook targets.
+        # Omit language for English.
         FEISHU_WEBHOOK_TARGETS_JSON: ${{ secrets.FEISHU_WEBHOOK_TARGETS_JSON }}
         GH_TOKEN: ${{ github.token }}
         RELEASE_NOTES_METADATA_PATH: ${{ runner.temp }}/release-notes/release-notification.json
@@ -687,9 +700,10 @@ jobs:
             and (.url | length) > 0
             and (.secret | type) == "string"
             and (.secret | length) > 0
+            and ((has("language") | not) or .language == "en" or .language == "zh")
           )
         ' >/dev/null <<< "$FEISHU_WEBHOOK_TARGETS_JSON"; then
-          echo "::warning::FEISHU_WEBHOOK_TARGETS_JSON must be a JSON array of non-empty url and secret strings."
+          echo "::warning::FEISHU_WEBHOOK_TARGETS_JSON must be a JSON array of non-empty url and secret strings and optional language en or zh."
           exit 1
         fi
 
@@ -704,12 +718,16 @@ jobs:
 
         WEBHOOK_URLS=()
         WEBHOOK_SECRETS=()
+        WEBHOOK_LANGUAGES=()
         for ((JSON_TARGET_INDEX = 0; JSON_TARGET_INDEX < JSON_TARGET_COUNT; JSON_TARGET_INDEX += 1)); do
           WEBHOOK_URLS+=("$(
             jq -r --argjson index "$JSON_TARGET_INDEX" '.[$index].url' <<< "$FEISHU_WEBHOOK_TARGETS_JSON"
           )")
           WEBHOOK_SECRETS+=("$(
             jq -r --argjson index "$JSON_TARGET_INDEX" '.[$index].secret' <<< "$FEISHU_WEBHOOK_TARGETS_JSON"
+          )")
+          WEBHOOK_LANGUAGES+=("$(
+            jq -r --argjson index "$JSON_TARGET_INDEX" '.[$index].language // "en"' <<< "$FEISHU_WEBHOOK_TARGETS_JSON"
           )")
         done
 
@@ -719,6 +737,7 @@ jobs:
           and (.changeCount | type == "number" and . >= 0)
           and (.categoryCount | type == "number" and . >= 0)
           and (.markdown | type == "string")
+          and ((.highlights // {}) | type == "object" and all(.[]; type == "string"))
           and (.groups | type == "array")
           and .categoryCount == (.groups | length)
           and .changeCount == ([.groups[].items[]] | length)
@@ -759,19 +778,20 @@ jobs:
           ' >/dev/null <<< "$RELEASE_JSON"
         RELEASE_NAME="$(jq -r '.name // empty' <<< "$RELEASE_JSON")"
         RELEASE_URL="$(jq -r '.html_url' <<< "$RELEASE_JSON")"
-        PACKAGE_VERSION="${RELEASE_VERSION#v}"
-        NPM_URL="https://www.npmjs.com/package/@midscene/core/v/${PACKAGE_VERSION}"
 
-        CARD_CONTENT="$(
+        render_card() {
           jq -cn \
+            --arg language "$1" \
+            --arg highlights "$(jq -r --arg lang "$1" '.highlights[$lang] // ""' "$RELEASE_NOTES_METADATA_PATH")" \
             --arg notes "$NOTIFICATION_MARKDOWN" \
             --arg release_name "$RELEASE_NAME" \
             --arg release_url "$RELEASE_URL" \
-            --arg npm_url "$NPM_URL" \
             --arg version "$RELEASE_VERSION" \
             --argjson category_count "$CATEGORY_COUNT" \
             --argjson change_count "$CHANGE_COUNT" \
             '
+              def localized($en; $zh):
+                if $language == "zh" then $zh else $en end;
               def release_title:
                 ($release_name | gsub("^\\s+|\\s+$"; "")) as $name
                 | if $name == "" or $name == $version or $name == ($version | ltrimstr("v")) then
@@ -779,15 +799,24 @@ jobs:
                   else
                     $name
                   end;
-              (if $change_count > 0 then $notes else "Midscene.js \($version) is now available." end)
+              ([$highlights, $notes] | map(select(length > 0)) | join("\n\n"))
+              | (if length > 0 then . else localized(
+                  "Midscene.js \($version) is now available.";
+                  "Midscene.js \($version) 已发布。"
+                ) end)
               | (.
                   | if length > 7500 then
-                      .[0:7400] + "\n\n… [View the full release notes](\($release_url))"
+                      .[0:7400] + localized(
+                        "\n\n… [View the full release notes](\($release_url))";
+                        "\n\n… [查看完整发布说明](\($release_url))"
+                      )
                     else
                       .
                     end
                 ) as $description
-              | (if $change_count > 0 then
+              | (if $language == "zh" then
+                    "稳定版发布"
+                  elif $change_count > 0 then
                     "\($change_count) \(if $change_count == 1 then "change" else "changes" end)"
                     + " · \($category_count) \(if $category_count == 1 then "category" else "categories" end)"
                   else
@@ -811,7 +840,7 @@ jobs:
                     icon: {tag: "standard_icon", token: "bell_outlined"},
                     text_tag_list: [{
                       tag: "text_tag",
-                      text: {tag: "plain_text", content: "Release"},
+                      text: {tag: "plain_text", content: localized("Release"; "发布")},
                       color: "blue"
                     }]
                   },
@@ -825,41 +854,17 @@ jobs:
                         content: $description
                       },
                       {
-                        tag: "column_set",
-                        flex_mode: "bisect",
-                        horizontal_spacing: "8px",
-                        columns: [
-                          {
-                            tag: "column",
-                            width: "weighted",
-                            weight: 1,
-                            elements: [{
-                              tag: "button",
-                              text: {tag: "plain_text", content: "GitHub Release"},
-                              type: "primary_filled",
-                              width: "fill",
-                              behaviors: [{type: "open_url", default_url: $release_url}]
-                            }]
-                          },
-                          {
-                            tag: "column",
-                            width: "weighted",
-                            weight: 1,
-                            elements: [{
-                              tag: "button",
-                              text: {tag: "plain_text", content: "@midscene/core on npm"},
-                              type: "default",
-                              width: "fill",
-                              behaviors: [{type: "open_url", default_url: $npm_url}]
-                            }]
-                          }
-                        ]
+                        tag: "button",
+                        text: {tag: "plain_text", content: localized("GitHub Release"; "GitHub 发布说明")},
+                        type: "primary_filled",
+                        width: "fill",
+                        behaviors: [{type: "open_url", default_url: $release_url}]
                       }
                     ]
                   }
                 }
             '
-        )"
+        }
         echo "## Feishu notification" >> "$GITHUB_STEP_SUMMARY"
         echo "" >> "$GITHUB_STEP_SUMMARY"
         DELIVERY_FAILURES=0
@@ -871,6 +876,7 @@ jobs:
             continue
           fi
 
+          CARD_CONTENT="$(render_card "${WEBHOOK_LANGUAGES[$TARGET_INDEX]}")"
           TIMESTAMP="$(date +%s)"
           SIGNING_KEY="$(printf '%s\n%s' "$TIMESTAMP" "$WEBHOOK_SECRET")"
           SIGNATURE="$(

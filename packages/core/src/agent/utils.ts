@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { PixelLocateResult } from '@/ai-model/shared/model-locate-result';
-import type { TMultimodalPrompt, TUserPrompt } from '@/common';
+import { type TUserPrompt, userPromptToString } from '@/common';
 import type { AbstractInterface } from '@/device';
 import { ScreenshotItem } from '@/screenshot-item';
 import type {
@@ -13,7 +13,6 @@ import type {
   Size,
   UIContext,
 } from '@/types';
-import { uploadTestInfoToServer } from '@/utils';
 import {
   MIDSCENE_REPORT_QUIET,
   globalConfigManager,
@@ -80,7 +79,6 @@ export const normalizeScrollType = (
 export async function commonContextParser(
   interfaceInstance: AbstractInterface,
   _opt: {
-    uploadServerUrl?: string;
     screenshotShrinkFactor?: number;
   },
 ): Promise<UIContext> {
@@ -92,15 +90,9 @@ export async function commonContextParser(
   const description = interfaceInstance.describe?.() || '';
   debug('Interface description end');
 
-  debug('Uploading test info to server');
-  uploadTestInfoToServer({
-    testUrl: description,
-    serverUrl: _opt.uploadServerUrl,
-  });
-  debug('UploadTestInfoToServer end');
-
   debug('will get size');
-  const interfaceSize = await interfaceInstance.size();
+  const capture = await interfaceInstance.captureScreenshotWithSize?.();
+  const interfaceSize = capture?.size ?? (await interfaceInstance.size());
   const { width: logicalWidth, height: logicalHeight } = interfaceSize;
 
   if ((interfaceSize as unknown as { dpr: number }).dpr) {
@@ -123,7 +115,8 @@ export async function commonContextParser(
 
   debug(`size: ${logicalWidth}x${logicalHeight}`);
 
-  const screenshotBase64 = await interfaceInstance.screenshotBase64();
+  const screenshotBase64 =
+    capture?.screenshot ?? (await interfaceInstance.screenshotBase64());
   const screenshotCapturedAt = Date.now();
   assert(screenshotBase64!, 'screenshotBase64 is required');
   const userShrinkFactor = _opt.screenshotShrinkFactor ?? 1;
@@ -309,7 +302,7 @@ export async function matchElementFromCache(
     interfaceInstance: AbstractInterface;
   },
   cacheEntry: ElementCacheFeature | undefined,
-  cachePrompt: TUserPrompt,
+  prompt: TUserPrompt,
 ): Promise<LocateResultElement | undefined> {
   if (!cacheEntry) {
     return undefined;
@@ -332,13 +325,10 @@ export async function matchElementFromCache(
     const element: LocateResultElement = {
       center: [rect.left + rect.width / 2, rect.top + rect.height / 2],
       rect,
-      description:
-        typeof cachePrompt === 'string'
-          ? cachePrompt
-          : cachePrompt.prompt || '',
+      description: userPromptToString(prompt),
     };
 
-    cacheDebug('cache hit, prompt: %s', cachePrompt);
+    cacheDebug('cache hit, prompt: %s', prompt);
     return element;
   } catch (error) {
     cacheDebug('rectMatchesCacheFeature error: %s', error);
@@ -358,29 +348,6 @@ export const getMidsceneVersion = (): string => {
     return process.env.__VERSION__;
   }
   throw new Error('__VERSION__ inject failed during build');
-};
-
-export const parsePrompt = (
-  prompt: TUserPrompt,
-): {
-  textPrompt: string;
-  multimodalPrompt?: TMultimodalPrompt;
-} => {
-  if (typeof prompt === 'string') {
-    return {
-      textPrompt: prompt,
-      multimodalPrompt: undefined,
-    };
-  }
-  return {
-    textPrompt: prompt.prompt,
-    multimodalPrompt: prompt.images
-      ? {
-          images: prompt.images,
-          convertHttpImage2Base64: !!prompt.convertHttpImage2Base64,
-        }
-      : undefined,
-  };
 };
 
 export const transformLogicalElementToScreenshot = (

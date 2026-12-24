@@ -6,7 +6,7 @@
     "declarationDir": "dist/types",
     "types": ["node"]
   },
-  "include": ["src", "tests"],
+  "include": ["src", "tests", "examples/custom-web-node/*.ts"],
   "references": [
     {
       "path": "../android"
