@@ -126,3 +126,38 @@ it('keeps a cached planning frame intact after the report has released it and ev
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+it('releases cached executionContext on task failure and after TTL expiry', async () => {
+  const prepared = await prepareRawScreenshot(await fixture());
+  const getContext = rs.fn(async () => ({
+    screenshot: ScreenshotItem.create(prepared.base64, 100),
+    shotSize: prepared.shotSize,
+    shrunkShotToLogicalRatio: 1,
+  }));
+
+  // 1. Failing task clears the one-frame cache immediately even within TTL
+  const runner = new TaskRunner('evict-on-error-and-ttl', getContext, {
+    tasks: [
+      {
+        type: 'Planning' as const,
+        executor: async () => {
+          throw new Error('boom');
+        },
+      },
+    ],
+  });
+  await expect(runner.flush()).rejects.toThrow('boom');
+  expect((runner as any).lastUiContext).toBeUndefined();
+
+  // 2. Completed flush auto-evicts the trailing after-calling frame once TTL elapses
+  await runner.appendAndFlush(
+    {
+      type: 'Planning' as const,
+      executor: async () => ({ output: 'ok' }),
+    },
+    { allowWhenError: true },
+  );
+  expect((runner as any).lastUiContext).toBeDefined();
+  await new Promise((resolve) => setTimeout(resolve, 340));
+  expect((runner as any).lastUiContext).toBeUndefined();
+});
