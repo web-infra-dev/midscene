@@ -49,6 +49,20 @@ function requirePoint(
   };
 }
 
+function keyboardTarget(body: Record<string, unknown>) {
+  const at =
+    typeof body.x === 'number' && typeof body.y === 'number'
+      ? requirePoint(body)
+      : undefined;
+  return at
+    ? {
+        center: [at.x, at.y] as [number, number],
+        rect: { left: at.x, top: at.y, width: 1, height: 1 },
+        description: 'manual input target',
+      }
+    : undefined;
+}
+
 function ensureCapability<T>(
   fn: T | undefined,
   actionType: string,
@@ -123,18 +137,15 @@ export async function dispatchPointer(
     }
 
     case 'KeyboardPress': {
-      return ensureCapability(
-        primitives.keyboardPress,
-        'KeyboardPress',
-      )(requireString(body.keyName, 'keyName'));
+      const press = ensureCapability(primitives.keyboardPress, 'KeyboardPress');
+      const key = requireString(body.keyName, 'keyName');
+      const target = keyboardTarget(body);
+      return target ? press(key, { target }) : press(key);
     }
 
     case 'Input': {
       const value = requireString(body.value, 'value');
-      const at =
-        typeof body.x === 'number' && typeof body.y === 'number'
-          ? requirePoint(body)
-          : undefined;
+      const target = keyboardTarget(body);
       const mode =
         typeof body.mode === 'string'
           ? (body.mode as 'replace' | 'clear' | 'typeOnly')
@@ -143,13 +154,6 @@ export async function dispatchPointer(
         typeof body.autoDismissKeyboard === 'boolean'
           ? body.autoDismissKeyboard
           : undefined;
-      const target = at
-        ? {
-            center: [at.x, at.y] as [number, number],
-            rect: { left: at.x, top: at.y, width: 1, height: 1 },
-            description: 'manual input target',
-          }
-        : undefined;
       if (mode === 'clear') {
         await ensureCapability(primitives.clearInput, 'ClearInput')(target);
         return;

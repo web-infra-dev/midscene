@@ -656,6 +656,35 @@ describe('PlaygroundServer manual interaction APIs', () => {
     expect(actionCall).not.toHaveBeenCalled();
   });
 
+  test('forwards keyboard presses to the last tapped target when Studio regains focus', async () => {
+    const inputPrimitives = makeInputPrimitiveStub();
+    const server = new PlaygroundServer({
+      interface: {
+        interfaceType: 'computer',
+        inputPrimitives,
+        actionSpace: () => [],
+        size: async () => ({ width: 800, height: 600 }),
+      },
+    } as any);
+    await server.launch(6110);
+    const interact = getRouteHandler(server, 'post', '/interact');
+    await interact(
+      { body: { actionType: 'KeyboardPress', keyName: 'Enter', x: 40, y: 20 } },
+      createMockResponse(),
+    );
+    expect(inputPrimitives.keyboard?.keyboardPress).toHaveBeenCalledWith(
+      'Enter',
+      { target: expect.objectContaining({ center: [40, 20] }) },
+    );
+    await interact(
+      { body: { actionType: 'KeyboardPress', keyName: 'Tab' } },
+      createMockResponse(),
+    );
+    expect(inputPrimitives.keyboard?.keyboardPress).toHaveBeenLastCalledWith(
+      'Tab',
+    );
+  });
+
   test('POST /interact can run pointer actions without touch primitives', async () => {
     const inputPrimitives = makeInputPrimitiveStub({
       touch: undefined,

@@ -17,6 +17,7 @@ export interface PlaygroundPreviewProps {
    * the preview chrome tightly hugs the canvas without letterboxing.
    */
   onDeviceSizeChange?: (size: { width: number; height: number } | null) => void;
+  restoreWindowFocus?: () => Promise<void>;
   onScrcpyStatusChange?: (
     status: ScrcpyPreviewStatus,
     statusText: string,
