@@ -35,6 +35,8 @@ export function definePlaywrightScript<T>(
 const strategySchema = z.enum(playwrightStrategies);
 const missingIntent =
   'Playwright ai-only strategy requires a nonempty playwright.intent.';
+const missingScriptOrFile =
+  'Specify exactly one of playwright.script or playwright.file unless using ai-only strategy.';
 
 export const playwrightInputSchema = z
   .strictObject({
@@ -78,14 +80,24 @@ export const playwrightInputSchema = z
         'Path to a .js or .ts module exporting a default function, relative to the workflow YAML file.',
       ),
   })
+  .refine(({ script, file }) => script === undefined || file === undefined, {
+    message: 'Specify at most one of playwright.script or playwright.file.',
+  })
   .refine(
-    ({ script, file, strategy }) =>
-      strategy === 'ai-only'
-        ? script === undefined || file === undefined
-        : (script === undefined) !== (file === undefined),
+    ({ script, file, intent }) =>
+      script !== undefined || file !== undefined || !!intent,
     {
       message:
-        'Specify exactly one of playwright.script or playwright.file unless using ai-only strategy.',
+        'Specify playwright.script, playwright.file, or playwright.intent.',
+    },
+  )
+  .refine(
+    ({ script, file, strategy }) =>
+      strategy === undefined ||
+      strategy === 'ai-only' ||
+      (script === undefined) !== (file === undefined),
+    {
+      message: missingScriptOrFile,
     },
   )
   .refine(({ strategy, intent }) => strategy !== 'ai-only' || !!intent, {
@@ -248,6 +260,9 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
           await runIntent(driver, aiIntent, signal);
           reportTitle = `AI intent succeeded: ${aiIntent}`;
           return { summary: reportTitle };
+        }
+        if ((input.script === undefined) === (input.file === undefined)) {
+          throw new TypeError(missingScriptOrFile);
         }
         const [compiled, { expect }] = await Promise.all([
           compile(input, sourceFile),

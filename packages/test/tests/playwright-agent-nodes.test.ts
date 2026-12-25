@@ -642,6 +642,72 @@ it('keeps the failed file script, recovery and final screenshot in the same YAML
   }
 });
 
+it('validates and executes an intent-only YAML step inheriting Agent playwrightStrategy: ai-only through the test runner', async () => {
+  const { page } = createPage();
+  const runWithStrategy = async (
+    playwrightStrategy?: 'auto-fallback' | 'script-only' | 'ai-only',
+  ) => {
+    const agent = createMockMidsceneAgent();
+    agent.aiAct.mockResolvedValue(undefined);
+    agent.recordToReport.mockResolvedValue(undefined);
+    const registry = new NodeRegistry(
+      createMidsceneNodes({
+        agentClass: PlaywrightAgent,
+        getAgent: () => ({
+          ...agent,
+          interface: { underlyingPage: page },
+          ...(playwrightStrategy ? { testRunner: { playwrightStrategy } } : {}),
+        }),
+      }),
+    );
+    const resolveNode = registry.require.bind(registry);
+    const directory = mkdtempSync(
+      fileURLToPath(new URL('./pw-strategy-', import.meta.url)),
+    );
+    try {
+      const absolutePath = join(directory, 'flow.yaml');
+      writeFileSync(
+        absolutePath,
+        `cases:
+  - name: inherit-ai-only
+    steps:
+      - playwright:
+          intent: Open search
+`,
+      );
+      const document = collectWorkflowDocument(
+        { projectId: 'project', sourcePath: 'flow.yaml', absolutePath },
+        { resolveNode },
+      );
+      const result = await runCollectedCase(document.cases[0], {
+        resolveNode,
+        context: undefined,
+      });
+      return { result, agent };
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  };
+
+  const inherited = await runWithStrategy('ai-only');
+  expect(inherited.result.status).toBe('success');
+  expect(inherited.agent.aiAct).toHaveBeenCalledTimes(1);
+  expect(inherited.agent.aiAct).toHaveBeenCalledWith(
+    'Open search',
+    expect.objectContaining({ cacheable: false }),
+  );
+  expect(inherited.result.steps[0].output).toEqual({
+    summary: 'AI intent succeeded: Open search',
+  });
+
+  const fallbackDefault = await runWithStrategy(undefined);
+  expect(fallbackDefault.result.status).toBe('failed');
+  expect(fallbackDefault.agent.aiAct).not.toHaveBeenCalled();
+  expect(fallbackDefault.result.steps[0].error?.message).toContain(
+    'playwright.script or playwright.file',
+  );
+});
+
 it.each(['js', 'ts'])(
   'runs the same .%s module inline and relative to its YAML file',
   async (extension) => {

@@ -135,7 +135,8 @@ describe('playwright script Node', () => {
       { file: 'check.ts', params: null },
       { script: 'return 1', params: 'invalid' },
       { file: 'check.ts', params: [1, 2] },
-      { intent: 'Check the title' },
+      { strategy: 'auto-fallback', intent: 'Check the title' },
+      { strategy: 'script-only', intent: 'Check the title' },
       { intent: '  ', file: 'check.ts' },
       { intent: 123, script: 'return 1' },
       { strategy: 'ai-only', script: 'return 1' },
@@ -274,11 +275,18 @@ describe('playwright script Node', () => {
       await expect(node.execute(driver, { script }, ctx)).rejects.toThrow(
         'playwright.intent',
       );
+      const intentOnly = playwrightInputSchema.parse({ intent });
+      await expect(node.execute(driver, intentOnly, ctx)).resolves.toEqual({
+        summary: `AI intent succeeded: ${intent}`,
+      });
+      await expect(node.execute(agent, intentOnly, ctx)).rejects.toThrow(
+        'playwright.script or playwright.file',
+      );
       await node.execute(driver, { file: 'missing.ts', intent }, ctx);
       await expect(
         node.execute(driver, { strategy: 'script-only', script, intent }, ctx),
       ).resolves.toMatchObject({ data: 42 });
-      expect(agent.act).toHaveBeenCalledTimes(1);
+      expect(agent.act).toHaveBeenCalledTimes(2);
     });
 
     it('rejects invalid runner strategies before running code', async () => {
