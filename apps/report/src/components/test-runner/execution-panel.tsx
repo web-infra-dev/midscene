@@ -93,7 +93,7 @@ export function RunnerExecutionPanel({
     const body = executionBody.current;
     const header = body
       ?.closest('.runner-case-workspace')
-      ?.querySelector('.runner-studio-header');
+      ?.querySelector('.runner-detail-case-header');
     if (!body) return;
     const fitSidebar = () => {
       const top = Math.max(
