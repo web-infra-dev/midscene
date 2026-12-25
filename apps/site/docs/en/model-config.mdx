@@ -172,7 +172,7 @@ MIDSCENE_MODEL_BASE_URL="https://api.openai.com/v1"
 MIDSCENE_MODEL_PROTOCOL="openai-responses"
 ```
 
-Set the model name, API key, and family as shown in the [GPT configuration example](./model-api-setup#gpt). Do not append `/responses` to the Base URL; the SDK adds it automatically.
+Set the model name, API key, and family as shown in the [GPT configuration example](./model-api-setup/gpt). Do not append `/responses` to the Base URL; the SDK adds it automatically.
 
 The Responses API is not restricted to the official OpenAI endpoint. Azure OpenAI and other compatible endpoints can also be used, but both the endpoint and the selected GPT model must support this protocol. Chat Completions compatibility alone does not imply Responses compatibility. See the [Azure OpenAI FAQ](./faq) for configuration and the verified coordinate-offset scenario.
 

@@ -1,0 +1,533 @@
+import { useLang } from '@rspress/core/runtime';
+import {
+  Children,
+  type ReactElement,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  isValidElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  type GroundingModelBenchmark,
+  type ModelLogoSeries,
+  getGroundingAccuracyHighlight,
+  getGroundingSeriesLogo,
+  getGroundingSeriesModels,
+  isMonochromeLogo,
+  isRecommendedBenchmarkModel,
+} from './grounding-series-data';
+import {
+  type ModelManifestId,
+  modelApiSetupRoute,
+  modelManifest,
+} from './model-manifest';
+import './ModelConfigBrowser.css';
+
+export interface ModelConfigItemProps {
+  id: string;
+  title: string;
+  description?: string;
+  family?: ModelLogoSeries;
+  aliases?: string[];
+  badge?: string;
+  example?: ReactNode;
+  legacy?: ReactNode[];
+  children?: ReactNode;
+}
+
+function getItemDescription(item: ModelConfigItemProps): string | undefined {
+  if (item.description) return item.description;
+  if (item.id in modelManifest) {
+    return modelManifest[item.id as ModelManifestId].recommendedLabel;
+  }
+  return undefined;
+}
+
+/** Declarative container rendered by ModelConfigBrowser. */
+export function ModelConfigItem({ children }: ModelConfigItemProps) {
+  return <>{children}</>;
+}
+
+const DEFAULT_VISIBLE_BENCHMARK_ROWS = 5;
+
+function formatEconomy(value: number, isZh: boolean): string {
+  const formatted = Math.round(value).toLocaleString('en-US');
+  return isZh ? `${formatted} 次 / $1` : `${formatted} / $1`;
+}
+
+function ModelBenchmarkSection({
+  models,
+  recommendedLabel,
+  comparisonHref,
+  isZh,
+}: {
+  models: GroundingModelBenchmark[];
+  recommendedLabel?: string;
+  comparisonHref: string;
+  isZh: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  if (models.length === 0) return null;
+
+  if (import.meta.env.SSG_MD) {
+    return (
+      <table>
+        <thead>
+          <tr>
+            <th>{isZh ? '模型' : 'Model'}</th>
+            <th>{isZh ? '定位准确率' : 'Accuracy'}</th>
+            <th>{isZh ? '平均估算耗时' : 'Est. avg. latency'}</th>
+            <th>{isZh ? '性价比（每 $1）' : 'Economy (per $1)'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {models.map((row) => (
+            <tr key={row.model}>
+              <td>
+                {row.model}
+                {isRecommendedBenchmarkModel(row.model, recommendedLabel)
+                  ? isZh
+                    ? '（推荐）'
+                    : ' (Recommended)'
+                  : ''}
+              </td>
+              <td>{row.accuracy.toFixed(1)}%</td>
+              <td>{row.performance.toFixed(2)}s</td>
+              <td>{formatEconomy(row.economy, isZh)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  }
+
+  const canExpand = models.length > DEFAULT_VISIBLE_BENCHMARK_ROWS;
+  const visibleModels =
+    canExpand && !expanded
+      ? models.slice(0, DEFAULT_VISIBLE_BENCHMARK_ROWS)
+      : models;
+
+  return (
+    <div className="model-benchmark-section">
+      <div className="model-benchmark-header">
+        <div className="model-benchmark-heading">
+          <span className="model-benchmark-title">
+            {isZh ? '定位基准测评' : 'Grounding benchmark'}
+          </span>
+          {models.length > 1 ? (
+            <span className="model-benchmark-count">
+              {isZh ? `共 ${models.length} 款` : `${models.length} models`}
+            </span>
+          ) : null}
+        </div>
+        <a className="model-benchmark-more" href={comparisonHref}>
+          {isZh ? '完整模型对比 ↗' : 'Full comparison ↗'}
+        </a>
+      </div>
+
+      <div className="model-benchmark-table-wrap">
+        <table className="model-benchmark-table">
+          <thead>
+            <tr>
+              <th>{isZh ? '模型' : 'Model'}</th>
+              <th>{isZh ? '定位准确率' : 'Accuracy'}</th>
+              <th
+                title={
+                  isZh
+                    ? '基于 token 用量、延迟与吞吐估算的理论定位耗时（越低越快）'
+                    : 'Estimated average grounding latency calculated from token usage, model latency, and throughput (lower is faster)'
+                }
+              >
+                {isZh ? '平均估算耗时' : 'Est. avg. latency'}
+              </th>
+              <th
+                title={
+                  isZh
+                    ? '平均每 1 美元可运行的定位题数（越高越省）'
+                    : 'Average grounding tasks per $1 (higher is cheaper)'
+                }
+              >
+                {isZh ? '性价比' : 'Economy'}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {visibleModels.map((row) => {
+              const isRec = isRecommendedBenchmarkModel(
+                row.model,
+                recommendedLabel,
+              );
+              return (
+                <tr
+                  key={row.model}
+                  className={isRec ? 'is-recommended' : undefined}
+                >
+                  <td className="model-benchmark-name-cell">
+                    <span className="model-benchmark-name-inner">
+                      <span className="model-benchmark-model-name">
+                        {row.model}
+                      </span>
+                      {isRec ? (
+                        <span className="model-benchmark-rec-badge">
+                          {isZh ? '推荐' : 'Recommended'}
+                        </span>
+                      ) : null}
+                    </span>
+                  </td>
+                  <td className="model-benchmark-acc-cell">
+                    {row.accuracy.toFixed(1)}%
+                  </td>
+                  <td className="model-benchmark-num-cell">
+                    {row.performance.toFixed(2)}s
+                  </td>
+                  <td className="model-benchmark-num-cell">
+                    {formatEconomy(row.economy, isZh)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+
+        {canExpand ? (
+          <button
+            type="button"
+            className="model-benchmark-toggle"
+            onClick={() => setExpanded((prev) => !prev)}
+          >
+            {expanded
+              ? isZh
+                ? '收起'
+                : 'Show fewer'
+              : isZh
+                ? `展开全部 ${models.length} 款模型`
+                : `Show all ${models.length} models`}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Renders the structured slots (example, other recommended, benchmark, legacy) plus free-form notes. */
+function ModelConfigBody({
+  item,
+  body,
+  isZh,
+  comparisonHref,
+}: {
+  item: ModelConfigItemProps;
+  body: ReactNode[];
+  isZh: boolean;
+  comparisonHref: string;
+}) {
+  const hasExtraNotes = body.length > 0;
+  const benchmarkModels = getGroundingSeriesModels(item.family);
+  const recommendedLabel = getItemDescription(item);
+  return (
+    <>
+      {item.example ? (
+        <>
+          <p className="model-config-example-label">
+            {isZh ? '配置示例' : 'Configuration example'}
+          </p>
+          {item.example}
+        </>
+      ) : null}
+      <ModelBenchmarkSection
+        key={item.id}
+        models={benchmarkModels}
+        recommendedLabel={recommendedLabel}
+        comparisonHref={comparisonHref}
+        isZh={isZh}
+      />
+      {item.legacy && item.legacy.length > 0 ? (
+        <details className="model-legacy-details">
+          <summary>
+            {isZh ? 'Family 与旧版本说明' : 'Family and older versions'}
+          </summary>
+          <ul>
+            {item.legacy.map((entry, index) => (
+              <li key={index}>{entry}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {hasExtraNotes ? <div className="model-extra-notes">{body}</div> : null}
+    </>
+  );
+}
+
+interface ParsedModelItem {
+  props: ModelConfigItemProps;
+  body: ReactNode[];
+}
+
+function matchesItem(item: ModelConfigItemProps, hash: string): boolean {
+  if (!hash) return false;
+  if (item.id === hash) return true;
+  return Boolean(item.aliases?.includes(hash));
+}
+
+function isPlainLeftClick(event: ReactMouseEvent<HTMLAnchorElement>): boolean {
+  return (
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.shiftKey
+  );
+}
+
+export function ModelConfigBrowser({
+  activeModel,
+  children,
+}: {
+  activeModel?: string;
+  children: ReactNode;
+}) {
+  const lang = useLang();
+  const isZh = lang === 'zh';
+  const comparisonHref = isZh ? '/zh/model-comparison' : '/model-comparison';
+
+  const items = useMemo<ParsedModelItem[]>(() => {
+    const result: ParsedModelItem[] = [];
+    Children.forEach(children, (child) => {
+      if (
+        isValidElement(child) &&
+        (child as ReactElement<ModelConfigItemProps>).props?.id
+      ) {
+        const props = (child as ReactElement<ModelConfigItemProps>).props;
+        result.push({
+          props,
+          body: Children.toArray(props.children),
+        });
+      }
+    });
+    return result;
+  }, [children]);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const scrollToModelsSection = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const el = containerRef.current;
+    if (!el) return;
+    // Offset enough to show the "## 支持的模型" / "## Supported models" heading below the fixed nav bar.
+    const top = Math.max(
+      0,
+      el.getBoundingClientRect().top + window.scrollY - 140,
+    );
+    window.scrollTo({ top, behavior: 'auto' });
+  }, []);
+
+  const [selectedId, setSelectedId] = useState<string>(
+    () => activeModel ?? items[0]?.props.id ?? '',
+  );
+
+  // When landing on a dedicated model route (/model-api-setup/<id>), sync selection
+  // and scroll straight to the Supported Models section (like a #hash anchor).
+  useEffect(() => {
+    if (!activeModel) return;
+    setSelectedId(activeModel);
+    if (typeof window === 'undefined' || window.location.hash) return;
+    const frameId = window.requestAnimationFrame(() => {
+      scrollToModelsSection();
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [activeModel, scrollToModelsSection]);
+
+  // Redirect legacy #hash links (e.g. /model-api-setup#deepseek) in place to the real model route.
+  useEffect(() => {
+    const syncFromHash = () => {
+      if (typeof window === 'undefined') return;
+      const hash = decodeURIComponent(window.location.hash.replace(/^#/, ''));
+      if (!hash) return;
+      const matched = items.find((item) => matchesItem(item.props, hash));
+      if (!matched) return;
+      setSelectedId(matched.props.id);
+      const target = modelApiSetupRoute(
+        lang,
+        matched.props.id as ModelManifestId,
+      );
+      if (window.location.pathname !== target || window.location.hash) {
+        window.history.replaceState(window.history.state, '', target);
+      }
+      window.requestAnimationFrame(() => {
+        scrollToModelsSection();
+      });
+    };
+
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, [items, lang, scrollToModelsSection]);
+
+  const activeEntry =
+    items.find((item) => item.props.id === selectedId) ?? items[0];
+  const activeItem = activeEntry?.props;
+
+  // SSG-MD output for LLMs/Agents:
+  // - On a dedicated model route (/model-api-setup/<id>), emit only that model's config.
+  // - On the entry page (/model-api-setup), emit a compact directory linking to each model route.
+  if (import.meta.env.SSG_MD) {
+    if (activeModel && activeEntry && activeItem) {
+      return (
+        <section id={activeItem.id}>
+          <ModelConfigBody
+            item={activeItem}
+            body={activeEntry.body}
+            isZh={isZh}
+            comparisonHref={comparisonHref}
+          />
+        </section>
+      );
+    }
+    return (
+      <ul>
+        {items.map(({ props }) => {
+          const href = modelApiSetupRoute(lang, props.id as ModelManifestId);
+          const desc = getItemDescription(props);
+          return (
+            <li key={props.id}>
+              <a href={href}>{props.title}</a>
+              {desc ? ` — ${desc}` : null}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
+  const activeLogo = activeItem?.family
+    ? getGroundingSeriesLogo(activeItem.family)
+    : undefined;
+  const activeHighlight = activeItem?.family
+    ? getGroundingAccuracyHighlight(activeItem.family)
+    : undefined;
+
+  return (
+    <div ref={containerRef} className="model-config-browser">
+      <nav
+        className="model-config-grid"
+        aria-label={isZh ? '支持的模型列表' : 'Supported models'}
+      >
+        {items.map(({ props: item }) => {
+          const isActive = item.id === activeItem?.id;
+          const logo = item.family
+            ? getGroundingSeriesLogo(item.family)
+            : undefined;
+          const href = modelApiSetupRoute(lang, item.id as ModelManifestId);
+
+          return (
+            <a
+              key={item.id}
+              href={href}
+              aria-current={isActive ? 'page' : undefined}
+              className={`model-grid-card${isActive ? ' is-active' : ''}`}
+              title={getItemDescription(item)}
+              onClick={(event) => {
+                if (!isPlainLeftClick(event)) return;
+                event.preventDefault();
+                setSelectedId(item.id);
+                if (
+                  typeof window !== 'undefined' &&
+                  (window.location.pathname !== href || window.location.hash)
+                ) {
+                  window.history.replaceState(window.history.state, '', href);
+                }
+              }}
+            >
+              {logo ? (
+                <span className="model-grid-card-logo" aria-hidden="true">
+                  <img
+                    src={logo}
+                    alt=""
+                    className={`no-zoom${isMonochromeLogo(logo) ? ' is-monochrome' : ''}`}
+                    width={18}
+                    height={18}
+                  />
+                </span>
+              ) : (
+                <span
+                  className="model-grid-card-logo is-fallback"
+                  aria-hidden="true"
+                >
+                  {item.title.slice(0, 1)}
+                </span>
+              )}
+              <span className="model-grid-card-name">{item.title}</span>
+              {item.badge ? (
+                <span className="model-grid-card-tag">{item.badge}</span>
+              ) : null}
+            </a>
+          );
+        })}
+      </nav>
+
+      {activeEntry && activeItem ? (
+        <div className="model-detail-panel">
+          <div className="model-detail-header">
+            <div className="model-detail-identity">
+              {activeLogo ? (
+                <span className="model-detail-logo" aria-hidden="true">
+                  <img
+                    src={activeLogo}
+                    alt=""
+                    className={`no-zoom${isMonochromeLogo(activeLogo) ? ' is-monochrome' : ''}`}
+                    width={24}
+                    height={24}
+                  />
+                </span>
+              ) : null}
+              <div>
+                <div className="model-detail-title-row">
+                  <div className="model-detail-title">{activeItem.title}</div>
+                  {activeItem.badge ? (
+                    <span className="model-detail-tag">{activeItem.badge}</span>
+                  ) : null}
+                </div>
+                {getItemDescription(activeItem) ? (
+                  <div className="model-detail-subtitle">
+                    {isZh
+                      ? `推荐模型：${getItemDescription(activeItem)}`
+                      : `Recommended model: ${getItemDescription(activeItem)}`}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+            {activeHighlight ? (
+              <a
+                className="model-detail-benchmark-link"
+                href={comparisonHref}
+                title={
+                  isZh
+                    ? `Midscene grounding benchmark 最高准确率：${activeHighlight.model} (${activeHighlight.accuracy})`
+                    : `Top Midscene grounding benchmark accuracy: ${activeHighlight.model} (${activeHighlight.accuracy})`
+                }
+              >
+                {isZh
+                  ? `最高定位准确率 ${activeHighlight.accuracy} ↗`
+                  : `Top grounding accuracy ${activeHighlight.accuracy} ↗`}
+              </a>
+            ) : null}
+          </div>
+
+          <div className="model-detail-body">
+            <ModelConfigBody
+              item={activeItem}
+              body={activeEntry.body}
+              isZh={isZh}
+              comparisonHref={comparisonHref}
+            />
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

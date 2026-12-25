@@ -718,6 +718,10 @@
     "StepFun": {
       "color": "#000000",
       "logo": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/stepfun.svg"
+    },
+    "Zhipu": {
+      "color": "#3859ff",
+      "logo": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-svg@1.95.1/icons/zhipu-color.svg"
     }
   }
 }

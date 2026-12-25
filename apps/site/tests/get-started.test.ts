@@ -282,7 +282,10 @@ describe('get started pages', () => {
 
       // Every model choice links to its section and reuses the shared card.
       const setup = readFileSync(
-        new URL(`../docs/${lang}/model-api-setup.mdx`, import.meta.url),
+        new URL(
+          `../docs/${lang}/common/model-api-setup-models.mdx`,
+          import.meta.url,
+        ),
         'utf8',
       );
       const choices = Array.from(
@@ -291,9 +294,9 @@ describe('get started pages', () => {
       );
       expect(choices).toEqual([...llms]);
       for (const id of choices) {
-        expect(setup).toContain(`{#${id}}`);
-        expect(setup).toContain(`./common/model-cards/${id}.mdx`);
-        expect(page).toContain(`./model-cards/${id}.mdx`);
+        expect(setup).toContain(`id="${id}"`);
+        expect(setup).toContain(`preset="${id}"`);
+        expect(page).toContain(`preset="${id}"`);
       }
       for (const [, fragment] of page.matchAll(/from '\.\/([^']+\.mdx)'/g)) {
         expect(() =>

@@ -1,0 +1,191 @@
+import {
+  ModelConfigBrowser,
+  ModelConfigCard,
+  ModelConfigItem,
+} from '@theme';
+
+<ModelConfigBrowser activeModel={props.activeModel}>
+
+<ModelConfigItem
+  id="doubao-seed-model"
+  title="豆包 Seed"
+  family="Doubao"
+  example={<ModelConfigCard preset="doubao-seed-model" />}
+  legacy={[
+    <>所有豆包模型均使用 <code>doubao-seed</code> 作为 Family；<code>doubao-vision</code> 作为历史 Family 仍然兼容。</>,
+  ]}
+>
+
+如果你的火山引擎账号已开通低延迟模式（Fast Tier），可以追加以下请求体参数来使用该能力。通常可将模型响应速度提升约 30% 至 50%。
+
+```bash
+MIDSCENE_MODEL_EXTRA_BODY_JSON={"service_tier":"fast"}
+```
+
+</ModelConfigItem>
+
+<ModelConfigItem
+  id="qwen"
+  aliases={['qwen3x', 'qwen3-vl', 'qwen25-vl']}
+  title="千问 Qwen"
+  family="Qwen"
+  example={<ModelConfigCard preset="qwen" />}
+  legacy={[
+    <>Qwen4.x 系列使用 <code>qwen4</code> 作为 Family。</>,
+    <>Qwen3.x 系列（如 <code>qwen3.7-plus</code>、<code>qwen3.5-plus</code>、<code>qwen3.6-plus</code>）使用 <code>qwen3</code> 作为 Family；旧 family <code>qwen3.5</code>、<code>qwen3.6</code> 仍然兼容。</>,
+    <>Qwen3-VL 系列（如 <code>qwen3-vl-plus</code>）使用 <code>qwen3-vl</code> 作为 Family。</>,
+    <>Qwen2.5-VL 系列（如 <code>qwen-vl-max-latest</code>）使用 <code>qwen2.5-vl</code> 作为 Family。</>,
+  ]}
+>
+
+以上阿里云示例使用北京地域；英文版示例使用 Alibaba Cloud 新加坡地域。API Key、Base URL 和模型必须属于同一地域。其他地域的配置见[地域与接入地址](https://www.alibabacloud.com/help/en/model-studio/regions)。
+
+</ModelConfigItem>
+
+<ModelConfigItem
+  id="deepseek"
+  title="深度求索 DeepSeek"
+  family="DeepSeek"
+  example={<ModelConfigCard preset="deepseek" />}
+>
+
+Midscene 从 v1.12.0 开始支持 DeepSeek。DeepSeek-V4-Pro 不支持视觉输入，不能用于 Midscene。
+
+</ModelConfigItem>
+
+<ModelConfigItem
+  id="gemini"
+  title="Google Gemini"
+  family="Gemini"
+  example={<ModelConfigCard preset="gemini" />}
+/>
+
+<ModelConfigItem
+  id="gpt"
+  aliases={['use-codex-app-server-oauth-no-api-key']}
+  title="OpenAI GPT"
+  family="GPT"
+  example={<ModelConfigCard preset="gpt" />}
+  legacy={[
+    <>GPT-5 系列（如 <code>gpt-5.4</code>、<code>gpt-5.5</code>、<code>gpt-5.6-sol</code>、<code>gpt-5.6-terra</code>、<code>gpt-5.6-luna</code>）使用 <code>gpt-5</code> 作为 Family。</>,
+  ]}
+>
+
+:::info
+
+如果想使用 ChatGPT 订阅接入，请参考[使用 ChatGPT 订阅](/zh/chatgpt-subscription)。如需复用 Codex CLI 登录，请参考[使用 Codex App Server](/zh/chatgpt-subscription#use-codex-app-server-oauth-no-api-key)。
+
+:::
+
+**开启 Fast mode（`service_tier="fast"`）**
+
+GPT-6 Astra 支持 Fast mode，可以追加 `service_tier` 请求体参数启用。按照 OpenAI 官方说明，可获得最高 2～2.5 倍的速度，费率为 Standard 费率的两倍，详见[官方说明](https://developers.openai.com/api/docs/guides/fast-mode)。
+
+```bash
+MIDSCENE_MODEL_NAME="gpt-6-astra"
+MIDSCENE_MODEL_FAMILY="gpt-6"
+MIDSCENE_MODEL_EXTRA_BODY_JSON='{"service_tier":"fast"}'
+```
+
+**注意事项：**
+
+- OpenAI 在 [Computer use guide](https://developers.openai.com/api/docs/guides/tools-computer-use) 中提到，`1440x900` 和 `1600x900` 的截图尺寸通常效果较好。在 Midscene 中可通过 Agent 的 `screenshotShrinkFactor` 或浏览器 `viewport` 调整。
+- 使用 Azure OpenAI 的 Chat Completions API 时，`"detail": "original"` 可能未被正确处理，导致点击坐标偏移；可切换到 Responses API。详见 [使用 Azure OpenAI 时点击坐标偏移](/zh/faq#使用-azure-openai-时点击坐标偏移)。
+
+</ModelConfigItem>
+
+<ModelConfigItem
+  id="kimi"
+  title="月之暗面 Kimi"
+  family="Kimi"
+  example={<ModelConfigCard preset="kimi" />}
+  legacy={[
+    <>K2.x 系列（如 <code>kimi-k2.5</code>、<code>kimi-k2.6</code>）使用 <code>kimi</code> 作为 Family。</>,
+  ]}
+>
+
+根据 Kimi 文档，K3 始终开启思考模式且无法关闭，推理强度默认为 `max`。
+
+</ModelConfigItem>
+
+<ModelConfigItem
+  id="xiaomi-mimo"
+  title="小米 MiMo"
+  family="MiMo"
+  example={<ModelConfigCard preset="xiaomi-mimo" />}
+/>
+
+<ModelConfigItem
+  id="muse-ember"
+  title="Meta Muse Ember"
+  family="Meta"
+  example={<ModelConfigCard preset="muse-ember" />}
+/>
+
+<ModelConfigItem
+  id="glm-v"
+  title="智谱 GLM-V"
+  family="Zhipu"
+  example={<ModelConfigCard preset="glm-v" />}
+  legacy={[
+    <>旧版本 GLM-4.6 系列（如开源模型 <code>glm-4.6v</code>）也同样支持以 <code>glm-v</code> 作为 Family 使用（<a href="https://github.com/zai-org/GLM-V" target="_blank" rel="noreferrer">GitHub</a> · <a href="https://huggingface.co/zai-org/GLM-4.6V" target="_blank" rel="noreferrer">Hugging Face</a>）。</>,
+  ]}
+/>
+
+<ModelConfigItem
+  id="stepfun"
+  title="阶跃星辰 Step"
+  family="StepFun"
+  example={<ModelConfigCard preset="stepfun" />}
+/>
+
+<ModelConfigItem
+  id="ant-ling"
+  title="蚂蚁百灵 Ling"
+  family="Ling"
+  example={<ModelConfigCard preset="ant-ling" />}
+  legacy={[
+    <>旧版本 <code>Ling-3.0-flash-VL</code> 也同样支持以 <code>ant-ling</code> 作为 Family 使用；该版本在图片最长边超过 2000 像素时定位精度可能下降，建议通过 Agent 的 <code>screenshotShrinkFactor</code> 缩放图片；<code>Ling-3.2-flash</code> 未观察到这一问题。</>,
+  ]}
+/>
+
+<ModelConfigItem
+  id="tencent-hy"
+  title="腾讯混元 HY"
+  family="Hunyuan"
+  example={<ModelConfigCard preset="tencent-hy" />}
+/>
+
+<ModelConfigItem
+  id="jev"
+  title="Jev"
+  family="Jev"
+  badge="实验性"
+>
+
+Jev 是一个做选择的模型，可以用它选择下一步动作、定位界面元素，以及判断条件是否成立。它的优势是速度快、成本低，但不适用于需要复杂推理的任务。Midscene 对 Jev 的支持是实验性的。
+
+复制以下配置，将 Planning、Locate 和 Insight 配置为 Jev：
+
+<ModelConfigCard preset="jev" />
+
+将相应模型职责配置为 Jev 后，各类任务的处理方式如下：
+
+- **定位**：由 Jev 执行元素定位。
+- **Insight**：`boolean`、`assert` 和 `waitFor` 由 Jev 执行判断；`query`、`string`、`number` 和 `ask` 由通用默认模型处理。
+- **任务规划**：`act` 中，单击、双击、返回等简单动作由 Jev 规划；输入、滚动等复杂动作由默认模型规划。
+
+上述模型选择依据任务所需的能力。Jev 请求失败时，不会自动切换至默认模型。
+
+Jev 使用 TypeSafe 的 System One 协议，不使用 OpenAI 协议。OpenAI 的部分模型配置不适用于 Jev，包括温度、原生思考、响应格式和流式输出等。
+
+:::info 注意事项
+
+- **请求地址**：使用 Base URL 时，需要包含 `/v1`，例如 `https://api.typesafe.ai/v1`，Midscene 会自动追加 `/systemone`。如果你的接入点未使用 `/systemone` 路径，可以通过对应模型的 Endpoint 配置完整请求地址，例如 `MIDSCENE_LOCATE_MODEL_ENDPOINT="https://example.com/custom/decision"`。Endpoint 优先于 Base URL，Midscene 不会再追加路径。
+- **图像输入限制**：目前 Jev 最新版本支持的图片最长边仅为 1568 像素，需要通过 Agent 的 `screenshotShrinkFactor` 参数控制截图尺寸。为避免多次缩放影响图片质量，并兼容 Jev 未来版本的图片尺寸要求，Midscene 不会按照 Jev 某个版本的尺寸要求自动缩放图片。
+
+:::
+
+</ModelConfigItem>
+
+</ModelConfigBrowser>
