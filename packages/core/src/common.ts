@@ -3,6 +3,7 @@ import type {
   MidsceneYamlFlowItem,
   PlanningAction,
 } from '@/types';
+import { type SchemaDraft, Validator } from '@cfworker/json-schema';
 import { isPlainObject } from '@midscene/shared/utils';
 import { z } from 'zod';
 import type { DistanceUnit } from './distance-schema';
@@ -316,6 +317,48 @@ export const dumpActionParam = (
  * are transformed from screenshot space to logical space.
  * Model distances use the same ratio. Explicit API distances are already logical.
  */
+const JSON_SCHEMA_DRAFTS: Array<[RegExp, SchemaDraft]> = [
+  [/^https?:\/\/json-schema\.org\/draft\/2020-12\/schema#?$/, '2020-12'],
+  [/^https?:\/\/json-schema\.org\/draft\/2019-09\/schema#?$/, '2019-09'],
+  [/^https?:\/\/json-schema\.org\/draft-07\/schema#?$/, '7'],
+  [/^https?:\/\/json-schema\.org\/draft-04\/schema#?$/, '4'],
+];
+
+export function validateJsonSchemaParam(
+  rawParam: unknown,
+  jsonSchema: Record<string, unknown>,
+): Record<string, unknown> {
+  const input = rawParam ?? {};
+  const draft =
+    jsonSchema.$schema === undefined
+      ? '2020-12'
+      : typeof jsonSchema.$schema === 'string'
+        ? JSON_SCHEMA_DRAFTS.find(([re]) =>
+            re.test(jsonSchema.$schema as string),
+          )?.[1]
+        : undefined;
+  if (!draft) {
+    throw new Error(
+      `Unsupported JSON Schema draft: ${String(jsonSchema.$schema)}`,
+    );
+  }
+  const { valid, errors } = new Validator(
+    structuredClone(jsonSchema),
+    draft,
+    false,
+  ).validate(input);
+  if (!valid) {
+    const details = errors
+      .map(
+        (err) =>
+          `${err.instanceLocation.replace(/^#/, '') || 'param'}: ${err.error}`,
+      )
+      .join('; ');
+    throw new Error(details || 'JSON Schema validation failed');
+  }
+  return input as Record<string, unknown>;
+}
+
 export const parseActionParam = (
   rawParam: Record<string, any> | undefined,
   zodSchema?: z.ZodType<any>,
