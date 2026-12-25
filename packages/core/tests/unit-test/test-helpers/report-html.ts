@@ -1,3 +1,5 @@
+import { decodeDumpTagContent } from '../../../src/dump';
+
 type ScriptTag = {
   openTag: string;
   content: string;
@@ -40,11 +42,16 @@ export function extractActualScriptTags(html: string): ScriptTag[] {
 }
 
 export function extractGroupedDumpScripts(html: string): ScriptTag[] {
-  return extractActualScriptTags(html).filter(
-    (script) =>
-      script.openTag.includes('type="midscene_web_dump"') &&
-      script.openTag.includes('data-group-id="'),
-  );
+  return extractActualScriptTags(html)
+    .filter(
+      (script) =>
+        script.openTag.includes('type="midscene_web_dump"') &&
+        script.openTag.includes('data-group-id="'),
+    )
+    .map((script) => ({
+      openTag: script.openTag,
+      content: decodeDumpTagContent(script.openTag, script.content),
+    }));
 }
 
 export function countGroupedDumpScripts(html: string): number {

@@ -58,6 +58,10 @@ import {
   getEmptyDumpDescription,
   parseDumpAttributes,
 } from './utils/report-dump';
+import {
+  hydrateCompressedDumpScripts,
+  hydrateDeltaImages,
+} from './utils/report-media-decoder';
 import { parseTestRunReportDump } from './utils/test-run-report';
 
 const MOBILE_REPORT_MEDIA_QUERY =
@@ -67,9 +71,17 @@ const MOBILE_REPORT_MEDIA_QUERY =
 const imageCache = new Map<string, string>();
 
 function resolveImageFromDom(
-  refOrId: string | { id: string; storage?: 'inline' | 'file'; path?: string },
+  refOrId:
+    | string
+    | {
+        id: string;
+        assetId?: string;
+        storage?: 'inline' | 'file';
+        path?: string;
+      },
 ): string {
-  const id = typeof refOrId === 'string' ? refOrId : refOrId.id;
+  const id =
+    typeof refOrId === 'string' ? refOrId : (refOrId.assetId ?? refOrId.id);
   const cached = imageCache.get(id);
   if (cached) return cached;
 
@@ -846,6 +858,8 @@ export function App() {
       console.time('loading_dump');
       try {
         await hydrateDirectoryReport(document, fetch, controller.signal);
+        await hydrateCompressedDumpScripts(document);
+        await hydrateDeltaImages(document, imageCache);
       } catch (error) {
         if (!controller.signal.aborted)
           setError(error instanceof Error ? error.message : String(error));

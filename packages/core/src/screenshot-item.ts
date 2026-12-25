@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { uuid } from '@midscene/shared/utils';
-import { extractImageByIdSync } from './dump/html-utils';
+import { extractImageByIdAsync, extractImageByIdSync } from './dump/html-utils';
 import {
   type ScreenshotRef,
   normalizeScreenshotRef,
@@ -13,13 +14,24 @@ import {
  */
 export type ScreenshotSerializeFormat = ScreenshotRef;
 
+export type ScreenshotFormat = 'png' | 'jpeg' | 'webp' | 'avif';
+
 /**
  * Detect image format from base64 data URI prefix.
  */
-function detectFormat(base64: string): 'png' | 'jpeg' {
+function detectFormat(base64: string): ScreenshotFormat {
   if (base64.startsWith('data:image/jpeg')) return 'jpeg';
   if (base64.startsWith('data:image/jpg')) return 'jpeg';
+  if (base64.startsWith('data:image/webp')) return 'webp';
+  if (base64.startsWith('data:image/avif')) return 'avif';
   return 'png';
+}
+
+function formatToMimeType(format: ScreenshotFormat): ScreenshotRef['mimeType'] {
+  if (format === 'jpeg') return 'image/jpeg';
+  if (format === 'webp') return 'image/webp';
+  if (format === 'avif') return 'image/avif';
+  return 'image/png';
 }
 
 /**
@@ -47,17 +59,18 @@ export class ScreenshotItem {
   }
   private _id: string;
   private _base64: string | null;
-  private _format: 'png' | 'jpeg';
+  private _format: ScreenshotFormat;
   private _capturedAt: number;
   private _serializedRef: ScreenshotRef | null = null;
   private _persistedPath: string | null = null;
   private _persistedHtmlPath: string | null = null;
+  private _persistedImageId: string | null = null;
 
   private constructor(
     id: string,
     base64: string | null,
     capturedAt: number,
-    format: 'png' | 'jpeg',
+    format: ScreenshotFormat,
   ) {
     this._id = id;
     this._base64 = base64;
@@ -70,18 +83,35 @@ export class ScreenshotItem {
     return new ScreenshotItem(uuid(), base64, capturedAt, detectFormat(base64));
   }
 
+  /**
+   * Asynchronously read a screenshot's base64 data URI from a ScreenshotItem
+   * (or plain mock object), transparently reconstructing delta-encoded inline images.
+   */
+  static async loadBase64Async(
+    screenshot: Pick<ScreenshotItem, 'base64'> &
+      Partial<Pick<ScreenshotItem, 'loadBase64Async'>>,
+  ): Promise<string> {
+    if (typeof screenshot.loadBase64Async === 'function') {
+      return screenshot.loadBase64Async();
+    }
+    return screenshot.base64;
+  }
+
   /** Create a lazily loaded ScreenshotItem backed by an image file. */
   static fromFile(
     filePath: string,
-    mimeType: 'image/png' | 'image/jpeg',
+    mimeType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/avif',
     capturedAt: number,
   ): ScreenshotItem {
-    const item = new ScreenshotItem(
-      uuid(),
-      null,
-      capturedAt,
-      mimeType === 'image/jpeg' ? 'jpeg' : 'png',
-    );
+    const format: ScreenshotFormat =
+      mimeType === 'image/jpeg'
+        ? 'jpeg'
+        : mimeType === 'image/webp'
+          ? 'webp'
+          : mimeType === 'image/avif'
+            ? 'avif'
+            : 'png';
+    const item = new ScreenshotItem(uuid(), null, capturedAt, format);
     item._persistedPath = filePath;
     return item;
   }
@@ -90,14 +120,25 @@ export class ScreenshotItem {
     return this._id;
   }
 
-  /** Get the image format (png or jpeg) */
-  get format(): 'png' | 'jpeg' {
+  /** A live frame and its report entry share immutable bytes, but not persistence state. @internal */
+  forkForExecution(): ScreenshotItem {
+    if (this._base64 === null) return this;
+    return new ScreenshotItem(
+      this._id,
+      this._base64,
+      this._capturedAt,
+      this._format,
+    );
+  }
+
+  /** Get the image format */
+  get format(): ScreenshotFormat {
     return this._format;
   }
 
   /** Get the file extension for this screenshot */
   get extension(): string {
-    return this._format === 'jpeg' ? 'jpeg' : 'png';
+    return this._format;
   }
 
   /** Get screenshot capture timestamp in milliseconds */
@@ -123,7 +164,8 @@ export class ScreenshotItem {
       if (this._persistedHtmlPath === null) {
         throw new Error(`Screenshot ${this._id}: HTML recovery path missing`);
       }
-      const data = extractImageByIdSync(this._persistedHtmlPath, this._id);
+      const lookupId = this._persistedImageId ?? this._id;
+      const data = extractImageByIdSync(this._persistedHtmlPath, lookupId);
       if (data) {
         return data;
       }
@@ -142,6 +184,62 @@ export class ScreenshotItem {
     }
 
     // Fall back to whichever recovery path is available.
+    if (this._persistedPath !== null) {
+      return loadFromFile();
+    }
+
+    if (this._persistedHtmlPath !== null) {
+      return loadFromInline();
+    }
+
+    throw new Error(
+      `Screenshot ${this._id}: base64 data released without recovery path`,
+    );
+  }
+
+  /**
+   * Asynchronously load the screenshot data URI, transparently reconstructing
+   * delta-encoded inline images when recovered from a persisted HTML report.
+   */
+  async loadBase64Async(): Promise<string> {
+    if (this._base64 !== null) {
+      return this._base64;
+    }
+
+    const loadFromFile = async (): Promise<string> => {
+      if (this._persistedPath === null) {
+        throw new Error(`Screenshot ${this._id}: file recovery path missing`);
+      }
+      const buffer = await readFile(this._persistedPath);
+      return `data:image/${this._format};base64,${buffer.toString('base64')}`;
+    };
+
+    const loadFromInline = async (): Promise<string> => {
+      if (this._persistedHtmlPath === null) {
+        throw new Error(`Screenshot ${this._id}: HTML recovery path missing`);
+      }
+      const lookupId = this._persistedImageId ?? this._id;
+      const data = await extractImageByIdAsync(
+        this._persistedHtmlPath,
+        lookupId,
+        { outputFormat: this._format === 'jpeg' ? 'jpeg' : 'original' },
+      );
+      if (data) {
+        return data;
+      }
+      throw new Error(
+        `Screenshot ${this._id}: cannot recover from HTML (id not found in ${this._persistedHtmlPath})`,
+      );
+    };
+
+    if (this._serializedRef?.storage === 'file') {
+      return loadFromFile();
+    }
+
+    if (this._serializedRef?.storage === 'inline') {
+      return loadFromInline();
+    }
+
     if (this._persistedPath !== null) {
       return loadFromFile();
     }
@@ -176,11 +274,27 @@ export class ScreenshotItem {
    * Mark as persisted to HTML (inline mode).
    * Releases base64 memory, but keeps HTML path for lazy loading recovery.
    * @param htmlPath - absolute path to the HTML file containing the image
+   * @param persistedAssetId - optional canonical inline asset ID when deduplicated/reused
+   * @param persistedMimeType - optional MIME type of the persisted inline image
    */
-  markPersistedInline(htmlPath: string): ScreenshotRef {
-    const ref = this.createRef('inline');
+  markPersistedInline(
+    htmlPath: string,
+    persistedAssetId?: string,
+    persistedMimeType?: ScreenshotRef['mimeType'],
+  ): ScreenshotRef {
+    const baseRef = this.createRef('inline');
+    const sharedAssetId =
+      persistedAssetId && persistedAssetId !== this._id
+        ? persistedAssetId
+        : undefined;
+    const ref: ScreenshotRef = {
+      ...baseRef,
+      ...(sharedAssetId ? { assetId: sharedAssetId } : {}),
+      ...(persistedMimeType ? { mimeType: persistedMimeType } : {}),
+    };
     this._serializedRef = ref;
     this._persistedHtmlPath = htmlPath;
+    this._persistedImageId = sharedAssetId ?? this._id;
     this._base64 = null;
     return ref;
   }
@@ -221,7 +335,7 @@ export class ScreenshotItem {
         type: 'midscene_screenshot_ref',
         id: this._id,
         capturedAt: this._capturedAt,
-        mimeType: this._format === 'jpeg' ? 'image/jpeg' : 'image/png',
+        mimeType: formatToMimeType(this._format),
         storage: 'inline',
       }
     );
@@ -240,7 +354,7 @@ export class ScreenshotItem {
       type: 'midscene_screenshot_ref',
       id: this._id,
       capturedAt: this._capturedAt,
-      mimeType: this._format === 'jpeg' ? 'image/jpeg' : 'image/png',
+      mimeType: formatToMimeType(this._format),
       storage,
     };
     if (storage === 'file') {
@@ -258,6 +372,9 @@ export class ScreenshotItem {
    * Useful for writing raw binary data to files.
    */
   get rawBase64(): string {
-    return this.base64.replace(/^data:image\/(png|jpeg|jpg);base64,/, '');
+    return this.base64.replace(
+      /^data:image\/(png|jpeg|jpg|webp|avif);base64,/,
+      '',
+    );
   }
 }

@@ -19,9 +19,10 @@ export function createInlineImageResolver(
   images: Readonly<Record<string, string>>,
 ): StoredImageReferenceResolver {
   return (ref) => {
-    const image = images[ref.id];
+    const assetId = ref.assetId ?? ref.id;
+    const image = images[assetId] ?? images[ref.id];
     if (!image) {
-      throw new Error(`Missing inline report image "${ref.id}"`);
+      throw new Error(`Missing inline report image "${assetId}"`);
     }
     return image;
   };

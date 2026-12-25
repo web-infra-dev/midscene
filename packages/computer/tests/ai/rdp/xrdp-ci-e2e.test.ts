@@ -1,6 +1,7 @@
 import { readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { inflateSync } from 'node:zlib';
+import { parseDumpScript } from '@midscene/core/dump';
 import {
   MIDSCENE_MODEL_API_KEY,
   MIDSCENE_MODEL_BASE_URL,
@@ -321,6 +322,7 @@ describe.skipIf(!RUN_XRDP_CI_E2E)('RDP against a local xrdp desktop', () => {
       const reportHtml = await readFile(reportFile, 'utf8');
       expect(reportHtml).toContain('<script type="midscene_web_dump"');
       expect(reportHtml).not.toContain('REPLACE_ME_WITH_REPORT_HTML');
+      const reportDump = parseDumpScript(reportHtml);
       for (const reportEntry of [
         'Initial xrdp desktop',
         'Updated xrdp desktop',
@@ -333,7 +335,7 @@ describe.skipIf(!RUN_XRDP_CI_E2E)('RDP against a local xrdp desktop', () => {
         'Valid black framebuffer',
         'RDP E2E coverage complete',
       ]) {
-        expect(reportHtml).toContain(reportEntry);
+        expect(reportDump).toContain(reportEntry);
       }
     } finally {
       if (agent) {

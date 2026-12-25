@@ -1,3 +1,4 @@
+import { ScreenshotItem } from '@/screenshot-item';
 import type { Rect, Size, UIContext } from '@/types';
 import { cropByRect, scaleImage } from '@midscene/shared/img';
 import type { PixelLocateResult } from '../../shared/model-locate-result';
@@ -99,7 +100,7 @@ export async function buildSearchAreaConfig(options: {
   const sectionRect = expandSearchArea(baseRect, uiContext.shotSize);
 
   const croppedResult = await cropByRect(
-    uiContext.screenshot.base64,
+    await ScreenshotItem.loadBase64Async(uiContext.screenshot),
     sectionRect,
   );
 

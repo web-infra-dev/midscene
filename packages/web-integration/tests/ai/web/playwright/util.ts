@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { streamDumpScriptsSync } from '@midscene/core/dump';
 
 export function getLastModifiedReportHTMLFile(dirPath: string) {
   let latestFile = null;
@@ -21,16 +22,21 @@ export function getLastModifiedReportHTMLFile(dirPath: string) {
           path.extname(file).toLowerCase() === '.html' &&
           !file.toLowerCase().startsWith('latest')
         ) {
-          // Read the file content
-          const content = fs.readFileSync(filePath, 'utf8');
-          if (
-            stats.mtimeMs > latestMtime &&
-            /groupDescription":".*\/playwright\/ai-auto-todo/i.test(content)
-          ) {
-            // Check if the content includes 'todo report'
+          let matched = false;
+          if (stats.mtimeMs > latestMtime) {
+            streamDumpScriptsSync(filePath, ({ content }) => {
+              if (
+                /groupDescription":".*\/playwright\/ai-auto-todo/i.test(content)
+              ) {
+                matched = true;
+                return true;
+              }
+              return false;
+            });
+          }
+          if (matched) {
             latestMtime = stats.mtimeMs;
             latestFile = filePath;
-            // console.log('filePath', filePath);
           } else {
             console.log('file not matching', filePath);
           }

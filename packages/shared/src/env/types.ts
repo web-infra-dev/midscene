@@ -102,6 +102,23 @@ export const MIDSCENE_USE_VL_MODEL = 'MIDSCENE_USE_VL_MODEL';
 export const MATCH_BY_POSITION = 'MATCH_BY_POSITION';
 export const MIDSCENE_REPORT_TAG_NAME = 'MIDSCENE_REPORT_TAG_NAME';
 export const MIDSCENE_REPORT_QUIET = 'MIDSCENE_REPORT_QUIET';
+/**
+ * Inline HTML report screenshot compression mode:
+ * - `'delta'` (default): SHA-256 deduplication + scroll-compensated 32x32 tile-delta encoding
+ * - `'single'`: independent per-frame encoding without inter-frame deltas
+ * - `'off'`: disable lossy re-encoding and store screenshots verbatim
+ */
+export const MIDSCENE_REPORT_IMAGE_COMPRESSION =
+  'MIDSCENE_REPORT_IMAGE_COMPRESSION';
+/**
+ * Codec used for compressed inline report screenshots: `'webp'` (default) or `'avif'`.
+ */
+export const MIDSCENE_REPORT_IMAGE_FORMAT = 'MIDSCENE_REPORT_IMAGE_FORMAT';
+/**
+ * Quality (1-100) for compressed inline report screenshots.
+ * Defaults to `75` for WebP and `40` for AVIF.
+ */
+export const MIDSCENE_REPORT_IMAGE_QUALITY = 'MIDSCENE_REPORT_IMAGE_QUALITY';
 
 export const MIDSCENE_PREFERRED_LANGUAGE = 'MIDSCENE_PREFERRED_LANGUAGE';
 
@@ -243,6 +260,7 @@ export const BOOLEAN_ENV_KEYS = [
 export const NUMBER_ENV_KEYS = [
   MIDSCENE_CACHE_MAX_FILENAME_LENGTH,
   MIDSCENE_REPLANNING_CYCLE_LIMIT,
+  MIDSCENE_REPORT_IMAGE_QUALITY,
 ] as const;
 
 export const STRING_ENV_KEYS = [
@@ -254,6 +272,8 @@ export const STRING_ENV_KEYS = [
   MIDSCENE_IOS_DEVICE_UDID,
   MIDSCENE_IOS_SIMULATOR_UDID,
   MIDSCENE_REPORT_TAG_NAME,
+  MIDSCENE_REPORT_IMAGE_COMPRESSION,
+  MIDSCENE_REPORT_IMAGE_FORMAT,
   MIDSCENE_PREFERRED_LANGUAGE,
   MATCH_BY_POSITION,
   MIDSCENE_CHROME_PATH,

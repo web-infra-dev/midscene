@@ -7,8 +7,9 @@ import {
 } from '@midscene/shared/report-artifact';
 import { uuid } from '@midscene/shared/utils';
 import type { TestRunReportDump } from '../test-run-report';
-import { getReportTpl, reportHTMLContent } from '../utils';
+import { getReportTpl } from '../utils';
 import {
+  generateDumpScriptTag,
   generateReportArtifactScriptTag,
   generateTestRunReportScriptTag,
   getBaseUrlFixScript,
@@ -62,10 +63,11 @@ export class ReportArtifactWriter {
     if (this.manifest.groups.some((group) => group.id === id))
       throw new Error(`Duplicate report group: ${id}`);
     const path = `data/group-${this.manifest.groups.length + 1}/1.json`;
+    const { 'data-encoding': _encoding, ...cleanAttributes } = attributes;
     this.manifest.groups.push({
       id,
       status: 'complete',
-      attributes: { ...attributes, 'data-screenshot-mode': 'directory' },
+      attributes: { ...cleanAttributes, 'data-screenshot-mode': 'directory' },
       dumps: [path],
     });
     return join(dirname(this.entry), path);
@@ -76,20 +78,16 @@ export class ReportArtifactWriter {
     attributes: ReportGroupAttributes,
     serialized: string,
   ): string {
-    return reportHTMLContent(
+    return `${generateDumpScriptTag(
+      serialized,
       {
-        dumpString: serialized,
-        attributes: {
-          ...attributes,
-          'data-group-id': id,
-          'data-screenshot-mode': 'inline',
-          'data-report-kind': this.manifest.kind,
-        },
+        ...attributes,
+        'data-group-id': id,
+        'data-screenshot-mode': 'inline',
+        'data-report-kind': this.manifest.kind,
       },
-      undefined,
-      undefined,
-      false,
-    );
+      { compress: true },
+    )}\n`;
   }
 
   async addGroup(
@@ -153,6 +151,7 @@ export class ReportArtifactWriter {
       );
     }
     await appendFile(this.entry, this.footer(runner, comment));
+    this.images.clear();
   }
   finishSync(runner?: TestRunReportDump, comment = ''): void {
     if (this.external) {
@@ -171,5 +170,6 @@ export class ReportArtifactWriter {
       );
     }
     appendFileSync(this.entry, this.footer(runner, comment));
+    this.images.clear();
   }
 }

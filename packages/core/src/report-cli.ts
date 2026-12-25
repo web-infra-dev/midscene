@@ -5,13 +5,17 @@ import {
   readReportRunnerDump,
   streamReportDumpScripts,
 } from './dump/report-artifact-reader';
-import { ReportImageExporter } from './dump/report-image-export';
+import {
+  ReportImageExporter,
+  collectReferencedInlineAssetIds,
+} from './dump/report-image-export';
 import { deriveCaseStatus } from './dump/task-status';
 import {
   ReportMergingTool,
   collectDedupedExecutions,
   exportReportArtifact,
   splitReportHtmlByExecution,
+  splitReportHtmlByExecutionAsync,
 } from './report';
 import { reportToMarkdown } from './report-markdown';
 import { collectReportSummary } from './report-stats';
@@ -87,6 +91,7 @@ async function markdownFromReport(
   });
 
   const images = new ReportImageExporter(htmlPath, screenshotsDir);
+  await images.prepareAsync(collectReferencedInlineAssetIds(executions));
   const result = reportToMarkdown(mergedReport, {
     resolveScreenshotFileName: (attachment) =>
       images.write(
@@ -152,6 +157,32 @@ export function splitReportFile(options: SplitReportFileOptions): {
 
   const resolvedHtmlPath = resolveReportHtmlPath(htmlPath);
   return splitReportHtmlByExecution({
+    htmlPath: resolvedHtmlPath,
+    outputDir,
+  });
+}
+
+/**
+ * Async variant of `splitReportFile` that also decodes delta-encoded inline
+ * screenshots before writing externalized files.
+ */
+export async function splitReportFileAsync(
+  options: SplitReportFileOptions,
+): Promise<{
+  executionJsonFiles: string[];
+  screenshotFiles: string[];
+}> {
+  const { htmlPath, outputDir } = options;
+  if (!htmlPath) {
+    throw new Error('splitReportFileAsync: htmlPath is required');
+  }
+
+  if (!outputDir) {
+    throw new Error('splitReportFileAsync: outputDir is required');
+  }
+
+  const resolvedHtmlPath = resolveReportHtmlPath(htmlPath);
+  return splitReportHtmlByExecutionAsync({
     htmlPath: resolvedHtmlPath,
     outputDir,
   });
@@ -295,6 +326,47 @@ export function mergeReportFiles(
   return { mergedReportPath };
 }
 
+/**
+ * Async variant of `mergeReportFiles` that supports decoding delta-encoded
+ * inline screenshots when merging into `html-and-external-assets` directory format.
+ */
+export async function mergeReportFilesAsync(
+  options: MergeReportFilesOptions,
+): Promise<MergeReportFilesResult> {
+  const {
+    htmlPaths,
+    outputDir,
+    outputName,
+    outputFormat,
+    overwrite = false,
+  } = options;
+  if (!htmlPaths || htmlPaths.length === 0) {
+    throw new Error('mergeReportFilesAsync: htmlPaths is required');
+  }
+
+  const resolvedPaths = htmlPaths.map((p) => resolveReportHtmlPath(p));
+
+  const tool = new ReportMergingTool();
+  resolvedPaths.forEach((htmlPath, index) => {
+    tool.append({
+      reportFilePath: htmlPath,
+      reportAttributes: deriveReportAttributesFromHtml(htmlPath, index),
+    });
+  });
+
+  const mergedReportPath = await tool.mergeReportsAsync(outputName ?? 'AUTO', {
+    overwrite,
+    outputDir,
+    outputFormat,
+  });
+
+  if (!mergedReportPath) {
+    throw new Error('mergeReportFilesAsync: failed to produce a merged report');
+  }
+
+  return { mergedReportPath };
+}
+
 function normalizeHtmlReportArg(raw: unknown): string[] | undefined {
   if (raw === undefined || raw === null) return undefined;
   if (Array.isArray(raw)) {
@@ -395,7 +467,7 @@ const reportCommandDefinition: ReportCliCommandDefinition = {
       const overwriteFlag =
         overwrite === true || overwrite === 'true' || overwrite === '1';
 
-      const result = mergeReportFiles({
+      const result = await mergeReportFilesAsync({
         htmlPaths: paths,
         outputDir,
         outputName,
@@ -459,8 +531,8 @@ const reportCommandDefinition: ReportCliCommandDefinition = {
       };
     }
 
-    const result = splitReportFile({
-      htmlPath,
+    const result = await splitReportHtmlByExecutionAsync({
+      htmlPath: resolveReportHtmlPath(htmlPath),
       outputDir,
     });
 

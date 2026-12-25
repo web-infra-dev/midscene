@@ -27,12 +27,14 @@ import {
 } from './dump/execution-recorder';
 import {
   DATA_SCREENSHOT_MODE_ATTR,
+  IMAGE_ENCODING_DELTA,
   generateAgentReportComment,
   generateDumpScriptTag,
   generateImageScriptTag,
   generateReportArtifactScriptTag,
   generateTestRunReportScriptTag,
   getBaseUrlFixScript,
+  streamInlineReportImagesAsync,
 } from './dump/html-utils';
 import { normalizeStoredImageRef } from './dump/image-reference';
 import { readReportArtifactManifest } from './dump/report-artifact-reader';
@@ -41,6 +43,12 @@ import {
   writeReportArtifactFile,
 } from './dump/report-artifact-store';
 import { compactReportDumps } from './dump/report-dump-compactor';
+import {
+  type DeltaImagePayload,
+  type EncodedInlineImage,
+  type RawInlineImageEntry,
+  TileDeltaImageEncoder,
+} from './dump/report-image-codec';
 import { type ImageUrlRef, ReportImageStore } from './dump/screenshot-store';
 import type { WorkflowReportSource } from './test-runner/engine/types';
 import { buildAgentTestRunReportDump } from './test-runner/reporting/agent-report';
@@ -178,10 +186,10 @@ export class ReportGenerator implements IReportGenerator {
       mode: this.screenshotMode === 'inline' ? 'inline' : 'directory',
       reportPath: this.reportPath,
       screenshotsDir: join(dirname(this.reportPath), 'screenshots'),
-      writeInlineImage: async (id, base64) => {
+      writeInlineImage: async (id, base64, encoding) => {
         await appendFileAsync(
           this.reportPath,
-          `\n${generateImageScriptTag(id, base64)}`,
+          `\n${generateImageScriptTag(id, base64, encoding)}`,
         );
       },
       alsoWriteFileCopy: this.shouldPersistExecutionDump,
@@ -276,6 +284,7 @@ export class ReportGenerator implements IReportGenerator {
       }
     }
     this.recorder.clear();
+    this.screenshotStore.clearEncoder();
     this.lastExecution = undefined;
     this.lastReportMeta = undefined;
     this.executionCommentKeyByObject = new WeakMap();
@@ -317,17 +326,82 @@ export class ReportGenerator implements IReportGenerator {
       this.enableSourceSnapshots(scopeId);
       const sourceDump = await this.serializeSourceDump();
       const images: string[] = [];
+      const rewrittenImageMap = new Map<
+        string,
+        { id: string; mimeType: EncodedInlineImage['mimeType'] }
+      >();
       if (this.screenshotMode === 'inline') {
-        for (const ref of sourceDump.images.values()) {
-          const bytes = await readFileAsync(
-            join(this.sourceDirectory!, ref.path!),
-          );
+        // Reuse inline images already persisted to this report verbatim (preserving
+        // exact AI-input pixels without a second lossy encode pass), and fall back
+        // to encoding only for screenshots not yet present in the report file.
+        const existingInlineImages = new Map<string, RawInlineImageEntry>();
+        if (existsSync(this.reportPath)) {
+          for await (const image of streamInlineReportImagesAsync(
+            this.reportPath,
+          )) {
+            existingInlineImages.set(image.id, {
+              content: image.data,
+              encoding: image.encoding,
+            });
+          }
+        }
+        const writtenIds = new Set<string>();
+        const emitExistingChain = (
+          assetId: string,
+          seen = new Set<string>(),
+        ): boolean => {
+          if (writtenIds.has(assetId)) return true;
+          if (seen.has(assetId)) return false;
+          seen.add(assetId);
+          const entry = existingInlineImages.get(assetId);
+          if (!entry) return false;
+          if (entry.encoding === IMAGE_ENCODING_DELTA) {
+            const payload = JSON.parse(entry.content) as DeltaImagePayload;
+            if (!emitExistingChain(payload.b, seen)) return false;
+          }
           images.push(
-            generateImageScriptTag(
-              ref.id,
-              `data:${ref.mimeType};base64,${bytes.toString('base64')}`,
-            ),
+            generateImageScriptTag(assetId, entry.content, entry.encoding),
           );
+          writtenIds.add(assetId);
+          return true;
+        };
+
+        let runnerEncoder: TileDeltaImageEncoder | undefined;
+        try {
+          for (const ref of sourceDump.images.values()) {
+            const existingAssetId = ref.assetId ?? ref.id;
+            if (emitExistingChain(existingAssetId)) {
+              rewrittenImageMap.set(ref.id, {
+                id: existingAssetId,
+                mimeType: ref.mimeType as EncodedInlineImage['mimeType'],
+              });
+              continue;
+            }
+            runnerEncoder ??= new TileDeltaImageEncoder();
+            const bytes = await readFileAsync(
+              join(this.sourceDirectory!, ref.path!),
+            );
+            const dataUri = `data:${ref.mimeType};base64,${bytes.toString('base64')}`;
+            const encoded = await runnerEncoder.encodeDataUri(ref.id, dataUri, {
+              isRefAvailable: (id) => writtenIds.has(id),
+            });
+            if (!encoded.reused && !writtenIds.has(encoded.id)) {
+              images.push(
+                generateImageScriptTag(
+                  encoded.id,
+                  encoded.content,
+                  encoded.encoding,
+                ),
+              );
+              writtenIds.add(encoded.id);
+            }
+            rewrittenImageMap.set(ref.id, {
+              id: encoded.id,
+              mimeType: encoded.mimeType,
+            });
+          }
+        } finally {
+          runnerEncoder?.clear();
         }
       }
       if (this.artifactStore) {
@@ -365,13 +439,24 @@ export class ReportGenerator implements IReportGenerator {
         this.screenshotMode === 'inline'
           ? JSON.stringify(JSON.parse(sourceDump.serialized), (_key, value) => {
               const ref = normalizeStoredImageRef(value);
-              return ref
-                ? { ...ref, storage: 'inline', path: undefined }
-                : value;
+              if (!ref) return value;
+              const rewritten = rewrittenImageMap.get(ref.id);
+              return {
+                ...ref,
+                ...(rewritten
+                  ? {
+                      assetId:
+                        rewritten.id !== ref.id ? rewritten.id : undefined,
+                      mimeType: rewritten.mimeType,
+                    }
+                  : {}),
+                storage: 'inline',
+                path: undefined,
+              };
             })
           : sourceDump.serialized;
       const contents = `${getReportTpl()}${this.screenshotMode === 'directory' ? getBaseUrlFixScript() : ''}
-${generateDumpScriptTag(renderedDump, this.getDumpScriptAttributes())}
+${generateDumpScriptTag(renderedDump, this.getDumpScriptAttributes(), { compress: true })}
 ${images.join('\n')}
 ${generateTestRunReportScriptTag(dump)}
 ${generateAgentReportComment(agentDump)}`;
