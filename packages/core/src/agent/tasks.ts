@@ -417,11 +417,20 @@ export class TaskExecutor {
   async sleep(ms: number, abortSignal?: AbortSignal): Promise<void> {
     abortSignal ??= this.getAbortSignal?.();
     const session = this.createExecutionSession('Sleep', { abortSignal });
+    await session.appendAndRun(this.createSleepTask(ms, abortSignal));
+  }
+
+  private createSleepTask(
+    ms: number,
+    abortSignal?: AbortSignal,
+    thought?: string,
+  ): ExecutionTaskApply {
     const action = defineActionSleep(abortSignal);
-    await session.appendAndRun({
+    return {
       type: 'Action Space',
       subType: action.name,
       param: { timeMs: ms },
+      thought,
       executor: async ({ task }) => {
         assert(
           Number.isFinite(ms) && ms > 0,
@@ -434,7 +443,7 @@ export class TaskExecutor {
           setTimingFieldOnce(task.timing, 'callActionEnd');
         }
       },
-    });
+    };
   }
 
   async runPlans(
@@ -1374,15 +1383,10 @@ export class TaskExecutor {
         const elapsed = now - currentCheckStart;
         const timeRemaining = checkIntervalMs - elapsed;
         const thought = `Check interval is ${checkIntervalMs}ms, ${elapsed}ms elapsed since last check, sleeping for ${timeRemaining}ms`;
-        const { tasks: sleepTasks } = await this.convertPlanToExecutable(
-          [{ type: 'Sleep', param: { timeMs: timeRemaining }, thought }],
-          modelRuntime,
-          modelRuntime,
-          { abortSignal },
+        // Record the interval on this execution without invoking device action hooks.
+        await session.appendAndRun(
+          this.createSleepTask(timeRemaining, abortSignal, thought),
         );
-        if (sleepTasks[0]) {
-          await session.appendAndRun(sleepTasks[0]);
-        }
       }
     }
 
