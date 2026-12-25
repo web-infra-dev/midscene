@@ -589,6 +589,33 @@ describe('ComputerDevice scroll targeting', () => {
 });
 
 describe('ComputerDevice pointer input', () => {
+  it('restores the Windows keyboard target without clicking the previous control again', async () => {
+    const device = await createConnectedDeviceForPlatform('win32');
+    const { pointer, keyboard } = device.inputPrimitives;
+    const { getActiveWindow, focusWindow, mouseClick, mouseToggle, keyTap } =
+      mockState.libnut;
+    const focus = { keyboardFocusSession: 'recording' };
+    getActiveWindow.mockReturnValueOnce(101).mockReturnValue(202);
+    await pointer.tap({ x: 40, y: 20 }, focus);
+    mouseToggle.mockClear();
+    mouseClick.mockClear();
+    for (const key of ['Tab', 'Enter']) {
+      getActiveWindow.mockReturnValueOnce(101).mockReturnValue(202);
+      await keyboard.keyboardPress(key, focus);
+    }
+    expect(focusWindow.mock.calls).toEqual([[202], [202]]);
+    expect(mouseClick).not.toHaveBeenCalled();
+    expect(mouseToggle).not.toHaveBeenCalled();
+    await expect(
+      keyboard.keyboardPress('Enter', { keyboardFocusSession: 'other' }),
+    ).rejects.toThrow(/focus/i);
+    getActiveWindow.mockReturnValue(303);
+    await expect(keyboard.keyboardPress('Enter', focus)).rejects.toThrow(
+      /focus/i,
+    );
+    expect(keyTap).toHaveBeenCalledTimes(2);
+  });
+
   it('observes the actual cursor position after non-Windows movement', async () => {
     const device = await createConnectedDeviceForPlatform('darwin');
     mockState.libnut.getMousePos.mockClear();

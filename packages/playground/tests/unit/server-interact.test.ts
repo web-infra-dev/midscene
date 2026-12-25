@@ -656,7 +656,7 @@ describe('PlaygroundServer manual interaction APIs', () => {
     expect(actionCall).not.toHaveBeenCalled();
   });
 
-  test('forwards keyboard presses to the last tapped target when Studio regains focus', async () => {
+  test('keeps Studio keyboard focus without synthesizing a pointer target', async () => {
     const inputPrimitives = makeInputPrimitiveStub();
     const server = new PlaygroundServer({
       interface: {
@@ -669,12 +669,20 @@ describe('PlaygroundServer manual interaction APIs', () => {
     await server.launch(6110);
     const interact = getRouteHandler(server, 'post', '/interact');
     await interact(
-      { body: { actionType: 'KeyboardPress', keyName: 'Enter', x: 40, y: 20 } },
+      {
+        body: {
+          actionType: 'KeyboardPress',
+          keyName: 'Enter',
+          keyboardFocusSession: 'session',
+          x: 40,
+          y: 20,
+        },
+      },
       createMockResponse(),
     );
     expect(inputPrimitives.keyboard?.keyboardPress).toHaveBeenCalledWith(
       'Enter',
-      { target: expect.objectContaining({ center: [40, 20] }) },
+      { keyboardFocusSession: 'session' },
     );
     await interact(
       { body: { actionType: 'KeyboardPress', keyName: 'Tab' } },

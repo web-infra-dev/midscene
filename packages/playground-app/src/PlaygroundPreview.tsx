@@ -17,6 +17,8 @@ export interface PlaygroundPreviewProps {
    * the preview chrome tightly hugs the canvas without letterboxing.
    */
   onDeviceSizeChange?: (size: { width: number; height: number } | null) => void;
+  /** When native focus restoration is enabled, bind keyboard input to this recording. */
+  keyboardFocusSession?: string;
   restoreWindowFocus?: () => Promise<void>;
   onScrcpyStatusChange?: (
     status: ScrcpyPreviewStatus,

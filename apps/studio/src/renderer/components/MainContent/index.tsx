@@ -1168,6 +1168,9 @@ export default function MainContent({
                       statusLabel={previewStatusText || previewConnectingLabel}
                     />
                   }
+                  keyboardFocusSession={
+                    recorder?.state.currentSessionId ?? undefined
+                  }
                   restoreWindowFocus={
                     previewPlatform === 'computer' &&
                     recorder?.state.isRecording &&

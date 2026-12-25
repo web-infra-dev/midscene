@@ -33,6 +33,8 @@ import type { ScrcpyPreviewStatus } from './scrcpy-preview';
 interface PreviewRendererProps {
   connectingOverlay?: ReactNode;
   onDeviceSizeChange?: (size: { width: number; height: number } | null) => void;
+  /** When native focus restoration is enabled, bind keyboard input to this recording. */
+  keyboardFocusSession?: string;
   restoreWindowFocus?: () => Promise<void>;
   onScrcpyStatusChange?: (
     status: ScrcpyPreviewStatus,
@@ -63,6 +65,7 @@ function isNonLocalhostHttp(): boolean {
 export function PreviewRenderer({
   connectingOverlay,
   onDeviceSizeChange,
+  keyboardFocusSession,
   restoreWindowFocus,
   onScrcpyStatusChange,
   renderErrorOverlay,
@@ -222,6 +225,13 @@ export function PreviewRenderer({
     previewConnection.type !== 'none' &&
     (!scrcpyAvailable || scrcpyStatus === 'connected');
 
+  const focusSession = restoreWindowFocus ? keyboardFocusSession : undefined;
+  const currentFocusSession = useRef(focusSession);
+  currentFocusSession.current = focusSession;
+  const restoreRecorder = useCallback(async () => {
+    if (currentFocusSession.current === focusSession)
+      await restoreWindowFocus?.();
+  }, [focusSession, restoreWindowFocus]);
   const restoreKeyboardSink = useCallback(() => {
     const sink = document.activeElement;
     if (
@@ -230,8 +240,8 @@ export function PreviewRenderer({
       sink?.matches('[data-midscene-keyboard-sink]') &&
       previewRootRef.current?.contains(sink)
     )
-      void restoreWindowFocus().catch(() => window.focus());
-  }, [restoreWindowFocus]);
+      void restoreRecorder().catch(() => window.focus());
+  }, [restoreWindowFocus, restoreRecorder]);
 
   const showManualControlError = useCallback(
     (fallback: string, error?: string) => {
@@ -271,10 +281,11 @@ export function PreviewRenderer({
             actionType: 'Input',
             value: text,
             mode: 'typeOnly',
+            ...(focusSession ? { keyboardFocusSession: focusSession } : {}),
             ...(point ? { x: point.x, y: point.y } : {}),
           }),
         );
-        restoreKeyboardSink();
+        if (res.ok) restoreKeyboardSink();
         if (!res.ok) {
           showManualControlError('Input failed', res.error);
         }
@@ -290,6 +301,7 @@ export function PreviewRenderer({
     return textInputFlushPromiseRef.current;
   }, [
     clearTextInputTimer,
+    focusSession,
     restoreKeyboardSink,
     enqueueManualControl,
     playgroundSDK,
@@ -302,6 +314,7 @@ export function PreviewRenderer({
       const res = await enqueueManualControl(() =>
         playgroundSDK.interact({
           actionType: 'Tap',
+          ...(focusSession ? { keyboardFocusSession: focusSession } : {}),
           x: point.x,
           y: point.y,
         }),
@@ -313,6 +326,7 @@ export function PreviewRenderer({
     [
       enqueueManualControl,
       flushPendingTextInput,
+      focusSession,
       playgroundSDK,
       showManualControlError,
     ],
@@ -403,23 +417,23 @@ export function PreviewRenderer({
   ]);
 
   const handleKeyboardPress = useCallback(
-    async (keyName: string, point?: { x: number; y: number }) => {
+    async (keyName: string) => {
       if (!keyName) return;
       await flushPendingTextInput();
       const res = await enqueueManualControl(() =>
         playgroundSDK.interact({
-          ...(restoreWindowFocus && point ? point : {}),
+          ...(focusSession ? { keyboardFocusSession: focusSession } : {}),
           actionType: 'KeyboardPress',
           keyName,
         }),
       );
-      restoreKeyboardSink();
+      if (res.ok) restoreKeyboardSink();
       if (!res.ok) {
         showManualControlError('Keyboard press failed', res.error);
       }
     },
     [
-      restoreWindowFocus,
+      focusSession,
       restoreKeyboardSink,
       enqueueManualControl,
       flushPendingTextInput,
@@ -570,7 +584,7 @@ export function PreviewRenderer({
         onSwipe={handleSwipe}
         scrollEnabled={manualScrollEnabled}
         onWheelScroll={handleWheelScroll}
-        restoreWindowFocus={restoreWindowFocus}
+        restoreWindowFocus={restoreWindowFocus ? restoreRecorder : undefined}
         keyboardEnabled={manualKeyboardEnabled}
         onTextInput={handleTextInput}
         onKeyboardPress={handleKeyboardPress}

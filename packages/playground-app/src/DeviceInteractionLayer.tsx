@@ -228,6 +228,13 @@ export function DeviceInteractionLayer({
     }
   }, [keyboardEnabled]);
 
+  // Invalidate pending native focus requests when the recorder stops or changes.
+  useEffect(() => {
+    return () => {
+      keyboardFocusRequestIdRef.current++;
+    };
+  }, [restoreWindowFocus]);
+
   const refocusKeyboardSinkAfterTap = useCallback(
     (focusRequestId: number, interaction: void | Promise<void>) => {
       if (!keyboardEnabled) return;

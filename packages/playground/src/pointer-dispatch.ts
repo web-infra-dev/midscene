@@ -94,10 +94,15 @@ export async function dispatchPointer(
   }
 
   const primitives = inputPrimitiveMapOf(input);
+  const focus =
+    typeof body.keyboardFocusSession === 'string' && body.keyboardFocusSession
+      ? { keyboardFocusSession: body.keyboardFocusSession }
+      : undefined;
 
   switch (actionType) {
     case 'Tap': {
       return ensureCapability(primitives.tap, 'Tap')(requirePoint(body), {
+        ...focus,
         duration: optionalNumber(body.duration, 'duration'),
       });
     }
@@ -139,13 +144,12 @@ export async function dispatchPointer(
     case 'KeyboardPress': {
       const press = ensureCapability(primitives.keyboardPress, 'KeyboardPress');
       const key = requireString(body.keyName, 'keyName');
-      const target = keyboardTarget(body);
-      return target ? press(key, { target }) : press(key);
+      return focus ? press(key, focus) : press(key);
     }
 
     case 'Input': {
       const value = requireString(body.value, 'value');
-      const target = keyboardTarget(body);
+      const target = focus ? undefined : keyboardTarget(body);
       const mode =
         typeof body.mode === 'string'
           ? (body.mode as 'replace' | 'clear' | 'typeOnly')
@@ -160,6 +164,7 @@ export async function dispatchPointer(
       }
       if (!value) return;
       return ensureCapability(primitives.typeText, 'Input')(value, {
+        ...focus,
         autoDismissKeyboard,
         target,
         replace: mode !== 'typeOnly',
