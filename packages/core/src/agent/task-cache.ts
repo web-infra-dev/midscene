@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { TUserPrompt } from '@/ai-model';
+import { TUserPromptSchema } from '@/common';
 import type { ElementCacheFeature } from '@/types';
 import { getMidsceneRunSubDir } from '@midscene/shared/common';
 import {
@@ -15,6 +16,7 @@ import { generateHashId } from '@midscene/shared/utils';
 import { replaceIllegalPathCharsAndSpace } from '@midscene/shared/utils';
 import yaml from 'js-yaml';
 import semver from 'semver';
+import { z } from 'zod';
 import { getMidsceneVersion } from './utils';
 
 const DEFAULT_CACHE_MAX_FILENAME_LENGTH = 200;
@@ -47,6 +49,39 @@ export type CacheFileContent = {
   cacheId: string;
   caches: Array<PlanningCache | LocateCache>;
 };
+
+const cacheVersionSchema = z.object({
+  midsceneVersion: z
+    .string()
+    .refine(
+      (version) => semver.valid(version) !== null,
+      'Expected a valid semantic version',
+    ),
+});
+
+const cacheFileSchema = cacheVersionSchema.extend({
+  cacheId: z.string().min(1),
+  caches: z.array(
+    z.discriminatedUnion('type', [
+      z.object({
+        type: z.literal('plan'),
+        prompt: TUserPromptSchema,
+        yamlWorkflow: z.string(),
+      }),
+      z.object({
+        type: z.literal('locate'),
+        prompt: TUserPromptSchema,
+        cache: z.record(z.unknown()).optional(),
+        xpaths: z.array(z.string()).optional(),
+      }),
+    ]),
+  ),
+}) satisfies z.ZodType<CacheFileContent>;
+
+function validateCacheFile(data: unknown): asserts data is CacheFileContent {
+  // Keep the original data so a later flush preserves extra fields.
+  cacheFileSchema.parse(data);
+}
 
 const lowestSupportedMidsceneVersion = '0.16.10';
 export const cacheFileExt = '.cache.yaml';
@@ -295,41 +330,39 @@ export class TaskCache {
       return undefined;
     }
 
+    const currentVersion = getMidsceneVersion();
     try {
-      const data = readFileSync(cacheFile, 'utf8');
-      const jsonData = yaml.load(data) as CacheFileContent;
-
-      const version = getMidsceneVersion();
-      if (!version) {
-        debug('no midscene version info, will not read cache from file');
-        return undefined;
-      }
-
+      const jsonData = yaml.load(readFileSync(cacheFile, 'utf8'));
+      // Older formats may have a different record layout.
+      const { midsceneVersion } = cacheVersionSchema.parse(jsonData);
       if (
-        semver.lt(jsonData.midsceneVersion, lowestSupportedMidsceneVersion) &&
-        !jsonData.midsceneVersion.includes('beta') // for internal test
+        semver.lt(midsceneVersion, lowestSupportedMidsceneVersion) &&
+        !midsceneVersion.includes('beta') // for internal test
       ) {
-        console.warn(
+        warn(
           `You are using an old version of Midscene cache file, and we cannot match any info from it. Starting from Midscene v0.17, we changed our strategy to use xpath for cache info, providing better performance.\nPlease delete the existing cache and rebuild it. Sorry for the inconvenience.\ncache file: ${cacheFile}`,
         );
         return undefined;
       }
 
+      validateCacheFile(jsonData);
       debug(
         'cache loaded from file, path: %s, cache version: %s, record length: %s',
         cacheFile,
         jsonData.midsceneVersion,
         jsonData.caches.length,
       );
-      jsonData.midsceneVersion = getMidsceneVersion(); // update the version
+      jsonData.midsceneVersion = currentVersion;
       return jsonData;
     } catch (err) {
-      debug(
-        'cache file exists but load failed, path: %s, error: %s',
-        cacheFile,
-        err,
+      // An empty fallback would overwrite the original on the next flush.
+      const issue = err instanceof z.ZodError ? err.issues[0] : undefined;
+      const detail = issue
+        ? `${issue.path.join('.') || 'document'}: ${issue.message}`
+        : String(err);
+      throw new Error(
+        `Failed to read cache file ${cacheFile}. Fix the file or delete it to rebuild the cache.\n${detail}`,
       );
-      return undefined;
     }
   }
 
