@@ -407,19 +407,27 @@ export const TimingStatsModal = ({
               <div className="ts-section-header">
                 <span className="ts-section-title-group">
                   <span className="ts-section-title">Time Distribution</span>
-                  <Tooltip title={METHODOLOGY_TOOLTIP}>
+                  <Tooltip
+                    title={
+                      breakdown.hasOverlap
+                        ? `${METHODOLOGY_TOOLTIP} Concurrent calls detected: shares are normalized by cumulative duration (${formatDuration(breakdown.cumulativeTotalMs)}).`
+                        : METHODOLOGY_TOOLTIP
+                    }
+                  >
                     <QuestionCircleOutlined className="ts-help-icon" />
                   </Tooltip>
                 </span>
                 <span className="ts-section-hint">
-                  Hover a category to highlight on timeline
+                  {breakdown.hasOverlap
+                    ? `Concurrent calls · cumulative ${formatDuration(breakdown.cumulativeTotalMs)}`
+                    : 'Hover a category to highlight on timeline'}
                 </span>
               </div>
 
               <div className="ts-stacked-bar">
                 {breakdown.categories.map((cat) => {
                   if (cat.totalMs <= 0) return null;
-                  const widthPct = (cat.totalMs / breakdown.wallTimeMs) * 100;
+                  const widthPct = cat.share * 100;
                   return (
                     <Tooltip
                       key={cat.key}

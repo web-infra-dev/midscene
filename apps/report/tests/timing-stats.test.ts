@@ -169,8 +169,183 @@ describe('collectReportTimingBreakdown', () => {
   it('returns empty breakdown for null or empty dump', () => {
     const result = collectReportTimingBreakdown(null);
     expect(result.wallTimeMs).toBe(0);
+    expect(result.cumulativeTotalMs).toBe(0);
+    expect(result.hasOverlap).toBe(false);
     expect(result.categories).toEqual([]);
     expect(result.segments).toEqual([]);
+  });
+
+  it('normalizes shares to 100% when concurrent calls overlap', () => {
+    const t1 = createTask({
+      taskId: 'ai-1',
+      type: 'Insight',
+      subType: 'Query',
+      timing: {
+        start: 1000,
+        callAiStart: 1000,
+        callAiEnd: 3000,
+        end: 3000,
+        cost: 2000,
+      },
+    });
+    const t2 = createTask({
+      taskId: 'ai-2',
+      type: 'Insight',
+      subType: 'Assert',
+      timing: {
+        start: 2000,
+        callAiStart: 2000,
+        callAiEnd: 4000,
+        end: 4000,
+        cost: 2000,
+      },
+    });
+
+    const result = collectReportTimingBreakdown({
+      executions: [
+        { name: 'Query A', logTime: 1000, tasks: [t1] },
+        { name: 'Assert B', logTime: 2000, tasks: [t2] },
+      ],
+    });
+
+    expect(result.wallTimeMs).toBe(3000);
+    expect(result.cumulativeTotalMs).toBe(4000);
+    expect(result.hasOverlap).toBe(true);
+
+    const byKey = Object.fromEntries(result.categories.map((c) => [c.key, c]));
+    expect(byKey.model.totalMs).toBe(4000);
+    expect(byKey.model.share).toBe(1);
+    const totalShare = result.categories.reduce((acc, c) => acc + c.share, 0);
+    expect(totalShare).toBeCloseTo(1, 6);
+  });
+
+  it('computes external idle gaps even when executions are out of chronological order', () => {
+    const laterTask = createTask({
+      taskId: 'later',
+      type: 'Insight',
+      subType: 'Assert',
+      timing: {
+        start: 3000,
+        callAiStart: 3000,
+        callAiEnd: 4000,
+        end: 4000,
+        cost: 1000,
+      },
+    });
+    const earlierTask = createTask({
+      taskId: 'earlier',
+      type: 'Insight',
+      subType: 'Query',
+      timing: {
+        start: 1000,
+        callAiStart: 1000,
+        callAiEnd: 2000,
+        end: 2000,
+        cost: 1000,
+      },
+    });
+
+    const result = collectReportTimingBreakdown({
+      executions: [
+        { name: 'Second in time', logTime: 3000, tasks: [laterTask] },
+        { name: 'First in time', logTime: 1000, tasks: [earlierTask] },
+      ],
+    });
+
+    expect(result.wallTimeMs).toBe(3000);
+    expect(result.hasOverlap).toBe(false);
+    const byKey = Object.fromEntries(result.categories.map((c) => [c.key, c]));
+    expect(byKey.other.totalMs).toBe(1000);
+
+    const idleSeg = result.segments.find(
+      (s) => s.subKey === 'other:externalIdle',
+    );
+    expect(idleSeg).toBeDefined();
+    expect(idleSeg?.start).toBe(2000);
+    expect(idleSeg?.end).toBe(3000);
+    expect(idleSeg?.gapDetail).toEqual({
+      fromExecutionIndex: 1,
+      fromExecutionName: 'First in time',
+      toExecutionIndex: 0,
+      toExecutionName: 'Second in time',
+    });
+  });
+
+  it('attributes failed unclosed action stages to Action instead of Framework Overhead', () => {
+    const failedTap = createTask({
+      taskId: 'failed-tap',
+      type: 'Action Space',
+      subType: 'Tap',
+      status: 'failed',
+      timing: {
+        start: 1000,
+        getUiContextStart: 1000,
+        getUiContextEnd: 1200,
+        callActionStart: 1200,
+        // callActionEnd intentionally missing due to thrown error
+        end: 6200,
+        cost: 5200,
+      },
+    });
+
+    const result = collectReportTimingBreakdown({
+      executions: [{ name: 'Tap - Submit', logTime: 1000, tasks: [failedTap] }],
+    });
+
+    const byKey = Object.fromEntries(result.categories.map((c) => [c.key, c]));
+    expect(byKey.screenshot.totalMs).toBe(200);
+    expect(byKey.action.totalMs).toBe(5000);
+    expect(byKey.other.totalMs).toBe(0);
+    expect(byKey.action.children?.map((c) => [c.label, c.totalMs])).toEqual([
+      ['Execute Action', 5000],
+    ]);
+  });
+
+  it('emits timeline segments for task complement overhead and intra-execution task gaps', () => {
+    const t1 = createTask({
+      taskId: 't1',
+      type: 'Planning',
+      subType: 'Plan',
+      timing: {
+        start: 1000,
+        callAiStart: 1100,
+        callAiEnd: 1900, // 800ms model, 100ms before + 100ms after -> 200ms framework overhead
+        end: 2000,
+        cost: 1000,
+      },
+    });
+    const t2 = createTask({
+      taskId: 't2',
+      type: 'Planning',
+      subType: 'Locate',
+      timing: {
+        start: 2150, // 150ms intra-execution task gap
+        callAiStart: 2150,
+        callAiEnd: 2650,
+        end: 2650,
+        cost: 500,
+      },
+    });
+
+    const result = collectReportTimingBreakdown({
+      executions: [{ name: 'Act - Open', logTime: 1000, tasks: [t1, t2] }],
+    });
+
+    const byKey = Object.fromEntries(result.categories.map((c) => [c.key, c]));
+    expect(byKey.other.totalMs).toBe(350);
+
+    const frameworkSegments = result.segments.filter(
+      (s) => s.subKey === 'other:framework',
+    );
+    expect(
+      frameworkSegments.map((s) => [s.start, s.end, s.durationMs]),
+    ).toEqual([
+      [1000, 1100, 100],
+      [1900, 2000, 100],
+      [2000, 2150, 150],
+    ]);
+    const segSum = frameworkSegments.reduce((acc, s) => acc + s.durationMs, 0);
+    expect(segSum).toBe(byKey.other.totalMs);
   });
 });
 
