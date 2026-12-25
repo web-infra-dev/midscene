@@ -1158,6 +1158,13 @@ export default function MainContent({
                   recordPreviewFrames={
                     previewPlatform === 'android' && recorder?.state.isRecording
                   }
+                  restoreWindowFocus={
+                    previewPlatform === 'computer' &&
+                    recorder?.state.isRecording &&
+                    navigator.platform.startsWith('Win')
+                      ? window.electronShell?.focusRecorder
+                      : undefined
+                  }
                   connectingOverlay={
                     <ConnectingPreview
                       iconSrc={resolvePlatformLogo(previewPlatform)}

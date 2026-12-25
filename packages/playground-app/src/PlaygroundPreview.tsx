@@ -10,6 +10,7 @@ import type { ScrcpyPreviewStatus } from './scrcpy-preview';
 
 export interface PlaygroundPreviewProps {
   recordPreviewFrames?: boolean;
+  restoreWindowFocus?: () => Promise<void>;
   connectingOverlay?: ReactNode;
   /**
    * Fires whenever the connected device's intrinsic screen size becomes

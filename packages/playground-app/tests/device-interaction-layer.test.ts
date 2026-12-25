@@ -226,12 +226,14 @@ describe('DeviceInteractionLayer keyboard capture', () => {
 
   it('refocuses the keyboard sink after an async tap steals focus', async () => {
     rs.useFakeTimers();
+    const focusWindow = rs.fn(async () => {});
+    rs.spyOn(document, 'hasFocus').mockReturnValue(false);
     const tapDeferred = createDeferred<void>();
     const onTap = rs.fn(() => tapDeferred.promise);
     const hostInput = document.createElement('input');
     document.body.appendChild(hostInput);
     const { keyboardSink, onTextInput, overlay, root } =
-      await renderKeyboardLayer({ onTap });
+      await renderKeyboardLayer({ onTap, restoreWindowFocus: focusWindow });
 
     await act(async () => {
       overlay.dispatchEvent(
@@ -264,6 +266,7 @@ describe('DeviceInteractionLayer keyboard capture', () => {
     await act(async () => {
       rs.runOnlyPendingTimers();
     });
+    expect(focusWindow).toHaveBeenCalledTimes(1);
 
     expect(document.activeElement).toBe(keyboardSink);
 
