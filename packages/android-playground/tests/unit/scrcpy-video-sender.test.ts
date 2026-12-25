@@ -44,6 +44,37 @@ function frame(size = 1, keyframe = false) {
 }
 
 describe('ScrcpyVideoSender', () => {
+  it('bounds real-time preview backlog and resumes only at a keyframe', async () => {
+    const { sender, socket, client } = await connect();
+    const reset = rs.fn(async () => {});
+    const packets: number[] = [];
+    const acks: Array<() => void> = [];
+    client.on('video-data', (packet, ack) => {
+      packets.push(packet.data[0]);
+      acks.push(ack);
+    });
+    const send = (n: number, key = false) =>
+      sender.send({ ...frame(1, key), data: Uint8Array.of(n) }, reset);
+    for (let i = 0; i < 60; i++) send(i, i === 0);
+    const flush = async () => {
+      const done = once(client, 'marker');
+      socket.emit('marker');
+      await done;
+    };
+    await flush();
+    expect(packets.length).toBeLessThanOrEqual(12);
+    const drained = once(socket, 'drained');
+    for (const ack of acks) ack();
+    client.emit('drained');
+    await drained;
+    expect(reset).toHaveBeenCalledTimes(1);
+    send(61);
+    send(62, true);
+    send(63);
+    await flush();
+    expect(packets.slice(-3)).toEqual([11, 62, 63]);
+  });
+
   it('bounds an unacknowledged burst and closes instead of sending a partial GOP', async () => {
     const { sender, socket } = await connect();
     for (let index = 0; index < SCRCPY_MAX_IN_FLIGHT_PACKETS; index++) {

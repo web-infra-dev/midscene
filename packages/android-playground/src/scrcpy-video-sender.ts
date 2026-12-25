@@ -7,6 +7,9 @@ import type { Socket } from 'socket.io';
 export const SCRCPY_MAX_IN_FLIGHT_BYTES = 8 * 1024 * 1024;
 export const SCRCPY_MAX_IN_FLIGHT_PACKETS = 256;
 export const SCRCPY_VIDEO_ACK_TIMEOUT_MS = 10_000;
+// Start shedding before the transport's hard disconnect limits. A reset
+// requests a fresh codec configuration and keyframe once the backlog drains.
+const LIVE_PACKET_WINDOW = 12;
 const debug = getDebug('android:playground:video', { console: true });
 
 export function buildScrcpyVideoPacket(
@@ -27,6 +30,7 @@ export class ScrcpyVideoSender {
   private inFlightBytes = 0;
   private inFlightPackets = 0;
   private failed = false;
+  private recovery?: { reset: () => Promise<void>; requested: boolean };
 
   constructor(private readonly socket: Socket) {}
 
@@ -39,9 +43,20 @@ export class ScrcpyVideoSender {
     this.socket.conn.close(true);
   }
 
-  send(packet: ScrcpyMediaStreamPacket) {
+  send(packet: ScrcpyMediaStreamPacket, reset?: () => Promise<void>) {
     if (this.failed || !this.socket.connected) {
       throw new Error('Cannot send video on a closed scrcpy connection');
+    }
+    if (this.recovery?.reset !== reset) this.recovery = undefined;
+    if (reset && packet.type === 'data') {
+      if (this.inFlightPackets >= LIVE_PACKET_WINDOW) {
+        this.recovery ??= { reset, requested: false };
+        return;
+      }
+      if (this.recovery) {
+        if (!packet.keyframe) return;
+        this.recovery = undefined;
+      }
     }
     const bytes = packet.data.byteLength;
     if (
@@ -63,6 +78,23 @@ export class ScrcpyVideoSender {
         (error: Error | null) => {
           this.inFlightBytes -= bytes;
           this.inFlightPackets -= 1;
+          const recovery = this.recovery;
+          if (
+            !error &&
+            !this.failed &&
+            this.socket.connected &&
+            recovery &&
+            !recovery.requested &&
+            this.inFlightPackets <= 2
+          ) {
+            recovery.requested = true;
+            void recovery.reset().catch(() => {
+              if (this.recovery === recovery)
+                this.fail(
+                  'Could not resynchronize scrcpy after preview congestion',
+                );
+            });
+          }
           if (error && this.socket.connected) {
             this.fail(
               'Scrcpy video acknowledgement timed out; reconnecting preview',
