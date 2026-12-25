@@ -1125,6 +1125,7 @@ export class TaskExecutor {
           );
         }
 
+        setTimingFieldOnce(task.timing, 'callAiStart');
         try {
           extractResult = await this.service.extract<any>(
             input,
@@ -1144,6 +1145,7 @@ export class TaskExecutor {
           }
           throw error;
         } finally {
+          setTimingFieldOnce(task.timing, 'callAiEnd');
           // Surface the captured screenshot sequence in the report, then release
           // it from the UIContext so its base64 is not retained twice.
           recordAndReleaseScreenshotSequence(task, uiContext);

@@ -1,6 +1,7 @@
 import './index.less';
 import { useAllCurrentTasks, useExecutionDump } from '@/components/store';
 import {
+  BarChartOutlined,
   CopyOutlined,
   DownloadOutlined,
   FileMarkdownOutlined,
@@ -15,7 +16,7 @@ import {
   timeCostStrElement,
 } from '@midscene/visualizer';
 import { Alert, Button, Checkbox, Tag, Tooltip } from 'antd';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Ref } from 'react';
 import CameraIcon from '../../icons/camera.svg?react';
 import MessageIcon from '../../icons/message.svg?react';
@@ -32,6 +33,7 @@ import {
 } from '../../utils/report-task-tags';
 import { anchorIdForTask } from '../../utils/task-anchor';
 import ReportOverview from '../report-overview';
+import TimingStatsModal from '../timing-stats-modal';
 import MarkdownSource from './markdown-source';
 
 // Table row data type
@@ -91,6 +93,7 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
     (store) => store.setHoverPreviewConfig,
   );
   const setPlayingTaskId = useExecutionDump((store) => store.setPlayingTaskId);
+  const [timingStatsOpen, setTimingStatsOpen] = useState(false);
   const allTasks = useAllCurrentTasks();
   const currentSelectedIndex = allTasks?.findIndex(
     (task) => task === activeTask,
@@ -727,6 +730,16 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
                 }}
               >
                 <div className="token-total-label">Total</div>
+                <Tooltip title="View detailed timing breakdown & timeline">
+                  <button
+                    type="button"
+                    className="timing-stats-trigger"
+                    onClick={() => setTimingStatsOpen(true)}
+                  >
+                    <BarChartOutlined />
+                    <span>Stats</span>
+                  </button>
+                </Tooltip>
               </div>
               <div
                 className="summary-cell column-time"
@@ -981,6 +994,19 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
       </div>
       {showReportOverview && sideList}
       {reportViewMode === 'markdown' ? agentMarkdownContent : executionContent}
+      <TimingStatsModal
+        open={timingStatsOpen}
+        onClose={() => setTimingStatsOpen(false)}
+        dump={groupedDump}
+        onSelectTask={(task) => {
+          setActiveTask(task);
+          setReplayAllMode?.(false);
+          setPlayingTaskId(null);
+          onOpenPlayer?.();
+          const anchorEl = document.getElementById(anchorIdForTask(task));
+          anchorEl?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }}
+      />
     </div>
   );
 };
