@@ -13,6 +13,7 @@ import {
   sanitizeReportError,
   trackResourceOperation,
 } from '@/test-runner';
+import { computeBackoffDelay } from '@/test-runner/engine/scheduler';
 import { collectLegacyYamlDocument } from '@/yaml/test-runner-compat';
 import { afterEach, describe, expect, rs, test } from '@rstest/core';
 
@@ -385,6 +386,7 @@ describe('structured execution diagnostics', () => {
       scope: 'case',
       backoffMs: 0,
       backoffFactor: 1,
+      backoffJitter: 0.2,
     });
     expect(
       resolveRetryPolicy({
@@ -392,17 +394,43 @@ describe('structured execution diagnostics', () => {
         scope: 'document',
         backoffMs: 100,
         backoffFactor: 2,
+        backoffJitter: 0.5,
       }),
     ).toEqual({
       count: 2,
       scope: 'document',
       backoffMs: 100,
       backoffFactor: 2,
+      backoffJitter: 0.5,
     });
     expect(() => resolveRetryPolicy(-1)).toThrow(/non-negative integer/);
     expect(() => resolveRetryPolicy({ count: 1, backoffFactor: 0.5 })).toThrow(
       /backoffFactor/,
     );
+    expect(() => resolveRetryPolicy({ count: 1, backoffJitter: 1.5 })).toThrow(
+      /backoffJitter/,
+    );
+    expect(
+      computeBackoffDelay(
+        { backoffMs: 100, backoffFactor: 2, backoffJitter: 0.2 },
+        1,
+        () => 0,
+      ),
+    ).toBe(160);
+    expect(
+      computeBackoffDelay(
+        { backoffMs: 100, backoffFactor: 2, backoffJitter: 0.2 },
+        1,
+        () => 1,
+      ),
+    ).toBe(240);
+    expect(
+      computeBackoffDelay(
+        { backoffMs: 100, backoffFactor: 2, backoffJitter: 0 },
+        1,
+        () => 0,
+      ),
+    ).toBe(200);
 
     const authResult = await runWorkflowDocument(document(), {
       retry: 2,

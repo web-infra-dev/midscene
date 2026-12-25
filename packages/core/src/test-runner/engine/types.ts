@@ -269,6 +269,8 @@ export interface RunWorkflowDocumentOptions<TContext = undefined> {
   projectContext?: TContext;
   retry?: RetryOption;
   overrideCaseRetry?: boolean;
+  /** Optional global retry budget hook; return false to stop admitting retries. */
+  consumeRetryBudget?(): boolean;
   signal?: AbortSignal;
   defaultTimeoutMs?: number;
   shouldStop?(): boolean;

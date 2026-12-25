@@ -45,6 +45,7 @@ interface ExecuteDocumentInvocationOptions {
   signal: AbortSignal;
   rootSignal: AbortSignal;
   shouldBail(): boolean;
+  consumeRetryBudget?(): boolean;
   isProjectFatal(): boolean;
   markProjectFatal(): void;
   addFailedCases(count: number): void;
@@ -197,6 +198,9 @@ export async function executeDocumentInvocation(
             retry: documentRetry
               ? { ...retry, scope: 'case', count: 0 }
               : retry,
+            consumeRetryBudget: documentRetry
+              ? undefined
+              : options.consumeRetryBudget,
             signal: options.signal,
             defaultTimeoutMs: invocation.defaultTimeoutMs,
             shouldStop: () =>
@@ -377,7 +381,7 @@ export async function executeDocumentInvocation(
         options.onUnresolvedResources?.();
       } else if (facts.cleanupFailed && !options.isolatedContext)
         options.markProjectFatal();
-      const decision = decideRetry({
+      let decision = decideRetry({
         ...facts,
         scope: 'document',
         retryCount: retry.count,
@@ -386,6 +390,23 @@ export async function executeDocumentInvocation(
         interrupted: options.signal.aborted || options.rootSignal.aborted,
         shouldStop: options.shouldBail(),
       });
+      if (
+        documentRetry &&
+        decision.decision === 'retry' &&
+        options.consumeRetryBudget &&
+        !options.consumeRetryBudget()
+      ) {
+        decision = decideRetry({
+          ...facts,
+          scope: 'document',
+          retryCount: retry.count,
+          attemptIndex: documentAttemptIndex,
+          fatalError: options.isProjectFatal() || facts.fatalError,
+          interrupted: options.signal.aborted || options.rootSignal.aborted,
+          shouldStop: options.shouldBail(),
+          retryBudgetExhausted: true,
+        });
+      }
       if (documentRetry) execution.document.retryDecision = decision;
       if (documentRetry && decision.decision === 'retry')
         options.onEvent?.({

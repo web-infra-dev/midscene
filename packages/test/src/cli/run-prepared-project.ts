@@ -263,6 +263,14 @@ async function runWithReportSession(
   let failedCaseCount = 0;
   const bailReached = () =>
     definition.test.bail > 0 && failedCaseCount >= definition.test.bail;
+  let totalRetriesUsed = 0;
+  const maxTotalRetries = definition.test.maxTotalRetries;
+  const consumeRetryBudget = () => {
+    if (maxTotalRetries === null) return true;
+    if (totalRetriesUsed >= maxTotalRetries) return false;
+    totalRetriesUsed += 1;
+    return true;
+  };
   let shutdownDeadline: number | undefined;
   const beginShutdown = () => {
     shutdownDeadline ??= Date.now() + definition.test.teardownTimeout;
@@ -385,6 +393,7 @@ async function runWithReportSession(
       runDir,
       preflightFailed: plan.preflightScope === 'run' && totalErrors > 0,
       shouldBail: bailReached,
+      consumeRetryBudget,
       addFailedCases,
       announceProject,
       onProgress: (prepared, message) =>

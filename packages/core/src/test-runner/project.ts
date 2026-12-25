@@ -29,6 +29,8 @@ export interface RetryPolicyConfig {
   readonly scope?: 'case' | 'document';
   readonly backoffMs?: number;
   readonly backoffFactor?: number;
+  /** Proportional random jitter in [0, 1] applied to backoff delay (default 0.2). */
+  readonly backoffJitter?: number;
 }
 export type RetryOption = number | RetryPolicyConfig;
 
@@ -41,7 +43,13 @@ export function resolveRetryPolicy(
   const policy: Record<string, unknown> = structured
     ? (value as Record<string, unknown>)
     : { count: value };
-  const { count, scope = 'case', backoffMs = 0, backoffFactor = 1 } = policy;
+  const {
+    count,
+    scope = 'case',
+    backoffMs = 0,
+    backoffFactor = 1,
+    backoffJitter = 0.2,
+  } = policy;
   if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0)
     throw new TypeError(
       `${label}${structured ? '.count' : ''} must be a non-negative integer.`,
@@ -62,10 +70,33 @@ export function resolveRetryPolicy(
     backoffFactor < 1
   )
     throw new TypeError(`${label}.backoffFactor must be a finite number >= 1.`);
+  if (
+    typeof backoffJitter !== 'number' ||
+    !Number.isFinite(backoffJitter) ||
+    backoffJitter < 0 ||
+    backoffJitter > 1
+  )
+    throw new TypeError(
+      `${label}.backoffJitter must be a finite number between 0 and 1.`,
+    );
   for (const key of Object.keys(policy))
-    if (!['count', 'scope', 'backoffMs', 'backoffFactor'].includes(key))
+    if (
+      ![
+        'count',
+        'scope',
+        'backoffMs',
+        'backoffFactor',
+        'backoffJitter',
+      ].includes(key)
+    )
       throw new TypeError(`${label}.${key} is not supported.`);
-  return Object.freeze({ count, scope, backoffMs, backoffFactor });
+  return Object.freeze({
+    count,
+    scope,
+    backoffMs,
+    backoffFactor,
+    backoffJitter,
+  });
 }
 
 export function resolveDocumentRetryPolicy(

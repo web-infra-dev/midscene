@@ -1,17 +1,33 @@
 import type { RetryPolicyConfig } from '../project';
 
-type RetryBackoff = Pick<RetryPolicyConfig, 'backoffMs' | 'backoffFactor'>;
+type RetryBackoff = Pick<
+  RetryPolicyConfig,
+  'backoffMs' | 'backoffFactor' | 'backoffJitter'
+>;
 
-export async function waitForRetry(
-  { backoffMs = 0, backoffFactor = 1 }: RetryBackoff,
+export function computeBackoffDelay(
+  { backoffMs = 0, backoffFactor = 1, backoffJitter = 0 }: RetryBackoff,
   attemptIndex: number,
-  signal: AbortSignal,
-): Promise<void> {
-  if (!backoffMs || signal.aborted) return;
-  const delay = Math.min(
+  random = Math.random,
+): number {
+  if (!backoffMs) return 0;
+  const base = Math.min(
     2_147_483_647,
     backoffMs * backoffFactor ** attemptIndex,
   );
+  if (!backoffJitter) return base;
+  const factor = 1 + (random() * 2 - 1) * backoffJitter;
+  return Math.max(0, Math.min(2_147_483_647, Math.round(base * factor)));
+}
+
+export async function waitForRetry(
+  policy: RetryBackoff,
+  attemptIndex: number,
+  signal: AbortSignal,
+): Promise<void> {
+  if (!policy.backoffMs || signal.aborted) return;
+  const delay = computeBackoffDelay(policy, attemptIndex);
+  if (!delay) return;
   await new Promise<void>((resolve) => {
     const timer = setTimeout(finish, delay);
     function finish() {

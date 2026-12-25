@@ -45,6 +45,8 @@ export type ExecutionProjectDefinition<
 
 export interface TestOptions {
   retry?: RetryOption;
+  /** Maximum extra retry attempts admitted across the entire run. Default null (unlimited). */
+  maxTotalRetries?: number | null;
   /** Global active files, including preparation and cleanup. Default 1; null is unlimited. */
   maxConcurrentFiles?: number | null;
   /** Projects from setup through completed cleanup. Default 1; null is unlimited. */
@@ -59,6 +61,7 @@ export interface TestOptions {
 
 export interface ResolvedTestOptions {
   retry?: Required<RetryPolicyConfig>;
+  maxTotalRetries: number | null;
   maxConcurrentFiles: number | null;
   maxConcurrentProjects: number | null;
   setupTimeout: number;
@@ -570,6 +573,15 @@ const validateTestOptions = (
   }
   return Object.freeze({
     retry: resolveRetryPolicy(candidate.retry, 'Midscene config test.retry'),
+    maxTotalRetries:
+      candidate.maxTotalRetries === undefined ||
+      candidate.maxTotalRetries === null
+        ? null
+        : validateNonNegativeInteger(
+            candidate.maxTotalRetries,
+            0,
+            'test.maxTotalRetries',
+          ),
     maxConcurrentFiles: validateConcurrency(
       candidate.maxConcurrentFiles,
       'test.maxConcurrentFiles',

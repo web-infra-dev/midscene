@@ -67,7 +67,7 @@ export async function runWorkflowDocument<TContext = undefined>(
       policy,
     );
     const facts = documentRetryFacts(result);
-    const decision = () =>
+    const decision = (retryBudgetExhausted = false) =>
       decideRetry({
         ...facts,
         scope: 'document',
@@ -75,9 +75,14 @@ export async function runWorkflowDocument<TContext = undefined>(
         attemptIndex,
         interrupted: signal.aborted,
         shouldStop: options.shouldStop?.(),
+        retryBudgetExhausted,
       });
     result.document.retryDecision = decision();
     if (result.document.retryDecision.decision !== 'retry') return result;
+    if (options.consumeRetryBudget && !options.consumeRetryBudget()) {
+      result.document.retryDecision = decision(true);
+      return result;
+    }
     await waitForRetry(policy, attemptIndex, signal);
     result.document.retryDecision = decision();
     if (result.document.retryDecision.decision !== 'retry') return result;
@@ -180,7 +185,10 @@ async function runWorkflowDocumentAttempt<TContext>(
           let attemptFailure:
             | WorkflowExecutionFailure<CaseRunResult>
             | undefined;
-          const caseDecision = (run: CaseRunResult) =>
+          const caseDecision = (
+            run: CaseRunResult,
+            retryBudgetExhausted = false,
+          ) =>
             decideRetry({
               scope: 'case',
               retryCount: retry,
@@ -200,6 +208,7 @@ async function runWorkflowDocumentAttempt<TContext>(
                 !!run.executionErrors?.some(isResourceRecoveryError),
               interrupted: signal.aborted,
               shouldStop: options.shouldStop?.(),
+              retryBudgetExhausted,
             });
           const caseOptions: RunCollectedCaseOptions<TContext> = {
             resolveNode: options.resolveNode,
@@ -268,6 +277,10 @@ async function runWorkflowDocumentAttempt<TContext>(
           // that boundary again before admitting another attempt.
           run.retryDecision = caseDecision(run);
           if (run.retryDecision.decision !== 'retry') break;
+          if (options.consumeRetryBudget && !options.consumeRetryBudget()) {
+            run.retryDecision = caseDecision(run, true);
+            break;
+          }
           await waitForRetry(policy, attemptIndex, signal);
           if (signal.aborted || options.shouldStop?.()) {
             run.retryDecision = caseDecision(run);

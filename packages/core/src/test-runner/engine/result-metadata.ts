@@ -97,6 +97,7 @@ export function decideRetry(options: {
   fatalError?: boolean;
   interrupted?: boolean;
   shouldStop?: boolean;
+  retryBudgetExhausted?: boolean;
   errors?: readonly unknown[];
 }): TestRunReportRetryDecision {
   const reason = options.infrastructureError
@@ -117,7 +118,8 @@ export function decideRetry(options: {
                   ? 'passed'
                   : options.errors?.some(isNonRetryableWorkflowError)
                     ? 'non-retryable-error'
-                    : options.attemptIndex >= options.retryCount
+                    : options.attemptIndex >= options.retryCount ||
+                        options.retryBudgetExhausted
                       ? 'budget-exhausted'
                       : 'attempt-failed';
   return {

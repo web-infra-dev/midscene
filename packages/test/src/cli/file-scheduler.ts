@@ -48,6 +48,7 @@ interface FileSchedulerOptions {
   runDir: string;
   preflightFailed: boolean;
   shouldBail(): boolean;
+  consumeRetryBudget?(): boolean;
   addFailedCases(count: number): void;
   announceProject(project: PreparedExecutionProject, index: number): void;
   onProgress(project: PreparedExecutionProject, message: string): void;
@@ -341,6 +342,7 @@ export async function runPreparedFiles(
         signal: state.runtime.signal,
         rootSignal: options.signal,
         shouldBail: options.shouldBail,
+        consumeRetryBudget: options.consumeRetryBudget,
         isProjectFatal: () => state.fatal,
         markProjectFatal: () => {
           if (state.fatal) return;

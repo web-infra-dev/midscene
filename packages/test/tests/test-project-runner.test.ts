@@ -2627,4 +2627,103 @@ cases:
       retryOverhead: { extraAttempts: 1 },
     });
   });
+
+  it('caps total retries across cases and documents via test.maxTotalRetries', async () => {
+    const root = createProject();
+    const resultDir = join(root, 'results');
+    const state = setRunnerState(resultDir) as RunnerState & {
+      counts: Record<string, number>;
+    };
+    state.counts = {};
+    writeFileSync(
+      join(root, 'midscene.config.ts'),
+      `
+        const state = globalThis.__testProjectRunnerState;
+        export default {
+          test: { retry: { count: 2, backoffMs: 1, backoffJitter: 0 }, maxTotalRetries: 2 },
+          nodes: [{
+            name: 'test.fail',
+            stringInputKey: 'id',
+            execute({ input }) {
+              state.counts[input.id] = (state.counts[input.id] ?? 0) + 1;
+              throw new Error('down:' + input.id);
+            },
+          }],
+        };
+      `,
+    );
+    writeWorkflow(
+      root,
+      'budget.yaml',
+      `
+cases:
+  - name: first failing case
+    steps:
+      - test.fail: a
+  - name: second failing case
+    steps:
+      - test.fail: b
+  - name: third failing case
+    steps:
+      - test.fail: c
+`,
+    );
+
+    const result = await runTestProject({ projectRoot: root, resultDir });
+    // Case 'a' consumes all 2 retries (3 attempts), cases 'b' and 'c' stop after 1 attempt each.
+    expect(state.counts).toEqual({ a: 3, b: 1, c: 1 });
+    expect(result.status).toBe('failed');
+    expect(result.summary).toMatchObject({
+      total: 3,
+      failed: 3,
+      retryOverhead: { extraAttempts: 2 },
+    });
+    expect(result.cases[1].run?.retryDecision).toMatchObject({
+      decision: 'stop',
+      reason: 'budget-exhausted',
+    });
+
+    const docRoot = createProject();
+    const docResultDir = join(docRoot, 'results');
+    const docState = setRunnerState(docResultDir) as RunnerState & {
+      calls: number;
+    };
+    docState.calls = 0;
+    writeFileSync(
+      join(docRoot, 'midscene.config.ts'),
+      `
+        const state = globalThis.__testProjectRunnerState;
+        export default {
+          test: { maxTotalRetries: 1 },
+          projects: [{ name: 'doc-budget', retry: { count: 3, scope: 'document', backoffMs: 1 } }],
+          nodes: [{
+            name: 'test.docFail',
+            execute() {
+              state.calls += 1;
+              throw new Error('still down');
+            },
+          }],
+        };
+      `,
+    );
+    writeWorkflow(
+      docRoot,
+      'doc-budget.yaml',
+      `
+cases:
+  - name: doc failure stops on global retry budget
+    steps:
+      - test.docFail: {}
+`,
+    );
+    const docResult = await runTestProject({
+      projectRoot: docRoot,
+      resultDir: docResultDir,
+    });
+    expect(docState.calls).toBe(2);
+    expect(docResult.documents.at(-1)?.retryDecision).toMatchObject({
+      decision: 'stop',
+      reason: 'budget-exhausted',
+    });
+  });
 });
