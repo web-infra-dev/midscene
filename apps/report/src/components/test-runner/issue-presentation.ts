@@ -64,6 +64,16 @@ export function getStepIssueTitle(
 }
 
 export function getIssuePresentation(issue: ReportIssue) {
+  if (issue.origin === 'step-warning') {
+    const title = issue.title?.trim() || issue.message;
+    const trimmedMessage = issue.message.trim();
+    return {
+      title,
+      message:
+        trimmedMessage && trimmedMessage !== title ? trimmedMessage : undefined,
+      reasons: [],
+    };
+  }
   const title = issue.title ?? titles[issue.code] ?? issue.message;
   const usage = issue.context?.modelUsage as
     | { collection?: { fields?: Record<string, string> } }

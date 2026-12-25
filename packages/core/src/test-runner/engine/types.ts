@@ -10,6 +10,7 @@ import type { WorkflowError } from '../errors';
 import type {
   NodeDefinition,
   NodeReportTrace,
+  NodeReportWarning,
   NodeResult,
 } from '../node/types';
 import type {
@@ -66,6 +67,7 @@ interface StepRunResultBase<TOutputData = unknown> {
   error?: WorkflowError;
   report?: {
     traces: readonly NodeReportTrace[];
+    warnings?: readonly NodeReportWarning[];
     aiAnalysis?: string;
     sources?: readonly WorkflowReportSource[];
     collectionErrors?: readonly WorkflowError[];

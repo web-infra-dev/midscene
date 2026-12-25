@@ -1,5 +1,6 @@
 import { AndroidAgent } from '@midscene/android';
 import { runAdbShellInputSchema } from '@midscene/android/test';
+import type { TestRunReportStep } from '@midscene/core';
 import type {
   aiActOptionsInputSchema,
   locateOptionsInputSchema,
@@ -16,6 +17,7 @@ import {
   type CaseDefinition,
   type CreateDocumentRuntimeOptions,
   type NodeExecutionContext,
+  type NodeReportWarning,
   type NodeScopeTeardownResult,
   type NormalizedStepMeta,
   type RunCollectedCaseOptions,
@@ -535,4 +537,37 @@ const typedScript = definePlaywrightScript(
     return page.title();
   },
 );
+defineNode({
+  name: 'warn.typed',
+  execute(ctx) {
+    const warning: NodeReportWarning = {
+      code: 'EXPECT_FALLBACK',
+      title: 'Fallback passed',
+      message: 'Screenshot assertion verified the expected state.',
+    };
+    ctx.report.addWarning?.(warning);
+    ctx.report.addWarning?.({ title: 'Title only' });
+    // @ts-expect-error warning title is required.
+    ctx.report.addWarning?.({ code: 'MISSING_TITLE' });
+    // Legacy mock collectors omitting optional addWarning stay compatible.
+    const minimalReport: NodeExecutionContext['report'] = {
+      addTrace() {},
+      onSnapshot() {},
+    };
+    // @ts-expect-error not-run Steps cannot carry execution warnings.
+    const invalidNotRunStep: TestRunReportStep = {
+      id: 'step-not-run',
+      phase: 'steps',
+      stepIndex: 0,
+      node: 'playwright',
+      status: 'not-run',
+      notRunReason: 'Skipped',
+      continuedAfterError: false,
+      warnings: [{ title: 'Should not compile' }],
+    };
+    void minimalReport;
+    void invalidNotRunStep;
+  },
+});
+
 void typedScript;

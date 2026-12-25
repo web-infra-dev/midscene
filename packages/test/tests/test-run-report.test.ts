@@ -220,6 +220,82 @@ describe('Midscene Test report manifest', () => {
     expect(steps[1].aiAnalysis).toBeUndefined();
   });
 
+  it('preserves and sanitizes step warnings on passed Steps and omits empty warnings', () => {
+    const withWarnings = {
+      ...step(),
+      node: 'playwright',
+      report: {
+        traces: [],
+        warnings: [
+          {
+            code: 'EXPECT_FALLBACK',
+            title: 'Expectation verified via AI fallback',
+            message: 'Playwright expect failed; screenshot assertion passed.',
+          },
+          {
+            title: 'Trimmed title',
+            message: 'x'.repeat(2_100),
+          },
+        ],
+      },
+    };
+    const withoutWarnings = {
+      ...step(),
+      stepIndex: 1,
+      node: 'playwright',
+      report: { traces: [] },
+    };
+    const encoded = JSON.parse(
+      JSON.stringify(result([withWarnings, withoutWarnings])),
+    );
+    const manifest = buildTestRunReportDump(encoded, index);
+    const steps = manifest.projects[0].documents[0].cases[0].attempts[0].steps;
+    expect(steps[0].status).toBe('success');
+    expect(steps[0].warnings).toEqual([
+      {
+        code: 'EXPECT_FALLBACK',
+        title: 'Expectation verified via AI fallback',
+        message: 'Playwright expect failed; screenshot assertion passed.',
+      },
+      {
+        title: 'Trimmed title',
+        message: `${'x'.repeat(2_000)}… [truncated]`,
+      },
+    ]);
+    expect(steps[1].warnings).toBeUndefined();
+  });
+
+  it('preserves step warnings alongside error on failed Steps', () => {
+    const failedWithWarning = {
+      ...step(),
+      status: 'failed' as const,
+      error: new WorkflowError('Final assertion failed'),
+      report: {
+        traces: [],
+        warnings: [
+          {
+            code: 'DEGRADED_RETRY',
+            title: 'Fallback attempt started',
+            message: 'Initial selector timed out.',
+          },
+        ],
+      },
+    };
+    const encoded = JSON.parse(JSON.stringify(result([failedWithWarning])));
+    const manifest = buildTestRunReportDump(encoded, index);
+    const failedStep =
+      manifest.projects[0].documents[0].cases[0].attempts[0].steps[0];
+    expect(failedStep.status).toBe('failed');
+    expect(failedStep.error?.message).toBe('Final assertion failed');
+    expect(failedStep.warnings).toEqual([
+      {
+        code: 'DEGRADED_RETRY',
+        title: 'Fallback attempt started',
+        message: 'Initial selector timed out.',
+      },
+    ]);
+  });
+
   it('maps a Step trace to exactly one Agent report and keeps input and output values', () => {
     const manifest = buildTestRunReportDump(result([step()]), index);
     const reportStep =
