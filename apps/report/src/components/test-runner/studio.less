@@ -683,8 +683,12 @@
   .runner-case-name {
     font-size: 14px;
     font-weight: 400;
-    max-width: 44%;
+    min-width: 0;
+    max-width: none;
     flex: 0 1 auto;
+  }
+  .runner-case-open:has(.runner-case-inline-summary) .runner-case-name {
+    max-width: 55%;
   }
   .runner-case-open small {
     background: var(--runner-warning-soft);
@@ -802,10 +806,123 @@
     font: inherit;
     color: var(--runner-text);
     margin: 0;
+    min-width: 0;
+    flex: 0 1 auto;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 380px;
+  }
+  .runner-case-title-bar {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px var(--runner-header-inset);
+    background: var(--runner-surface);
+    border-bottom: 1px solid var(--runner-border);
+  }
+  .runner-case-title-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    height: 20px;
+    padding: 0 6px;
+    border: 1px solid var(--runner-border);
+    border-radius: 4px;
+    background: var(--runner-bg);
+    color: var(--runner-subtle);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    user-select: none;
+  }
+  .runner-case-title-text {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--runner-text);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    user-select: text;
+  }
+  .runner-case-title-bar.is-expanded .runner-case-title-text {
+    white-space: pre-wrap;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+  .runner-case-title-actions {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    gap: 4px;
+    margin-left: 8px;
+  }
+  .runner-case-title-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    margin: -1px 0;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--runner-subtle);
+    font-family: var(--runner-font-sans);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 20px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+
+    &:hover {
+      background: var(--runner-hover);
+      color: var(--runner-text);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--runner-primary);
+      outline-offset: 1px;
+    }
+
+    svg {
+      width: 14px;
+      height: 14px;
+      flex: none;
+    }
+
+    &.is-copied {
+      color: var(--runner-success);
+    }
+
+    &.is-failed {
+      color: var(--runner-danger);
+    }
+  }
+  @media (max-width: 640px) {
+    .runner-case-title-bar.is-expanded {
+      flex-wrap: wrap;
+    }
+    .runner-case-title-bar.is-expanded .runner-case-title-badge {
+      order: 1;
+    }
+    .runner-case-title-bar.is-expanded .runner-case-title-actions {
+      order: 2;
+      margin-left: auto;
+    }
+    .runner-case-title-bar.is-expanded .runner-case-title-text {
+      order: 3;
+      flex-basis: 100%;
+    }
   }
   .runner-case-browse {
     position: static;
@@ -1295,7 +1412,8 @@
     .runner-case-inline-summary {
       display: none;
     }
-    .runner-case-name {
+    .runner-case-name,
+    .runner-case-open:has(.runner-case-inline-summary) .runner-case-name {
       max-width: none;
     }
   }
@@ -1659,6 +1777,27 @@
   .runner-file-case-row.is-detailed .runner-case-open {
     min-height: 22px;
   }
+  .runner-file-case-row.is-detailed
+    .runner-case-open:not(:has(.runner-case-inline-summary)) {
+    align-items: flex-start;
+
+    > .runner-step-status {
+      margin-top: 2px;
+    }
+
+    > small {
+      margin-top: 1px;
+    }
+
+    .runner-case-name {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 20px;
+    }
+  }
   .runner-file-case-row.is-detailed .runner-overview-case-steps {
     padding-left: calc(16px + var(--file-row-gap));
   }
@@ -1944,10 +2083,10 @@
   }
   .runner-switcher-list button {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     width: 100%;
-    height: 32px;
-    padding: 0 10px;
+    min-height: 32px;
+    padding: 6px 10px;
     gap: 8px;
     background: transparent;
     border: 0;
@@ -1956,6 +2095,9 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
+  }
+  .runner-switcher-list button > .runner-step-status {
+    margin-top: 2px;
   }
   .runner-switcher-list button:hover {
     background: var(--runner-hover);
@@ -1966,9 +2108,12 @@
   .runner-switcher-name {
     flex: 1;
     min-width: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
     overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
   .runner-switcher-list small {
     max-width: 45%;
@@ -1983,6 +2128,7 @@
     color: var(--runner-subtle);
     font-family: var(--runner-font-mono);
     font-size: 12px;
+    line-height: 20px;
     font-variant-numeric: tabular-nums;
   }
   .runner-switcher-empty {
