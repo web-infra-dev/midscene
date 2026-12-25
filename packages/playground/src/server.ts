@@ -44,7 +44,11 @@ import {
   globalModelConfigManager,
   overrideAIConfig,
 } from '@midscene/shared/env';
-import { annotateRects, imageInfoOfBase64 } from '@midscene/shared/img';
+import {
+  annotateRects,
+  convertBase64ImageToJpeg,
+  imageInfoOfBase64,
+} from '@midscene/shared/img';
 import { getDebug } from '@midscene/shared/logger';
 import type {
   MidsceneRecorderScreenshotAssetRef,
@@ -1184,6 +1188,7 @@ interface PlaygroundRecorderPageState {
 }
 
 interface PlaygroundRecorderSnapshot {
+  fromPreview?: boolean;
   screenshot?: string;
   pageState: PlaygroundRecorderPageState;
 }
@@ -1720,21 +1725,30 @@ class PlaygroundServer {
     };
   }
 
-  private captureCachedRecorderSnapshotBeforeInteract():
-    | PlaygroundRecorderSnapshot
-    | undefined {
+  private captureCachedRecorderSnapshotBeforeInteract(
+    interfaceType: string,
+    recorderFrame: unknown,
+  ): PlaygroundRecorderSnapshot | undefined {
+    const pageState = this._studioPreviewRecorderLastPageState;
+    if (!this._recorderSessionId || !pageState) return undefined;
+    const supplied =
+      interfaceType === 'android' &&
+      typeof recorderFrame === 'string' &&
+      recorderFrame.length <= 8 * 1024 * 1024 &&
+      /^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(recorderFrame);
+    const liveFrame = supplied
+      ? recorderFrame
+      : this._mjpegHandler.getLastFrameBase64();
     if (
-      !this._recorderSessionId ||
-      !this._studioPreviewRecorderLastPageState ||
-      this._recorderPendingCaptures > 0
+      liveFrame &&
+      ['android', 'computer', 'ios', 'harmony'].includes(interfaceType)
     ) {
-      return undefined;
+      return { fromPreview: true, screenshot: liveFrame, pageState };
     }
+    if (this._recorderPendingCaptures > 0) return undefined;
     return {
-      screenshot:
-        this._mjpegHandler.getLastFrameBase64() ||
-        this._studioPreviewRecorderLastScreenshot,
-      pageState: this._studioPreviewRecorderLastPageState,
+      screenshot: liveFrame || this._studioPreviewRecorderLastScreenshot,
+      pageState,
     };
   }
 
@@ -1769,6 +1783,17 @@ class PlaygroundServer {
     agent?: PageAgent,
   ): Promise<void> {
     if (!this._recorderSessionId) {
+      return;
+    }
+    // Native devices have no browser navigation to infer. A frame supplied by the
+    // preview belongs to this interaction, even with earlier captures pending.
+    if (snapshotBefore?.fromPreview) {
+      const event = await this.buildStudioPreviewRecorderEvent(
+        payload,
+        snapshotBefore.pageState,
+        snapshotBefore.screenshot,
+      );
+      if (event) this.queueStudioPreviewRecorderEventAppend(event, null);
       return;
     }
     const before =
@@ -1853,9 +1878,24 @@ class PlaygroundServer {
         : undefined;
     const shouldPersistScreenshot =
       shouldPersistStudioPreviewRecorderScreenshot(actionType);
-    const retainedScreenshot = shouldPersistScreenshot
+    let retainedScreenshot = shouldPersistScreenshot
       ? screenshotBefore || screenshotAfter
       : undefined;
+    // Keep the disk quota. Large lossless captures exhaust it in a short session.
+    if (
+      retainedScreenshot?.startsWith('data:image/png;base64,') &&
+      retainedScreenshot.length > 1024 * 1024
+    ) {
+      try {
+        const jpeg = await convertBase64ImageToJpeg(retainedScreenshot, 90);
+        if (jpeg.length < retainedScreenshot.length) retainedScreenshot = jpeg;
+      } catch (error) {
+        debugRecorderAssets(
+          'Could not compress recorder capture, keeping original: %s',
+          error,
+        );
+      }
+    }
     const deferScreenshotPersistence =
       actionType === 'Input' && payload.mode === 'typeOnly';
     const screenshotAsset = deferScreenshotPersistence
@@ -4037,31 +4077,36 @@ class PlaygroundServer {
 
       try {
         const interactStartedAt = Date.now();
+        const { recorderFrame, ...action } = req.body ?? {};
         debugInteract('received manual interact %o', {
-          payload: summarizeInteractPayload(req.body ?? {}),
+          payload: summarizeInteractPayload(action),
           interfaceType: agent.interface.interfaceType,
           recorderActive: Boolean(this._recorderSessionId),
           hasInputPrimitives: Boolean(agent.interface.inputPrimitives),
         });
+        // Never pass image bytes to an action, debug payload or event history.
         const recorderSnapshotBefore =
-          this.captureCachedRecorderSnapshotBeforeInteract();
+          this.captureCachedRecorderSnapshotBeforeInteract(
+            agent.interface.interfaceType,
+            recorderFrame,
+          );
         const inputPrimitives = agent.interface.inputPrimitives;
         if (inputPrimitives) {
-          await dispatchPointer(inputPrimitives, req.body ?? {}, () =>
+          await dispatchPointer(inputPrimitives, action, () =>
             agent.interface.size(),
           );
           debugInteract('primitive manual interact dispatched %o', {
-            payload: summarizeInteractPayload(req.body ?? {}),
+            payload: summarizeInteractPayload(action),
             elapsedMs: Date.now() - interactStartedAt,
           });
           res.json({});
           this.queueStudioPreviewRecorderEvent(
-            req.body ?? {},
+            action,
             recorderSnapshotBefore,
             agent,
           );
           debugInteract('manual interact completed %o', {
-            payload: summarizeInteractPayload(req.body ?? {}),
+            payload: summarizeInteractPayload(action),
             elapsedMs: Date.now() - interactStartedAt,
           });
           return;
@@ -4078,20 +4123,20 @@ class PlaygroundServer {
           });
         }
 
-        const params = buildInteractParams(actionType, req.body ?? {});
+        const params = buildInteractParams(actionType, action);
         await this.runInteractAction(agent, actionType, params);
         debugInteract('actionSpace manual interact dispatched %o', {
-          payload: summarizeInteractPayload(req.body ?? {}),
+          payload: summarizeInteractPayload(action),
           elapsedMs: Date.now() - interactStartedAt,
         });
         res.json({});
         this.queueStudioPreviewRecorderEvent(
-          req.body ?? {},
+          action,
           recorderSnapshotBefore,
           agent,
         );
         debugInteract('manual interact completed %o', {
-          payload: summarizeInteractPayload(req.body ?? {}),
+          payload: summarizeInteractPayload(action),
           elapsedMs: Date.now() - interactStartedAt,
         });
       } catch (error: unknown) {

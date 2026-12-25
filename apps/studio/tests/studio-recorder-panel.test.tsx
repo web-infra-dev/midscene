@@ -1169,6 +1169,7 @@ describe('StudioRecorderPanel', () => {
       'button[aria-label="Stopping recording"]',
     );
     expect(stoppingButton).not.toBeNull();
+    expect(stoppingButton?.textContent).toMatch(/Finalizing|Analyzing/);
     expect((stoppingButton as HTMLButtonElement | null)?.disabled).toBe(true);
     expect(
       stoppingButton?.classList.contains(

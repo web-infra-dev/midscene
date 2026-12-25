@@ -31,6 +31,7 @@ import { resolvePreviewConnectionInfo } from './runtime-info';
 import type { ScrcpyPreviewStatus } from './scrcpy-preview';
 
 interface PreviewRendererProps {
+  recordPreviewFrames?: boolean;
   connectingOverlay?: ReactNode;
   onDeviceSizeChange?: (size: { width: number; height: number } | null) => void;
   onScrcpyStatusChange?: (
@@ -60,6 +61,7 @@ function isNonLocalhostHttp(): boolean {
 }
 
 export function PreviewRenderer({
+  recordPreviewFrames,
   connectingOverlay,
   onDeviceSizeChange,
   onScrcpyStatusChange,
@@ -230,6 +232,14 @@ export function PreviewRenderer({
     [],
   );
 
+  // Capture synchronously before yielding to queued input or pointer dispatch.
+  const captureFrame = useCallback(() => {
+    if (!recordPreviewFrames || !scrcpyAvailable) return {};
+    const canvas = previewContentRef.current?.querySelector('canvas');
+    if (!canvas?.width || !canvas.height) return {};
+    return { recorderFrame: canvas.toDataURL('image/jpeg', 0.88) };
+  }, [recordPreviewFrames, scrcpyAvailable]);
+
   const clearTextInputTimer = useCallback(() => {
     if (textInputTimerRef.current) {
       clearTimeout(textInputTimerRef.current);
@@ -248,12 +258,14 @@ export function PreviewRenderer({
 
     pendingTextInputRef.current = '';
     pendingTextInputPointRef.current = null;
+    const frame = captureFrame();
     const previousFlush = textInputFlushPromiseRef.current ?? Promise.resolve();
     const flushPromise = previousFlush
       .catch(() => undefined)
       .then(async () => {
         const res = await enqueueManualControl(() =>
           playgroundSDK.interact({
+            ...frame,
             actionType: 'Input',
             value: text,
             mode: 'typeOnly',
@@ -274,6 +286,7 @@ export function PreviewRenderer({
     textInputFlushPromiseRef.current = trackedFlushPromise;
     return textInputFlushPromiseRef.current;
   }, [
+    captureFrame,
     clearTextInputTimer,
     enqueueManualControl,
     playgroundSDK,
@@ -282,9 +295,11 @@ export function PreviewRenderer({
 
   const handleTap = useCallback(
     async (point: { x: number; y: number }) => {
+      const frame = captureFrame();
       await flushPendingTextInput();
       const res = await enqueueManualControl(() =>
         playgroundSDK.interact({
+          ...frame,
           actionType: 'Tap',
           x: point.x,
           y: point.y,
@@ -295,6 +310,7 @@ export function PreviewRenderer({
       }
     },
     [
+      captureFrame,
       enqueueManualControl,
       flushPendingTextInput,
       playgroundSDK,
@@ -308,16 +324,18 @@ export function PreviewRenderer({
       end: { x: number; y: number },
       duration: number,
     ) => {
+      const frame = captureFrame();
       await flushPendingTextInput();
       const res = await enqueueManualControl(() =>
-        playgroundSDK.interact(
-          buildManualDragInteractPayload(
+        playgroundSDK.interact({
+          ...frame,
+          ...buildManualDragInteractPayload(
             manualDragActionType,
             start,
             end,
             duration,
           ),
-        ),
+        }),
       );
       if (!res.ok) {
         showManualControlError(`${manualDragActionType} failed`, res.error);
@@ -325,6 +343,7 @@ export function PreviewRenderer({
     },
     [
       enqueueManualControl,
+      captureFrame,
       flushPendingTextInput,
       manualDragActionType,
       playgroundSDK,
@@ -515,6 +534,7 @@ export function PreviewRenderer({
         />
       ) : scrcpyAvailable ? (
         <ScrcpyPanel
+          enableCapture={recordPreviewFrames !== undefined}
           connectingOverlay={connectingOverlay}
           deviceId={previewConnection.deviceId}
           onIntrinsicSize={setStreamSize}

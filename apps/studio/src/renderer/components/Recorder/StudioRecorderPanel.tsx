@@ -68,6 +68,7 @@ export function StudioRecorderPanel({
     readPersistedLanguage,
   );
   const [timelineCollapsed, setTimelineCollapsed] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [isStoppingRecording, setIsStoppingRecording] = useState(false);
   const [generation, setGeneration] = useState<StudioRecorderGenerationState>({
     sessionId: null,
@@ -409,6 +410,7 @@ export function StudioRecorderPanel({
         </div>
       }
       generation={generation}
+      isExporting={isExporting}
       isGenerating={isGenerating}
       onBackToList={() => {
         setDetailSessionId(null);
@@ -423,9 +425,10 @@ export function StudioRecorderPanel({
         if (!detailSession) {
           return;
         }
+        setIsExporting(true);
         void runPanelAction(() =>
           exportSessionCode(detailSession.id, activeCodeType),
-        );
+        ).finally(() => setIsExporting(false));
       }}
       onLanguageChange={handleLanguageChange}
       onRegenerateCode={() => {

@@ -1,5 +1,4 @@
 import {
-  DEFAULT_MIDSCENE_RECORDER_MARKDOWN_MAX_SCREENSHOTS,
   createMidsceneRecorderMarkdownScreenshotAssets,
   getMidsceneRecorderEventDescription,
   getMidsceneRecorderSemantic,
@@ -15,27 +14,40 @@ import type { StudioRecordedEvent, StudioRecordingSession } from './types';
 export async function materializeStudioRecorderSessionScreenshots(
   session: StudioRecordingSession,
   loadScreenshot: (assetId: string) => Promise<string | null>,
-  maxScreenshots = DEFAULT_MIDSCENE_RECORDER_MARKDOWN_MAX_SCREENSHOTS,
+  maxScreenshots = session.events.length,
 ): Promise<StudioRecordingSession> {
-  const events: StudioRecordedEvent[] = [];
-  let remainingScreenshots = Math.max(0, maxScreenshots);
-  for (const event of session.events) {
-    if (!event.screenshotAsset || remainingScreenshots === 0) {
-      events.push(event);
-      continue;
-    }
-    const screenshot = await loadScreenshot(event.screenshotAsset.id);
-    if (!screenshot) {
-      throw new Error(
-        `Recorder screenshot asset is unavailable: ${event.screenshotAsset.id}`,
-      );
-    }
-    remainingScreenshots -= 1;
-    events.push({
-      ...event,
-      screenshotAsset: undefined,
-      screenshotWithBox: screenshot,
-    });
+  const events = [...session.events];
+  const available = events.flatMap((event, index) =>
+    event.screenshotAsset ? [index] : [],
+  );
+  const count = Math.min(
+    available.length,
+    Math.max(0, Math.floor(maxScreenshots)),
+  );
+  // Sample across the full timeline when preparing a limited model request.
+  const indices = Array.from(
+    { length: count },
+    (_, i) =>
+      available[
+        count === 1 ? 0 : Math.round((i * (available.length - 1)) / (count - 1))
+      ],
+  );
+  // Keep IPC and image buffers bounded and preserve original timeline order.
+  for (let start = 0; start < indices.length; start += 4) {
+    await Promise.all(
+      indices.slice(start, start + 4).map(async (index) => {
+        const event = events[index];
+        const id = event.screenshotAsset!.id;
+        const screenshot = await loadScreenshot(id);
+        if (!screenshot)
+          throw new Error(`Recorder screenshot asset is unavailable: ${id}`);
+        events[index] = {
+          ...event,
+          screenshotAsset: undefined,
+          screenshotWithBox: screenshot,
+        };
+      }),
+    );
   }
   return { ...session, events };
 }
@@ -462,7 +474,9 @@ export async function createStudioRecorderZipBase64(
 ) {
   const zip = new JSZip();
   zip.file('recordings.md', generateStudioRecorderMarkdown(sessions));
-  for (const session of sessions) {
+  for (const [index, session] of sessions.entries()) {
+    const folder =
+      sessions.length > 1 ? `markdown/session-${index + 1}` : 'markdown';
     const baseName = `${sanitizeFileName(session.name)}-${session.id}`;
     const markdownSource = session.generatedCode?.markdown
       ? 'ai'
@@ -470,16 +484,17 @@ export async function createStudioRecorderZipBase64(
     const markdown =
       session.generatedCode?.markdown ||
       generateStudioRecorderMarkdownReplay(session);
-    zip.file(`markdown/${baseName}.md`, markdown);
+    zip.file(`${folder}/${baseName}.md`, markdown);
     zip.file(
-      `markdown/${baseName}.manifest.json`,
+      `${folder}/${baseName}.manifest.json`,
       createMarkdownReplayManifest(session, markdownSource),
     );
     for (const screenshot of createMidsceneRecorderMarkdownScreenshotAssets(
       session.events,
+      { maxScreenshots: session.events.length },
     )) {
       zip.file(
-        `markdown/${screenshot.relativePath.replace(/^\.\//, '')}`,
+        `${folder}/${screenshot.relativePath.replace(/^\.\//, '')}`,
         screenshot.base64Data,
         { base64: true },
       );
@@ -515,6 +530,7 @@ export async function createStudioRecorderMarkdownZipBase64(
   );
   for (const screenshot of createMidsceneRecorderMarkdownScreenshotAssets(
     session.events,
+    { maxScreenshots: session.events.length },
   )) {
     zip.file(
       screenshot.relativePath.replace(/^\.\//, ''),
@@ -529,16 +545,26 @@ export async function createStudioRecorderMarkdownZipBase64(
 
 export async function saveStudioRecorderFile(options: {
   defaultFileName: string;
-  content: string;
+  content: string | (() => Promise<string>);
   filters: SaveFileFilter[];
   title: string;
   encoding?: 'utf-8' | 'base64';
 }) {
+  let pending: Promise<string> | undefined;
+  const content = () => {
+    pending ??=
+      typeof options.content === 'function'
+        ? options.content()
+        : Promise.resolve(options.content);
+    return pending;
+  };
+  const download = async () =>
+    triggerBrowserDownload({ ...options, content: await content() });
   let shell: Pick<ElectronShellApi, 'chooseFileSavePath' | 'writeFile'>;
   try {
     shell = getElectronShell();
   } catch {
-    triggerBrowserDownload(options);
+    await download();
     return;
   }
 
@@ -553,12 +579,12 @@ export async function saveStudioRecorderFile(options: {
     }
     await shell.writeFile({
       path,
-      content: options.content,
+      content: await content(),
       encoding: options.encoding || 'utf-8',
     });
   } catch (error) {
     if (isMissingGenericFileBridgeError(error)) {
-      triggerBrowserDownload(options);
+      await download();
       return;
     }
     throw error;

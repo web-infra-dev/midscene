@@ -57,6 +57,7 @@ export type ScrcpyErrorOverlayRenderer = (
 ) => ReactNode;
 
 interface ScrcpyPanelProps {
+  enableCapture?: boolean;
   connectingOverlay?: ReactNode;
   deviceId?: string;
   /**
@@ -89,6 +90,7 @@ interface VideoMetadata {
 
 export function ScrcpyPanel({
   connectingOverlay,
+  enableCapture = false,
   deviceId,
   onIntrinsicSize,
   onStatusChange,
@@ -258,7 +260,7 @@ export function ScrcpyPanel({
 
     const createDecoder = async (codecId: ScrcpyVideoCodecId) => {
       const renderer = WebGLVideoFrameRenderer.isSupported
-        ? new WebGLVideoFrameRenderer()
+        ? new WebGLVideoFrameRenderer(undefined, enableCapture)
         : new BitmapVideoFrameRenderer();
       const canvas = renderer.canvas as HTMLCanvasElement;
       canvas.style.width = '100%';
@@ -442,7 +444,7 @@ export function ScrcpyPanel({
       disposed = true;
       cleanup();
     };
-  }, [deviceId, metadataTimeoutMs, retryNonce, serverUrl]);
+  }, [enableCapture, deviceId, metadataTimeoutMs, retryNonce, serverUrl]);
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>

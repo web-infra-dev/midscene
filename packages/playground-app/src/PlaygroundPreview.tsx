@@ -9,6 +9,7 @@ import type { ScrcpyErrorOverlayRenderer } from './ScrcpyPanel';
 import type { ScrcpyPreviewStatus } from './scrcpy-preview';
 
 export interface PlaygroundPreviewProps {
+  recordPreviewFrames?: boolean;
   connectingOverlay?: ReactNode;
   /**
    * Fires whenever the connected device's intrinsic screen size becomes

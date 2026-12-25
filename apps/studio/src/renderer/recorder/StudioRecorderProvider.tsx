@@ -1897,24 +1897,33 @@ export function StudioRecorderProvider({ children }: PropsWithChildren) {
         });
       }
 
+      const screenshotCount = sessionForCodegen.events.filter(
+        (event) => event.screenshotAsset || event.screenshotWithBox,
+      ).length;
+      const limit = DEFAULT_MIDSCENE_RECORDER_MARKDOWN_MAX_SCREENSHOTS;
       options.onProgress?.({
         step: 'code',
         status: 'loading',
         details:
-          type === 'playwright'
-            ? 'Generating Playwright test code...'
-            : type === 'markdown'
-              ? `Generating Markdown replay${
-                  options.language ? ` in ${options.language}` : ''
-                }...`
-              : `Generating YAML configuration${
-                  options.language ? ` in ${options.language}` : ''
-                }...`,
+          screenshotCount > limit
+            ? `Generating with all steps and up to ${limit} of ${screenshotCount} screenshots. The ZIP includes all retained screenshots.`
+            : type === 'playwright'
+              ? 'Generating Playwright test code...'
+              : type === 'markdown'
+                ? `Generating Markdown replay${
+                    options.language ? ` in ${options.language}` : ''
+                  }...`
+                : `Generating YAML configuration${
+                    options.language ? ` in ${options.language}` : ''
+                  }...`,
       });
       let code: string;
       try {
         code = await generateStudioRecorderCodeWithAI(
-          await materializeSessionForScreenshotExport(sessionForCodegen),
+          await materializeSessionForScreenshotExport(
+            sessionForCodegen,
+            DEFAULT_MIDSCENE_RECORDER_MARKDOWN_MAX_SCREENSHOTS,
+          ),
           {
             type,
             language: options.language,
@@ -2136,10 +2145,14 @@ export function StudioRecorderProvider({ children }: PropsWithChildren) {
     let pollTimer: ReturnType<typeof setInterval> | null = null;
 
     const pollEvents = async () => {
-      if (cancelled || !session) {
+      if (cancelled || !session || recorderRuntimeRef.current?.stopping) {
         return;
       }
-      await drainRecorderRuntime(session.id);
+      try {
+        await drainRecorderRuntime(session.id);
+      } catch (error) {
+        debugRecorder('Recorder poll failed: %s', error);
+      }
     };
 
     const startPreviewRecorder = async () => {
@@ -2193,7 +2206,7 @@ export function StudioRecorderProvider({ children }: PropsWithChildren) {
       }
       pollTimer = setInterval(() => {
         void pollEvents();
-      }, 500);
+      }, 150);
     };
 
     void startPreviewRecorder();
@@ -2298,9 +2311,10 @@ export function StudioRecorderProvider({ children }: PropsWithChildren) {
             'zip',
           ),
           filters: [{ name: 'ZIP Archive', extensions: ['zip'] }],
-          content: await createStudioRecorderMarkdownZipBase64(
-            await materializeSessionForScreenshotExport(session),
-          ),
+          content: async () =>
+            createStudioRecorderMarkdownZipBase64(
+              await materializeSessionForScreenshotExport(session),
+            ),
           encoding: 'base64',
         });
         return;
@@ -2364,26 +2378,18 @@ export function StudioRecorderProvider({ children }: PropsWithChildren) {
     if (!sessions.length) {
       return;
     }
-    let remainingScreenshots =
-      DEFAULT_MIDSCENE_RECORDER_MARKDOWN_MAX_SCREENSHOTS;
-    const exportSessions: StudioRecordingSession[] = [];
-    for (const session of sessions) {
-      const exportSession = await materializeSessionForScreenshotExport(
-        session,
-        remainingScreenshots,
-      );
-      remainingScreenshots -= exportSession.events.filter(
-        (event, index) =>
-          Boolean(event.screenshotWithBox) &&
-          !session.events[index]?.screenshotWithBox,
-      ).length;
-      exportSessions.push(exportSession);
-    }
     await saveStudioRecorderFile({
       title: 'Export Recorder Archive',
       defaultFileName: 'midscene-studio-recordings.zip',
       filters: [{ name: 'ZIP Archive', extensions: ['zip'] }],
-      content: await createStudioRecorderZipBase64(exportSessions),
+      content: async () => {
+        const exportSessions: StudioRecordingSession[] = [];
+        for (const session of sessions)
+          exportSessions.push(
+            await materializeSessionForScreenshotExport(session),
+          );
+        return createStudioRecorderZipBase64(exportSessions);
+      },
       encoding: 'base64',
     });
   }, [flushPendingRecorderInput, materializeSessionForScreenshotExport]);

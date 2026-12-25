@@ -575,6 +575,11 @@ export function RecorderFloatingPanel({
 }: RecorderFloatingPanelProps) {
   const timelineScrollRef = useRef<HTMLDivElement>(null);
   const showRecordingVisual = isRecording && !isStoppingRecording;
+  const pendingCount = isStoppingRecording
+    ? recorderPanelEvents.filter(
+        (event) => getMidsceneRecorderSemantic(event)?.status === 'pending',
+      ).length
+    : 0;
   const recordingButtonLabel = isStoppingRecording
     ? 'Stopping recording'
     : showRecordingVisual
@@ -699,7 +704,13 @@ export function RecorderFloatingPanel({
                 <RecorderButtonIcon />
               )}
               <span>
-                {showRecordingVisual ? 'Stop Recording' : 'Start Recording'}
+                {isStoppingRecording
+                  ? pendingCount
+                    ? `Analyzing ${pendingCount} remaining`
+                    : 'Finalizing…'
+                  : showRecordingVisual
+                    ? 'Stop Recording'
+                    : 'Start Recording'}
               </span>
             </button>
           </div>
