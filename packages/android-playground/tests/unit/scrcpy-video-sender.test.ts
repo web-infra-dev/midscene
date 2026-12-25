@@ -75,6 +75,24 @@ describe('ScrcpyVideoSender', () => {
     expect(packets.slice(-3)).toEqual([11, 62, 63]);
   });
 
+  it('reconnects if reset was written but no keyframe ever follows', async () => {
+    const { sender, socket, client } = await connect();
+    const reset = rs.fn(async () => {});
+    const acks: Array<() => void> = [];
+    client.on('video-data', (_, ack) => acks.push(ack));
+    for (let i = 0; i < 13; i++) sender.send(frame(), reset);
+    await rs.waitFor(() => expect(acks).toHaveLength(12));
+    rs.useFakeTimers();
+    const drained = once(socket, 'drained');
+    for (const ack of acks) ack();
+    client.emit('drained');
+    await drained;
+    expect(reset).toHaveBeenCalledTimes(1);
+    sender.send(frame(), reset);
+    await rs.advanceTimersByTimeAsync(SCRCPY_VIDEO_ACK_TIMEOUT_MS);
+    expect(socket.conn.readyState).toBe('closed');
+  });
+
   it('bounds an unacknowledged burst and closes instead of sending a partial GOP', async () => {
     const { sender, socket } = await connect();
     for (let index = 0; index < SCRCPY_MAX_IN_FLIGHT_PACKETS; index++) {

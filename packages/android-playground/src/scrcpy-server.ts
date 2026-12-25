@@ -437,6 +437,7 @@ export default class ScrcpyServer {
 
         sessionToClose.closeReason ??= reason;
         if (activeSession === sessionToClose) {
+          videoSender.cancelRecovery();
           activeSession = null;
         }
 

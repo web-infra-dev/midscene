@@ -30,12 +30,21 @@ export class ScrcpyVideoSender {
   private inFlightBytes = 0;
   private inFlightPackets = 0;
   private failed = false;
-  private recovery?: { reset: () => Promise<void>; requested: boolean };
+  private recovery?: {
+    reset: () => Promise<void>;
+    timer?: ReturnType<typeof setTimeout>;
+  };
 
   constructor(private readonly socket: Socket) {}
 
+  cancelRecovery() {
+    if (this.recovery?.timer) clearTimeout(this.recovery.timer);
+    this.recovery = undefined;
+  }
+
   private fail(message: string) {
     if (this.failed) return;
+    this.cancelRecovery();
     this.failed = true;
     debug(message);
     // Discard instead of waiting for an overloaded transport to drain. The
@@ -47,15 +56,15 @@ export class ScrcpyVideoSender {
     if (this.failed || !this.socket.connected) {
       throw new Error('Cannot send video on a closed scrcpy connection');
     }
-    if (this.recovery?.reset !== reset) this.recovery = undefined;
+    if (this.recovery?.reset !== reset) this.cancelRecovery();
     if (reset && packet.type === 'data') {
       if (this.inFlightPackets >= LIVE_PACKET_WINDOW) {
-        this.recovery ??= { reset, requested: false };
+        this.recovery ??= { reset };
         return;
       }
       if (this.recovery) {
         if (!packet.keyframe) return;
-        this.recovery = undefined;
+        this.cancelRecovery();
       }
     }
     const bytes = packet.data.byteLength;
@@ -84,10 +93,17 @@ export class ScrcpyVideoSender {
             !this.failed &&
             this.socket.connected &&
             recovery &&
-            !recovery.requested &&
+            !recovery.timer &&
             this.inFlightPackets <= 2
           ) {
-            recovery.requested = true;
+            // resetVideo resolves on writing the control message. Once ACKs
+            // drain, nothing else times out if the encoder never sends an IDR.
+            recovery.timer = setTimeout(() => {
+              if (this.recovery === recovery && this.socket.connected)
+                this.fail(
+                  'Timed out waiting for a scrcpy keyframe after reset',
+                );
+            }, SCRCPY_VIDEO_ACK_TIMEOUT_MS);
             void recovery.reset().catch(() => {
               if (this.recovery === recovery)
                 this.fail(
