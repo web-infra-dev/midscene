@@ -33,7 +33,7 @@ pnpm exec playwright install chromium
 ```typescript title="demo.ts"
 import 'dotenv/config';
 import { chromium } from 'playwright';
-import { PlaywrightAgent } from '@midscene/web/playwright';
+import { PlaywrightAgent } from '@midscene/web/playwright/agent';
 
 async function main() {
   const browser = await chromium.launch();
@@ -58,6 +58,10 @@ main().catch((error) => {
   process.exitCode = 1;
 });
 ```
+
+:::info
+`@midscene/web/playwright` 入口还会导出 Playwright Test 的 fixture，它加载时就会引入 `@playwright/test`。独立脚本没有安装该包，请从 `@midscene/web/playwright/agent` 导入 Agent；在 Playwright Test 用例中仍使用 `@midscene/web/playwright`。
+:::
 
 **3. 运行**
 

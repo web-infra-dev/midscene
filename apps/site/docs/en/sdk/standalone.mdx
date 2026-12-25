@@ -33,7 +33,7 @@ Save the following code as `demo.ts`, and make sure your verified model configur
 ```typescript title="demo.ts"
 import 'dotenv/config';
 import { chromium } from 'playwright';
-import { PlaywrightAgent } from '@midscene/web/playwright';
+import { PlaywrightAgent } from '@midscene/web/playwright/agent';
 
 async function main() {
   const browser = await chromium.launch();
@@ -58,6 +58,10 @@ main().catch((error) => {
   process.exitCode = 1;
 });
 ```
+
+:::info
+The `@midscene/web/playwright` entry also exports the Playwright Test fixture, which imports `@playwright/test` at module load. Standalone scripts do not install it, so import the Agent from `@midscene/web/playwright/agent`; inside a Playwright Test suite, keep using `@midscene/web/playwright`.
+:::
 
 **3. Run**
 
