@@ -1725,10 +1725,11 @@ class PlaygroundServer {
     };
   }
 
-  private captureCachedRecorderSnapshotBeforeInteract(
+  private async captureCachedRecorderSnapshotBeforeInteract(
     interfaceType: string,
     recorderFrame: unknown,
-  ): PlaygroundRecorderSnapshot | undefined {
+    frameSize: unknown,
+  ): Promise<PlaygroundRecorderSnapshot | undefined> {
     const pageState = this._studioPreviewRecorderLastPageState;
     if (!this._recorderSessionId || !pageState) return undefined;
     const supplied =
@@ -1743,7 +1744,24 @@ class PlaygroundServer {
       liveFrame &&
       ['android', 'computer', 'ios', 'harmony'].includes(interfaceType)
     ) {
-      return { fromPreview: true, screenshot: liveFrame, pageState };
+      const pageInfo =
+        frameSize &&
+        typeof frameSize === 'object' &&
+        'width' in frameSize &&
+        'height' in frameSize &&
+        typeof frameSize.width === 'number' &&
+        Number.isFinite(frameSize.width) &&
+        frameSize.width > 0 &&
+        typeof frameSize.height === 'number' &&
+        Number.isFinite(frameSize.height) &&
+        frameSize.height > 0
+          ? { width: frameSize.width, height: frameSize.height }
+          : await this.getActivePageInfo();
+      return {
+        fromPreview: true,
+        screenshot: liveFrame,
+        pageState: { ...pageState, pageInfo },
+      };
     }
     if (this._recorderPendingCaptures > 0) return undefined;
     return {
@@ -1788,10 +1806,13 @@ class PlaygroundServer {
     // Native devices have no browser navigation to infer. A frame supplied by the
     // preview belongs to this interaction, even with earlier captures pending.
     if (snapshotBefore?.fromPreview) {
+      const { pageState, screenshot } = snapshotBefore;
+      this._studioPreviewRecorderLastScreenshot = screenshot;
+      this._studioPreviewRecorderLastPageState = pageState;
       const event = await this.buildStudioPreviewRecorderEvent(
         payload,
-        snapshotBefore.pageState,
-        snapshotBefore.screenshot,
+        pageState,
+        screenshot,
       );
       if (event) this.queueStudioPreviewRecorderEventAppend(event, null);
       return;
@@ -4077,7 +4098,7 @@ class PlaygroundServer {
 
       try {
         const interactStartedAt = Date.now();
-        const { recorderFrame, ...action } = req.body ?? {};
+        const { recorderFrame, recorderFrameSize, ...action } = req.body ?? {};
         debugInteract('received manual interact %o', {
           payload: summarizeInteractPayload(action),
           interfaceType: agent.interface.interfaceType,
@@ -4086,9 +4107,10 @@ class PlaygroundServer {
         });
         // Never pass image bytes to an action, debug payload or event history.
         const recorderSnapshotBefore =
-          this.captureCachedRecorderSnapshotBeforeInteract(
+          await this.captureCachedRecorderSnapshotBeforeInteract(
             agent.interface.interfaceType,
             recorderFrame,
+            recorderFrameSize,
           );
         const inputPrimitives = agent.interface.inputPrimitives;
         if (inputPrimitives) {

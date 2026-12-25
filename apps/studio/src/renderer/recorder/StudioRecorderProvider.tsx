@@ -23,13 +23,14 @@ import {
 } from './codegen';
 import { mapPreviewRecorderEventToStudioRecordedEvent } from './event-mapper';
 import {
-  createStudioRecorderMarkdownZipBase64,
-  createStudioRecorderZipBase64,
+  createStudioRecorderMarkdownZip,
+  createStudioRecorderZip,
   generateStudioRecorderJson,
   generateStudioRecorderPlaywright,
   generateStudioRecorderYaml,
   getStudioRecorderExportVariantFileName,
   materializeStudioRecorderSessionScreenshots,
+  saveStudioRecorderArchive,
   saveStudioRecorderFile,
 } from './export';
 import { createSecureRecorderId } from './secure-id';
@@ -1383,10 +1384,11 @@ export function StudioRecorderProvider({ children }: PropsWithChildren) {
         }
 
         const result = await runtime.getRecorderEvents(runtime.cursor);
-        runtime.cursor = result.nextIndex;
         for (const event of result.events) {
           await recordPageEventRef.current(event);
+          runtime.cursor++;
         }
+        runtime.cursor = result.nextIndex;
       } while (runtime.drainAgain);
     })();
 
@@ -1458,10 +1460,6 @@ export function StudioRecorderProvider({ children }: PropsWithChildren) {
         );
       }
       const { playgroundSDK } = studioPlayground.controller.state;
-      const assetIds = session.events.flatMap((event) =>
-        event.screenshotAsset ? [event.screenshotAsset.id] : [],
-      );
-      await playgroundSDK.pruneRecorderScreenshotAssets(session.id, assetIds);
       return materializeStudioRecorderSessionScreenshots(
         session,
         (assetId) => playgroundSDK.getRecorderScreenshotAsset(assetId),
@@ -1628,8 +1626,21 @@ export function StudioRecorderProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'upsert-session', session: updatedSession });
     dispatch({ type: 'set-recording', isRecording: false });
     await persistStudioRecorderSession(updatedSession);
+    // Prune only against the final timeline. An export may hold an older
+    // snapshot while the save dialog is open.
+    if (studioPlayground.phase === 'ready') {
+      const ids = updatedSession.events.flatMap((event) =>
+        event.screenshotAsset ? [event.screenshotAsset.id] : [],
+      );
+      await studioPlayground.controller.state.playgroundSDK
+        .pruneRecorderScreenshotAssets(updatedSession.id, ids)
+        .catch((error) =>
+          debugRecorder('Recorder asset cleanup failed: %s', error),
+        );
+    }
     await generateSessionMetadata(updatedSession);
   }, [
+    studioPlayground,
     generateSessionMetadata,
     markPendingDescriptionsAsFallback,
     clearRecorderRuntime,
@@ -2303,19 +2314,17 @@ export function StudioRecorderProvider({ children }: PropsWithChildren) {
         if (!session.generatedCode?.markdown) {
           throw new Error('Generate AI Markdown before downloading.');
         }
-        await saveStudioRecorderFile({
+        await saveStudioRecorderArchive([session], {
           title: 'Export Recorder Markdown Replay',
           defaultFileName: getStudioRecorderExportVariantFileName(
             session,
             'markdown',
             'zip',
           ),
-          filters: [{ name: 'ZIP Archive', extensions: ['zip'] }],
-          content: async () =>
-            createStudioRecorderMarkdownZipBase64(
+          create: async () =>
+            createStudioRecorderMarkdownZip(
               await materializeSessionForScreenshotExport(session),
             ),
-          encoding: 'base64',
         });
         return;
       }
@@ -2378,19 +2387,14 @@ export function StudioRecorderProvider({ children }: PropsWithChildren) {
     if (!sessions.length) {
       return;
     }
-    await saveStudioRecorderFile({
+    await saveStudioRecorderArchive(sessions, {
       title: 'Export Recorder Archive',
       defaultFileName: 'midscene-studio-recordings.zip',
-      filters: [{ name: 'ZIP Archive', extensions: ['zip'] }],
-      content: async () => {
-        const exportSessions: StudioRecordingSession[] = [];
-        for (const session of sessions)
-          exportSessions.push(
-            await materializeSessionForScreenshotExport(session),
-          );
-        return createStudioRecorderZipBase64(exportSessions);
-      },
-      encoding: 'base64',
+      create: () =>
+        createStudioRecorderZip(
+          sessions,
+          materializeSessionForScreenshotExport,
+        ),
     });
   }, [flushPendingRecorderInput, materializeSessionForScreenshotExport]);
 

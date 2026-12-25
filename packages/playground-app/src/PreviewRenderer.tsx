@@ -234,11 +234,15 @@ export function PreviewRenderer({
 
   // Capture synchronously before yielding to queued input or pointer dispatch.
   const captureFrame = useCallback(() => {
-    if (!recordPreviewFrames || !scrcpyAvailable) return {};
+    if (!recordPreviewFrames || !deviceSize) return {};
+    // Use the very same logical dimensions as the pointer projection. The
+    // preview can be scaled down independently of device rotation and DPI.
+    const geometry = { recorderFrameSize: deviceSize };
+    if (!scrcpyAvailable) return geometry;
     const canvas = previewContentRef.current?.querySelector('canvas');
-    if (!canvas?.width || !canvas.height) return {};
-    return { recorderFrame: canvas.toDataURL('image/jpeg', 0.88) };
-  }, [recordPreviewFrames, scrcpyAvailable]);
+    if (!canvas?.width || !canvas.height) return geometry;
+    return { ...geometry, recorderFrame: canvas.toDataURL('image/jpeg', 0.88) };
+  }, [recordPreviewFrames, scrcpyAvailable, deviceSize]);
 
   const clearTextInputTimer = useCallback(() => {
     if (textInputTimerRef.current) {

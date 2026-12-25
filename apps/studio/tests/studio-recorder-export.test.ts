@@ -2,14 +2,23 @@ import { afterEach, describe, expect, it, rs } from '@rstest/core';
 /** @rstest-environment jsdom */
 import JSZip from 'jszip';
 import {
-  createStudioRecorderMarkdownZipBase64,
-  createStudioRecorderZipBase64,
+  createStudioRecorderMarkdownZip,
+  createStudioRecorderZip,
   generateStudioRecorderMarkdown,
   materializeStudioRecorderSessionScreenshots,
+  saveStudioRecorderArchive,
   saveStudioRecorderFile,
 } from '../src/renderer/recorder/export';
 import type { StudioRecordingSession } from '../src/renderer/recorder/types';
 import type { ElectronShellApi } from '../src/shared/electron-contract';
+
+const createStudioRecorderMarkdownZipBase64 = (
+  session: StudioRecordingSession,
+) => createStudioRecorderMarkdownZip(session).generateAsync({ type: 'base64' });
+const createStudioRecorderZipBase64 = async (
+  sessions: StudioRecordingSession[],
+) =>
+  (await createStudioRecorderZip(sessions)).generateAsync({ type: 'base64' });
 
 describe('studio recorder export', () => {
   afterEach(() => {
@@ -90,6 +99,26 @@ describe('studio recorder export', () => {
     expect(
       await archive.file('screenshots/event-030-click.png')?.async('string'),
     ).toBe('29');
+    const repeated = {
+      ...copy,
+      events: [
+        ...copy.events.slice(0, 29),
+        {
+          ...copy.events[29],
+          screenshotWithBox: copy.events[28].screenshotWithBox,
+        },
+      ],
+      generatedCode: { markdown: '![last](./screenshots/event-030-click.png)' },
+    };
+    const repeatedZip = await JSZip.loadAsync(
+      await createStudioRecorderMarkdownZipBase64(repeated),
+      { base64: true },
+    );
+    expect(
+      await repeatedZip
+        .file('screenshots/event-030-click.png')
+        ?.async('string'),
+    ).toBe('28');
     for (const limit of [0, 1, 20]) {
       const sampled = await materializeStudioRecorderSessionScreenshots(
         longSession,
@@ -118,6 +147,37 @@ describe('studio recorder export', () => {
         .file('markdown/session-2/screenshots/event-001-click.png')
         ?.async('string'),
     ).toBe('29');
+  });
+
+  it('keeps large archives binary instead of passing a base64 string through IPC', async () => {
+    const click = rs
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+    const create = rs.fn(() => 'blob:large-recording');
+    Object.defineProperty(window.URL, 'createObjectURL', {
+      value: create,
+      configurable: true,
+    });
+    Object.defineProperty(window.URL, 'revokeObjectURL', {
+      value: rs.fn(),
+      configurable: true,
+    });
+    const zip = new JSZip();
+    zip.file('recording.md', 'large recording');
+    await saveStudioRecorderArchive(
+      [
+        {
+          events: [{ screenshotAsset: { bytes: 128 * 1024 * 1024 } }],
+        } as StudioRecordingSession,
+      ],
+      {
+        title: 'Save',
+        defaultFileName: 'recording.zip',
+        create: async () => zip,
+      },
+    );
+    expect(create).toHaveBeenCalledWith(expect.any(Blob));
+    expect(click).toHaveBeenCalledTimes(1);
   });
 
   it('asks for a destination before reading a long recording and skips ZIP work when cancelled', async () => {

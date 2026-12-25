@@ -114,10 +114,14 @@ function triggerBrowserDownload(options: {
       ? base64ToBytes(options.content)
       : options.content;
   const blob = new Blob([data], { type: getExportMimeType(options.filters) });
+  downloadBlob(blob, options.defaultFileName);
+}
+
+function downloadBlob(blob: Blob, defaultFileName: string) {
   const url = window.URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = options.defaultFileName;
+  link.download = defaultFileName;
   link.style.display = 'none';
   document.body.appendChild(link);
   link.click();
@@ -469,12 +473,16 @@ export function generateStudioRecorderPlaywright(
   return lines.join('\n');
 }
 
-export async function createStudioRecorderZipBase64(
+export async function createStudioRecorderZip(
   sessions: StudioRecordingSession[],
+  loadSession?: (
+    session: StudioRecordingSession,
+  ) => Promise<StudioRecordingSession>,
 ) {
   const zip = new JSZip();
   zip.file('recordings.md', generateStudioRecorderMarkdown(sessions));
-  for (const [index, session] of sessions.entries()) {
+  for (const [index, original] of sessions.entries()) {
+    const session = loadSession ? await loadSession(original) : original;
     const folder =
       sessions.length > 1 ? `markdown/session-${index + 1}` : 'markdown';
     const baseName = `${sanitizeFileName(session.name)}-${session.id}`;
@@ -491,7 +499,7 @@ export async function createStudioRecorderZipBase64(
     );
     for (const screenshot of createMidsceneRecorderMarkdownScreenshotAssets(
       session.events,
-      { maxScreenshots: session.events.length },
+      { maxScreenshots: session.events.length, preserveEventPaths: true },
     )) {
       zip.file(
         `${folder}/${screenshot.relativePath.replace(/^\.\//, '')}`,
@@ -510,10 +518,10 @@ export async function createStudioRecorderZipBase64(
       zip.file(`${baseName}.spec.ts`, playwright);
     }
   }
-  return zip.generateAsync({ type: 'base64' });
+  return zip;
 }
 
-export async function createStudioRecorderMarkdownZipBase64(
+export function createStudioRecorderMarkdownZip(
   session: StudioRecordingSession,
 ) {
   const zip = new JSZip();
@@ -530,7 +538,7 @@ export async function createStudioRecorderMarkdownZipBase64(
   );
   for (const screenshot of createMidsceneRecorderMarkdownScreenshotAssets(
     session.events,
-    { maxScreenshots: session.events.length },
+    { maxScreenshots: session.events.length, preserveEventPaths: true },
   )) {
     zip.file(
       screenshot.relativePath.replace(/^\.\//, ''),
@@ -540,7 +548,46 @@ export async function createStudioRecorderMarkdownZipBase64(
       },
     );
   }
-  return zip.generateAsync({ type: 'base64' });
+  return zip;
+}
+
+// Large ZIPs can exceed both the IPC message limit and V8's maximum
+// string length when encoded as base64. Keep them binary in the renderer.
+export async function saveStudioRecorderArchive(
+  sessions: StudioRecordingSession[],
+  options: {
+    title: string;
+    defaultFileName: string;
+    create: () => Promise<JSZip>;
+  },
+) {
+  let bytes = 0;
+  for (const session of sessions) {
+    for (const event of session.events) {
+      bytes +=
+        event.screenshotAsset?.bytes ??
+        (
+          event.screenshotWithBox ||
+          event.screenshotBefore ||
+          event.screenshotAfter ||
+          ''
+        ).length;
+    }
+  }
+  if (bytes > 64 * 1024 * 1024) {
+    const zip = await options.create();
+    const blob = await zip.generateAsync({ type: 'blob', streamFiles: true });
+    downloadBlob(blob, options.defaultFileName);
+    return;
+  }
+  await saveStudioRecorderFile({
+    title: options.title,
+    defaultFileName: options.defaultFileName,
+    filters: [{ name: 'ZIP Archive', extensions: ['zip'] }],
+    content: async () =>
+      (await options.create()).generateAsync({ type: 'base64' }),
+    encoding: 'base64',
+  });
 }
 
 export async function saveStudioRecorderFile(options: {

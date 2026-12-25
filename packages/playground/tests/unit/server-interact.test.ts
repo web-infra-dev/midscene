@@ -649,6 +649,8 @@ describe('PlaygroundServer manual interaction APIs', () => {
             actionType: 'Tap',
             x: i % 20,
             y: 2,
+            recorderFrameSize:
+              i === 29 ? { width: 40, height: 10 } : { width: 20, height: 20 },
             recorderFrame: i === 29 ? lastFrame : VALID_PNG_BASE64,
           },
         },
@@ -673,6 +675,9 @@ describe('PlaygroundServer manual interaction APIs', () => {
       );
     }
     expect(events[0].rawPayload).not.toHaveProperty('recorderFrame');
+    expect(events[29].rawPayload).not.toHaveProperty('recorderFrameSize');
+    expect(events[0].pageInfo).toEqual({ width: 20, height: 20 });
+    expect(events[29].pageInfo).toEqual({ width: 40, height: 10 });
     expect(screenshotBase64.mock.calls.length).toBeLessThanOrEqual(1);
   });
 

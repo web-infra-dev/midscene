@@ -1155,9 +1155,7 @@ export default function MainContent({
                 style={webPreviewCanvasStyle}
               >
                 <PlaygroundPreview
-                  recordPreviewFrames={
-                    previewPlatform === 'android' && recorder?.state.isRecording
-                  }
+                  recordPreviewFrames={recorder?.state.isRecording}
                   connectingOverlay={
                     <ConnectingPreview
                       iconSrc={resolvePlatformLogo(previewPlatform)}
