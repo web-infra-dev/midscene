@@ -31,6 +31,7 @@ import { resolvePreviewConnectionInfo } from './runtime-info';
 import type { ScrcpyPreviewStatus } from './scrcpy-preview';
 
 interface PreviewRendererProps {
+  recordPreviewFrames?: boolean;
   connectingOverlay?: ReactNode;
   onDeviceSizeChange?: (size: { width: number; height: number } | null) => void;
   /** When native focus restoration is enabled, bind keyboard input to this recording. */
@@ -63,6 +64,7 @@ function isNonLocalhostHttp(): boolean {
 }
 
 export function PreviewRenderer({
+  recordPreviewFrames,
   connectingOverlay,
   onDeviceSizeChange,
   keyboardFocusSession,
@@ -254,6 +256,18 @@ export function PreviewRenderer({
     [],
   );
 
+  // Capture synchronously before yielding to queued input or pointer dispatch.
+  const captureFrame = useCallback(() => {
+    if (!recordPreviewFrames || !deviceSize) return {};
+    // Use the very same logical dimensions as the pointer projection. The
+    // preview can be scaled down independently of device rotation and DPI.
+    const geometry = { recorderFrameSize: deviceSize };
+    if (!scrcpyAvailable) return geometry;
+    const canvas = previewContentRef.current?.querySelector('canvas');
+    if (!canvas?.width || !canvas.height) return geometry;
+    return { ...geometry, recorderFrame: canvas.toDataURL('image/jpeg', 0.88) };
+  }, [recordPreviewFrames, scrcpyAvailable, deviceSize]);
+
   const clearTextInputTimer = useCallback(() => {
     if (textInputTimerRef.current) {
       clearTimeout(textInputTimerRef.current);
@@ -272,12 +286,14 @@ export function PreviewRenderer({
 
     pendingTextInputRef.current = '';
     pendingTextInputPointRef.current = null;
+    const frame = captureFrame();
     const previousFlush = textInputFlushPromiseRef.current ?? Promise.resolve();
     const flushPromise = previousFlush
       .catch(() => undefined)
       .then(async () => {
         const res = await enqueueManualControl(() =>
           playgroundSDK.interact({
+            ...frame,
             actionType: 'Input',
             value: text,
             mode: 'typeOnly',
@@ -300,6 +316,7 @@ export function PreviewRenderer({
     textInputFlushPromiseRef.current = trackedFlushPromise;
     return textInputFlushPromiseRef.current;
   }, [
+    captureFrame,
     clearTextInputTimer,
     focusSession,
     restoreKeyboardSink,
@@ -310,9 +327,11 @@ export function PreviewRenderer({
 
   const handleTap = useCallback(
     async (point: { x: number; y: number }) => {
+      const frame = captureFrame();
       await flushPendingTextInput();
       const res = await enqueueManualControl(() =>
         playgroundSDK.interact({
+          ...frame,
           actionType: 'Tap',
           ...(focusSession ? { keyboardFocusSession: focusSession } : {}),
           x: point.x,
@@ -324,6 +343,7 @@ export function PreviewRenderer({
       }
     },
     [
+      captureFrame,
       enqueueManualControl,
       flushPendingTextInput,
       focusSession,
@@ -338,16 +358,18 @@ export function PreviewRenderer({
       end: { x: number; y: number },
       duration: number,
     ) => {
+      const frame = captureFrame();
       await flushPendingTextInput();
       const res = await enqueueManualControl(() =>
-        playgroundSDK.interact(
-          buildManualDragInteractPayload(
+        playgroundSDK.interact({
+          ...frame,
+          ...buildManualDragInteractPayload(
             manualDragActionType,
             start,
             end,
             duration,
           ),
-        ),
+        }),
       );
       if (!res.ok) {
         showManualControlError(`${manualDragActionType} failed`, res.error);
@@ -355,6 +377,7 @@ export function PreviewRenderer({
     },
     [
       enqueueManualControl,
+      captureFrame,
       flushPendingTextInput,
       manualDragActionType,
       playgroundSDK,
@@ -550,6 +573,7 @@ export function PreviewRenderer({
         />
       ) : scrcpyAvailable ? (
         <ScrcpyPanel
+          enableCapture={recordPreviewFrames !== undefined}
           connectingOverlay={connectingOverlay}
           deviceId={previewConnection.deviceId}
           onIntrinsicSize={setStreamSize}

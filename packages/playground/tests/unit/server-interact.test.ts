@@ -1,4 +1,4 @@
-import { createReadStream } from 'node:fs';
+import { createReadStream, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,7 +8,9 @@ import {
 } from '@midscene/core';
 import * as coreActual from '@midscene/core' with { rstest: 'importActual' };
 import type { InputPrimitives } from '@midscene/core/device';
+import { convertBase64ImageToJpeg } from '@midscene/shared/img';
 import { beforeEach, describe, expect, rs, test } from '@rstest/core';
+import type { PlaygroundRecorderEvent } from '../../src/platform';
 import { PlaygroundServer } from '../../src/server';
 
 rs.mock('@midscene/core', () => ({
@@ -619,6 +621,64 @@ describe('PlaygroundServer manual interaction APIs', () => {
       await server.close();
       await rm(tempDir, { force: true, recursive: true });
     }
+  });
+
+  test('binds each Android tap to its displayed frame without queuing ADB captures', async () => {
+    const screenshotBase64 = rs.fn(async () => 'stale-adb-frame');
+    const server = new PlaygroundServer({
+      interface: {
+        interfaceType: 'android',
+        inputPrimitives: makeInputPrimitiveStub(),
+        actionSpace: () => [],
+        screenshotBase64,
+        size: async () => ({ width: 20, height: 20 }),
+      },
+    } as any);
+    await server.launch(6110);
+    await getRouteHandler(
+      server,
+      'post',
+      '/recorder/start',
+    )({ body: { sessionId: 'android-preview' } }, createMockResponse());
+    const interact = getRouteHandler(server, 'post', '/interact');
+    const lastFrame = await convertBase64ImageToJpeg(VALID_PNG_BASE64);
+    for (let i = 0; i < 30; i++) {
+      await interact(
+        {
+          body: {
+            actionType: 'Tap',
+            x: i % 20,
+            y: 2,
+            recorderFrameSize:
+              i === 29 ? { width: 40, height: 10 } : { width: 20, height: 20 },
+            recorderFrame: i === 29 ? lastFrame : VALID_PNG_BASE64,
+          },
+        },
+        createMockResponse(),
+      );
+    }
+    await server.waitForRecorderIdle();
+    const res = createMockResponse();
+    await getRouteHandler(
+      server,
+      'get',
+      '/recorder/events',
+    )({ query: { since: '0' } }, res);
+    const events = (res.body as { events: PlaygroundRecorderEvent[] }).events;
+    expect(events).toHaveLength(30);
+    expect(events.every((event) => event.screenshotAsset)).toBe(true);
+    for (const index of [0, 29]) {
+      const frame = index === 0 ? VALID_PNG_BASE64 : lastFrame;
+      expect(writeFileSync).toHaveBeenCalledWith(
+        expect.stringContaining(events[index].screenshotAsset!.id),
+        Buffer.from(frame.split(',')[1], 'base64'),
+      );
+    }
+    expect(events[0].rawPayload).not.toHaveProperty('recorderFrame');
+    expect(events[29].rawPayload).not.toHaveProperty('recorderFrameSize');
+    expect(events[0].pageInfo).toEqual({ width: 20, height: 20 });
+    expect(events[29].pageInfo).toEqual({ width: 40, height: 10 });
+    expect(screenshotBase64.mock.calls.length).toBeLessThanOrEqual(1);
   });
 
   test('POST /interact routes pointer events to input primitives', async () => {

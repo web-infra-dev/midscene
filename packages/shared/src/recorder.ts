@@ -136,6 +136,8 @@ export interface MidsceneRecorderMarkdownScreenshotAsset {
 export interface MidsceneRecorderMarkdownScreenshotOptions {
   baseDir?: string;
   maxScreenshots?: number;
+  /** Keep a path for each event in archives. Model inputs deduplicate by default. */
+  preserveEventPaths?: boolean;
 }
 
 export const DEFAULT_MIDSCENE_RECORDER_MARKDOWN_MAX_SCREENSHOTS = 20;
@@ -537,6 +539,7 @@ function selectRecorderScreenshotCandidates<
 
 function getRecorderScreenshotCandidates(
   events: MidsceneRecorderEvent[],
+  preserveEventPaths = false,
 ): RecorderScreenshotCandidate[] {
   const candidates: RecorderScreenshotCandidate[] = [];
   const seenScreenshots = new Set<string>();
@@ -549,7 +552,10 @@ function getRecorderScreenshotCandidates(
     }
 
     const screenshot = getRecorderEventScreenshot(event);
-    if (!screenshot || seenScreenshots.has(screenshot)) {
+    if (
+      !screenshot ||
+      (!preserveEventPaths && seenScreenshots.has(screenshot))
+    ) {
       continue;
     }
 
@@ -578,7 +584,10 @@ export function createMidsceneRecorderMarkdownScreenshotAssets(
     }
   > = [];
 
-  for (const candidate of getRecorderScreenshotCandidates(events)) {
+  for (const candidate of getRecorderScreenshotCandidates(
+    events,
+    options.preserveEventPaths,
+  )) {
     const parsedScreenshot = parseScreenshotDataUrl(candidate.screenshot);
     if (parsedScreenshot) {
       candidates.push({
