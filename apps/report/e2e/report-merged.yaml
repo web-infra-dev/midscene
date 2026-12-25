@@ -10,13 +10,13 @@ cases:
       - aiAssert: The merged report shows 2 tests, with 1 passed and 1 failed.
 
       # select another test in the merged report
-      - aiTap: the test Case selector above the Execution list
+      - aiTap: the dropdown showing "Login and verify inventory" below the Total, Passed, Failed and Other counts in the left sidebar
       - aiAssert: The selector offers Login and verify inventory and Login with intentional failure.
       - aiTap: Login with intentional failure in the open selector
       - aiAssert: Login with intentional failure is selected and its execution tasks are displayed.
 
       # filter the merged Case selector by result
-      - aiTap: the test Case selector above the Execution list
+      - aiTap: the dropdown showing "Login with intentional failure" below the Total, Passed, Failed and Other counts in the left sidebar
       # Native select dispatch is browser plumbing; assert its visible effect with AI.
       # chooseFailedStatus
       - javascript:

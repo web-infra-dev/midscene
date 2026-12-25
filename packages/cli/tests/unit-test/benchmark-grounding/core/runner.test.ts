@@ -309,6 +309,8 @@ describe('runTestcase', () => {
   });
 
   it('returns at timeout while cleanup is pending and freezes late usage and outcomes', async () => {
+    const timeoutMs = 20;
+    const clock = rs.spyOn(performance, 'now').mockReturnValue(0);
     let finishCleanup: (() => void) | undefined;
     mocks.locate.mockImplementation(async (_prompt, agent) => {
       agent.options.onLLMUsage({
@@ -322,12 +324,13 @@ describe('runTestcase', () => {
       () =>
         new Promise<void>((resolve) => {
           finishCleanup = resolve;
+          clock.mockReturnValue(timeoutMs);
         }),
     );
     const result = await runTestcase({
       testcase: fixture(),
       model,
-      timeoutMs: 20,
+      timeoutMs,
     });
     expect(result.output).toMatchObject({
       type: 'ERROR',
@@ -369,21 +372,25 @@ describe('runTestcase', () => {
   });
 
   it('handles late rejected model requests without overwriting timeout', async () => {
+    const timeoutMs = 10;
+    const clock = rs.spyOn(performance, 'now').mockReturnValue(0);
     let rejectRequest: ((reason: Error) => void) | undefined;
     mocks.locate.mockImplementation(
       () =>
         new Promise((_resolve, reject) => {
           rejectRequest = reject;
+          clock.mockReturnValue(timeoutMs);
         }),
     );
     const result = await runTestcase({
       testcase: fixture(),
       model,
-      timeoutMs: 10,
+      timeoutMs,
     });
+    expect(result.output.error?.code).toBe('TIMEOUT');
     const frozen = JSON.stringify(result);
     rejectRequest?.(new Error('late provider failure'));
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await new Promise((resolve) => setImmediate(resolve));
     expect(JSON.stringify(result)).toBe(frozen);
     expect(mocks.destroy).toHaveBeenCalledTimes(1);
   });
@@ -539,6 +546,8 @@ describe('runTestcase', () => {
   });
 
   it('does not add raw response usage arriving after timeout', async () => {
+    const timeoutMs = 15;
+    const clock = rs.spyOn(performance, 'now').mockReturnValue(0);
     let finish: ((response: Response) => void) | undefined;
     mocks.locate.mockImplementation(async (_prompt, agent) => {
       const wrapped = (await agent.options.createOpenAIClient(
@@ -547,6 +556,7 @@ describe('runTestcase', () => {
           fetch: () =>
             new Promise<Response>((resolve) => {
               finish = resolve;
+              clock.mockReturnValue(timeoutMs);
             }),
         },
       )) as { fetch: typeof fetch };
@@ -556,7 +566,7 @@ describe('runTestcase', () => {
     const result = await runTestcase({
       testcase: fixture(),
       model,
-      timeoutMs: 15,
+      timeoutMs,
     });
     expect(result.profiling).toMatchObject({
       calls: 1,
