@@ -418,6 +418,34 @@
           white-space: nowrap;
         }
 
+        .timing-stats-trigger {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          margin-left: 8px;
+          padding: 2px 8px;
+          height: 22px;
+          border: 1px solid #d9d9d9;
+          border-radius: 4px;
+          background: transparent;
+          color: #595959;
+          font-size: 12px;
+          font-weight: 500;
+          line-height: 1;
+          cursor: pointer;
+          flex-shrink: 0;
+          transition:
+            color 0.15s ease,
+            border-color 0.15s ease,
+            background-color 0.15s ease;
+
+          &:hover {
+            color: #1677ff;
+            border-color: #1677ff;
+            background: rgba(22, 119, 255, 0.06);
+          }
+        }
+
         .token-value {
           color: #595959;
           font-size: 14px;
@@ -837,6 +865,17 @@
         .token-value,
         .summary-time-value {
           color: #f8fafd;
+        }
+
+        .timing-stats-trigger {
+          border-color: rgba(255, 255, 255, 0.2);
+          color: rgba(248, 250, 253, 0.8);
+
+          &:hover {
+            color: #60a5fa;
+            border-color: #60a5fa;
+            background: rgba(96, 165, 250, 0.12);
+          }
         }
       }
     }
