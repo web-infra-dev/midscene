@@ -135,12 +135,14 @@ describe('playwright script Node', () => {
       { file: 'check.ts', params: null },
       { script: 'return 1', params: 'invalid' },
       { file: 'check.ts', params: [1, 2] },
-      { intent: 'Check the title' },
+      { strategy: 'auto-fallback', intent: 'Check the title' },
+      { strategy: 'script-only', intent: 'Check the title' },
       { intent: '  ', file: 'check.ts' },
       { intent: 123, script: 'return 1' },
-      { aiFallback: true, script: 'return 1' },
-      { aiFallback: true, file: 'check.ts' },
-      { aiFallback: 'true', intent: 'Click', script: 'return 1' },
+      { strategy: 'ai-only', script: 'return 1' },
+      { strategy: 'unknown', file: 'check.ts' },
+      { mode: 'auto', intent: 'Click', script: 'return 1' },
+      { aiFallback: true, intent: 'Click', script: 'return 1' },
       { script: 'return 1', file: 'check.js' },
     ]) {
       expect(playwrightInputSchema.safeParse(input).success).toBe(false);
@@ -165,9 +167,9 @@ describe('playwright script Node', () => {
         playwrightInputSchema.parse({
           ...input,
           intent: 'Sign in',
-          aiFallback: true,
+          strategy: 'auto-fallback',
         }),
-      ).toMatchObject({ aiFallback: true });
+      ).toMatchObject({ strategy: 'auto-fallback' });
     }
   });
 
@@ -229,15 +231,96 @@ describe('playwright script Node', () => {
       };
       const execute = (
         script = 'export default async ({ page }) => { await page.click(); }',
-        aiFallback = true,
+        strategy?: 'auto-fallback' | 'script-only' | 'ai-only',
       ) =>
         node.execute(
           agent,
-          { script, aiFallback, intent },
+          { script, strategy, intent },
           { signal: controller.signal },
         );
       return { controller, agent, page, execute };
     };
+
+    it('runs the raw intent without reading or compiling code', async () => {
+      const { agent, execute, controller } = setup();
+      const input = playwrightInputSchema.parse({
+        strategy: 'ai-only',
+        intent,
+      });
+      await expect(
+        node.execute(agent, input, { signal: controller.signal }),
+      ).resolves.toEqual({ summary: `AI intent succeeded: ${intent}` });
+      expect(agent.act).toHaveBeenCalledWith(intent, {
+        abortSignal: controller.signal,
+        cacheable: false,
+      });
+      agent.act.mockRejectedValue(new Error('model offline'));
+      await expect(execute('invalid syntax', 'ai-only')).rejects.toThrow(
+        'model offline',
+      );
+      expect(agent.act).toHaveBeenCalledTimes(2);
+      expect(agent.recordToReport).toHaveBeenLastCalledWith(
+        `AI intent failed: ${intent}`,
+      );
+    });
+
+    it('uses the runner default unless the step selects a strategy', async () => {
+      const { agent, controller } = setup();
+      const driver = {
+        ...agent,
+        testRunner: { playwrightStrategy: 'ai-only' as const },
+      };
+      const ctx = { signal: controller.signal };
+      const script = 'export default () => 42';
+      await expect(node.execute(driver, { script }, ctx)).rejects.toThrow(
+        'playwright.intent',
+      );
+      const intentOnly = playwrightInputSchema.parse({ intent });
+      await expect(node.execute(driver, intentOnly, ctx)).resolves.toEqual({
+        summary: `AI intent succeeded: ${intent}`,
+      });
+      await expect(node.execute(agent, intentOnly, ctx)).rejects.toThrow(
+        'playwright.script or playwright.file',
+      );
+      await node.execute(driver, { file: 'missing.ts', intent }, ctx);
+      await expect(
+        node.execute(driver, { strategy: 'script-only', script, intent }, ctx),
+      ).resolves.toMatchObject({ data: 42 });
+      expect(agent.act).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects invalid runner strategies before running code', async () => {
+      const { agent, controller } = setup();
+      await expect(
+        node.execute(
+          { ...agent, testRunner: { playwrightStrategy: 'typo' } },
+          { script: 'export default () => 42', intent },
+          { signal: controller.signal },
+        ),
+      ).rejects.toThrow(/auto-fallback/);
+    });
+
+    it('preserves cancellation when intent execution rejects', async () => {
+      const { agent, execute, controller } = setup();
+      agent.act.mockImplementation(async () => {
+        controller.abort(new Error('cancelled'));
+        throw new Error('transport failed');
+      });
+      await expect(execute(undefined, 'ai-only')).rejects.toThrow('cancelled');
+      expect(agent.recordToReport).not.toHaveBeenCalled();
+    });
+
+    it('propagates script failures without an intent by default', async () => {
+      const { agent, controller } = setup();
+      await expect(
+        node.execute(
+          agent,
+          { script: 'export default ({ page }) => page.click()' },
+          { signal: controller.signal },
+        ),
+      ).rejects.toThrow('Timeout 200ms');
+      expect(agent.act).not.toHaveBeenCalled();
+    });
 
     it('leaves successful scripts and disabled fallback alone', async () => {
       const { agent, execute } = setup();
@@ -248,7 +331,7 @@ describe('playwright script Node', () => {
       await expect(
         execute(
           'export default async ({ page }) => { await page.click(); }',
-          false,
+          'script-only',
         ),
       ).rejects.toThrow('Timeout 200ms exceeded.');
       expect(agent.act).not.toHaveBeenCalled();

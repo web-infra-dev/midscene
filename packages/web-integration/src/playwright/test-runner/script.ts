@@ -8,8 +8,8 @@ import type { TransformFailure } from 'esbuild';
 import type { BrowserContext, Page } from 'playwright';
 import { z } from 'zod/v4';
 import { recordPlaywrightStep } from './failure-analysis';
-import { describeScriptFailure, recoverAction } from './fallback';
-import type { PlaywrightTestRunnerAgent } from './types';
+import { describeScriptFailure, recoverAction, runIntent } from './fallback';
+import { type PlaywrightTestRunnerAgent, playwrightStrategies } from './types';
 import { requirePlaywrightAgent, throwIfAborted } from './utils';
 
 const warn = getDebug('playwright:script', { console: true });
@@ -32,6 +32,12 @@ export function definePlaywrightScript<T>(
   return run;
 }
 
+const strategySchema = z.enum(playwrightStrategies);
+const missingIntent =
+  'Playwright ai-only strategy requires a nonempty playwright.intent.';
+const missingScriptOrFile =
+  'Specify exactly one of playwright.script or playwright.file unless using ai-only strategy.';
+
 export const playwrightInputSchema = z
   .strictObject({
     intent: z
@@ -42,11 +48,10 @@ export const playwrightInputSchema = z
       .describe(
         'Step goal for the report, screenshot title and optional AI fallback.',
       ),
-    aiFallback: z
-      .boolean()
+    strategy: strategySchema
       .optional()
       .describe(
-        'On a Playwright script runtime failure, let the Agent complete the intent once. Off by default. Recovery returns no script data.',
+        'Execution strategy for this Playwright step. "auto-fallback" (default) runs the script first and falls back to AI intent only on eligible runtime failures (never on read, compile, load, or assertion errors). "script-only" runs only the script. "ai-only" runs only the AI intent and skips script loading.',
       ),
     analyzeOnFailure: z
       .boolean()
@@ -75,15 +80,29 @@ export const playwrightInputSchema = z
         'Path to a .js or .ts module exporting a default function, relative to the workflow YAML file.',
       ),
   })
+  .refine(({ script, file }) => script === undefined || file === undefined, {
+    message: 'Specify at most one of playwright.script or playwright.file.',
+  })
   .refine(
-    ({ script, file }) => (script === undefined) !== (file === undefined),
+    ({ script, file, intent }) =>
+      script !== undefined || file !== undefined || !!intent,
     {
-      message: 'Specify exactly one of playwright.script or playwright.file.',
+      message:
+        'Specify playwright.script, playwright.file, or playwright.intent.',
     },
   )
-  .refine(({ aiFallback, intent }) => !aiFallback || !!intent, {
+  .refine(
+    ({ script, file, strategy }) =>
+      strategy === undefined ||
+      strategy === 'ai-only' ||
+      (script === undefined) !== (file === undefined),
+    {
+      message: missingScriptOrFile,
+    },
+  )
+  .refine(({ strategy, intent }) => strategy !== 'ai-only' || !!intent, {
     path: ['intent'],
-    message: 'playwright.aiFallback requires a nonempty playwright.intent.',
+    message: missingIntent,
   });
 
 export type PlaywrightNodeInput = z.infer<typeof playwrightInputSchema>;
@@ -217,7 +236,7 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
     name: 'playwright',
     title: 'Run a Playwright script',
     description:
-      'Run trusted Playwright actions and assertions. Supply exactly one of script or file.',
+      'Run a Playwright script or an AI intent. auto-fallback (default) recovers eligible script runtime failures with intent.',
     stringInputKey: 'script',
     inputSchema: playwrightInputSchema,
     async execute(agent, input, executionContext) {
@@ -225,9 +244,26 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
       throwIfAborted(signal, 'playwright');
       const driver = requirePlaywrightAgent(agent);
       const page = driver.interface.underlyingPage;
+      const strategy = strategySchema.parse(
+        input.strategy ??
+          driver.testRunner?.playwrightStrategy ??
+          'auto-fallback',
+      );
+      const aiIntent =
+        strategy === 'script-only' ? undefined : input.intent?.trim();
       let reportTitle = input.intent;
       let runtimeError: Error | undefined;
       try {
+        if (strategy === 'ai-only') {
+          if (!aiIntent) throw new TypeError(missingIntent);
+          reportTitle = `AI intent failed: ${aiIntent}`;
+          await runIntent(driver, aiIntent, signal);
+          reportTitle = `AI intent succeeded: ${aiIntent}`;
+          return { summary: reportTitle };
+        }
+        if ((input.script === undefined) === (input.file === undefined)) {
+          throw new TypeError(missingScriptOrFile);
+        }
         const [compiled, { expect }] = await Promise.all([
           compile(input, sourceFile),
           import('playwright/test'),
@@ -249,7 +285,7 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
           throwIfAborted(signal, 'playwright');
           if (error instanceof Error) runtimeError = error;
           const failure = scriptError(error, compiled);
-          if (!input.aiFallback || !input.intent) throw failure;
+          if (!aiIntent) throw failure;
           const diagnostic = describeScriptFailure(error);
           if (!diagnostic) throw failure;
 
@@ -258,29 +294,29 @@ export const playwrightNode: AgentTestRunnerNodeDefinition<PlaywrightNodeInput> 
           if (!canRecover()) throw failure;
           await record(
             driver,
-            `Playwright failed: ${input.intent}`,
+            `Playwright failed: ${aiIntent}`,
             diagnostic.detail,
           );
           throwIfAborted(signal, 'playwright');
           if (!canRecover()) throw failure;
 
-          reportTitle = `AI fallback failed: ${input.intent}`;
+          reportTitle = `AI fallback failed: ${aiIntent}`;
           await recoverAction(
             driver,
-            input.intent,
+            aiIntent,
             diagnostic.detail,
             signal,
             failure,
           );
           runtimeError = undefined;
-          reportTitle = `AI fallback succeeded: ${input.intent}`;
+          reportTitle = `AI fallback succeeded: ${aiIntent}`;
           return { summary: `${reportTitle} (${diagnostic.reason})` };
         }
       } finally {
         // Keep the capture in this Step and never record an unrelated tab.
         if (
           !signal.aborted &&
-          (!input.aiFallback || driver.interface.underlyingPage === page)
+          (!aiIntent || driver.interface.underlyingPage === page)
         ) {
           await recordPlaywrightStep(
             driver,
