@@ -676,4 +676,42 @@ describe('TaskBuilder', () => {
       });
     },
   );
+
+  it('records callActionEnd even when action.call throws', async () => {
+    const failingAction: DeviceAction = {
+      name: 'FailingTap',
+      delayBeforeRunner: 0,
+      delayAfterRunner: 0,
+      call: rs.fn(async () => {
+        throw new Error('click target detached');
+      }),
+    };
+    const builder = new TaskBuilder({
+      getDefaultModelRuntime: () => mockModelRuntime,
+      interfaceInstance: new MockInterface([failingAction]),
+      service: {} as Service,
+      actionSpace: [failingAction],
+    });
+    const { tasks } = await builder.build(
+      [{ type: 'FailingTap', param: {} }],
+      mockModelRuntime,
+      mockModelRuntime,
+    );
+    const task = { timing: {} as Record<string, number> };
+    await expect(
+      tasks[0].executor({
+        task,
+        uiContext: {
+          shotSize: { width: 800, height: 600 },
+          shrunkShotToLogicalRatio: 1,
+        },
+      } as any),
+    ).rejects.toThrow('click target detached');
+
+    expect(typeof task.timing.callActionStart).toBe('number');
+    expect(typeof task.timing.callActionEnd).toBe('number');
+    expect(task.timing.callActionEnd).toBeGreaterThanOrEqual(
+      task.timing.callActionStart,
+    );
+  });
 });

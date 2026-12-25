@@ -362,58 +362,64 @@ export class TaskBuilder {
         abortSignal?.throwIfAborted();
         setTimingFieldOnce(timing, 'callActionStart');
         debug('calling action', action.name);
-        const actionResult = await action.call.call(
-          this.interface,
-          parsedParam,
-          useDefaultWait
-            ? { ...taskContext, signal: abortSignal }
-            : { ...taskContext, signal: abortSignal, skipDefaultWait: true },
-        );
-        setTimingFieldOnce(timing, 'callActionEnd');
+        let actionResult: any;
+        try {
+          actionResult = await action.call.call(
+            this.interface,
+            parsedParam,
+            useDefaultWait
+              ? { ...taskContext, signal: abortSignal }
+              : { ...taskContext, signal: abortSignal, skipDefaultWait: true },
+          );
+        } finally {
+          setTimingFieldOnce(timing, 'callActionEnd');
+        }
         debug('called action', action.name, 'result:', actionResult);
         abortSignal?.throwIfAborted();
 
         setTimingFieldOnce(timing, 'afterInvokeActionHookStart');
-        setTimingFieldOnce(timing, 'waitForActionReadyStart');
         try {
-          if (useDefaultWait) {
-            const delayAfterRunner =
-              action.delayAfterRunner ?? this.waitAfterAction ?? 300;
-            if (delayAfterRunner > 0)
-              await defineActionSleep(abortSignal).call({
-                timeMs: delayAfterRunner,
-              });
-            await this.interface.defaultActionWait?.(
+          setTimingFieldOnce(timing, 'waitForActionReadyStart');
+          try {
+            if (useDefaultWait) {
+              const delayAfterRunner =
+                action.delayAfterRunner ?? this.waitAfterAction ?? 300;
+              if (delayAfterRunner > 0)
+                await defineActionSleep(abortSignal).call({
+                  timeMs: delayAfterRunner,
+                });
+              await this.interface.defaultActionWait?.(
+                action.name,
+                parsedParam,
+                abortSignal,
+              );
+            } else {
+              await this.actionReadiness!.wait(
+                {
+                  id: taskContext.task.taskId,
+                  name: action.name,
+                  param: parsedParam,
+                },
+                abortSignal,
+                this.operationResource,
+              );
+            }
+          } finally {
+            setTimingFieldOnce(timing, 'waitForActionReadyEnd');
+          }
+          abortSignal?.throwIfAborted();
+          try {
+            await this.interface.afterInvokeAction?.(
               action.name,
               parsedParam,
               abortSignal,
             );
-          } else {
-            await this.actionReadiness!.wait(
-              {
-                id: taskContext.task.taskId,
-                name: action.name,
-                param: parsedParam,
-              },
-              abortSignal,
-              this.operationResource,
+          } catch (originalError: any) {
+            throw new Error(
+              `error in running afterInvokeAction for ${action.name}: ${originalError?.message || String(originalError)}`,
+              { cause: originalError },
             );
           }
-        } finally {
-          setTimingFieldOnce(timing, 'waitForActionReadyEnd');
-        }
-        abortSignal?.throwIfAborted();
-        try {
-          await this.interface.afterInvokeAction?.(
-            action.name,
-            parsedParam,
-            abortSignal,
-          );
-        } catch (originalError: any) {
-          throw new Error(
-            `error in running afterInvokeAction for ${action.name}: ${originalError?.message || String(originalError)}`,
-            { cause: originalError },
-          );
         } finally {
           setTimingFieldOnce(timing, 'afterInvokeActionHookEnd');
         }

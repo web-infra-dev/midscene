@@ -62,6 +62,9 @@ export interface ReportTimingBreakdown {
   wallTimeMs: number;
   wallTimeStart?: number;
   wallTimeEnd?: number;
+  /** Sum of all category durations; exceeds wallTimeMs when calls overlap concurrently. */
+  cumulativeTotalMs: number;
+  hasOverlap: boolean;
   executionCount: number;
   taskCount: number;
   categories: TimingCategoryRow[];
@@ -81,13 +84,75 @@ function finiteNumber(value: unknown): number | undefined {
     : undefined;
 }
 
-function validSpan(start: unknown, end: unknown): [number, number] | undefined {
-  const s = finiteNumber(start);
-  const e = finiteNumber(end);
-  if (s === undefined || e === undefined || e < s) {
-    return undefined;
+function mergeIntervals(
+  intervals: Array<[number, number]>,
+): Array<[number, number]> {
+  if (intervals.length <= 1) return intervals;
+  const sorted = [...intervals].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged: Array<[number, number]> = [sorted[0]];
+  for (let i = 1; i < sorted.length; i++) {
+    const [s, e] = sorted[i];
+    const last = merged[merged.length - 1];
+    if (s <= last[1]) {
+      last[1] = Math.max(last[1], e);
+    } else {
+      merged.push([s, e]);
+    }
   }
-  return [s, e];
+  return merged;
+}
+
+function subtractIntervals(
+  range: [number, number],
+  covered: Array<[number, number]>,
+): Array<[number, number]> {
+  const [rangeStart, rangeEnd] = range;
+  if (rangeEnd <= rangeStart) return [];
+  const clamped: Array<[number, number]> = [];
+  for (const [s, e] of covered) {
+    const cs = Math.max(rangeStart, s);
+    const ce = Math.min(rangeEnd, e);
+    if (ce > cs) {
+      clamped.push([cs, ce]);
+    }
+  }
+  if (clamped.length === 0) return [[rangeStart, rangeEnd]];
+  const merged = mergeIntervals(clamped);
+  const gaps: Array<[number, number]> = [];
+  let cursor = rangeStart;
+  for (const [s, e] of merged) {
+    if (s > cursor) {
+      gaps.push([cursor, s]);
+    }
+    cursor = Math.max(cursor, e);
+  }
+  if (cursor < rangeEnd) {
+    gaps.push([cursor, rangeEnd]);
+  }
+  return gaps;
+}
+
+/**
+ * Resolves a stage [start, end] span. When a stage started but failed/aborted
+ * before recording its own end timestamp, truncates it to the next recorded
+ * boundary (subsequent stage start or task end) so failed work isn't misfiled
+ * as framework overhead.
+ */
+function resolveStageSpan(
+  startVal: unknown,
+  endVal: unknown,
+  fallbackEnd: number | undefined,
+): [number, number] | undefined {
+  const s = finiteNumber(startVal);
+  if (s === undefined) return undefined;
+  const e = finiteNumber(endVal);
+  if (e !== undefined) {
+    return e >= s ? [s, e] : undefined;
+  }
+  if (fallbackEnd !== undefined && fallbackEnd >= s) {
+    return [s, fallbackEnd];
+  }
+  return undefined;
 }
 
 const NICE_AXIS_STEPS_MS = [
@@ -145,7 +210,7 @@ export function computePercentile(sortedValues: number[], p: number): number {
 
 export function computeDistribution(
   samples: SampleEntry[],
-  wallTimeMs: number,
+  shareDenominatorMs: number,
   totalOverrideMs?: number,
 ): DurationDistribution {
   const count = samples.length;
@@ -154,7 +219,7 @@ export function computeDistribution(
     return {
       count: 0,
       totalMs,
-      share: wallTimeMs > 0 ? totalMs / wallTimeMs : 0,
+      share: shareDenominatorMs > 0 ? totalMs / shareDenominatorMs : 0,
       avgMs: 0,
       p50Ms: 0,
       p90Ms: 0,
@@ -177,7 +242,7 @@ export function computeDistribution(
   return {
     count,
     totalMs,
-    share: wallTimeMs > 0 ? totalMs / wallTimeMs : 0,
+    share: shareDenominatorMs > 0 ? totalMs / shareDenominatorMs : 0,
     avgMs: Math.round(sumMs / count),
     p50Ms: computePercentile(durations, 0.5),
     p90Ms: computePercentile(durations, 0.9),
@@ -222,6 +287,25 @@ function taskDisplayLabel(task: ExecutionTask, executionName: string): string {
   return executionName ? `${parts} (${executionName})` : parts;
 }
 
+function getExecutionBounds(execution: ExecutionDump): {
+  start?: number;
+  end?: number;
+} {
+  let start: number | undefined;
+  let end: number | undefined;
+  for (const task of execution.tasks) {
+    const s = finiteNumber(task.timing?.start);
+    const e = finiteNumber(task.timing?.end);
+    if (s !== undefined) {
+      start = start === undefined ? s : Math.min(start, s);
+    }
+    if (e !== undefined) {
+      end = end === undefined ? e : Math.max(end, e);
+    }
+  }
+  return { start, end };
+}
+
 export function collectReportTimingBreakdown(
   dump: Pick<GroupedActionDump, 'executions'> | null | undefined,
 ): ReportTimingBreakdown {
@@ -232,6 +316,8 @@ export function collectReportTimingBreakdown(
   ) {
     return {
       wallTimeMs: 0,
+      cumulativeTotalMs: 0,
+      hasOverlap: false,
       executionCount: 0,
       taskCount: 0,
       categories: [],
@@ -242,6 +328,7 @@ export function collectReportTimingBreakdown(
   let wallTimeStart: number | undefined;
   let wallTimeEnd: number | undefined;
   let taskCount = 0;
+  let hasOverlap = false;
 
   const modelSubSamples = new Map<
     string,
@@ -270,14 +357,9 @@ export function collectReportTimingBreakdown(
 
   const idleSamples: SampleEntry[] = [];
   const otherSamples: SampleEntry[] = [];
-
   const segments: TimelineSegment[] = [];
 
-  let prevExecEnd: number | undefined;
-  let prevExecIndex = -1;
-  let prevExecName = '';
   let segmentSeq = 0;
-
   const nextSegId = () => `seg-${segmentSeq++}`;
 
   const pushModelSample = (
@@ -293,27 +375,42 @@ export function collectReportTimingBreakdown(
     modelAllSamples.push(entry);
   };
 
-  const getExecutionBounds = (
-    execution: ExecutionDump,
-  ): { start?: number; end?: number } => {
-    let start: number | undefined;
-    let end: number | undefined;
-    for (const task of execution.tasks) {
-      const s = finiteNumber(task.timing?.start);
-      const e = finiteNumber(task.timing?.end);
-      if (s !== undefined) {
-        start = start === undefined ? s : Math.min(start, s);
-      }
-      if (e !== undefined) {
-        end = end === undefined ? e : Math.max(end, e);
-      }
-    }
-    return { start, end };
-  };
+  // Precompute execution bounds and sort chronologically while preserving original indices
+  const indexedExecutions = dump.executions.map((execution, originalIndex) => {
+    const { start, end } = getExecutionBounds(execution);
+    return {
+      execution,
+      originalIndex,
+      name: execution.name || `Step ${originalIndex + 1}`,
+      start,
+      end,
+    };
+  });
 
-  dump.executions.forEach((execution, executionIndex) => {
-    const execName = execution.name || `Step ${executionIndex + 1}`;
-    const { start: execStart, end: execEnd } = getExecutionBounds(execution);
+  const sortedExecutions = [...indexedExecutions].sort((a, b) => {
+    if (a.start === undefined && b.start === undefined) {
+      return a.originalIndex - b.originalIndex;
+    }
+    if (a.start === undefined) return 1;
+    if (b.start === undefined) return -1;
+    if (a.start !== b.start) return a.start - b.start;
+    const aEnd = a.end ?? a.start;
+    const bEnd = b.end ?? b.start;
+    if (aEnd !== bEnd) return aEnd - bEnd;
+    return a.originalIndex - b.originalIndex;
+  });
+
+  let mergedExecEnd: number | undefined;
+  let mergedExecEndRef: (typeof indexedExecutions)[number] | undefined;
+
+  for (const item of sortedExecutions) {
+    const {
+      execution,
+      originalIndex: executionIndex,
+      name: execName,
+      start: execStart,
+      end: execEnd,
+    } = item;
 
     if (execStart !== undefined) {
       wallTimeStart =
@@ -326,43 +423,67 @@ export function collectReportTimingBreakdown(
         wallTimeEnd === undefined ? execEnd : Math.max(wallTimeEnd, execEnd);
     }
 
-    if (
-      prevExecEnd !== undefined &&
-      execStart !== undefined &&
-      execStart > prevExecEnd
-    ) {
-      const gapBeforeMs = execStart - prevExecEnd;
-      const gapLabel = `#${prevExecIndex + 1} → #${executionIndex + 1}`;
-      const targetTask = execution.tasks[0];
-      idleSamples.push({
-        durationMs: gapBeforeMs,
-        label: gapLabel,
-        executionIndex,
-        task: targetTask,
-      });
-      segments.push({
-        id: nextSegId(),
-        category: 'other',
-        subKey: 'other:externalIdle',
-        label: `External Idle (${gapLabel})`,
-        start: prevExecEnd,
-        end: execStart,
-        durationMs: gapBeforeMs,
-        executionIndex,
-        executionName: execName,
-        task: targetTask,
-        gapDetail: {
-          fromExecutionIndex: prevExecIndex,
-          fromExecutionName: prevExecName,
-          toExecutionIndex: executionIndex,
-          toExecutionName: execName,
-        },
-      });
+    // External idle gap between chronologically merged execution intervals
+    if (mergedExecEnd !== undefined && execStart !== undefined) {
+      if (execStart > mergedExecEnd && mergedExecEndRef) {
+        const gapMs = execStart - mergedExecEnd;
+        const gapLabel = `#${mergedExecEndRef.originalIndex + 1} → #${executionIndex + 1}`;
+        const targetTask = execution.tasks[0];
+        idleSamples.push({
+          durationMs: gapMs,
+          label: gapLabel,
+          executionIndex,
+          task: targetTask,
+        });
+        segments.push({
+          id: nextSegId(),
+          category: 'other',
+          subKey: 'other:externalIdle',
+          label: `External Idle (${gapLabel})`,
+          start: mergedExecEnd,
+          end: execStart,
+          durationMs: gapMs,
+          executionIndex,
+          executionName: execName,
+          task: targetTask,
+          gapDetail: {
+            fromExecutionIndex: mergedExecEndRef.originalIndex,
+            fromExecutionName: mergedExecEndRef.name,
+            toExecutionIndex: executionIndex,
+            toExecutionName: execName,
+          },
+        });
+      } else if (execStart < mergedExecEnd) {
+        hasOverlap = true;
+      }
     }
 
-    let prevTaskEnd: number | undefined;
+    if (
+      execEnd !== undefined &&
+      (mergedExecEnd === undefined || execEnd > mergedExecEnd)
+    ) {
+      mergedExecEnd = execEnd;
+      mergedExecEndRef = item;
+    }
 
-    for (const task of execution.tasks) {
+    // Sort tasks within this execution chronologically for intra-execution gaps
+    const sortedTasks = execution.tasks
+      .map((task, idx) => ({
+        task,
+        idx,
+        start: finiteNumber(task.timing?.start),
+      }))
+      .sort((a, b) => {
+        if (a.start === undefined && b.start === undefined)
+          return a.idx - b.idx;
+        if (a.start === undefined) return 1;
+        if (b.start === undefined) return -1;
+        return a.start - b.start || a.idx - b.idx;
+      });
+
+    let mergedTaskEnd: number | undefined;
+
+    for (const { task } of sortedTasks) {
       taskCount += 1;
       const timing = task.timing;
       if (!timing) continue;
@@ -371,32 +492,67 @@ export function collectReportTimingBreakdown(
       const taskEnd = finiteNumber(timing.end);
 
       // Intra-execution gap between consecutive tasks
-      if (
-        prevTaskEnd !== undefined &&
-        taskStart !== undefined &&
-        taskStart > prevTaskEnd
-      ) {
-        const intraGap = taskStart - prevTaskEnd;
-        otherSamples.push({
-          durationMs: intraGap,
-          label: `Task gap (${execName})`,
-          executionIndex,
-          task,
-        });
+      if (mergedTaskEnd !== undefined && taskStart !== undefined) {
+        if (taskStart > mergedTaskEnd) {
+          const intraGap = taskStart - mergedTaskEnd;
+          otherSamples.push({
+            durationMs: intraGap,
+            label: `Task gap (${execName})`,
+            executionIndex,
+            task,
+          });
+          segments.push({
+            id: nextSegId(),
+            category: 'other',
+            subKey: 'other:framework',
+            label: 'Framework Overhead',
+            start: mergedTaskEnd,
+            end: taskStart,
+            durationMs: intraGap,
+            executionIndex,
+            executionName: execName,
+            task,
+          });
+        } else if (taskStart < mergedTaskEnd) {
+          hasOverlap = true;
+        }
       }
-      if (taskEnd !== undefined) {
-        prevTaskEnd = taskEnd;
+      if (
+        taskEnd !== undefined &&
+        (mergedTaskEnd === undefined || taskEnd > mergedTaskEnd)
+      ) {
+        mergedTaskEnd = taskEnd;
       }
 
       const displayLabel = taskDisplayLabel(task, execName);
+
+      // Compute next-boundary fallback for unclosed/failed stages
+      const stageStarts = [
+        finiteNumber(timing.getUiContextStart),
+        finiteNumber(timing.callAiStart),
+        finiteNumber(timing.beforeInvokeActionHookStart),
+        finiteNumber(timing.callActionStart),
+        finiteNumber(timing.afterInvokeActionHookStart),
+        finiteNumber(timing.captureAfterCallingSnapshotStart),
+      ];
+      const nextBoundaryAfter = (stageIdx: number): number | undefined => {
+        for (let i = stageIdx + 1; i < stageStarts.length; i++) {
+          if (stageStarts[i] !== undefined) return stageStarts[i];
+        }
+        return taskEnd;
+      };
+
+      const knownSpans: Array<[number, number]> = [];
       let accountedMs = 0;
 
       // 1. Pre-task UI context / screenshot
-      const uiCtxSpan = validSpan(
+      const uiCtxSpan = resolveStageSpan(
         timing.getUiContextStart,
         timing.getUiContextEnd,
+        nextBoundaryAfter(0),
       );
       if (uiCtxSpan) {
+        knownSpans.push(uiCtxSpan);
         const dur = uiCtxSpan[1] - uiCtxSpan[0];
         accountedMs += dur;
         const entry: SampleEntry = {
@@ -424,8 +580,13 @@ export function collectReportTimingBreakdown(
       }
 
       // 2. Model call (callAiStart -> callAiEnd)
-      const aiSpan = validSpan(timing.callAiStart, timing.callAiEnd);
+      const aiSpan = resolveStageSpan(
+        timing.callAiStart,
+        timing.callAiEnd,
+        nextBoundaryAfter(1),
+      );
       if (aiSpan) {
+        knownSpans.push(aiSpan);
         const dur = aiSpan[1] - aiSpan[0];
         accountedMs += dur;
         const sub = getModelSubCategory(task);
@@ -452,21 +613,25 @@ export function collectReportTimingBreakdown(
       }
 
       // 3. Action stages (beforeInvokeActionHook, callAction, afterInvokeActionHook)
-      const beforeSpan = validSpan(
+      const beforeSpan = resolveStageSpan(
         timing.beforeInvokeActionHookStart,
         timing.beforeInvokeActionHookEnd,
+        nextBoundaryAfter(2),
       );
-      const callActionSpan = validSpan(
+      const callActionSpan = resolveStageSpan(
         timing.callActionStart,
         timing.callActionEnd,
+        nextBoundaryAfter(3),
       );
-      const afterSpan = validSpan(
+      const afterSpan = resolveStageSpan(
         timing.afterInvokeActionHookStart,
         timing.afterInvokeActionHookEnd,
+        nextBoundaryAfter(4),
       );
 
       let taskActionTotal = 0;
       if (beforeSpan) {
+        knownSpans.push(beforeSpan);
         const dur = beforeSpan[1] - beforeSpan[0];
         accountedMs += dur;
         taskActionTotal += dur;
@@ -493,6 +658,7 @@ export function collectReportTimingBreakdown(
       }
 
       if (callActionSpan) {
+        knownSpans.push(callActionSpan);
         const dur = callActionSpan[1] - callActionSpan[0];
         accountedMs += dur;
         taskActionTotal += dur;
@@ -519,6 +685,7 @@ export function collectReportTimingBreakdown(
       }
 
       if (afterSpan) {
+        knownSpans.push(afterSpan);
         const dur = afterSpan[1] - afterSpan[0];
         accountedMs += dur;
         taskActionTotal += dur;
@@ -554,11 +721,13 @@ export function collectReportTimingBreakdown(
       }
 
       // 4. Post-task snapshot
-      const afterSnapSpan = validSpan(
+      const afterSnapSpan = resolveStageSpan(
         timing.captureAfterCallingSnapshotStart,
         timing.captureAfterCallingSnapshotEnd,
+        nextBoundaryAfter(5),
       );
       if (afterSnapSpan) {
+        knownSpans.push(afterSnapSpan);
         const dur = afterSnapSpan[1] - afterSnapSpan[0];
         accountedMs += dur;
         const entry: SampleEntry = {
@@ -585,51 +754,53 @@ export function collectReportTimingBreakdown(
         }
       }
 
-      // 5. Remaining unaccounted time inside this task
-      const taskTotal =
-        finiteNumber(timing.cost) ??
-        (taskStart !== undefined &&
+      // 5. Uncovered complement intervals within [taskStart, taskEnd] -> Framework Overhead
+      if (
+        taskStart !== undefined &&
         taskEnd !== undefined &&
-        taskEnd >= taskStart
-          ? taskEnd - taskStart
-          : 0);
-      const unaccounted = Math.max(0, taskTotal - accountedMs);
-      if (unaccounted > 0) {
-        otherSamples.push({
-          durationMs: unaccounted,
-          label: displayLabel,
-          executionIndex,
-          task,
-        });
-        // If no known sub-spans were recorded at all, emit a single 'other' segment
-        if (
-          accountedMs === 0 &&
-          taskStart !== undefined &&
-          taskEnd !== undefined &&
-          taskEnd > taskStart
-        ) {
-          segments.push({
-            id: nextSegId(),
-            category: 'other',
-            subKey: 'other:task',
+        taskEnd > taskStart
+      ) {
+        const complementSpans = subtractIntervals(
+          [taskStart, taskEnd],
+          knownSpans,
+        );
+        for (const [cStart, cEnd] of complementSpans) {
+          const dur = cEnd - cStart;
+          if (dur > 0) {
+            otherSamples.push({
+              durationMs: dur,
+              label: displayLabel,
+              executionIndex,
+              task,
+            });
+            segments.push({
+              id: nextSegId(),
+              category: 'other',
+              subKey: 'other:framework',
+              label: 'Framework Overhead',
+              start: cStart,
+              end: cEnd,
+              durationMs: dur,
+              executionIndex,
+              executionName: execName,
+              task,
+            });
+          }
+        }
+      } else {
+        const taskTotal = finiteNumber(timing.cost) ?? 0;
+        const unaccounted = Math.max(0, taskTotal - accountedMs);
+        if (unaccounted > 0) {
+          otherSamples.push({
+            durationMs: unaccounted,
             label: displayLabel,
-            start: taskStart,
-            end: taskEnd,
-            durationMs: taskEnd - taskStart,
             executionIndex,
-            executionName: execName,
             task,
           });
         }
       }
     }
-
-    if (execEnd !== undefined) {
-      prevExecEnd = execEnd;
-      prevExecIndex = executionIndex;
-      prevExecName = execName;
-    }
-  });
+  }
 
   const wallTimeMs =
     wallTimeStart !== undefined &&
@@ -637,6 +808,26 @@ export function collectReportTimingBreakdown(
     wallTimeEnd >= wallTimeStart
       ? wallTimeEnd - wallTimeStart
       : 0;
+
+  const combinedOtherSamples = [...idleSamples, ...otherSamples];
+  const sumSamples = (arr: SampleEntry[]) =>
+    arr.reduce((acc, s) => acc + s.durationMs, 0);
+
+  const cumulativeTotalMs =
+    sumSamples(screenshotAllSamples) +
+    sumSamples(modelAllSamples) +
+    sumSamples(actionTaskSamples) +
+    sumSamples(combinedOtherSamples);
+
+  if (wallTimeMs > 0 && cumulativeTotalMs > wallTimeMs) {
+    hasOverlap = true;
+  }
+
+  // In sequential runs cumulativeTotalMs === wallTimeMs; under concurrent overlap
+  // normalizing by cumulativeTotalMs keeps shares within 0..100% while preserving
+  // exact cumulative Total / Count / Avg values.
+  const shareDenominatorMs =
+    hasOverlap && cumulativeTotalMs > 0 ? cumulativeTotalMs : wallTimeMs;
 
   // Build ordered category rows
   const modelChildren: TimingCategoryRow[] = Array.from(
@@ -646,7 +837,7 @@ export function collectReportTimingBreakdown(
       key,
       category: 'model' as const,
       label,
-      ...computeDistribution(samples, wallTimeMs),
+      ...computeDistribution(samples, shareDenominatorMs),
     }))
     .sort((a, b) => b.totalMs - a.totalMs);
 
@@ -655,19 +846,19 @@ export function collectReportTimingBreakdown(
       key: 'action:callAction',
       category: 'action' as const,
       label: 'Execute Action',
-      ...computeDistribution(actionSubSamples.callAction, wallTimeMs),
+      ...computeDistribution(actionSubSamples.callAction, shareDenominatorMs),
     },
     {
       key: 'action:beforeHook',
       category: 'action' as const,
       label: 'Pre-action Wait',
-      ...computeDistribution(actionSubSamples.beforeHook, wallTimeMs),
+      ...computeDistribution(actionSubSamples.beforeHook, shareDenominatorMs),
     },
     {
       key: 'action:afterHook',
       category: 'action' as const,
       label: 'Post-action Wait',
-      ...computeDistribution(actionSubSamples.afterHook, wallTimeMs),
+      ...computeDistribution(actionSubSamples.afterHook, shareDenominatorMs),
     },
   ].filter((row) => row.count > 0);
 
@@ -676,13 +867,19 @@ export function collectReportTimingBreakdown(
       key: 'screenshot:getUiContext',
       category: 'screenshot' as const,
       label: 'getUiContext (pre)',
-      ...computeDistribution(screenshotSubSamples.getUiContext, wallTimeMs),
+      ...computeDistribution(
+        screenshotSubSamples.getUiContext,
+        shareDenominatorMs,
+      ),
     },
     {
       key: 'screenshot:afterCalling',
       category: 'screenshot' as const,
       label: 'after-calling snapshot (post)',
-      ...computeDistribution(screenshotSubSamples.afterCalling, wallTimeMs),
+      ...computeDistribution(
+        screenshotSubSamples.afterCalling,
+        shareDenominatorMs,
+      ),
     },
   ].filter((row) => row.count > 0);
 
@@ -691,45 +888,43 @@ export function collectReportTimingBreakdown(
       key: 'other:externalIdle',
       category: 'other' as const,
       label: 'External Idle (between steps)',
-      ...computeDistribution(idleSamples, wallTimeMs),
+      ...computeDistribution(idleSamples, shareDenominatorMs),
     },
     {
       key: 'other:framework',
       category: 'other' as const,
       label: 'Framework Overhead',
-      ...computeDistribution(otherSamples, wallTimeMs),
+      ...computeDistribution(otherSamples, shareDenominatorMs),
     },
   ].filter((row) => row.count > 0);
-
-  const combinedOtherSamples = [...idleSamples, ...otherSamples];
 
   const categories: TimingCategoryRow[] = [
     {
       key: 'screenshot',
       category: 'screenshot',
       label: 'Screenshot & UI Context',
-      ...computeDistribution(screenshotAllSamples, wallTimeMs),
+      ...computeDistribution(screenshotAllSamples, shareDenominatorMs),
       children: screenshotChildren,
     },
     {
       key: 'model',
       category: 'model',
       label: 'Model Calls',
-      ...computeDistribution(modelAllSamples, wallTimeMs),
+      ...computeDistribution(modelAllSamples, shareDenominatorMs),
       children: modelChildren,
     },
     {
       key: 'action',
       category: 'action',
       label: 'Action & Wait',
-      ...computeDistribution(actionTaskSamples, wallTimeMs),
+      ...computeDistribution(actionTaskSamples, shareDenominatorMs),
       children: actionChildren,
     },
     {
       key: 'other',
       category: 'other',
       label: 'Idle & Other',
-      ...computeDistribution(combinedOtherSamples, wallTimeMs),
+      ...computeDistribution(combinedOtherSamples, shareDenominatorMs),
       children: otherChildren,
     },
   ];
@@ -740,6 +935,8 @@ export function collectReportTimingBreakdown(
     wallTimeMs,
     wallTimeStart,
     wallTimeEnd,
+    cumulativeTotalMs,
+    hasOverlap,
     executionCount: dump.executions.length,
     taskCount,
     categories,
