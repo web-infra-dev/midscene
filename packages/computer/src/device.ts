@@ -753,6 +753,11 @@ export class ComputerDevice implements AbstractInterface {
           displayGeometry: this.displayGeometry,
         });
 
+        const session =
+          process.platform === 'win32' ? opts?.keyboardFocusSession : undefined;
+        const host = session
+          ? this.inputDriver.beginKeyboardFocusCapture()
+          : undefined;
         const frontmostBefore =
           process.platform === 'darwin'
             ? readDarwinFrontmostApplication()
@@ -774,6 +779,10 @@ export class ComputerDevice implements AbstractInterface {
           'primary',
         );
 
+        if (session) {
+          await this.inputDriver.delay(CLICK_FOCUS_SETTLE_DELAY);
+          this.inputDriver.rememberKeyboardFocus(session, host);
+        }
         if (frontmostBefore && process.platform === 'darwin') {
           await sleep(CLICK_FOCUS_SETTLE_DELAY);
           const frontmostAfter = readDarwinFrontmostApplication();
@@ -850,7 +859,11 @@ export class ComputerDevice implements AbstractInterface {
         );
         const element = opts?.target as LocateResultElement | undefined;
 
-        if (element) {
+        if (process.platform === 'win32' && opts?.keyboardFocusSession) {
+          await this.inputDriver.restoreKeyboardFocus(
+            opts.keyboardFocusSession,
+          );
+        } else if (element) {
           await this.focusKeyboardTarget(element, INPUT_FOCUS_DELAY);
 
           if (opts?.replace !== false) {
@@ -863,7 +876,11 @@ export class ComputerDevice implements AbstractInterface {
       },
       keyboardPress: async (keyName, opts) => {
         const target = opts?.target as LocateResultElement | undefined;
-        if (target) {
+        if (process.platform === 'win32' && opts?.keyboardFocusSession) {
+          await this.inputDriver.restoreKeyboardFocus(
+            opts.keyboardFocusSession,
+          );
+        } else if (target) {
           await this.focusKeyboardTarget(target, 50);
         }
 

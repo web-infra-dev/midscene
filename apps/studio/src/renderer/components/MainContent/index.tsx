@@ -1168,6 +1168,16 @@ export default function MainContent({
                       statusLabel={previewStatusText || previewConnectingLabel}
                     />
                   }
+                  keyboardFocusSession={
+                    recorder?.state.currentSessionId ?? undefined
+                  }
+                  restoreWindowFocus={
+                    previewPlatform === 'computer' &&
+                    recorder?.state.isRecording &&
+                    navigator.platform.startsWith('Win')
+                      ? window.electronShell?.focusRecorder
+                      : undefined
+                  }
                   onDeviceSizeChange={setPreviewDeviceSize}
                   onScrcpyStatusChange={(status, statusText) => {
                     setPreviewStatus(status);

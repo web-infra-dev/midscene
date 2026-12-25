@@ -647,6 +647,19 @@ const registerIpcHandlers = () => {
       mainWindow.maximize();
     }
   });
+  ipcMain.handle(IPC_CHANNELS.focusRecorder, (event) => {
+    if (
+      process.platform !== 'win32' ||
+      !mainWindow ||
+      mainWindow.isDestroyed() ||
+      mainWindow.webContents !== event.sender ||
+      mainWindow.isMinimized() ||
+      !mainWindow.isVisible()
+    )
+      return;
+    mainWindow.focus();
+    mainWindow.webContents.focus();
+  });
   ipcMain.handle(IPC_CHANNELS.closeWindow, () => {
     mainWindow?.close();
   });

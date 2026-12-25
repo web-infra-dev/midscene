@@ -224,14 +224,52 @@ describe('DeviceInteractionLayer keyboard capture', () => {
     });
   });
 
+  it('cancels delayed native focus restoration after recording stops', async () => {
+    rs.useFakeTimers();
+    rs.spyOn(document, 'hasFocus').mockReturnValue(false);
+    const restoreWindowFocus = rs.fn(async () => {});
+    const tap = createDeferred<void>();
+    const { overlay, root } = await renderKeyboardLayer({
+      onTap: () => tap.promise,
+      restoreWindowFocus,
+    });
+    await act(async () => {
+      for (const type of ['pointerdown', 'pointerup'])
+        overlay.dispatchEvent(
+          new MouseEvent(type, { bubbles: true, clientX: 50, clientY: 50 }),
+        );
+    });
+    await act(async () => {
+      root.render(
+        createElement(DeviceInteractionLayer, {
+          enabled: true,
+          keyboardEnabled: true,
+          deviceSize: { width: 100, height: 100 },
+          onTap: () => tap.promise,
+        }),
+      );
+    });
+    await act(async () => {
+      tap.resolve();
+      await tap.promise;
+    });
+    await act(async () => {
+      rs.runOnlyPendingTimers();
+    });
+    expect(restoreWindowFocus).not.toHaveBeenCalled();
+    await act(async () => root.unmount());
+  });
+
   it('refocuses the keyboard sink after an async tap steals focus', async () => {
     rs.useFakeTimers();
+    const focusWindow = rs.fn(async () => {});
+    rs.spyOn(document, 'hasFocus').mockReturnValue(false);
     const tapDeferred = createDeferred<void>();
     const onTap = rs.fn(() => tapDeferred.promise);
     const hostInput = document.createElement('input');
     document.body.appendChild(hostInput);
     const { keyboardSink, onTextInput, overlay, root } =
-      await renderKeyboardLayer({ onTap });
+      await renderKeyboardLayer({ onTap, restoreWindowFocus: focusWindow });
 
     await act(async () => {
       overlay.dispatchEvent(
@@ -264,6 +302,7 @@ describe('DeviceInteractionLayer keyboard capture', () => {
     await act(async () => {
       rs.runOnlyPendingTimers();
     });
+    expect(focusWindow).toHaveBeenCalledTimes(1);
 
     expect(document.activeElement).toBe(keyboardSink);
 

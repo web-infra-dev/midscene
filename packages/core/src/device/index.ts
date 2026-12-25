@@ -97,8 +97,17 @@ export interface ResolvedSwipeInputPrimitive {
   inputMode: SwipeInputMode;
 }
 
+/** Opt-in desktop input routing. The token identifies a recording, never an OS handle. */
+interface KeyboardFocusOptions {
+  /** Bind the window activated by a tap and restore it for subsequent typing and shortcuts. */
+  keyboardFocusSession?: string;
+}
+
 export interface PointerInputPrimitives {
-  tap(p: PointerPoint, opts?: { duration?: number }): Promise<void>;
+  tap(
+    p: PointerPoint,
+    opts?: KeyboardFocusOptions & { duration?: number },
+  ): Promise<void>;
   doubleClick?(p: PointerPoint): Promise<void>;
   rightClick?(p: PointerPoint): Promise<void>;
   middleClick?(p: PointerPoint): Promise<void>;
@@ -117,11 +126,14 @@ export interface TouchInputPrimitives {
 }
 
 export interface KeyboardInputPrimitives {
-  keyboardPress(keyName: string, opts?: { target?: unknown }): Promise<void>;
+  keyboardPress(
+    keyName: string,
+    opts?: KeyboardFocusOptions & { target?: unknown },
+  ): Promise<void>;
   cursorMove?(direction: 'left' | 'right', times?: number): Promise<void>;
   typeText(
     value: string,
-    opts?: {
+    opts?: KeyboardFocusOptions & {
       autoDismissKeyboard?: boolean;
       keyboardDismissStrategy?: 'esc-first' | 'back-first';
       keyboardTypeDelay?: number;
