@@ -2,8 +2,8 @@ import { playwrightNode } from '@/playwright/test-runner/script';
 import { expect } from '@playwright/test';
 import { test } from './fixture';
 
-for (const mode of ['script', 'intent', 'auto'] as const) {
-  test(`Playwright ${mode} saves exactly one mug once`, async ({
+for (const strategy of ['script-only', 'ai-only', 'auto-fallback'] as const) {
+  test(`Playwright ${strategy} saves exactly one mug once`, async ({
     agentForPage,
     page,
   }) => {
@@ -21,19 +21,19 @@ for (const mode of ['script', 'intent', 'auto'] as const) {
       agent,
       {
         intent: 'Set the cart quantity to one mug and save the cart.',
-        mode,
+        strategy,
         script: `
         export default async ({ page }) => {
           await page.locator('#add').click()
-          await page.locator('${mode === 'auto' ? '#old-save' : '#save'}').click({ timeout: 300 })
+          await page.locator('${strategy === 'auto-fallback' ? '#old-save' : '#save'}').click({ timeout: 300 })
         }
       `,
       },
       { signal: AbortSignal.timeout(90_000) },
     );
-    if (mode === 'auto')
+    if (strategy === 'auto-fallback')
       expect(result?.summary).toContain('AI fallback succeeded');
-    if (mode === 'intent')
+    if (strategy === 'ai-only')
       expect(result?.summary).toContain('AI intent succeeded');
     await expect(page.locator('#save')).toHaveAttribute('data-clicks', '1');
     await expect(page.locator('#count')).toHaveText('1');
@@ -57,7 +57,7 @@ test('does not trigger AI fallback on Playwright assertion failures', async ({
       agent,
       {
         intent: 'Verify status is Saved',
-        mode: 'auto',
+        strategy: 'auto-fallback',
         script:
           "export default async ({ page, expect }) => { await expect(page.locator('#status')).toHaveText('Saved', { timeout: 300 }); }",
       },
