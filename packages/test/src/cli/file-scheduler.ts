@@ -35,6 +35,7 @@ interface FileProjectState {
   finished: boolean;
   fatal: boolean;
   setupFailed: boolean;
+  fileFailed: boolean;
 }
 
 interface FileSchedulerOptions {
@@ -47,6 +48,7 @@ interface FileSchedulerOptions {
   runDir: string;
   preflightFailed: boolean;
   shouldBail(): boolean;
+  consumeRetryBudget?(): boolean;
   addFailedCases(count: number): void;
   announceProject(project: PreparedExecutionProject, index: number): void;
   onProgress(project: PreparedExecutionProject, message: string): void;
@@ -69,6 +71,7 @@ export async function runPreparedFiles(
     finished: false,
     fatal: false,
     setupFailed: false,
+    fileFailed: false,
   }));
   let nextProject = 0;
   let resourcesUnresolved = false;
@@ -198,11 +201,7 @@ export async function runPreparedFiles(
       // A presentation failure must not prevent releasing owned resources.
       options.onInfrastructureError(error);
     }
-    const failed =
-      state.fatal ||
-      options.signal.aborted ||
-      state.cases.some((item) => item.status !== 'success') ||
-      state.documents.some((item) => item.status !== 'success');
+    const failed = state.fatal || options.signal.aborted || state.fileFailed;
     state.lifecycle = await runWithConsoleLogScope(
       { projectName: state.prepared.project.name, phase: 'teardown' },
       () => state.runtime!.finish(failed ? 'failed' : 'success'),
@@ -335,7 +334,7 @@ export async function runPreparedFiles(
         prepared,
         `  [document ${invocationIndex + 1}/${prepared.invocations.length}] ${invocation.document.sourcePath}`,
       );
-      await executeDocumentInvocation({
+      const final = await executeDocumentInvocation({
         invocation,
         project,
         projectContext: state.runtime.context,
@@ -343,6 +342,7 @@ export async function runPreparedFiles(
         signal: state.runtime.signal,
         rootSignal: options.signal,
         shouldBail: options.shouldBail,
+        consumeRetryBudget: options.consumeRetryBudget,
         isProjectFatal: () => state.fatal,
         markProjectFatal: () => {
           if (state.fatal) return;
@@ -373,6 +373,12 @@ export async function runPreparedFiles(
           unresolved(state);
         },
       });
+      if (
+        final &&
+        (final.document.status === 'failed' ||
+          final.cases.some((item) => item.status !== 'success'))
+      )
+        state.fileFailed = true;
     } catch (error) {
       state.fatal = true;
       fileResourcesPending =

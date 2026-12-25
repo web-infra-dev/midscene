@@ -15,6 +15,7 @@ export {
   NodeScopeTeardownError,
   FatalDeviceError,
   isFatalDeviceError,
+  isNonRetryableWorkflowError,
   CaseExecutionError,
   WorkflowDocumentExecutionError,
   normalizeNodeExecutionError,

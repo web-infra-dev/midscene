@@ -3,6 +3,7 @@ import { sep } from 'node:path';
 import {
   type StepReferenceField,
   classifyWorkflowDocumentFormat,
+  validateCaseRetry,
   validateWorkflowStepReferences,
 } from '@midscene/core/internal/test-runner';
 import type { JsonValue } from '../cli/test-project';
@@ -191,7 +192,7 @@ export function collectWorkflowDocument(
     }
     rejectUnknownKeys(
       definition,
-      ['name', 'tags', 'steps'],
+      ['name', 'tags', 'retry', 'steps'],
       `Case ${caseIndex + 1}`,
     );
     if (
@@ -209,6 +210,8 @@ export function collectWorkflowDocument(
         { caseIndex },
       );
     }
+    const { retry } = definition;
+    validateCaseRetry(retry, caseIndex);
     const tags = definition.tags ?? [];
     if (
       !Array.isArray(tags) ||
@@ -247,6 +250,7 @@ export function collectWorkflowDocument(
       definition: {
         name: definition.name,
         tags: tags as string[],
+        ...(retry !== undefined ? { retry } : {}),
         steps,
       },
     };

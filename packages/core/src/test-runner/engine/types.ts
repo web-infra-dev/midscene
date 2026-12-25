@@ -23,6 +23,7 @@ import type {
   DocumentSetupDefinition,
   ProjectSetupDefinition,
   ResolvedExecutionProject,
+  RetryOption,
   WorkflowExecutionProject,
 } from '../project';
 
@@ -269,7 +270,10 @@ export interface RunWorkflowDocumentOptions<TContext = undefined> {
   resolveNode(name: string): NodeDefinition<any, any, TContext>;
   project?: WorkflowExecutionProject;
   projectContext?: TContext;
-  retry?: number;
+  retry?: RetryOption;
+  overrideCaseRetry?: boolean;
+  /** Optional global retry budget hook; return false to stop admitting retries. */
+  consumeRetryBudget?(): boolean;
   signal?: AbortSignal;
   defaultTimeoutMs?: number;
   shouldStop?(): boolean;

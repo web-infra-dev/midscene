@@ -12,6 +12,7 @@ export interface TestRunHealthAttempt {
 /** Minimal Case shape accepted by the shared Test run health calculator. */
 export interface TestRunHealthCase {
   status: 'success' | 'failed' | 'not-run';
+  firstStatus?: TestRunHealthAttempt['status'];
   attempts?: readonly TestRunHealthAttempt[];
   /** The legacy single-attempt representation used by execution outcomes. */
   run?: TestRunHealthAttempt;
@@ -54,13 +55,21 @@ export const calculateTestRunHealth = (
   let failed = 0;
   let notRun = 0;
   let firstPassed = 0;
+  let firstExecuted = 0;
   let passedAfterRetry = 0;
 
   for (const testCase of cases) {
-    switch (classifyTestRunCase(testCase)) {
+    const classification = classifyTestRunCase(testCase);
+    const first =
+      testCase.firstStatus ??
+      testCase.attempts?.[0]?.status ??
+      testCase.run?.status ??
+      (classification === 'retry-passed' ? 'failed' : testCase.status);
+    if (first !== 'not-run') firstExecuted++;
+    if (first === 'success') firstPassed++;
+    switch (classification) {
       case 'passed':
         passed += 1;
-        firstPassed += 1;
         break;
       case 'retry-passed':
         passed += 1;
@@ -86,6 +95,6 @@ export const calculateTestRunHealth = (
     firstPassed,
     passedAfterRetry,
     finalPassRate: executed === 0 ? 0 : passed / executed,
-    firstPassRate: executed === 0 ? 0 : firstPassed / executed,
+    firstPassRate: firstExecuted === 0 ? 0 : firstPassed / firstExecuted,
   };
 };

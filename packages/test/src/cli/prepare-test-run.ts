@@ -119,6 +119,7 @@ export async function prepareTestRun(
           definition.test.testTimeout,
           {
             testPath: input.testPath,
+            retry: options.retry,
             ...discovery,
             excludedDirectories: [
               artifactDir,

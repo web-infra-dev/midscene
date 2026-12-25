@@ -2440,7 +2440,6 @@ afterAll:
       '--parallel',
       '--max-concurrency',
       '--bail',
-      '--retry',
       '--headed',
       '--files',
     ]) {
@@ -2504,5 +2503,227 @@ afterAll:
     expect(help).toContain('Legacy tasks/flow YAML');
     expect(help).not.toContain('batch.yaml');
     expect(help).not.toContain('Old YAML command options remain supported');
+  });
+
+  it('applies retry precedence (CLI > case > project > test), protects case retry: 0, and reports retry summary', async () => {
+    expect(parseTestCliArgs(['--retry', '2'])).toMatchObject({ retry: 2 });
+    expect(() => parseTestCliArgs(['--retry', '-1'])).toThrow(
+      '--retry must be a non-negative integer',
+    );
+    expect(() => parseTestCliArgs(['nodes', '--retry', '1'])).toThrow(
+      '--retry is not supported by nodes',
+    );
+
+    const root = createProject();
+    const resultDir = join(root, 'results');
+    const state = setRunnerState(resultDir) as RunnerState & {
+      counts: Record<string, number>;
+    };
+    state.counts = {};
+    writeFileSync(
+      join(root, 'midscene.config.ts'),
+      `
+        const state = globalThis.__testProjectRunnerState;
+        export default {
+          test: { retry: { count: 1, backoffMs: 1 } },
+          nodes: [{
+            name: 'test.flaky',
+            stringInputKey: 'id',
+            execute({ input }) {
+              state.counts[input.id] = (state.counts[input.id] ?? 0) + 1;
+              if (input.id === 'protected' || state.counts[input.id] <= (input.failUntil ?? 0)) {
+                throw new Error('transient:' + input.id);
+              }
+            },
+          }],
+        };
+      `,
+    );
+    writeWorkflow(
+      root,
+      'retry.yaml',
+      `
+cases:
+  - name: passes first try
+    steps:
+      - test.flaky:
+          id: clean
+  - name: recovers via case retry
+    retry: 2
+    steps:
+      - test.flaky:
+          id: flaky
+          failUntil: 1
+  - name: protected write case
+    retry: 0
+    steps:
+      - test.flaky:
+          id: protected
+`,
+    );
+
+    const result = await runTestProject({
+      projectRoot: root,
+      resultDir,
+      retry: 3,
+    });
+    expect(state.counts).toEqual({ clean: 1, flaky: 2, protected: 1 });
+    expect(result.status).toBe('failed');
+    expect(result.summary).toMatchObject({
+      total: 3,
+      passed: 2,
+      failed: 1,
+      firstPassed: 1,
+      passedAfterRetry: 1,
+      retryOverhead: { extraAttempts: 1 },
+    });
+    expect(result.summary.firstPassRate).toBeCloseTo(1 / 3);
+    expect(result.summary.finalPassRate).toBeCloseTo(2 / 3);
+  });
+
+  it('succeeds when a document-scoped retry recovers on a later attempt', async () => {
+    const root = createProject();
+    const resultDir = join(root, 'results');
+    const state = setRunnerState(resultDir) as RunnerState & { calls: number };
+    state.calls = 0;
+    writeFileSync(
+      join(root, 'midscene.config.ts'),
+      `
+        const state = globalThis.__testProjectRunnerState;
+        export default {
+          projects: [{ name: 'doc-retry', retry: { count: 1, scope: 'document', backoffMs: 1 } }],
+          nodes: [{
+            name: 'test.doc',
+            execute() {
+              state.calls += 1;
+              if (state.calls === 1) throw new Error('first doc failed');
+            },
+          }],
+        };
+      `,
+    );
+    writeWorkflow(
+      root,
+      'doc.yaml',
+      `
+cases:
+  - name: recovers on file retry
+    steps:
+      - test.doc: {}
+`,
+    );
+
+    const result = await runTestProject({ projectRoot: root, resultDir });
+    expect(state.calls).toBe(2);
+    expect(result.status).toBe('success');
+    expect(result.exitCode).toBe(0);
+    expect(result.summary).toMatchObject({
+      total: 1,
+      passed: 1,
+      firstPassed: 0,
+      passedAfterRetry: 1,
+      firstPassRate: 0,
+      finalPassRate: 1,
+      retryOverhead: { extraAttempts: 1 },
+    });
+  });
+
+  it('caps total retries across cases and documents via test.maxTotalRetries', async () => {
+    const root = createProject();
+    const resultDir = join(root, 'results');
+    const state = setRunnerState(resultDir) as RunnerState & {
+      counts: Record<string, number>;
+    };
+    state.counts = {};
+    writeFileSync(
+      join(root, 'midscene.config.ts'),
+      `
+        const state = globalThis.__testProjectRunnerState;
+        export default {
+          test: { retry: { count: 2, backoffMs: 1, backoffJitter: 0 }, maxTotalRetries: 2 },
+          nodes: [{
+            name: 'test.fail',
+            stringInputKey: 'id',
+            execute({ input }) {
+              state.counts[input.id] = (state.counts[input.id] ?? 0) + 1;
+              throw new Error('down:' + input.id);
+            },
+          }],
+        };
+      `,
+    );
+    writeWorkflow(
+      root,
+      'budget.yaml',
+      `
+cases:
+  - name: first failing case
+    steps:
+      - test.fail: a
+  - name: second failing case
+    steps:
+      - test.fail: b
+  - name: third failing case
+    steps:
+      - test.fail: c
+`,
+    );
+
+    const result = await runTestProject({ projectRoot: root, resultDir });
+    // Case 'a' consumes all 2 retries (3 attempts), cases 'b' and 'c' stop after 1 attempt each.
+    expect(state.counts).toEqual({ a: 3, b: 1, c: 1 });
+    expect(result.status).toBe('failed');
+    expect(result.summary).toMatchObject({
+      total: 3,
+      failed: 3,
+      retryOverhead: { extraAttempts: 2 },
+    });
+    expect(result.cases[1].run?.retryDecision).toMatchObject({
+      decision: 'stop',
+      reason: 'budget-exhausted',
+    });
+
+    const docRoot = createProject();
+    const docResultDir = join(docRoot, 'results');
+    const docState = setRunnerState(docResultDir) as RunnerState & {
+      calls: number;
+    };
+    docState.calls = 0;
+    writeFileSync(
+      join(docRoot, 'midscene.config.ts'),
+      `
+        const state = globalThis.__testProjectRunnerState;
+        export default {
+          test: { maxTotalRetries: 1 },
+          projects: [{ name: 'doc-budget', retry: { count: 3, scope: 'document', backoffMs: 1 } }],
+          nodes: [{
+            name: 'test.docFail',
+            execute() {
+              state.calls += 1;
+              throw new Error('still down');
+            },
+          }],
+        };
+      `,
+    );
+    writeWorkflow(
+      docRoot,
+      'doc-budget.yaml',
+      `
+cases:
+  - name: doc failure stops on global retry budget
+    steps:
+      - test.docFail: {}
+`,
+    );
+    const docResult = await runTestProject({
+      projectRoot: docRoot,
+      resultDir: docResultDir,
+    });
+    expect(docState.calls).toBe(2);
+    expect(docResult.documents.at(-1)?.retryDecision).toMatchObject({
+      decision: 'stop',
+      reason: 'budget-exhausted',
+    });
   });
 });

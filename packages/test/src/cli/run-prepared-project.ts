@@ -62,16 +62,49 @@ const asNotRun = (
 const summarize = (
   projects: readonly TestExecutionProjectRunResult[],
 ): TestProjectRunSummary => {
+  let extraAttempts = 0;
+  let extraDurationMs = 0;
   const healthCases = projects.flatMap((project) => {
+    const docGroups = new Map<string, WorkflowDocumentRunResult[]>();
+    for (const doc of project.documents) {
+      const group = docGroups.get(doc.documentId) ?? [];
+      group.push(doc);
+      docGroups.set(doc.documentId, group);
+    }
+    const retriedDocIds = new Set<string>();
+    for (const [docId, group] of docGroups) {
+      if (group.length > 1) {
+        retriedDocIds.add(docId);
+        extraAttempts += group.length - 1;
+        for (const doc of group.slice(1)) extraDurationMs += doc.durationMs;
+      }
+    }
     const documentAttemptByRunId = new Map(
-      project.documents.map((document) => [
-        document.documentRunId,
-        document.attemptIndex ?? 0,
+      project.documents.map((doc) => [
+        doc.documentRunId,
+        doc.attemptIndex ?? 0,
       ]),
     );
+    const firstStatusByCase = new Map<string, 'success' | 'failed'>();
+    for (const item of project.cases) {
+      if (firstStatusByCase.has(item.caseId)) continue;
+      const first = item.attempts?.[0]?.status ?? item.run?.status;
+      if (first) firstStatusByCase.set(item.caseId, first);
+    }
     return latestById(project.cases, (item) => item.caseId).map((item) => {
+      if (
+        !retriedDocIds.has(item.documentId) &&
+        (item.attempts?.length ?? 0) > 1
+      ) {
+        extraAttempts += item.attempts!.length - 1;
+        for (const attempt of item.attempts!.slice(1))
+          extraDurationMs += attempt.durationMs;
+      }
       return {
         status: item.status,
+        ...(firstStatusByCase.has(item.caseId)
+          ? { firstStatus: firstStatusByCase.get(item.caseId) }
+          : {}),
         ...(item.run ? { run: item.run } : {}),
         ...(item.attempts ? { attempts: item.attempts } : {}),
         retryCount: item.documentRunId
@@ -89,9 +122,13 @@ const summarize = (
     passed: health.passed,
     failed: health.failed,
     notRun: health.notRun,
+    firstPassed: health.firstPassed,
     passedAfterRetry: health.passedAfterRetry,
     finalPassRate: health.finalPassRate,
     firstPassRate: health.firstPassRate,
+    ...(extraAttempts > 0
+      ? { retryOverhead: { extraAttempts, extraDurationMs } }
+      : {}),
     filtered: projects.reduce(
       (total, project) => total + project.filteredCaseCount,
       0,
@@ -226,6 +263,14 @@ async function runWithReportSession(
   let failedCaseCount = 0;
   const bailReached = () =>
     definition.test.bail > 0 && failedCaseCount >= definition.test.bail;
+  let totalRetriesUsed = 0;
+  const maxTotalRetries = definition.test.maxTotalRetries;
+  const consumeRetryBudget = () => {
+    if (maxTotalRetries === null) return true;
+    if (totalRetriesUsed >= maxTotalRetries) return false;
+    totalRetriesUsed += 1;
+    return true;
+  };
   let shutdownDeadline: number | undefined;
   const beginShutdown = () => {
     shutdownDeadline ??= Date.now() + definition.test.teardownTimeout;
@@ -348,6 +393,7 @@ async function runWithReportSession(
       runDir,
       preflightFailed: plan.preflightScope === 'run' && totalErrors > 0,
       shouldBail: bailReached,
+      consumeRetryBudget,
       addFailedCases,
       announceProject,
       onProgress: (prepared, message) =>

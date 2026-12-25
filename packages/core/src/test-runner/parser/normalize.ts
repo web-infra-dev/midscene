@@ -13,6 +13,20 @@ export type ResolveNodeForNormalization = (
 
 const supportedMetaKeys = new Set(['timeout', 'continue-on-error', 'name']);
 
+export function validateCaseRetry(
+  retry: unknown,
+  caseIndex: number,
+): asserts retry is number | undefined {
+  if (
+    retry !== undefined &&
+    (typeof retry !== 'number' || !Number.isSafeInteger(retry) || retry < 0)
+  )
+    throw new WorkflowParseError(
+      `Case ${caseIndex + 1} retry must be a non-negative integer.`,
+      { caseIndex },
+    );
+}
+
 function isMapping(value: unknown): value is Record<string, unknown> {
   return (
     typeof value === 'object' &&
