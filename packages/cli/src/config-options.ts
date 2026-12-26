@@ -3,17 +3,9 @@ import {
   midsceneYamlTargetKeys,
 } from '@midscene/core/yaml';
 
-export const defaultConfig = {
-  concurrent: 1,
-  continueOnError: false,
-  retry: 0,
-  shareBrowserContext: false,
-  reusePage: false,
-  headed: false,
-  keepWindow: false,
-  dotenvOverride: false,
-  dotenvDebug: false,
-};
+import { getDebug } from '@midscene/shared/logger';
+
+export { defaultConfig } from './default-config';
 
 /** Keep only target overrides before merging them into a YAML script. */
 export function pickYamlTargetConfig(
@@ -29,4 +21,42 @@ export function pickYamlTargetConfig(
   }
 
   return targetConfig;
+}
+
+// Convert kebab-case to camelCase
+function kebabToCamel(str: string): string {
+  return str.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+}
+
+// Convert camelCase to kebab-case
+function camelToKebab(str: string): string {
+  return str
+    .replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
+    .replace(/^-/, ''); // Remove leading dash if present
+}
+
+export function normalizeYamlTargetOptions(argv: Record<string, any>) {
+  getDebug('midscene:cli')('argv', argv);
+  // Transform arguments: ensure both kebab-case and camelCase versions exist
+  const transformedArgv = { ...argv };
+
+  // Helper function to ensure both formats exist for all keys in an object
+  const ensureBothFormats = (obj: Record<string, any>): Record<string, any> => {
+    const result: Record<string, any> = {};
+    Object.keys(obj).forEach((key) => {
+      const camelKey = kebabToCamel(key);
+      const kebabKey = camelToKebab(key);
+      // Store both formats
+      result[kebabKey] = obj[key];
+      result[camelKey] = obj[key];
+    });
+    return result;
+  };
+
+  for (const target of midsceneYamlTargetKeys) {
+    if (argv[target] && typeof argv[target] === 'object') {
+      transformedArgv[target] = ensureBothFormats(argv[target]);
+    }
+  }
+  return transformedArgv;
 }

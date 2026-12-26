@@ -1,27 +1,10 @@
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { midsceneYamlTargetKeys } from '@midscene/core/yaml';
-import { getDebug } from '@midscene/shared/logger';
-import { glob } from 'glob';
 import { hideBin } from 'yargs/helpers';
 import yargs from 'yargs/yargs';
-import { defaultConfig } from './config-options';
+import { defaultConfig } from './default-config';
 
 declare const __VERSION__: string;
-
-const debug = getDebug('midscene:cli');
-
-// Convert kebab-case to camelCase
-function kebabToCamel(str: string): string {
-  return str.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
-}
-
-// Convert camelCase to kebab-case
-function camelToKebab(str: string): string {
-  return str
-    .replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
-    .replace(/^-/, ''); // Remove leading dash if present
-}
 
 export const parseProcessArgs = async (): Promise<{
   path?: string;
@@ -126,34 +109,12 @@ Native cases/steps Test projects use the midscene-test command.`)
     .wrap(yargs().terminalWidth());
 
   const argv = await args.argv;
-  debug('argv', argv);
-
-  // Transform arguments: ensure both kebab-case and camelCase versions exist
-  const transformedArgv: any = { ...argv };
-
-  // Helper function to ensure both formats exist for all keys in an object
-  const ensureBothFormats = (obj: Record<string, any>): Record<string, any> => {
-    const result: Record<string, any> = {};
-    Object.keys(obj).forEach((key) => {
-      const camelKey = kebabToCamel(key);
-      const kebabKey = camelToKebab(key);
-      // Store both formats
-      result[kebabKey] = obj[key];
-      result[camelKey] = obj[key];
-    });
-    return result;
-  };
-
-  for (const target of midsceneYamlTargetKeys) {
-    if (argv[target] && typeof argv[target] === 'object') {
-      transformedArgv[target] = ensureBothFormats(argv[target]);
-    }
-  }
-
+  // yargs exits for help/version before we need the YAML runtime.
+  const { normalizeYamlTargetOptions } = await import('./config-options');
   return {
     path: argv._[0] as string | undefined,
     files: argv.files as string[] | undefined,
-    options: transformedArgv,
+    options: normalizeYamlTargetOptions(argv),
   };
 };
 
@@ -170,6 +131,7 @@ export async function matchYamlFiles(
 
   const { cwd } = options || {};
   const ignore = ['**/node_modules/**'];
+  const { glob } = await import('glob');
   const files = await glob(fileGlob, {
     nodir: true,
     windowsPathsNoEscape: true,

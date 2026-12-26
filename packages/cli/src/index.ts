@@ -1,44 +1,19 @@
-import { createReportCliCommands } from '@midscene/core';
-import type { BaseMidsceneTools } from '@midscene/shared/agent-tools/base-tools';
-import { runToolsCLI } from '@midscene/shared/cli';
 import { version } from '../package.json';
 import { matchYamlFiles, parseProcessArgs } from './cli-utils';
-import {
-  type ConfigFactoryOptions,
-  createConfig,
-  createFilesConfig,
-} from './config-factory';
-import { pickYamlTargetConfig } from './config-options';
-import { loadDotenvConfig } from './dotenv-loader';
-import { runFrameworkTestConfig } from './framework';
-import { runModelCommand } from './model-command';
-import {
-  assertLegacyBatchConfigPath,
-  assertLegacyWorkflowSelection,
-} from './workflow-format';
+import type { ConfigFactoryOptions } from './config-factory';
 
 Promise.resolve(
   (async () => {
     const rawArgs = process.argv.slice(2);
     const [firstArg] = rawArgs;
     if (firstArg === 'report-tool') {
-      await runToolsCLI(
-        {
-          initTools: async () => undefined,
-          destroy: async () => undefined,
-          getToolDefinitions: () => [],
-        } as unknown as BaseMidsceneTools,
-        'midscene',
-        {
-          argv: rawArgs,
-          version,
-          extraCommands: createReportCliCommands(),
-        },
-      );
+      const { runReportCommand } = await import('./report-command');
+      await runReportCommand(rawArgs);
       return;
     }
 
     if (firstArg === 'model') {
+      const { runModelCommand } = await import('./model-command');
       const exitCode = await runModelCommand(rawArgs);
       if (exitCode === undefined) return; // The benchmark viewer stays open.
       if (rawArgs[1] === 'benchmark-grounding' && rawArgs[2] === 'run') {
@@ -79,7 +54,12 @@ Promise.resolve(
       process.exit(1);
     }
 
-    // Extract new configuration options
+    const { createConfig, createFilesConfig } = await import(
+      './config-factory'
+    );
+    const { pickYamlTargetConfig } = await import('./config-options');
+    const { assertLegacyBatchConfigPath, assertLegacyWorkflowSelection } =
+      await import('./workflow-format');
     const configOptions = {
       ...pickYamlTargetConfig(options),
       concurrent: options.concurrent,
@@ -125,6 +105,8 @@ Promise.resolve(
       ...config.files,
     ]);
 
+    const { loadDotenvConfig } = await import('./dotenv-loader');
+    const { runFrameworkTestConfig } = await import('./framework/command');
     loadDotenvConfig({
       dotenvDebug: config.dotenvDebug,
       dotenvOverride: config.dotenvOverride,
