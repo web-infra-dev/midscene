@@ -77,8 +77,6 @@ export const RecordTimeline = ({
   onEventClick,
   variant = 'default',
 }: RecordTimelineProps) => {
-  const { message } = AntdApp.useApp();
-  const [expandedEvents, setExpandedEvents] = useState<Set<number>>(new Set());
   const timelineRootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -99,45 +97,6 @@ export const RecordTimeline = ({
     }
   }, [events.length]);
 
-  const toggleEventExpansion = (index: number) => {
-    const newExpanded = new Set(expandedEvents);
-    if (newExpanded.has(index)) {
-      newExpanded.delete(index);
-    } else {
-      newExpanded.add(index);
-    }
-    setExpandedEvents(newExpanded);
-  };
-
-  const truncateJsonStrings = (obj: any, maxLength = 30): any => {
-    if (typeof obj === 'string') {
-      return obj.length > maxLength ? `${obj.substring(0, maxLength)}...` : obj;
-    }
-    if (Array.isArray(obj)) {
-      return obj.map((item) => truncateJsonStrings(item, maxLength));
-    }
-    if (obj && typeof obj === 'object') {
-      const truncated: any = {};
-      for (const key in obj) {
-        if (Object.prototype.hasOwnProperty.call(obj, key)) {
-          truncated[key] = truncateJsonStrings(obj[key], maxLength);
-        }
-      }
-      return truncated;
-    }
-    return obj;
-  };
-
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard
-      .writeText(text)
-      .then(() => {
-        message.success('JSON copied to clipboard');
-      })
-      .catch(() => {
-        message.error('Copy failed');
-      });
-  };
   const getEventIcon = (type: string) => {
     switch (type) {
       case 'click':
@@ -383,7 +342,6 @@ export const RecordTimeline = ({
   const timelineItems = events.map((event, index) => {
     const boxedImage = event.screenshotWithBox;
     const afterImage = event.screenshotAfter;
-    const isExpanded = expandedEvents.has(index);
     const eventDescription = getEventDescription(event);
     const eventDescriptionText = getEventDescriptionText(event);
 
@@ -392,23 +350,7 @@ export const RecordTimeline = ({
       color: getEventColor(event.type),
       children: (
         <div>
-          <Card
-            className="record-timeline-event-card"
-            size="small"
-            bordered={false}
-            style={{ marginBottom: isExpanded ? 8 : 8, cursor: 'pointer' }}
-            onClick={() => {
-              toggleEventExpansion(index);
-              onEventClick?.(event, index);
-            }}
-            styles={{
-              body: {
-                padding: '8px 12px',
-                backgroundColor: '#F2F4F7',
-                borderRadius: '8px',
-              },
-            }}
-          >
+          <EventCard event={event} onClick={() => onEventClick?.(event, index)}>
             <Space
               className={
                 variant === 'chrome-extension'
@@ -534,53 +476,7 @@ export const RecordTimeline = ({
                 )}
               </Space>
             </Space>
-
-            {isExpanded && (
-              <div style={{ marginTop: 8, marginBottom: 8 }}>
-                <Card
-                  size="small"
-                  style={{ backgroundColor: '#f5f5f5' }}
-                  styles={{ body: { padding: '0px' } }}
-                >
-                  <div style={{ position: 'relative' }}>
-                    <pre
-                      style={{
-                        fontSize: '12px',
-                        margin: 0,
-                        whiteSpace: 'pre-wrap',
-                        backgroundColor: '#ffffff',
-                        padding: '12px',
-                        // paddingRight: '50px',
-                        borderRadius: '8px',
-                        // border: '1px solid #d9d9d9',
-                        maxHeight: '250px',
-                        overflow: 'auto',
-                      }}
-                    >
-                      {JSON.stringify(truncateJsonStrings(event), null, 2)}
-                    </pre>
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<CopyOutlined />}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        copyToClipboard(JSON.stringify(event, null, 2));
-                      }}
-                      style={{
-                        position: 'absolute',
-                        top: '8px',
-                        right: '8px',
-                        background: 'rgba(255, 255, 255, 0.9)',
-                        border: '1px solid #d9d9d9',
-                      }}
-                      title="Copy JSON"
-                    />
-                  </div>
-                </Card>
-              </div>
-            )}
-          </Card>
+          </EventCard>
         </div>
       ),
     };
@@ -603,3 +499,118 @@ export const RecordTimeline = ({
     </div>
   );
 };
+
+function EventCard({
+  event,
+  onClick,
+  children,
+}: {
+  event: RecordedEvent;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  // Keep toggles local so inspecting one event does not rebuild the timeline.
+  const [isExpanded, setExpanded] = useState(false);
+
+  return (
+    <Card
+      className="record-timeline-event-card"
+      size="small"
+      bordered={false}
+      style={{ marginBottom: 8, cursor: 'pointer' }}
+      onClick={() => {
+        setExpanded((previous) => !previous);
+        onClick();
+      }}
+      styles={{
+        body: {
+          padding: '8px 12px',
+          backgroundColor: '#F2F4F7',
+          borderRadius: '8px',
+        },
+      }}
+    >
+      {children}
+      {isExpanded && <EventDetails event={event} />}
+    </Card>
+  );
+}
+
+function EventDetails({ event }: { event: RecordedEvent }) {
+  const { message } = AntdApp.useApp();
+  const truncateJsonStrings = (obj: any, maxLength = 30): any => {
+    if (typeof obj === 'string') {
+      return obj.length > maxLength ? `${obj.substring(0, maxLength)}...` : obj;
+    }
+    if (Array.isArray(obj)) {
+      return obj.map((item) => truncateJsonStrings(item, maxLength));
+    }
+    if (obj && typeof obj === 'object') {
+      const truncated: any = {};
+      for (const key in obj) {
+        if (Object.prototype.hasOwnProperty.call(obj, key)) {
+          truncated[key] = truncateJsonStrings(obj[key], maxLength);
+        }
+      }
+      return truncated;
+    }
+    return obj;
+  };
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        message.success('JSON copied to clipboard');
+      })
+      .catch(() => {
+        message.error('Copy failed');
+      });
+  };
+
+  return (
+    <div style={{ marginTop: 8, marginBottom: 8 }}>
+      <Card
+        size="small"
+        style={{ backgroundColor: '#f5f5f5' }}
+        styles={{ body: { padding: '0px' } }}
+      >
+        <div style={{ position: 'relative' }}>
+          <pre
+            style={{
+              fontSize: '12px',
+              margin: 0,
+              whiteSpace: 'pre-wrap',
+              backgroundColor: '#ffffff',
+              padding: '12px',
+              // paddingRight: '50px',
+              borderRadius: '8px',
+              // border: '1px solid #d9d9d9',
+              maxHeight: '250px',
+              overflow: 'auto',
+            }}
+          >
+            {JSON.stringify(truncateJsonStrings(event), null, 2)}
+          </pre>
+          <Button
+            type="text"
+            size="small"
+            icon={<CopyOutlined />}
+            onClick={(e) => {
+              e.stopPropagation();
+              copyToClipboard(JSON.stringify(event, null, 2));
+            }}
+            style={{
+              position: 'absolute',
+              top: '8px',
+              right: '8px',
+              background: 'rgba(255, 255, 255, 0.9)',
+              border: '1px solid #d9d9d9',
+            }}
+            title="Copy JSON"
+          />
+        </div>
+      </Card>
+    </div>
+  );
+}
