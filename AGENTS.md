@@ -31,6 +31,17 @@ should point here instead of duplicating rules.
   project instead of defaulting to full monorepo validation.
 - AI tests require some environment variables like `MIDSCENE_MODEL_BASE_URL` to be set.
 
+## Checking pull requests
+
+- For several open PRs, fetch their heads and checks together. For example,
+  `gh pr list --author @me --limit 15 --json number,headRefOid,reviewDecision,statusCheckRollup`
+  covers your 15 most recent open PRs. Adjust the filter and limit to the
+  requested scope and check any missing PRs individually.
+- When waiting for a single PR, use `gh pr checks <number> --watch` once
+  checks appear. Keep the watcher in the background while doing independent
+  work. If the head changes, verify the checks on the new commit before
+  reporting results.
+
 ## AI CI Workflows
 
 - Run CI test commands that call real models through
