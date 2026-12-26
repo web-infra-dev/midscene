@@ -7,7 +7,7 @@ import {
 } from '@midscene/visualizer';
 import { Input, Tooltip } from 'antd';
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PlaywrightTaskAttributes, PlaywrightTasks } from '../../types';
 import { getCaseDescription } from './case-description';
 import './index.less';
@@ -163,6 +163,23 @@ export function PlaywrightCaseSelector({
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
 
   const selectorRef = useRef<HTMLDivElement>(null);
+  const lastPosition = useRef(dropdownPosition);
+  const updatePosition = useCallback(() => {
+    if (!selectorRef.current) return;
+    const rect = selectorRef.current.getBoundingClientRect();
+    const top = rect.bottom + 10;
+    const left = rect.left;
+    // The capture listener also sees the options list scroll. Compare with
+    // the latest requested position, including updates React has batched.
+    if (
+      lastPosition.current.top === top &&
+      lastPosition.current.left === left
+    ) {
+      return;
+    }
+    lastPosition.current = { top, left };
+    setDropdownPosition(lastPosition.current);
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -180,26 +197,16 @@ export function PlaywrightCaseSelector({
       }
     };
 
-    const handleScroll = () => {
-      if (isExpanded && selectorRef.current) {
-        const rect = selectorRef.current.getBoundingClientRect();
-        setDropdownPosition({
-          top: rect.bottom + 10,
-          left: rect.left,
-        });
-      }
-    };
-
     if (isExpanded) {
       document.addEventListener('mousedown', handleClickOutside);
-      window.addEventListener('scroll', handleScroll, true);
+      window.addEventListener('scroll', updatePosition, true);
     }
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('scroll', updatePosition, true);
     };
-  }, [isExpanded]);
+  }, [isExpanded, updatePosition]);
 
   const titleForDump = (dump: PlaywrightTasks, key: React.Key) => {
     const dumpContent = dump.get();
@@ -252,13 +259,7 @@ export function PlaywrightCaseSelector({
   };
 
   const toggleExpanded = () => {
-    if (!isExpanded && selectorRef.current) {
-      const rect = selectorRef.current.getBoundingClientRect();
-      setDropdownPosition({
-        top: rect.bottom + 10,
-        left: rect.left,
-      });
-    }
+    if (!isExpanded) updatePosition();
     setIsExpanded(!isExpanded);
   };
 
