@@ -655,9 +655,61 @@ const prepareTestRunReportSources = (
   const ownerByScopedExecution = new Map<string, string>();
   const preparedByPath = new Map<string, PreparedTestRunReportSource>();
 
+  // A shared report group can grow as snapshots arrive. Keep only the IDs
+  // from the original HTML so later scopes never inherit snapshot-only links.
+  const htmlByPath = new Map<
+    string,
+    { executionIds: string[]; imageIds: string[] }
+  >();
+
+  const indexSharedScope = (
+    shared: PreparedTestRunReportSource,
+    source: TestRunReportSource,
+    ids: string[],
+  ) => {
+    const scoped = prepared.find(
+      (item) =>
+        item.reportId === shared.reportId && item.scopeId === source.scopeId,
+    );
+    const executionIds = [
+      ...new Set([...(scoped?.executionIds ?? []), ...ids]),
+    ];
+    for (const executionId of executionIds) {
+      const key = `${source.scopeId}\u0000${executionId}`;
+      const owner = ownerByScopedExecution.get(key);
+      if (owner && owner !== shared.reportId)
+        throw new Error(
+          `Agent execution ${executionId} is present in multiple reports for test scope ${source.scopeId}: ${owner}, ${shared.reportId}`,
+        );
+      ownerByScopedExecution.set(key, shared.reportId);
+    }
+    if (scoped) {
+      scoped.executionIds = executionIds;
+      const partial = [scoped.collection, source.collection].find(
+        (collection) => collection?.status === 'partial',
+      );
+      scoped.collection = partial ?? source.collection ?? scoped.collection;
+    } else
+      prepared.push({
+        ...shared,
+        scopeId: source.scopeId,
+        executionIds,
+        collection: source.collection,
+      });
+  };
+
   for (const [sourceIndex, source] of uniqueTestRunReportSources(
     sources,
   ).entries()) {
+    const sourceKey = source.sourcePath;
+    const shared = preparedByPath.get(sourceKey);
+    const html = !source.dumpPath && htmlByPath.get(sourceKey);
+    if (shared && html) {
+      for (const id of html.imageIds) shared.imageOrigins.set(id, sourceKey);
+      indexSharedScope(shared, source, html.executionIds);
+      continue;
+    }
+
     let baseDump: ReportActionDump;
     let executions: IExecutionDump[];
     try {
@@ -700,7 +752,6 @@ const prepareTestRunReportSources = (
     }
     // A borrowed Agent can serve several sequential test scopes. Reuse its
     // report group and metrics while indexing each scope's execution links.
-    const sourceKey = source.sourcePath;
     const imageOrigins = new Map<string, string>();
     JSON.parse(baseDump.serialize(), (_key, value) => {
       const ref = normalizeStoredImageRef(value);
@@ -713,7 +764,15 @@ const prepareTestRunReportSources = (
         );
       return value;
     });
-    const shared = preparedByPath.get(sourceKey);
+    const ids = executions.flatMap((execution) =>
+      execution.id ? [execution.id] : [],
+    );
+    if (!source.dumpPath) {
+      htmlByPath.set(sourceKey, {
+        executionIds: ids,
+        imageIds: [...imageOrigins.keys()],
+      });
+    }
     if (shared) {
       for (const [id, origin] of imageOrigins)
         shared.imageOrigins.set(id, origin);
@@ -723,55 +782,19 @@ const prepareTestRunReportSources = (
           ...baseDump.executions,
         ]);
       }
-      const scoped = prepared.find(
-        (item) =>
-          item.reportId === shared.reportId && item.scopeId === source.scopeId,
-      );
-      const executionIds = [
-        ...new Set([
-          ...(scoped?.executionIds ?? []),
-          ...executions.flatMap((execution) =>
-            execution.id ? [execution.id] : [],
-          ),
-        ]),
-      ];
-      for (const executionId of executionIds) {
-        const key = `${source.scopeId}\u0000${executionId}`;
-        const owner = ownerByScopedExecution.get(key);
-        if (owner && owner !== shared.reportId)
-          throw new Error(
-            `Agent execution ${executionId} is present in multiple reports for test scope ${source.scopeId}: ${owner}, ${shared.reportId}`,
-          );
-        ownerByScopedExecution.set(key, shared.reportId);
-      }
-      if (scoped) {
-        scoped.executionIds = executionIds;
-        const partial = [scoped.collection, source.collection].find(
-          (collection) => collection?.status === 'partial',
-        );
-        scoped.collection = partial ?? source.collection ?? scoped.collection;
-      } else
-        prepared.push({
-          ...shared,
-          scopeId: source.scopeId,
-          executionIds,
-          collection: source.collection,
-        });
+      indexSharedScope(shared, source, ids);
       continue;
     }
     const reportId = `runner-report-${sourceIndex + 1}`;
-    const executionIds: string[] = [];
-    for (const execution of executions) {
-      if (!execution.id) continue;
-      const scopedExecution = `${source.scopeId}\u0000${execution.id}`;
+    for (const executionId of ids) {
+      const scopedExecution = `${source.scopeId}\u0000${executionId}`;
       const previousOwner = ownerByScopedExecution.get(scopedExecution);
       if (previousOwner && previousOwner !== reportId) {
         throw new Error(
-          `Agent execution ${execution.id} is present in multiple reports for test scope ${source.scopeId}: ${previousOwner}, ${reportId}`,
+          `Agent execution ${executionId} is present in multiple reports for test scope ${source.scopeId}: ${previousOwner}, ${reportId}`,
         );
       }
       ownerByScopedExecution.set(scopedExecution, reportId);
-      executionIds.push(execution.id);
     }
 
     const dump = new ReportActionDump({
@@ -786,7 +809,7 @@ const prepareTestRunReportSources = (
       reportId,
       scopeId: source.scopeId,
       sourcePath: source.sourcePath,
-      executionIds,
+      executionIds: ids,
       collection: source.collection,
       dump,
       imageOrigins,

@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from '@rstest/core';
+import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import { generateDumpScriptTag } from '../../src/dump';
 import { ReportImageStore } from '../../src/dump/screenshot-store';
 import {
@@ -361,6 +361,58 @@ describe('TestRunReportAssembler', () => {
     ).toHaveLength(1);
   });
 
+  it.each([false, true])(
+    'reads shared HTML once per assembly without mixing in later snapshots, async=%s',
+    async (asyncMode) => {
+      const root = temporaryDirectory();
+      const sourcePath = join(root, 'shared.html');
+      const dumpPath = join(root, 'snapshot.json');
+      writeFileSync(
+        dumpPath,
+        writeAgentReport(sourcePath, ['snapshot']).serialize(),
+      );
+      const assembler = new TestRunReportAssembler();
+      for (const id of ['original', 'updated']) {
+        writeAgentReport(sourcePath, [id]);
+        const parsed = rs
+          .spyOn(ReportActionDump, 'fromSerializedString')
+          .mockImplementationOnce(() => {
+            throw new Error('transient read error');
+          });
+        let index!: TestRunReportSourceIndex;
+        const options = {
+          outputDir: join(root, 'out'),
+          reportFileName: id,
+          sources: [
+            { scopeId: 'failed', sourcePath },
+            { scopeId: 'first', sourcePath },
+            { scopeId: 'first', sourcePath, dumpPath },
+            { scopeId: 'second', sourcePath },
+          ],
+          buildRunnerDump(value: TestRunReportSourceIndex) {
+            index = value;
+            return runnerDump(value);
+          },
+        };
+        try {
+          if (asyncMode) await assembler.assembleAsync(options);
+          else assembler.assemble(options);
+          expect(index.diagnostics).toMatchObject([
+            { scopeId: 'failed', code: 'agent-source-unavailable' },
+          ]);
+          expect(index.sources.map((source) => source.executionIds)).toEqual([
+            [id, 'snapshot'],
+            [id],
+          ]);
+          // One failed read, up to two HTML passes, and one snapshot read.
+          expect(parsed.mock.calls.length).toBeLessThanOrEqual(4);
+        } finally {
+          parsed.mockRestore();
+        }
+      }
+    },
+  );
+
   it('counts stable executions once across native reports and legacy snapshots', () => {
     const root = temporaryDirectory();
     const shared = join(root, 'shared.html');
@@ -427,6 +479,7 @@ describe('TestRunReportAssembler', () => {
         outputDir,
         reportFileName: 'ambiguous',
         sources: [
+          { scopeId: 'attempt-1', sourcePath: second },
           { scopeId: 'attempt-2', sourcePath: first },
           { scopeId: 'attempt-2', sourcePath: second },
         ],
