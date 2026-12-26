@@ -9,6 +9,7 @@ import {
   constrainBase64ImageToMaxSize,
   httpImg2Base64,
   imageInfoOfBase64,
+  imageInfoOfBuffer,
   isValidJPEGImageBuffer,
   isValidPNGImageBuffer,
   localImg2Base64,
@@ -25,6 +26,32 @@ import {
   saveBase64Image,
 } from '../../../src/img/transform';
 import { getFixture } from '../../utils';
+
+describe('imageInfoOfBuffer', () => {
+  it.each(['icon.png', 'heytea.jpeg'])(
+    'reads sliced %s buffers',
+    async (name) => {
+      const bytes = readFileSync(getFixture(name));
+      const sliced = Buffer.concat([
+        Buffer.alloc(7),
+        bytes,
+        Buffer.alloc(5),
+      ]).subarray(7, -5);
+      expect(await imageInfoOfBuffer(sliced)).toEqual(
+        await imageInfoOfBase64(bytes.toString('base64')),
+      );
+    },
+  );
+
+  it('validates the PNG trailer and rejects undecodable JPEG headers', async () => {
+    await expect(
+      imageInfoOfBuffer(readFileSync(getFixture('icon.png')).subarray(0, -1)),
+    ).rejects.toThrow('unsupported format');
+    await expect(
+      imageInfoOfBuffer(Buffer.from([0xff, 0xd8, 0xff, 0xd9])),
+    ).rejects.toThrow('failed to decode');
+  });
+});
 
 describe('imageInfoOfBase64', () => {
   it('returns correct dimensions for PNG image', async () => {

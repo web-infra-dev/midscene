@@ -4,7 +4,7 @@ import {
   defineActionsFromInputPrimitives,
   inputPrimitivesFromMap,
 } from '@midscene/core/device';
-import { imageInfoOfBase64 } from '@midscene/shared/img';
+import { imageInfoOfBase64, imageInfoOfBuffer } from '@midscene/shared/img';
 import { primitiveByName, primitiveSpecs } from './primitives';
 import {
   type ObjectParamSchema,
@@ -91,13 +91,17 @@ export interface PreparedDevice {
 
 const actionNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 
-function toDataUrl(raw: Buffer | string): string {
-  if (typeof raw === 'string' && raw.startsWith('data:image/')) return raw;
-  const buffer = typeof raw === 'string' ? Buffer.from(raw, 'base64') : raw;
-  if (!Buffer.isBuffer(buffer) || buffer.length < 4)
+async function readScreenshot(raw: Buffer | string) {
+  if (typeof raw === 'string' && raw.startsWith('data:image/')) {
+    return { size: await imageInfoOfBase64(raw), dataUrl: () => raw };
+  }
+  const bytes = typeof raw === 'string' ? Buffer.from(raw, 'base64') : raw;
+  if (!Buffer.isBuffer(bytes) || bytes.length < 4)
     throw new Error(
       'screenshot() must return a PNG/JPEG Buffer or base64 string',
     );
+  // The driver can reuse its buffer while the metadata decoder awaits I/O.
+  const buffer = typeof raw === 'string' ? bytes : Buffer.from(bytes);
   const mime =
     buffer[0] === 0x89 && buffer[1] === 0x50
       ? 'image/png'
@@ -105,7 +109,10 @@ function toDataUrl(raw: Buffer | string): string {
         ? 'image/jpeg'
         : undefined;
   if (!mime) throw new Error('screenshot() must return a PNG or JPEG image');
-  return `data:${mime};base64,${buffer.toString('base64')}`;
+  return {
+    size: await imageInfoOfBuffer(buffer),
+    dataUrl: () => `data:${mime};base64,${buffer.toString('base64')}`,
+  };
 }
 
 /** Validate a device and normalize it for the server. Throws on misuse. */
@@ -181,9 +188,8 @@ export function prepareDevice(device: ConnectDevice): PreparedDevice {
   }
 
   const screenshot = async () => {
-    const image = toDataUrl(await device.screenshot());
-    const { width, height } = await imageInfoOfBase64(image);
-    return { image, width, height };
+    const capture = await readScreenshot(await device.screenshot());
+    return { image: capture.dataUrl(), ...capture.size };
   };
   const size = async (): Promise<ScreenSize> => {
     if (device.size) {
@@ -192,8 +198,7 @@ export function prepareDevice(device: ConnectDevice): PreparedDevice {
         throw new Error('size() returned an invalid size');
       return { width, height };
     }
-    const { width, height } = await screenshot();
-    return { width, height };
+    return (await readScreenshot(await device.screenshot())).size;
   };
 
   return {

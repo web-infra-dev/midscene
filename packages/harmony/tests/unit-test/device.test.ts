@@ -1,7 +1,7 @@
 import * as fsActual from 'node:fs' with { rstest: 'importActual' };
 import type { ExecutorContext } from '@midscene/core';
 import * as CoreUtils from '@midscene/core/utils';
-import { imageInfoOfBase64 } from '@midscene/shared/img';
+import { imageInfoOfBuffer } from '@midscene/shared/img';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import type { HarmonyDeviceInputOpt } from '../../src/device';
 
@@ -50,10 +50,7 @@ rs.mock('@midscene/core/utils', () => ({
 }));
 
 rs.mock('@midscene/shared/img', () => ({
-  imageInfoOfBase64: rs.fn().mockResolvedValue({ width: 1216, height: 2688 }),
-  createImgBase64ByFormat: rs
-    .fn()
-    .mockReturnValue('data:image/jpeg;base64,fake'),
+  imageInfoOfBuffer: rs.fn().mockResolvedValue({ width: 1216, height: 2688 }),
 }));
 
 // Top-level dynamic import so the mocks above are registered first.
@@ -64,10 +61,10 @@ describe('HarmonyDevice', () => {
 
   beforeEach(() => {
     rs.clearAllMocks();
-    rs.mocked(imageInfoOfBase64).mockResolvedValue({
+    rs.mocked(imageInfoOfBuffer).mockResolvedValue({
       width: 1216,
       height: 2688,
-    } as Awaited<ReturnType<typeof imageInfoOfBase64>>);
+    } as Awaited<ReturnType<typeof imageInfoOfBuffer>>);
     mockHdc.getScreenInfo.mockResolvedValue({ width: 1216, height: 2688 });
     device = new HarmonyDevice('test-device-id');
   });
@@ -232,10 +229,10 @@ describe('HarmonyDevice', () => {
     });
 
     it('uses the active screenshot viewport on the first observation', async () => {
-      rs.mocked(imageInfoOfBase64).mockResolvedValueOnce({
+      rs.mocked(imageInfoOfBuffer).mockResolvedValueOnce({
         width: 1008,
         height: 2232,
-      } as Awaited<ReturnType<typeof imageInfoOfBase64>>);
+      } as Awaited<ReturnType<typeof imageInfoOfBuffer>>);
       await device.connect();
       expect((await device.captureScreenshotWithSize()).size).toEqual({
         width: 1008,
@@ -250,8 +247,8 @@ describe('HarmonyDevice', () => {
         { width: 2232, height: 3184 },
         { width: 3184, height: 2232 },
       ]) {
-        rs.mocked(imageInfoOfBase64).mockResolvedValueOnce(
-          viewport as Awaited<ReturnType<typeof imageInfoOfBase64>>,
+        rs.mocked(imageInfoOfBuffer).mockResolvedValueOnce(
+          viewport as Awaited<ReturnType<typeof imageInfoOfBuffer>>,
         );
         const calls = mockHdc.screenshot.mock.calls.length;
         expect((await device.captureScreenshotWithSize()).size).toEqual(
@@ -263,10 +260,10 @@ describe('HarmonyDevice', () => {
 
     it('captures a fresh standalone screenshot after independent size requests', async () => {
       await device.size();
-      rs.mocked(imageInfoOfBase64).mockResolvedValueOnce({
+      rs.mocked(imageInfoOfBuffer).mockResolvedValueOnce({
         width: 2232,
         height: 1008,
-      } as Awaited<ReturnType<typeof imageInfoOfBase64>>);
+      } as Awaited<ReturnType<typeof imageInfoOfBuffer>>);
       expect(await device.size()).toEqual({ width: 2232, height: 1008 });
       await device.screenshotBase64();
       expect(mockHdc.screenshot).toHaveBeenCalledTimes(3);
@@ -281,10 +278,10 @@ describe('HarmonyDevice', () => {
 
     it('updates cached screen dimensions after a standalone screenshot', async () => {
       await device.connect();
-      rs.mocked(imageInfoOfBase64).mockResolvedValueOnce({
+      rs.mocked(imageInfoOfBuffer).mockResolvedValueOnce({
         width: 1008,
         height: 2232,
-      } as Awaited<ReturnType<typeof imageInfoOfBase64>>);
+      } as Awaited<ReturnType<typeof imageInfoOfBuffer>>);
       await device.screenshotBase64();
       expect(await device.getScreenSize()).toEqual({
         width: 1008,
@@ -293,10 +290,10 @@ describe('HarmonyDevice', () => {
     });
 
     it('rejects invalid screenshot dimensions instead of using panel dimensions', async () => {
-      rs.mocked(imageInfoOfBase64).mockResolvedValueOnce({
+      rs.mocked(imageInfoOfBuffer).mockResolvedValueOnce({
         width: 0,
         height: 2232,
-      } as Awaited<ReturnType<typeof imageInfoOfBase64>>);
+      } as Awaited<ReturnType<typeof imageInfoOfBuffer>>);
       await expect(device.size()).rejects.toThrow(
         'Invalid screenshot dimensions',
       );
@@ -1027,7 +1024,9 @@ describe('HarmonyDevice', () => {
     it('should take screenshot and return base64', async () => {
       await device.connect();
       const result = await device.screenshotBase64();
-      expect(result).toBe('data:image/jpeg;base64,fake');
+      const bytes = Buffer.from('fake-image-data');
+      expect(imageInfoOfBuffer).toHaveBeenCalledWith(bytes);
+      expect(result).toBe(`data:image/jpeg;base64,${bytes.toString('base64')}`);
       expect(mockHdc.screenshot).toHaveBeenCalled();
       expect(mockHdc.fileRecv).toHaveBeenCalled();
     });

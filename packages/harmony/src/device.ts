@@ -24,10 +24,7 @@ import {
 } from '@midscene/core/device';
 import { getTmpFile, sleep } from '@midscene/core/utils';
 import type { ElementInfo } from '@midscene/shared/extractor';
-import {
-  createImgBase64ByFormat,
-  imageInfoOfBase64,
-} from '@midscene/shared/img';
+import { imageInfoOfBuffer } from '@midscene/shared/img';
 import { getDebug } from '@midscene/shared/logger';
 import {
   mergeAndNormalizeAppNameMapping,
@@ -379,11 +376,7 @@ export class HarmonyDevice implements AbstractInterface {
 
       if (screenshotBuffer && screenshotBuffer.length > 0) {
         debugDevice(`Screenshot captured: ${screenshotBuffer.length} bytes`);
-        const screenshot = createImgBase64ByFormat(
-          'jpeg',
-          screenshotBuffer.toString('base64'),
-        );
-        const { width, height } = await imageInfoOfBase64(screenshot);
+        const { width, height } = await imageInfoOfBuffer(screenshotBuffer);
         if (
           !Number.isSafeInteger(width) ||
           !Number.isSafeInteger(height) ||
@@ -393,7 +386,10 @@ export class HarmonyDevice implements AbstractInterface {
           throw new Error('Invalid screenshot dimensions');
         }
         this.cachedScreenSize = { width, height };
-        return { screenshot, size: this.cachedScreenSize };
+        return {
+          screenshot: `data:image/jpeg;base64,${screenshotBuffer.toString('base64')}`,
+          size: this.cachedScreenSize,
+        };
       }
 
       debugDevice(

@@ -1,6 +1,7 @@
 export {
   encodedImageInfoOfBuffer,
   imageInfoOfBase64,
+  imageInfoOfBuffer,
   isValidPNGImageBuffer,
   isValidJPEGImageBuffer,
   isValidImageBuffer,

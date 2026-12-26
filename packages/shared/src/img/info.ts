@@ -91,6 +91,18 @@ export async function imageInfoOfBase64(
     'Invalid image: malformed base64 data',
   );
   const imageBuffer = Buffer.from(base64Data, 'base64');
+  return readImageInfo(imageBuffer, base64Data);
+}
+
+/** Read PNG/JPEG metadata from encoded bytes. Keep the buffer stable until resolved. */
+export function imageInfoOfBuffer(imageBuffer: Buffer): Promise<ImageInfo> {
+  return readImageInfo(imageBuffer);
+}
+
+async function readImageInfo(
+  imageBuffer: Buffer,
+  base64Data?: string,
+): Promise<ImageInfo> {
   assert(isValidImageBuffer(imageBuffer), 'Invalid image: unsupported format');
   if (ifInNode) {
     let metadata;
@@ -113,7 +125,9 @@ export async function imageInfoOfBase64(
   const { PhotonImage } = await getPhoton();
   let image: ReturnType<typeof PhotonImage.new_from_base64>;
   try {
-    image = PhotonImage.new_from_base64(base64Data);
+    image = PhotonImage.new_from_base64(
+      base64Data ?? imageBuffer.toString('base64'),
+    );
   } catch (error) {
     throw new Error(
       `Invalid image: failed to decode base64 data (${error instanceof Error ? error.message : String(error)})`,
