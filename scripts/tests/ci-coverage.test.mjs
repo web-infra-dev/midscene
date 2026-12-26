@@ -14,12 +14,16 @@ it('covers new Nx test targets by default and keeps viewport tests on hosted Chr
     .match(/INTEGRATION_COVERAGE: '([^']+)'/)[1]
     .split(',');
   expect(projects).toContain('@midscene/web');
-  expect(projects).not.toContain('@midscene/report');
+  const bounded = workspace.match(/--projects=(@[\w@,/-]+)/)[1];
+  expect(bounded.split(',').sort()).toEqual([
+    '@midscene/core',
+    '@midscene/report',
+  ]);
+  for (const project of bounded.split(',')) {
+    expect(projects).not.toContain(project);
+  }
   expect(workspace).toContain(
-    'nx test @midscene/report --verbose -- --coverage',
-  );
-  expect(workspace).toContain(
-    '--target=test --exclude="$INTEGRATION_COVERAGE,@midscene/report"',
+    `--target=test --exclude="$INTEGRATION_COVERAGE,${bounded}"`,
   );
   expect(integration).toContain(
     '--target=test --projects="$INTEGRATION_COVERAGE"',

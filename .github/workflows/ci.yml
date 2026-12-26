@@ -197,12 +197,15 @@ jobs:
     - name: Type check tests
       run: pnpm run type-check:tests
 
-    # Keep the Report fixtures out of concurrent Nx builds and worker pools.
-    - name: Run Report coverage
-      run: pnpm exec nx test @midscene/report --verbose -- --coverage --pool.maxWorkers=2
+    # Both projects render large report fixtures. Bound the total to four
+    # workers even when the host exposes more CPUs than the container owns.
+    - name: Run Core and Report coverage
+      run: >-
+        pnpm exec nx run-many --target=test --projects=@midscene/core,@midscene/report
+        --parallel=2 --verbose -- --coverage --pool.maxWorkers=2
 
     - name: Run workspace coverage
-      run: pnpm exec nx run-many --target=test --exclude="$INTEGRATION_COVERAGE,@midscene/report" --verbose -- --coverage
+      run: pnpm exec nx run-many --target=test --exclude="$INTEGRATION_COVERAGE,@midscene/core,@midscene/report" --verbose -- --coverage
 
     - name: Upload workspace coverage
       if: always()
