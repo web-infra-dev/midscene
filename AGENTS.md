@@ -116,9 +116,29 @@ homepage are bilingual: update the en/zh counterparts in the same change.
 
 ## Validation Guidance
 
+- Check the target package's test script and config before reusing saved commands.
+  Inspect the result before issuing the test command. Do not batch a
+  package check and an unverified runbook command in the same shell call.
+  For a single Rstest unit file, use a package-relative filter such as
+  `pnpm -C packages/core exec rstest run tests/unit-test/task-builder.test.ts`.
+  Confirm that the requested file ran. AI suites have separate targets.
+- In linked worktrees, resolve hooks with `git rev-parse --git-path hooks`.
+  The checkout's `.git` can be a file.
+- Run Node dependency probes from the package declaring the dependency.
+  For example, check Playwright from `packages/web-integration`.
+- In zsh, use `find` with quoted patterns for optional files. An unmatched
+  glob can fail even when the last command in a pipeline reports success.
+- Check installed CLI help before reusing unfamiliar flags and JSON fields.
+  For GitHub PR totals use `gh pr view <number> --json additions,deletions`.
+  For a run attempt use `gh run view <id> --json attempt`.
+
 - Docs-only change: usually `pnpm run lint` is enough.
 - Single-package code change: run `pnpm run lint` plus the smallest relevant
-  `npx nx test <project>` and, if exports/build wiring changed,
-  `npx nx build <project>`.
+  `pnpm exec nx test <project>` and, if exports/build wiring changed,
+  `pnpm exec nx build <project>`.
 - Cross-package runtime or build-system change: run `pnpm run lint` and say
   explicitly if broader validation is still outstanding.
+
+When a saved command refers to a path, check whether it is a file or
+directory before appending a glob. Read a file directly. Use a quoted
+find pattern for optional children of a directory.
