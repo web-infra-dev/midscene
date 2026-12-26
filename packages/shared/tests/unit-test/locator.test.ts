@@ -171,6 +171,29 @@ describe('locator', () => {
       console.log('orderSensitiveXpaths?.[0]: ', orderSensitiveXpaths?.[0]);
     });
 
+    it('reads text only for an order-insensitive leaf', () => {
+      const point = { left: 100, top: 200 };
+      const button = document.elementFromPoint(point.left, point.top)!;
+      document.elementFromPoint = () => button;
+      const readParent = rs.fn(() => 'All descendant text');
+      const readButton = rs.fn(() => '  Click   Me  ');
+      Object.defineProperty(button.parentNode, 'textContent', {
+        get: readParent,
+      });
+      Object.defineProperty(button, 'textContent', { get: readButton });
+
+      expect(getXpathsByPoint(point, true)).toEqual([
+        '/html/body/div[1]/button[1]',
+      ]);
+      expect(readButton).not.toHaveBeenCalled();
+
+      expect(getXpathsByPoint(point, false)).toEqual([
+        '/html/body/div[1]/button[normalize-space()="Click Me"]',
+      ]);
+      expect(readButton).toHaveBeenCalledTimes(1);
+      expect(readParent).not.toHaveBeenCalled();
+    });
+
     it('should return null for invalid points', () => {
       // Test with an invalid point
       const invalidPoint = { left: 2000, top: 2000 };
