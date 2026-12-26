@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { parseCliArgs, runToolsCLI } from '@midscene/shared/cli';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { generateDumpScriptTag, generateImageScriptTag } from '../../src/dump';
+import { createInlineImageReader } from '../../src/dump/html-utils';
 import type { ScreenshotRef } from '../../src/dump/screenshot-store';
 import {
   createReportCliCommands,
@@ -86,6 +87,15 @@ describe('createReportCliCommands', () => {
     const [command] = createReportCliCommands();
     expect(command.name).toBe('report-tool');
     expect('aliases' in command).toBe(false);
+  });
+
+  it('stops if the input shrinks during an image scan', () => {
+    const path = join(tmpDir, 'truncated.html');
+    writeFileSync(path, generateImageScriptTag('one', fakeBase64(32)));
+    rs.mocked(readSync).mockReturnValueOnce(0);
+    expect(() => createInlineImageReader(path)('one')).toThrow(
+      'Report truncated during scan',
+    );
   });
 
   it.each(['split', 'markdown'])(
@@ -624,7 +634,8 @@ describe('createReportCliCommands', () => {
 
     writeFileSync(
       reportPath,
-      generateDumpScriptTag(dump.serialize(), { 'data-group-id': 'group-1' }),
+      generateImageScriptTag(screenshotRef.id, fakeBase64(32)) +
+        generateDumpScriptTag(dump.serialize(), { 'data-group-id': 'group-1' }),
       'utf-8',
     );
 

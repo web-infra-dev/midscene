@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import {
   collectImageScriptIds,
+  createInlineImageReader,
   extractImageByIdSync,
   extractLastDumpScriptSync,
   generateAgentReportComment,
   generateImageScriptTag,
-  indexInlineImages,
   streamImageScriptsToFile,
   streamScanTags,
   streamScanTagsAsync,
@@ -153,10 +153,50 @@ describe('html-utils', () => {
       ].join(''),
     );
     try {
-      const read = indexInlineImages(path);
+      const read = createInlineImageReader(path);
       expect(read('two')).toBe(data);
       expect(read('one')).toBe(data);
       expect(read('missing')).toBeNull();
+    } finally {
+      unlinkSync(path);
+    }
+  });
+
+  it('matches the original lookup after malformed and duplicate tags', () => {
+    const path = getTmpFile('html')!;
+    const image = generateImageScriptTag('two', 'second');
+    writeFileSync(
+      path,
+      [
+        generateImageScriptTag('one', 'first'),
+        image.replace('data-id', 'DATA-ID').replace('second', 'invalid'),
+        '<script type="midscene-image" data-id="?">',
+        image,
+        generateImageScriptTag('two', 'duplicate'),
+        generateImageScriptTag('cut', 'incomplete').slice(0, -1),
+      ].join(''),
+    );
+    try {
+      const read = createInlineImageReader(path);
+      for (const id of ['one', 'two', 'cut']) {
+        expect(read(id)).toBe(extractImageByIdSync(path, id));
+      }
+    } finally {
+      unlinkSync(path);
+    }
+  });
+
+  it('rejects stale ranges when report images are replaced or truncated', () => {
+    const path = getTmpFile('html')!;
+    const tag = generateImageScriptTag('one', 'first');
+    writeFileSync(path, tag);
+    try {
+      const read = createInlineImageReader(path);
+      expect(read('one')).toBe('first');
+      writeFileSync(path, generateImageScriptTag('two', 'other'));
+      expect(() => read('one')).toThrow('changed during export');
+      writeFileSync(path, tag.slice(0, -1));
+      expect(() => read('one')).toThrow('Truncated report image');
     } finally {
       unlinkSync(path);
     }
