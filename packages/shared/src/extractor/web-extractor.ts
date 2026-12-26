@@ -367,6 +367,19 @@ export function extractTreeNode(
     }
 
     const rect = getRect(node, baseZoom, currentWindow);
+    // Confirm display: none before pruning. Boxless wrappers such as
+    // display: contents can still have visible descendants.
+    if (
+      !elementInfo &&
+      rect.width === 0 &&
+      rect.height === 0 &&
+      node.childNodes.length > 0 &&
+      node instanceof currentWindow.HTMLElement &&
+      currentWindow.getComputedStyle(node).display === 'none'
+    ) {
+      return null;
+    }
+
     for (let i = 0; i < node.childNodes.length; i++) {
       logger('will dfs', node.childNodes[i]);
       const childNodeInfo = dfs(
