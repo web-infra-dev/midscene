@@ -52,7 +52,7 @@ interface Acc {
   prevImg: string | null;
   insights: InsightOverlay[];
   spinning: boolean;
-  spinningElapsedMs: number;
+  spinnerStart?: number;
   pointerImg: string;
   pointerVisible: boolean;
   title: string;
@@ -198,12 +198,20 @@ function handleClearInsight(acc: Acc, sf: ScriptFrame, frame: number): void {
   acc.spinning = false;
 }
 
-function handleSpinningPointer(acc: Acc, fps: number): void {
-  acc.spinning = true;
-  acc.spinningElapsedMs = (acc.frameInScript / fps) * 1000;
+// A reader owns one checkpoint, just before the active script. The camera
+// and overlays can be modified by the caller without touching this checkpoint.
+export interface PlaybackCursor {
+  checkpoint?: { index: number; state: Acc };
 }
 
-// ── Main derivation ──
+function copyState(acc: Acc): Acc {
+  return {
+    ...acc,
+    camera: { ...acc.camera },
+    prevCamera: { ...acc.prevCamera },
+    insights: acc.insights.map((overlay) => ({ ...overlay })),
+  };
+}
 
 export function deriveFrameState(
   scriptFrames: ScriptFrame[],
@@ -211,32 +219,39 @@ export function deriveFrameState(
   baseW: number,
   baseH: number,
   fps: number,
+  cursor?: PlaybackCursor,
 ): FrameState {
   const defaultCamera = createDefaultCameraState(baseW, baseH);
 
-  const acc: Acc = {
-    img: '',
-    imgW: baseW,
-    imgH: baseH,
-    camera: { ...defaultCamera },
-    prevCamera: { ...defaultCamera },
-    prevImg: null,
-    insights: [],
-    spinning: false,
-    spinningElapsedMs: 0,
-    pointerImg: mousePointer,
-    pointerVisible: false,
-    title: '',
-    subTitle: '',
-    taskId: undefined,
-    frameInScript: 0,
-    scriptIndex: 0,
-    imageChanged: false,
-    pointerMoved: false,
-    rawProgress: 0,
-  };
+  const checkpoint = cursor?.checkpoint;
+  const resume =
+    checkpoint && frame >= scriptFrames[checkpoint.index].startFrame
+      ? checkpoint
+      : undefined;
+  const acc: Acc = resume
+    ? copyState(resume.state)
+    : {
+        img: '',
+        imgW: baseW,
+        imgH: baseH,
+        camera: { ...defaultCamera },
+        prevCamera: { ...defaultCamera },
+        prevImg: null,
+        insights: [],
+        spinning: false,
+        pointerImg: mousePointer,
+        pointerVisible: false,
+        title: '',
+        subTitle: '',
+        taskId: undefined,
+        frameInScript: 0,
+        scriptIndex: 0,
+        imageChanged: false,
+        pointerMoved: false,
+        rawProgress: 0,
+      };
 
-  for (let i = 0; i < scriptFrames.length; i++) {
+  for (let i = resume?.index ?? 0; i < scriptFrames.length; i++) {
     const sf = scriptFrames[i];
     const sfEnd = sf.startFrame + sf.durationInFrames;
 
@@ -256,6 +271,12 @@ export function deriveFrameState(
 
     if (frame < sf.startFrame) break;
 
+    // calculateFrameMap produces consecutive scripts. A backward seek before
+    // this script restarts from the beginning, then saves a new checkpoint.
+    if (cursor && frame < sfEnd && i !== resume?.index) {
+      cursor.checkpoint = { index: i, state: copyState(acc) };
+    }
+
     acc.title = sf.title || acc.title;
     acc.subTitle = sf.subTitle || acc.subTitle;
     acc.taskId = sf.taskId ?? acc.taskId;
@@ -274,7 +295,8 @@ export function deriveFrameState(
         handleClearInsight(acc, sf, frame);
         break;
       case 'spinning-pointer':
-        handleSpinningPointer(acc, fps);
+        acc.spinning = true;
+        acc.spinnerStart = sf.startFrame;
         break;
       case 'sleep':
         acc.spinning = false;
@@ -311,7 +333,10 @@ export function deriveFrameState(
     prevCamera: acc.prevCamera,
     insights: acc.insights,
     spinning: acc.spinning,
-    spinningElapsedMs: acc.spinningElapsedMs,
+    spinningElapsedMs:
+      acc.spinnerStart === undefined
+        ? 0
+        : ((frame - acc.spinnerStart) / fps) * 1000,
     currentPointerImg: acc.pointerImg,
     pointerVisible: acc.pointerVisible,
     title: acc.title,

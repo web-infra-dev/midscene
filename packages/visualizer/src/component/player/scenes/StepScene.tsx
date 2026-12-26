@@ -1,8 +1,6 @@
-import { useMemo } from 'react';
 import { mouseLoading } from '../../../utils';
 import { getCenterHighlightBox } from '../../../utils/highlight-element';
-import { deriveFrameState, shouldRenderCursor } from './derive-frame-state';
-import type { FrameMap } from './frame-calculator';
+import { type FrameState, shouldRenderCursor } from './derive-frame-state';
 import { getPlaybackViewport } from './playback-layout';
 import { resolvePointerLayout, resolveSpinnerLayout } from './pointer-layout';
 
@@ -12,32 +10,12 @@ const CROSSFADE_FRAMES = 10;
 // ── Main Component ──
 
 export const StepsTimeline: React.FC<{
-  frameMap: FrameMap;
+  state: FrameState | null;
   autoZoom: boolean;
-  frame: number;
   width: number;
   height: number;
-  fps: number;
-}> = ({
-  frameMap,
-  autoZoom,
-  frame,
-  width: compWidth,
-  height: compHeight,
-  fps,
-}) => {
-  const {
-    scriptFrames,
-    imageWidth: baseImgW,
-    imageHeight: baseImgH,
-  } = frameMap;
-
-  const state = useMemo(
-    () => deriveFrameState(scriptFrames, frame, baseImgW, baseImgH, fps),
-    [scriptFrames, frame, baseImgW, baseImgH, fps],
-  );
-
-  if (!state.img) return null;
+}> = ({ state, autoZoom, width: compWidth, height: compHeight }) => {
+  if (!state) return null;
 
   const {
     img,

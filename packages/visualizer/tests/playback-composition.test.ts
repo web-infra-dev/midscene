@@ -10,7 +10,7 @@ import {
   resolveExportCamera,
 } from '../src/component/player/scenes/export-branded-video';
 import { calculateFrameMap } from '../src/component/player/scenes/frame-calculator';
-import { getPlaybackFrameState } from '../src/component/player/scenes/playback-frame';
+import { createPlaybackFrameReader } from '../src/component/player/scenes/playback-frame';
 import { getPlaybackViewport } from '../src/component/player/scenes/playback-layout';
 import {
   resolveExportPointerLayout,
@@ -39,8 +39,9 @@ describe('playback composition sizing', () => {
     ];
 
     const frameMap = calculateFrameMap(scripts);
-    const portraitFrame = getPlaybackFrameState(frameMap, 0);
-    const landscapeFrame = getPlaybackFrameState(frameMap, 20);
+    const read = createPlaybackFrameReader(frameMap);
+    const portraitFrame = read(0);
+    const landscapeFrame = read(20);
 
     expect(frameMap.imageWidth).toBe(720);
     expect(frameMap.imageHeight).toBe(1280);
@@ -65,12 +66,62 @@ describe('playback composition sizing', () => {
       imageWidth: 1600,
       imageHeight: 900,
     });
-    const frameState = getPlaybackFrameState(frameMap, 0);
+    const frameState = createPlaybackFrameReader(frameMap)(0);
 
     expect(frameMap.imageWidth).toBe(1600);
     expect(frameMap.imageHeight).toBe(900);
     expect(frameState?.imageWidth).toBe(1600);
     expect(frameState?.imageHeight).toBe(900);
+  });
+
+  it('reuses completed steps and preserves frame state across seeks', () => {
+    const scripts: AnimationScript[] = [
+      { type: 'pointer', duration: 0, img: 'pointer', taskId: 'first' },
+      { type: 'img', duration: 300, img: 'one' },
+      { type: 'spinning-pointer', duration: 200 },
+      {
+        type: 'insight',
+        img: 'two',
+        duration: 300,
+        insightCameraDuration: 100,
+        camera: { top: 5, left: 10, width: 500 },
+        taskId: 'second',
+      },
+      { type: 'clear-insight', duration: 200 },
+      { type: 'sleep', duration: 200 },
+    ];
+    const map = calculateFrameMap(scripts);
+    const read = createPlaybackFrameReader(map);
+    const expected = (frame: number) =>
+      deriveFrameState(
+        map.scriptFrames,
+        frame,
+        map.imageWidth,
+        map.imageHeight,
+        map.fps,
+      );
+
+    for (const frame of [
+      0, 8, 9, 14, 15, 22, 24, 26, 27, 29, 30, 33, 38, 45, 1, 21,
+    ]) {
+      expect(read(frame)).toEqual(expected(frame));
+    }
+
+    const next = expected(22);
+    const state = read(21);
+    state.insights[0].alpha = 0;
+    state.camera.width = 42;
+    let reads = 0;
+    Object.defineProperty(map.scriptFrames[0], 'pointerImg', {
+      get() {
+        reads++;
+        return 'pointer';
+      },
+    });
+    expect(read(22)).toEqual(next);
+    expect(reads).toBe(0);
+    expect(read(0).taskId).toBe('first');
+    expect(reads).toBeGreaterThan(0);
   });
 
   it('letterboxes exported portrait frames instead of stretching them', () => {

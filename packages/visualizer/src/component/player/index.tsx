@@ -30,29 +30,11 @@ import { triggerReportDownload } from './report-download';
 import { StepsTimeline } from './scenes/StepScene';
 import { exportBrandedVideo } from './scenes/export-branded-video';
 import { calculateFrameMap } from './scenes/frame-calculator';
-import type { FrameMap, ScriptFrame } from './scenes/frame-calculator';
-import { getPlaybackFrameState } from './scenes/playback-frame';
+import type { FrameMap } from './scenes/frame-calculator';
+import { createPlaybackFrameReader } from './scenes/playback-frame';
 import { useFramePlayer } from './use-frame-player';
 
 export type PlayerPresentation = 'default' | 'timeline';
-
-function deriveTaskId(
-  scriptFrames: ScriptFrame[],
-  stepsFrame: number,
-): string | null {
-  let taskId: string | null = null;
-  for (const sf of scriptFrames) {
-    if (sf.durationInFrames === 0) {
-      if (sf.startFrame <= stepsFrame) {
-        taskId = sf.taskId ?? taskId;
-      }
-      continue;
-    }
-    if (stepsFrame < sf.startFrame) break;
-    taskId = sf.taskId ?? taskId;
-  }
-  return taskId;
-}
 
 function formatTime(frame: number, fps: number): string {
   const totalSeconds = Math.floor(frame / fps);
@@ -184,6 +166,17 @@ export function Player(props?: {
     player.seekTo,
   ]);
 
+  const readFrame = useMemo(
+    () => frameMap && createPlaybackFrameReader(frameMap),
+    [frameMap],
+  );
+  const state = useMemo(
+    () => readFrame?.(player.currentFrame),
+    [readFrame, player.currentFrame],
+  );
+  const currentFrameState = state?.img ? state : null;
+  const taskId = state?.taskId ?? null;
+
   // Sync taskId to parent: report current task while playing, clear on stop
   useEffect(() => {
     if (!frameMap || !props?.onTaskChange) return;
@@ -194,17 +187,11 @@ export function Player(props?: {
       }
       return;
     }
-    const taskId = deriveTaskId(frameMap.scriptFrames, player.currentFrame);
     if (taskId !== lastTaskIdRef.current) {
       lastTaskIdRef.current = taskId;
       props.onTaskChange(taskId);
     }
-  }, [frameMap, props?.onTaskChange, player.currentFrame, player.playing]);
-
-  const currentFrameState = useMemo(() => {
-    if (!frameMap) return null;
-    return getPlaybackFrameState(frameMap, player.currentFrame);
-  }, [frameMap, player.currentFrame]);
+  }, [frameMap, props?.onTaskChange, taskId, player.playing]);
 
   const handleDownloadReport = useCallback(async () => {
     if (props?.reportFormat === 'html-and-external-assets' && props.reportUrl) {
@@ -504,12 +491,10 @@ export function Player(props?: {
                     }}
                   >
                     <StepsTimeline
-                      frameMap={frameMap}
+                      state={currentFrameState}
                       autoZoom={autoZoom && player.playing}
-                      frame={player.currentFrame}
                       width={compositionWidth}
                       height={compositionHeight}
-                      fps={frameMap.fps}
                     />
                   </div>
                 </div>
