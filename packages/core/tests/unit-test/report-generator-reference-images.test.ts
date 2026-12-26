@@ -13,9 +13,10 @@ import {
 } from '@/dump/html-utils';
 import { readReportDumpScripts } from '@/dump/report-artifact-reader';
 import { restoreImageReferences } from '@/dump/screenshot-restoration';
+import { ReportImageStore } from '@/dump/screenshot-store';
 import { ReportGenerator } from '@/report-generator';
 import { ExecutionDump, type ExecutionTaskPlanningParam } from '@/types';
-import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import {
   defaultReportMeta,
   fakeBase64,
@@ -105,6 +106,88 @@ describe('ReportGenerator reference images', () => {
   afterEach(() => {
     if (existsSync(temporaryDirectory)) {
       rmSync(temporaryDirectory, { recursive: true, force: true });
+    }
+  });
+
+  it('reuses only the last persisted URLs within one writer', async () => {
+    const first = fakeBase64(128);
+    const changed = fakeBase64(132);
+    const persist = rs.spyOn(
+      ReportImageStore.prototype,
+      'persistReferenceImage',
+    );
+    try {
+      for (const name of ['one', 'two']) {
+        const reportPath = join(temporaryDirectory, `${name}.html`);
+        const generator = new ReportGenerator({
+          reportPath,
+          screenshotMode: 'inline',
+          autoPrint: false,
+        });
+        for (const referenceImage of [first, first, changed, first]) {
+          generator.onExecutionUpdate(
+            createPlanningExecutionWithReferenceImage({
+              referenceImage,
+              taskCount: 1,
+              id: 'same-id',
+            }),
+            defaultReportMeta,
+          );
+        }
+        await generator.flush();
+        const html = readFileSync(reportPath, 'utf-8');
+        const images = parseImageScripts(html);
+        expect(
+          extractGroupedDumpScripts(html).map(({ content }) => {
+            const [ref] = referenceImageRefsFromDump(
+              JSON.parse(unescapeContent(content)),
+            );
+            return images[ref.id];
+          }),
+        ).toEqual([first, first, changed, first]);
+        await generator.finalize();
+      }
+      expect(persist.mock.calls.map(([url]) => url)).toEqual([
+        first,
+        changed,
+        first,
+        first,
+        changed,
+        first,
+      ]);
+    } finally {
+      persist.mockRestore();
+    }
+  });
+
+  it('propagates failed reference writes and lets a new writer retry', async () => {
+    const reportPath = join(temporaryDirectory, 'retry.html');
+    const options = {
+      reportPath,
+      screenshotMode: 'inline' as const,
+      autoPrint: false,
+    };
+    const referenceImage = fakeBase64(128);
+    const execution = createPlanningExecutionWithReferenceImage({
+      referenceImage,
+      taskCount: 1,
+      id: 'retry',
+    });
+    const persist = rs
+      .spyOn(ReportImageStore.prototype, 'persistReferenceImage')
+      .mockRejectedValueOnce(new Error('image write failed'));
+    try {
+      const failed = new ReportGenerator(options);
+      failed.onExecutionUpdate(execution, defaultReportMeta);
+      await expect(failed.flush()).rejects.toThrow('image write failed');
+      const retry = new ReportGenerator(options);
+      retry.onExecutionUpdate(execution, defaultReportMeta);
+      await retry.finalize();
+      expect(
+        readFileSync(reportPath, 'utf-8').split(referenceImage),
+      ).toHaveLength(2);
+    } finally {
+      persist.mockRestore();
     }
   });
 

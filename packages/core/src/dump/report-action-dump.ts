@@ -166,6 +166,20 @@ function reviverForDumpDeserialization(key: string, value: any): any {
   return value;
 }
 
+function collectReferenceImageUrls(urls: readonly string[]): string[] {
+  return Array.from(new Set(urls)).filter(isBase64ImageDataUrl);
+}
+
+// TaskRunner registers prompt images once and emits many progress dumps.
+export class ExecutionReferenceImages {
+  readonly referenceImageUrls: readonly string[];
+
+  constructor(urls: readonly string[]) {
+    this.referenceImageUrls = Object.freeze(collectReferenceImageUrls(urls));
+    Object.freeze(this);
+  }
+}
+
 /**
  * ExecutionDump class for serializing and deserializing execution dumps
  */
@@ -188,9 +202,10 @@ export class ExecutionDump implements IExecutionDump {
     this.description = data.description;
     this.tasks = data.tasks;
     this.userContext = data.userContext;
-    this.referenceImageUrls = Array.from(
-      new Set((options?.referenceImageUrls ?? []).filter(isBase64ImageDataUrl)),
-    );
+    this.referenceImageUrls =
+      options instanceof ExecutionReferenceImages
+        ? options.referenceImageUrls
+        : collectReferenceImageUrls(options?.referenceImageUrls ?? []);
   }
 
   /**

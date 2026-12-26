@@ -38,6 +38,18 @@ describe('ExecutionDump', () => {
       expect(dump.userContext).toBe(data.userContext);
     });
 
+    it('isolates prompt URLs from mutable options and returned lists', () => {
+      const first = 'data:image/jpeg;base64,AAAA';
+      const second = 'data:image/png;base64,BBBB';
+      const options = { referenceImageUrls: [first, first, 'invalid'] };
+      const dump = new ExecutionDump(createMockExecutionDumpData(), options);
+      options.referenceImageUrls[0] = second;
+      const next = new ExecutionDump(createMockExecutionDumpData(), options);
+      (dump.getReferenceImageUrls() as string[]).pop();
+      expect(dump.getReferenceImageUrls()).toEqual([first]);
+      expect(next.getReferenceImageUrls()).toEqual([second, first]);
+    });
+
     it('should handle optional fields', () => {
       const data: IExecutionDump = {
         logTime: 1234567890,

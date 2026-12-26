@@ -134,6 +134,7 @@ export class ReportGenerator implements IReportGenerator {
 
   // Tracks screenshots already written to disk (by id) to avoid duplicates
   private screenshotStore: ReportImageStore;
+  private lastReferenceImageRefs = new Map<string, ImageUrlRef>();
   private sourceStore?: ReportImageStore;
   private sourceDirectory?: string;
   private initialized = false;
@@ -276,6 +277,7 @@ export class ReportGenerator implements IReportGenerator {
       }
     }
     this.recorder.clear();
+    this.lastReferenceImageRefs.clear();
     this.lastExecution = undefined;
     this.lastReportMeta = undefined;
     this.executionCommentKeyByObject = new WeakMap();
@@ -657,9 +659,13 @@ ${generateAgentReportComment(agentDump)}`;
   ): Promise<Map<string, ImageUrlRef>> {
     const refs = new Map<string, ImageUrlRef>();
     for (const imageUrl of execution.getReferenceImageUrls()) {
-      const ref = await this.screenshotStore.persistReferenceImage(imageUrl);
+      const ref =
+        this.lastReferenceImageRefs.get(imageUrl) ??
+        (await this.screenshotStore.persistReferenceImage(imageUrl));
       refs.set(imageUrl, ref);
     }
+    // Keep only this update's URLs. The serial writer owns one fixed image store.
+    this.lastReferenceImageRefs = refs;
     return refs;
   }
 

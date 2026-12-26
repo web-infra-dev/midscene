@@ -1,3 +1,4 @@
+import { ExecutionReferenceImages } from '@/dump/report-action-dump';
 import type { ScreenshotItem } from '@/screenshot-item';
 import { setTimingFieldOnce } from '@/task-timing';
 import {
@@ -166,7 +167,7 @@ export class TaskRunner {
 
   private readonly executionLogTime: number;
 
-  private readonly referenceImageUrls = new Set<string>();
+  private readonly referenceImages: ExecutionReferenceImages;
 
   constructor(
     name: string,
@@ -186,9 +187,9 @@ export class TaskRunner {
     this.onSnapshotChange = options?.onSnapshotChange;
     this.onTaskEvent = options?.onTaskEvent;
     this.executionLogTime = Date.now();
-    for (const image of options?.referenceImages ?? []) {
-      this.referenceImageUrls.add(image.url);
-    }
+    this.referenceImages = new ExecutionReferenceImages(
+      (options?.referenceImages ?? []).map((image) => image.url),
+    );
   }
 
   private async emitSnapshotChange(error?: TaskExecutionError): Promise<void> {
@@ -571,7 +572,7 @@ export class TaskRunner {
         name: this.name,
         tasks: this.tasks,
       },
-      { referenceImageUrls: [...this.referenceImageUrls] },
+      this.referenceImages,
     );
   }
 
