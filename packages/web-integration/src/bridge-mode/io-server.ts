@@ -85,32 +85,11 @@ export class BridgeServer {
   ): Promise<void> {
     const { timeout = 30000 } = opts;
 
-    if (this.closeConflictServer) {
-      await killRunningServer(this.port, this.host);
-    }
-
     return new Promise((resolve, reject) => {
       if (this.listeningTimerFlag) {
         return reject(new Error('already listening'));
       }
       this.listeningTimerFlag = true;
-
-      this.listeningTimeoutId = timeout
-        ? setTimeout(() => {
-            reject(
-              new Error(
-                `no extension connected after ${timeout}ms (${BridgeErrorCodeNoClientConnected})`,
-              ),
-            );
-          }, timeout)
-        : null;
-
-      this.connectionTipTimer =
-        !timeout || timeout > 3000
-          ? setTimeout(() => {
-              logMsg('waiting for bridge to connect...');
-            }, 2000)
-          : null;
 
       // Create HTTP server — no /bridge-auth endpoint needed since we use
       // pure Origin checking in the Socket.IO middleware below.
@@ -121,17 +100,49 @@ export class BridgeServer {
         },
       );
 
-      // Set up HTTP server event listeners FIRST
-      httpServer.once('listening', () => {
-        resolve();
-      });
+      const listen = (replaceConflict: boolean) => {
+        this.listeningTimeoutId = timeout
+          ? setTimeout(() => {
+              reject(
+                new Error(
+                  `no extension connected after ${timeout}ms (${BridgeErrorCodeNoClientConnected})`,
+                ),
+              );
+            }, timeout)
+          : null;
 
-      httpServer.once('error', (err: Error) => {
-        reject(new Error(`Bridge Listening Error: ${err.message}`));
-      });
+        this.connectionTipTimer =
+          !timeout || timeout > 3000
+            ? setTimeout(() => {
+                logMsg('waiting for bridge to connect...');
+              }, 2000)
+            : null;
 
-      // Always honor the configured interface, including the loopback default.
-      httpServer.listen(this.port, this.host);
+        const onListening = () => {
+          httpServer.off('error', onError);
+          resolve();
+        };
+        const onError = async (err: NodeJS.ErrnoException) => {
+          httpServer.off('listening', onListening);
+          this.clearListeningTimers();
+          if (replaceConflict && err.code === 'EADDRINUSE' && this.io) {
+            await killRunningServer(this.port, this.host);
+            if (!this.io) {
+              reject(new Error('Bridge closed during conflict resolution'));
+              return;
+            }
+            listen(false);
+            return;
+          }
+          reject(new Error(`Bridge Listening Error: ${err.message}`));
+        };
+        httpServer.once('listening', onListening);
+        httpServer.once('error', onError);
+        httpServer.listen(this.port, this.host);
+      };
+
+      // Bind first. Only contact another bridge if this address is in use.
+      listen(Boolean(this.closeConflictServer));
 
       // Now create Socket.IO Server attached to the already-listening HTTP server
       this.io = new Server(httpServer, {
@@ -356,10 +367,14 @@ export class BridgeServer {
     });
   }
 
-  // do NOT restart after close
-  async close() {
+  private clearListeningTimers() {
     this.listeningTimeoutId && clearTimeout(this.listeningTimeoutId);
     this.connectionTipTimer && clearTimeout(this.connectionTipTimer);
+  }
+
+  // do NOT restart after close
+  async close() {
+    this.clearListeningTimers();
     const closeProcess = this.io?.close();
     this.io = null;
 

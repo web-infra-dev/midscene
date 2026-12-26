@@ -3,6 +3,8 @@ import { BridgeClient } from '@/bridge-mode/io-client';
 import { BridgeServer, killRunningServer } from '@/bridge-mode/io-server';
 import { describe, expect, it, rs } from '@rstest/core';
 
+import { Manager } from 'socket.io-client';
+
 const DEFAULT_HOST = '127.0.0.1';
 let testPort = 1234;
 describe('bridge-io', () => {
@@ -10,6 +12,24 @@ describe('bridge-io', () => {
     const server = new BridgeServer(DEFAULT_HOST, testPort++);
     server.listen();
     server.close();
+  });
+
+  it('does not open a cleanup client when the port is free', async () => {
+    const open = rs.spyOn(Manager.prototype, 'open');
+    const server = new BridgeServer(
+      DEFAULT_HOST,
+      testPort++,
+      undefined,
+      undefined,
+      true,
+    );
+    try {
+      await server.listen({ timeout: false });
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      open.mockRestore();
+      await server.close();
+    }
   });
 
   it('server already listening', async () => {
@@ -84,6 +104,7 @@ describe('bridge-io', () => {
       true,
     );
     await server2.listen();
+    await server2.close();
     await server.close();
   });
 
