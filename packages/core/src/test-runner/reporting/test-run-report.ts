@@ -383,6 +383,16 @@ const buildCase = (
 const documentReportScope = (document: WorkflowDocumentRunResult): string =>
   document.reportScopeId ?? document.documentRunId;
 
+// Plan lookups use the first match, even when a file was collected twice.
+function firstById<T>(items: readonly T[], idOf: (item: T) => string) {
+  const byId = new Map<string, T>();
+  for (const item of items) {
+    const id = idOf(item);
+    if (!byId.has(id)) byId.set(id, item);
+  }
+  return byId;
+}
+
 const buildDocument = (
   documentId: string,
   document: WorkflowDocumentRunResult | undefined,
@@ -391,6 +401,10 @@ const buildDocument = (
   plan?: TestRunReportDocumentPlan,
 ): TestRunReportDocument => {
   plan ??= document?.plan;
+  const casePlans =
+    plan && cases.length
+      ? firstById(plan.cases, (item) => item.caseId)
+      : undefined;
   const sourcePath =
     document?.sourcePath ?? cases[0]?.sourcePath ?? '<unknown>';
   const status =
@@ -439,11 +453,7 @@ const buildDocument = (
       ),
     ),
     cases: cases.map((outcome) =>
-      buildCase(
-        outcome,
-        context,
-        plan?.cases.find((item) => item.caseId === outcome.caseId),
-      ),
+      buildCase(outcome, context, casePlans?.get(outcome.caseId)),
     ),
     afterAll: (document?.afterAll ?? []).map((step) =>
       buildStep(
@@ -485,52 +495,71 @@ const buildProject = (
   project: RunReportInput['projects'][number],
   context: ManifestBuildContext,
 ): TestRunReportProject => {
-  const documentCount = new Map<string, number>();
+  const plans = firstById(project.plans ?? [], (plan) => plan.documentId);
+  const groups: WorkflowDocumentRunResult[][] = [];
+  const byDocument = new Map<
+    string,
+    {
+      currentGroup: WorkflowDocumentRunResult[];
+      groupCount: number;
+      runCount: number;
+      casesByRun: Map<string, RunReportCaseInput[]>;
+    }
+  >();
   for (const document of project.documents) {
-    documentCount.set(
-      document.documentId,
-      (documentCount.get(document.documentId) ?? 0) + 1,
-    );
+    let entry = byDocument.get(document.documentId);
+    if (!entry) {
+      entry = {
+        currentGroup: [],
+        groupCount: 1,
+        runCount: 0,
+        casesByRun: new Map(),
+      };
+      byDocument.set(document.documentId, entry);
+      groups.push(entry.currentGroup);
+    } else if (!document.attemptIndex) {
+      // A new attemptIndex 0 begins a distinct invocation. Only whole-file
+      // retries share the same logical document and Case history.
+      entry.currentGroup = [];
+      entry.groupCount++;
+      groups.push(entry.currentGroup);
+    }
+    entry.currentGroup.push(document);
+    entry.runCount++;
+    entry.casesByRun.set(document.documentRunId, []);
   }
+
+  // Collection/setup failures can have Cases but no started document runtime.
+  const unstarted = new Map<string, RunReportCaseInput[]>();
   for (const outcome of project.cases) {
-    if (
-      (documentCount.get(outcome.documentId) ?? 0) > 1 &&
-      !outcome.documentRunId
-    ) {
+    const entry = byDocument.get(outcome.documentId);
+    if (!entry) {
+      const cases = unstarted.get(outcome.documentId) ?? [];
+      cases.push(outcome);
+      unstarted.set(outcome.documentId, cases);
+      continue;
+    }
+    if (entry.runCount > 1 && !outcome.documentRunId) {
       throw new Error(
         `Case ${outcome.caseId} must identify its documentRunId when a document has multiple attempts.`,
       );
     }
+    const runId = outcome.documentRunId || entry.currentGroup[0].documentRunId;
+    entry.casesByRun.get(runId)?.push(outcome);
   }
-  // A new attemptIndex 0 begins a distinct invocation of the same file. Only
-  // whole-file retries belong to one logical document and its Case history.
-  const groups: WorkflowDocumentRunResult[][] = [];
-  const currentGroup = new Map<string, WorkflowDocumentRunResult[]>();
-  for (const document of project.documents) {
-    let group = currentGroup.get(document.documentId);
-    if (!group || !document.attemptIndex) {
-      group = [];
-      groups.push(group);
-      currentGroup.set(document.documentId, group);
-    }
-    group.push(document);
-  }
+
   const documents = groups.map((group) => {
     const first = group[0];
     const last = group.at(-1)!;
+    const { groupCount, casesByRun } = byDocument.get(first.documentId)!;
+    const plan = plans.get(first.documentId);
     const documentId =
-      groups.filter((item) => item[0].documentId === first.documentId).length >
-      1
+      groupCount > 1
         ? `${first.documentId}:${first.documentRunId}`
         : first.documentId;
     const outcomes = new Map<string, RunReportCaseInput>();
     for (const document of group) {
-      for (const outcome of project.cases.filter(
-        (item) =>
-          item.documentId === document.documentId &&
-          (!item.documentRunId ||
-            item.documentRunId === document.documentRunId),
-      )) {
+      for (const outcome of casesByRun.get(document.documentRunId)!) {
         const previous = outcomes.get(outcome.caseId);
         outcomes.set(outcome.caseId, {
           ...outcome,
@@ -551,7 +580,7 @@ const buildProject = (
       last,
       [...outcomes.values()],
       context,
-      project.plans?.find((plan) => plan.documentId === last.documentId),
+      plan,
     );
     if (group.length > 1) {
       result.startedAt = first.startedAt;
@@ -565,30 +594,23 @@ const buildProject = (
           document,
           [],
           context,
-          project.plans?.find(
-            (plan) => plan.documentId === document.documentId,
-          ),
+          plan,
         );
         return attempt;
       });
     }
     return result;
   });
-  // Collection/setup failures can have Cases but no started document runtime.
-  for (const documentId of new Set(
-    project.cases.map((outcome) => outcome.documentId),
-  )) {
-    if (!documentCount.has(documentId)) {
-      documents.push(
-        buildDocument(
-          documentId,
-          undefined,
-          project.cases.filter((outcome) => outcome.documentId === documentId),
-          context,
-          project.plans?.find((plan) => plan.documentId === documentId),
-        ),
-      );
-    }
+  for (const [documentId, cases] of unstarted) {
+    documents.push(
+      buildDocument(
+        documentId,
+        undefined,
+        cases,
+        context,
+        plans.get(documentId),
+      ),
+    );
   }
 
   return {

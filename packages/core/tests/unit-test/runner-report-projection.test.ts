@@ -500,6 +500,77 @@ describe('entry-independent report projection', () => {
     );
   });
 
+  test('keeps first plans, outcome order and unstarted files when run IDs overlap', async () => {
+    const { report } = await input();
+    const project = report.projects[0];
+    const document = project.documents[0];
+    const [first, second] = project.cases;
+    const plan = document.plan!;
+    const firstPlan = plan.cases[0];
+    project.plans = [
+      { ...plan, cases: [...plan.cases, { ...firstPlan, name: 'duplicate' }] },
+      { ...plan, sourcePath: 'duplicate.yaml' },
+    ];
+    project.documents = [document, { ...document, documentId: 'other' }];
+    const missing = {
+      ...first,
+      status: 'not-run' as const,
+      notRunReason: 'project-setup-failed' as const,
+      run: undefined,
+      attempts: [],
+    };
+    project.cases = [
+      { ...missing, documentId: 'unstarted-b' },
+      { ...second, documentRunId: undefined },
+      { ...second, documentId: 'other' },
+      { ...missing, documentId: 'unstarted-a' },
+      first,
+      { ...first, documentRunId: 'unknown', caseId: 'unmatched' },
+      { ...missing, documentId: 'unstarted-b', caseId: second.caseId },
+    ];
+
+    const { documents } = buildTestRunReportDump(report, index).projects[0];
+    expect(documents.map((item) => item.documentId)).toEqual([
+      document.documentId,
+      'other',
+      'unstarted-b',
+      'unstarted-a',
+    ]);
+    expect(documents.map((item) => item.cases.map((c) => c.caseId))).toEqual([
+      [second.caseId, first.caseId],
+      [second.caseId],
+      [first.caseId, second.caseId],
+      [first.caseId],
+    ]);
+    expect(documents[0].plan).toBe(project.plans[0]);
+    expect(documents[0].cases[1].plan).toBe(firstPlan);
+    expect(documents[2].cases[0].attempts).toEqual([]);
+  });
+
+  test('reads each outcome a bounded number of times across many files', async () => {
+    const { report } = await input();
+    const project = report.projects[0];
+    const document = project.documents[0];
+    const first = project.cases[0];
+    let reads = 0;
+    project.documents = Array.from({ length: 64 }, (_, i) => ({
+      ...document,
+      documentId: `doc-${i}`,
+    }));
+    project.cases = project.documents.map(({ documentId }) => ({
+      ...first,
+      get documentId() {
+        reads++;
+        return documentId;
+      },
+    }));
+    const { documents } = buildTestRunReportDump(report, index).projects[0];
+    expect(documents.map((item) => item.cases.length)).toEqual(
+      project.documents.map(() => 1),
+    );
+    expect(reads).toBeLessThanOrEqual(4 * project.cases.length);
+  });
+
   test('retains multiple whole-file attempts instead of overwriting by documentId', async () => {
     const first = (await input()).report;
     const second = (await input()).report;
