@@ -348,6 +348,41 @@ describe('Project → File → Case overview', () => {
     expect(view.issues).toEqual([]);
   });
 
+  it('resolves plan aliases in source order and only appends each unrepresented plan once', () => {
+    const dump = fixture();
+    const project = dump.projects[0];
+    const original = project.documents[0];
+    const logical = plan('logical');
+    const direct = plan(original.documentId);
+    const embedded = plan('embedded');
+    const pending = plan('pending');
+    original.plan = undefined;
+    original.logicalDocumentId = logical.documentId;
+    project.documents.push({
+      ...extraFile('second', 'second.yaml'),
+      plan: embedded,
+    });
+    project.plans = [
+      logical,
+      direct,
+      plan('logical'),
+      plan('second'),
+      plan('embedded'),
+      pending,
+      plan('pending'),
+    ];
+
+    const files = projectsFor(dump)[0].files;
+    expect(files).toHaveLength(3);
+    expect(files[0].document?.plan).toBe(logical);
+    expect(files[1].document?.plan).toBe(embedded);
+    expect(files[2].document?.plan).toBe(pending);
+    expect(files.map((file) => file.cases.length)).toEqual([2, 0, 0]);
+
+    project.plans = [direct, logical];
+    expect(projectsFor(dump)[0].files[0].document?.plan).toBe(direct);
+  });
+
   it('retains planned not-run cases and their original route identities', () => {
     const dump = fixture();
     const planned = plan('planned');

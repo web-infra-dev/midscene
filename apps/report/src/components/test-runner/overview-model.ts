@@ -225,10 +225,15 @@ export function buildOverviewProjects(
         !issue.id.startsWith(`collection:${project.projectId}:`),
     );
     const documents = getReportDocuments(project);
+    const casesByDocument = new Map<string, RunnerCaseView[]>();
+    for (const candidate of item.cases) {
+      const { documentId } = candidate.document;
+      const bucket = casesByDocument.get(documentId);
+      if (bucket) bucket.push(candidate);
+      else casesByDocument.set(documentId, [candidate]);
+    }
     const files: RunnerFileView[] = documents.map((document, index) => {
-      const fileCases = item.cases.filter(
-        (candidate) => candidate.document.documentId === document.documentId,
-      );
+      const fileCases = casesByDocument.get(document.documentId) ?? [];
       const finalDocument = document.attempts?.at(-1) ?? document;
       const scopeId = finalDocument.documentRunId ?? finalDocument.documentId;
       const issues: ReportIssue[] = [

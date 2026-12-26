@@ -8,17 +8,19 @@ export function getReportDocuments(
   project: TestRunReportProject,
 ): TestRunReportDocument[] {
   const documents = [...project.documents];
-  for (const plan of project.plans ?? []) {
-    if (
-      documents.some((document) =>
-        [
-          document.documentId,
-          document.logicalDocumentId,
-          document.plan?.documentId,
-        ].includes(plan.documentId),
-      )
-    )
-      continue;
+  const plans = project.plans ?? [];
+  const represented = new Set<string>();
+  for (const document of documents) {
+    represented.add(document.documentId);
+    if (document.logicalDocumentId !== undefined)
+      represented.add(document.logicalDocumentId);
+    if (document.plan) represented.add(document.plan.documentId);
+  }
+  const firstPlanIndex = new Map<string, number>();
+  for (const [index, plan] of plans.entries()) {
+    if (firstPlanIndex.has(plan.documentId)) continue;
+    firstPlanIndex.set(plan.documentId, index);
+    if (represented.has(plan.documentId)) continue;
     documents.push({
       documentId: plan.documentId,
       sourcePath: plan.sourcePath,
@@ -43,18 +45,21 @@ export function getReportDocuments(
     });
   }
   return documents.map((document) => {
+    // Either ID can match. Preserve the first match in project plan order.
     const plan =
       document.plan ??
-      project.plans?.find((item) =>
-        [document.documentId, document.logicalDocumentId].includes(
-          item.documentId,
-        ),
-      );
+      plans[
+        Math.min(
+          firstPlanIndex.get(document.documentId) ?? plans.length,
+          firstPlanIndex.get(
+            document.logicalDocumentId ?? document.documentId,
+          ) ?? plans.length,
+        )
+      ];
     if (!plan) return document;
+    const caseIds = new Set(document.cases.map((item) => item.caseId));
     const missing = plan.cases.filter(
-      (item) =>
-        item.selected &&
-        !document.cases.some((testCase) => testCase.caseId === item.caseId),
+      (item) => item.selected && !caseIds.has(item.caseId),
     );
     if (!missing.length && document.plan) return document;
     return {
