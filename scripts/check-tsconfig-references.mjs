@@ -214,9 +214,29 @@ function formatPackageList(packages) {
 
 function checkReferenceCycles(projects) {
   const failedTsconfigs = [];
+  // Share TypeScript's project graph on the common, successful path.
+  // Keep individual dry runs for actionable diagnostics on failure.
+  const batchPassed =
+    projects.length > 1 &&
+    ts
+      .createSolutionBuilder(
+        ts.createSolutionBuilderHost(
+          ts.sys,
+          undefined,
+          () => {},
+          () => {},
+        ),
+        projects.map(({ tsconfigPath }) => tsconfigPath),
+        { dry: true },
+      )
+      .build() === ts.ExitStatus.Success;
 
   for (const { tsconfigPath } of projects) {
     const relativeTsconfigPath = normalizeRelative(tsconfigPath);
+    if (batchPassed) {
+      console.log(`✓ cycles ${relativeTsconfigPath}`);
+      continue;
+    }
     const result = spawnSync(
       process.execPath,
       [tscPath, '-b', tsconfigPath, '--dry', '--pretty', 'false'],
