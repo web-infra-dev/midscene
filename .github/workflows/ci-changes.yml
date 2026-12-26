@@ -15,6 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          # Keep merge bases for three-dot PR diffs. Only the selector needs file contents.
           fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /scripts/ci-changes.mjs
       - id: changes
         run: node scripts/ci-changes.mjs
