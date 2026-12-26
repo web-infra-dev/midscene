@@ -23,7 +23,7 @@
     "check-dependency-version": "check-dependency-version-consistency .",
     "check:references": "node scripts/check-tsconfig-references.mjs",
     "check:report-build-feedback-loop": "node scripts/check-report-build-feedback-loop.mjs",
-    "lint": "npx biome check . --diagnostic-level=info --no-errors-on-unmatched --fix",
+    "lint": "biome check . --diagnostic-level=info --no-errors-on-unmatched --fix",
     "format:ci": "pretty-quick --since HEAD~1",
     "format": "pretty-quick --staged",
     "commit": "commit",
@@ -32,13 +32,11 @@
   },
   "lint-staged": {
     "*.{json,css}": [
-      "npx biome check --diagnostic-level=info --no-errors-on-unmatched --fix"
+      "biome check --diagnostic-level=info --no-errors-on-unmatched --fix"
     ],
-    "*.{md,mdx}": ["npx prettier --write"],
-    "*.{less,scss}": ["npx prettier --write"],
-    "*.{js,jsx,ts,tsx,mjs,cjs}": [
-      "npx biome check --diagnostic-level=info --fix"
-    ],
+    "*.{md,mdx}": ["prettier --write"],
+    "*.{less,scss}": ["prettier --write"],
+    "*.{js,jsx,ts,tsx,mjs,cjs}": ["biome check --diagnostic-level=info --fix"],
     "package.json": "pnpm run check-dependency-version"
   },
   "keywords": [],

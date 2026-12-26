@@ -48,4 +48,4 @@ jobs:
       run: pnpm run check-dependency-version
 
     - name: Biome lint
-      run: npx biome check . --diagnostic-level=warn --no-errors-on-unmatched
+      run: pnpm exec biome check . --diagnostic-level=warn --no-errors-on-unmatched
