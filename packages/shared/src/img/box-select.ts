@@ -354,51 +354,23 @@ function drawPointMarker(
   }
 }
 
-function blendPixels(
-  basePixels: Uint8Array,
-  overlayPixels: Uint8Array,
-  width: number,
-  height: number,
-): Uint8Array {
-  const result = new Uint8Array(basePixels.length);
+// Both decoders give us a private RGBA buffer for this annotation.
+function blendPixelsInPlace(basePixels: Uint8Array, overlayPixels: Uint8Array) {
   for (let i = 0; i < basePixels.length; i += 4) {
+    if (overlayPixels[i + 3] === 0) continue;
+
     const overlayAlpha = overlayPixels[i + 3] / 255;
     const baseAlpha = basePixels[i + 3] / 255;
-
-    if (overlayAlpha === 0) {
-      result[i + 0] = basePixels[i + 0];
-      result[i + 1] = basePixels[i + 1];
-      result[i + 2] = basePixels[i + 2];
-      result[i + 3] = basePixels[i + 3];
-    } else {
-      const outAlpha = overlayAlpha + baseAlpha * (1 - overlayAlpha);
-      if (outAlpha === 0) {
-        // Both alphas are effectively zero, copy overlay pixel
-        result[i + 0] = overlayPixels[i + 0];
-        result[i + 1] = overlayPixels[i + 1];
-        result[i + 2] = overlayPixels[i + 2];
-        result[i + 3] = overlayPixels[i + 3];
-      } else {
-        result[i + 0] = Math.round(
-          (overlayPixels[i + 0] * overlayAlpha +
-            basePixels[i + 0] * baseAlpha * (1 - overlayAlpha)) /
-            outAlpha,
-        );
-        result[i + 1] = Math.round(
-          (overlayPixels[i + 1] * overlayAlpha +
-            basePixels[i + 1] * baseAlpha * (1 - overlayAlpha)) /
-            outAlpha,
-        );
-        result[i + 2] = Math.round(
-          (overlayPixels[i + 2] * overlayAlpha +
-            basePixels[i + 2] * baseAlpha * (1 - overlayAlpha)) /
-            outAlpha,
-        );
-        result[i + 3] = Math.round(outAlpha * 255);
-      }
+    const outAlpha = overlayAlpha + baseAlpha * (1 - overlayAlpha);
+    for (let channel = i; channel < i + 3; channel++) {
+      basePixels[channel] = Math.round(
+        (overlayPixels[channel] * overlayAlpha +
+          basePixels[channel] * baseAlpha * (1 - overlayAlpha)) /
+          outAlpha,
+      );
     }
+    basePixels[i + 3] = Math.round(outAlpha * 255);
   }
-  return result;
 }
 
 const createSvgOverlay = async (
@@ -628,7 +600,7 @@ async function decodeImageWithSharp(
     throw new Error('Image processing failed to produce RGBA pixels');
   }
   return {
-    pixels: new Uint8Array(data),
+    pixels: data,
     width: info.width,
     height: info.height,
   };
@@ -640,7 +612,7 @@ async function encodeRgbaWithSharp(
   height: number,
 ) {
   const Sharp = await getSharp();
-  const output = await Sharp(Buffer.from(pixels), {
+  const output = await Sharp(pixels, {
     raw: { width, height, channels: 4 },
   })
     .jpeg({ quality: 90, chromaSubsampling: '4:4:4' })
@@ -672,11 +644,8 @@ export const compositeElementInfoImg = async (options: {
       options.prompt,
       options.centerPoint,
     );
-    return encodeRgbaWithSharp(
-      blendPixels(pixels, overlayPixels, width, height),
-      width,
-      height,
-    );
+    blendPixelsInPlace(pixels, overlayPixels);
+    return encodeRgbaWithSharp(pixels, width, height);
   }
 
   const { PhotonImage, SamplingFilter, resize } = await getPhoton();
@@ -733,10 +702,10 @@ export const compositeElementInfoImg = async (options: {
     );
 
     // Blend overlay onto base image
-    const blendedPixels = blendPixels(basePixels, overlayPixels, width, height);
+    blendPixelsInPlace(basePixels, overlayPixels);
 
     // Create result image
-    const resultImage = new PhotonImage(blendedPixels, width, height);
+    const resultImage = new PhotonImage(basePixels, width, height);
     const base64 = await photonToBase64(resultImage, 90);
 
     resultImage.free();
@@ -768,11 +737,8 @@ export const compositePointMarkerImg = async (options: {
       options.radius ?? 14,
       options.indexId ?? 1,
     );
-    return encodeRgbaWithSharp(
-      blendPixels(pixels, overlayPixels, width, height),
-      width,
-      height,
-    );
+    blendPixelsInPlace(pixels, overlayPixels);
+    return encodeRgbaWithSharp(pixels, width, height);
   }
 
   const { PhotonImage, SamplingFilter, resize } = await getPhoton();
@@ -821,8 +787,8 @@ export const compositePointMarkerImg = async (options: {
       options.radius ?? 14,
       options.indexId ?? 1,
     );
-    const blendedPixels = blendPixels(basePixels, overlayPixels, width, height);
-    const resultImage = new PhotonImage(blendedPixels, width, height);
+    blendPixelsInPlace(basePixels, overlayPixels);
+    const resultImage = new PhotonImage(basePixels, width, height);
     const base64 = await photonToBase64(resultImage, 90);
     resultImage.free();
     return base64;

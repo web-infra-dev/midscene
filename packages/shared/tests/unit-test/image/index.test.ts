@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, rs } from '@rstest/core';
 import sharp from 'sharp';
 import {
   type JpegBase64DataUrl,
+  compositeElementInfoImg,
   compositePointMarkerImg,
   constrainBase64ImageToMaxSize,
   httpImg2Base64,
@@ -311,6 +312,33 @@ describe('image utils', () => {
       width: 34,
       height: 28,
     });
+  });
+
+  it('blends the translucent prompt strip without changing the surrounding pixels', async () => {
+    const input = await sharp({
+      create: {
+        width: 120,
+        height: 120,
+        channels: 4,
+        background: { r: 180, g: 180, b: 180, alpha: 0.5 },
+      },
+    })
+      .png()
+      .toBuffer();
+    const marked = await compositeElementInfoImg({
+      inputImgBase64: createImgBase64ByFormat('png', input.toString('base64')),
+      elementsPositionInfo: [],
+      prompt: 'test',
+    });
+    const { data, info } = await sharp(
+      Buffer.from(parseBase64(marked).body, 'base64'),
+    )
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const grayAt = (y: number) => data[(y * info.width + 60) * info.channels];
+    // JPEG flattens 50% gray onto black (180 × 0.5), then the 80% black strip leaves 18.
+    expect(Math.abs(grayAt(40) - 90)).toBeLessThanOrEqual(2);
+    expect(Math.abs(grayAt(85) - 18)).toBeLessThanOrEqual(2);
   });
 
   it('compositePointMarkerImg keeps image dimensions and marks a point', async () => {
