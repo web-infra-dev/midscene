@@ -275,17 +275,68 @@ export class BrowserPageManager<Page, NewPageEvent> {
       return summary;
     }
 
-    const matchedPages: Array<{
-      page: Page;
-      summary: BrowserAgentPageSummary;
-    }> = [];
+    // A concurrent lookup takes at least three title round trips including
+    // verification. Keep small tab sets on the original one-read-per-tab path.
+    const batchSize = pages.length > 3 ? PAGE_TITLE_BATCH_SIZE : 1;
+    const matches = await this.matchingPageSummaries(
+      pages,
+      title,
+      url,
+      batchSize,
+    );
+    const candidate = matches[0];
+    if (candidate && batchSize > 1 && matches.length === 1) {
+      // Other tabs may have navigated or changed titles while earlier reads
+      // were pending. Check for new ambiguity, then read the candidate last.
+      const others = await this.matchingPageSummaries(
+        pages,
+        title,
+        url,
+        batchSize,
+        candidate.index,
+      );
+      matches.push(...others);
+    }
+
+    if (matches.length > 1) {
+      throw new Error(
+        `[midscene] Multiple ${this.agentName} pages matched ${describeSelector(selector)}. Use ListBrowserPages and pass an index to SetActivePage.`,
+      );
+    }
+
+    const summary =
+      candidate && batchSize > 1
+        ? await this.tryPageSummary(
+            pages[candidate.index],
+            candidate.index,
+            false,
+          )
+        : candidate;
+    if (!summary || !pageSummaryMatches(summary, title, url)) {
+      throw new Error(
+        `[midscene] Cannot find ${this.agentName} page matching ${describeSelector(selector)}.`,
+      );
+    }
+
+    await this.setActivePage(pages[summary.index]);
+    return { ...summary, active: true };
+  }
+
+  private async matchingPageSummaries(
+    pages: Page[],
+    title: string | undefined,
+    url: string | undefined,
+    batchSize: number,
+    skipIndex?: number,
+  ) {
+    const matches: BrowserAgentPageSummary[] = [];
     // Each title can take a browser round trip. Bound the number in flight
     // while keeping original indexes, including gaps left by closing pages.
-    for (let start = 0; start < pages.length; start += PAGE_TITLE_BATCH_SIZE) {
-      const batch = pages.slice(start, start + PAGE_TITLE_BATCH_SIZE);
+    for (let start = 0; start < pages.length; start += batchSize) {
+      const batch = pages.slice(start, start + batchSize);
       const summaries = await Promise.all(
         batch.map((page, offset) =>
-          this.adapter.isPageClosed(page)
+          start + offset === skipIndex || this.adapter.isPageClosed(page)
             ? undefined
             : this.tryPageSummary(page, start + offset, false),
         ),
@@ -294,26 +345,12 @@ export class BrowserPageManager<Page, NewPageEvent> {
         if (!summary || !pageSummaryMatches(summary, title, url)) continue;
         const page = pages[summary.index];
         if (!this.adapter.isPageClosed(page)) {
-          matchedPages.push({ page, summary });
+          matches.push(summary);
         }
       }
     }
 
-    if (matchedPages.length === 0) {
-      throw new Error(
-        `[midscene] Cannot find ${this.agentName} page matching ${describeSelector(selector)}.`,
-      );
-    }
-
-    if (matchedPages.length > 1) {
-      throw new Error(
-        `[midscene] Multiple ${this.agentName} pages matched ${describeSelector(selector)}. Use ListBrowserPages and pass an index to SetActivePage.`,
-      );
-    }
-
-    const { page, summary } = matchedPages[0];
-    await this.setActivePage(page);
-    return { ...summary, active: true };
+    return matches;
   }
 
   async waitForNewPage(

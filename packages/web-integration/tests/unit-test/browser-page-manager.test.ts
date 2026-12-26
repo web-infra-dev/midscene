@@ -235,12 +235,12 @@ describe('BrowserPageManager', () => {
     const docs = createPage('docs');
     const reads: string[] = [];
     const ctx = createManager({
-      pages: [initial, docs],
+      pages: [initial, docs, createPage('other'), createPage('extra')],
       pageTitle: async (page) => {
         reads.push(page.id);
         if (page === initial) {
           await new Promise<void>((resolve) => setImmediate(resolve));
-          expect(reads).toEqual(['initial', 'docs']);
+          expect(reads.slice(0, 2)).toEqual(['initial', 'docs']);
         } else {
           page.url = 'https://example.com/new';
         }
@@ -253,12 +253,71 @@ describe('BrowserPageManager', () => {
     expect(ctx.activePage).toBe(docs);
   });
 
+  it.each([
+    { selector: { url: '/orders' }, count: 2 },
+    { selector: { url: '/orders' }, count: 4 },
+    { selector: { title: 'Orders' }, count: 4 },
+    { selector: { url: '/orders' }, count: 33 },
+    { selector: { title: 'Orders' }, count: 33 },
+  ])(
+    'does not switch to a stale match while another title is pending (%o)',
+    async ({ selector, count }) => {
+      const pages = Array.from({ length: count }, (_, index) =>
+        createPage(String(index)),
+      );
+      const target = createPage('orders');
+      pages[1] = target;
+      const ctx = createManager({
+        pages,
+        pageTitle: async (page) => {
+          // For 33 pages, trigger navigation from the next batch.
+          if (page === pages[count === 33 ? 32 : 0]) {
+            await new Promise<void>((resolve) => setImmediate(resolve));
+            if ('url' in selector) target.url = 'https://example.com/payroll';
+            else target.title = 'Payroll';
+          }
+          return page.title;
+        },
+      });
+
+      await expect(
+        ctx.manager.setActivePageBySelector(selector),
+      ).rejects.toThrow('Cannot find');
+      expect(ctx.activePage).toBe(pages[0]);
+      expect(target.bringToFront).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([4, 33])(
+    'rejects a second match that appears while reading %i titles',
+    async (count) => {
+      const pages = Array.from({ length: count }, (_, index) =>
+        createPage(String(index)),
+      );
+      pages[1].title = 'Orders';
+      const ctx = createManager({
+        pages,
+        pageTitle: async (page) => {
+          if (page === pages[count === 33 ? 32 : 0]) {
+            await new Promise<void>((resolve) => setImmediate(resolve));
+            pages[2].title = 'Orders';
+          }
+          return page.title;
+        },
+      });
+      await expect(
+        ctx.manager.setActivePageBySelector({ title: 'Orders' }),
+      ).rejects.toThrow('Multiple TestBrowserAgent pages matched');
+      expect(ctx.activePage).toBe(pages[0]);
+    },
+  );
+
   it('ignores a match that closes while another title is pending', async () => {
     const initial = createPage('initial');
     const closing = createPage('closing', { title: 'Docs' });
     const docs = createPage('docs', { title: 'Docs' });
     const ctx = createManager({
-      pages: [initial, closing, docs],
+      pages: [initial, closing, docs, createPage('extra')],
       pageTitle: async (page) => {
         if (page === initial) {
           await new Promise<void>((resolve) => setImmediate(resolve));
@@ -280,7 +339,10 @@ describe('BrowserPageManager', () => {
       if (page === initial) throw new Error('disconnected');
       return page.title;
     });
-    const ctx = createManager({ pages: [initial, docs], pageTitle });
+    const ctx = createManager({
+      pages: [initial, docs, createPage('other'), createPage('extra')],
+      pageTitle,
+    });
 
     await expect(
       ctx.manager.setActivePageBySelector({ title: 'docs' }),
