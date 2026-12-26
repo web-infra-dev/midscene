@@ -65,7 +65,8 @@ export class BridgeServer {
   private listeningTimeoutId: NodeJS.Timeout | null = null;
   private listeningTimerFlag = false;
   private connectionTipTimer: NodeJS.Timeout | null = null;
-  public calls: Record<string, BridgeCall> = {};
+  // Pending calls only. Settled calls can hold entire screenshots.
+  public calls: Record<string, BridgeCall> = Object.create(null);
 
   private connectionLost = false;
   private connectionLostReason = '';
@@ -220,25 +221,12 @@ export class BridgeServer {
             this.connectionLostReason = reason;
             this.socket = null;
 
-            // flush all pending calls as error and clean up completed calls
             for (const id in this.calls) {
-              const call = this.calls[id];
-
-              if (!call.responseTime) {
-                const errorMessage = this.connectionLostErrorMsg();
-                this.triggerCallResponseCallback(
-                  id,
-                  new Error(errorMessage),
-                  null,
-                );
-              }
-            }
-
-            // Clean up completed calls to prevent memory leaks in long-running sessions
-            for (const id in this.calls) {
-              if (this.calls[id].responseTime) {
-                delete this.calls[id];
-              }
+              this.triggerCallResponseCallback(
+                id,
+                new Error(this.connectionLostErrorMsg()),
+                null,
+              );
             }
 
             this.onDisconnect?.(reason);
@@ -274,15 +262,14 @@ export class BridgeServer {
     return `Connection lost, reason: ${this.connectionLostReason}`;
   };
 
-  private async triggerCallResponseCallback(
+  private triggerCallResponseCallback(
     id: string | number,
     error: Error | string | null,
     response: any,
   ) {
     const call = this.calls[id];
-    if (!call) {
-      throw new Error(`call ${id} not found`);
-    }
+    // A timed-out call may receive a late reply, or a client may reply twice.
+    if (!call) return;
     // Ensure error is always an Error object (bridge client may send strings)
     if (error) {
       call.error =
@@ -330,10 +317,11 @@ export class BridgeServer {
     return new Promise((resolve, reject) => {
       const timeoutId = setTimeout(() => {
         logMsg(`bridge call timeout, id=${id}, method=${method}, args=`, args);
-        this.calls[id].error = new Error(
-          `Bridge call timeout after ${timeout}ms: ${method}`,
+        this.triggerCallResponseCallback(
+          id,
+          new Error(`Bridge call timeout after ${timeout}ms: ${method}`),
+          null,
         );
-        reject(this.calls[id].error);
       }, timeout);
 
       this.calls[id] = {
@@ -344,6 +332,7 @@ export class BridgeServer {
         responseTime: 0,
         callback: (error: Error | undefined, response: any) => {
           clearTimeout(timeoutId);
+          delete this.calls[id];
           if (error) {
             reject(error);
           } else {
