@@ -28,6 +28,20 @@ describe('CLI startup', () => {
   });
 
   test.each(['./bin/midscene', './dist/es/index.mjs'])(
+    '%s can load model and report subcommands',
+    async (entry) => {
+      const runHelp = (command: string) =>
+        execa(process.execPath, [entry, command, '--help'], { cwd });
+      expect((await runHelp('model')).stdout).toContain(
+        'midscene model verify',
+      );
+      expect((await runHelp('report-tool')).stdout).toContain(
+        'midscene report-tool',
+      );
+    },
+  );
+
+  test.each(['./bin/midscene', './dist/es/index.mjs'])(
     '%s still routes batch inputs through YAML validation',
     async (entry) => {
       const { exitCode, stderr } = await execa(

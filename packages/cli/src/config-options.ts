@@ -2,7 +2,6 @@ import {
   type MidsceneYamlTargetConfig,
   midsceneYamlTargetKeys,
 } from '@midscene/core/yaml';
-
 import { getDebug } from '@midscene/shared/logger';
 
 export { defaultConfig } from './default-config';

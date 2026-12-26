@@ -137,6 +137,12 @@ export const resolveDefaultFrameworkImport = (moduleDir?: string): string => {
     anchorDir ? join(anchorDir, 'framework', 'index.js') : '',
   ];
 
+  // The ESM entry lives in dist/es, while generated Rstest modules load
+  // the CommonJS framework from this same installation, even outside the project.
+  if (anchorDir && basename(anchorDir) === 'es') {
+    candidates.push(join(anchorDir, '..', 'lib', 'framework', 'index.js'));
+  }
+
   const entry = process.argv[1] ? resolve(process.argv[1]) : '';
   if (entry) {
     candidates.push(join(dirname(entry), 'framework', 'index.js'));

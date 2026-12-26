@@ -223,6 +223,18 @@ describe('rstest yaml project generation', () => {
     expect(resolveTestName(projectDir, yamlFile)).toBe(yamlFile);
   });
 
+  test('uses the sibling CommonJS framework from the ESM entry', () => {
+    const dist = createTempDir();
+    try {
+      const framework = join(dist, 'lib', 'framework', 'index.js');
+      mkdirSync(join(dist, 'lib', 'framework'), { recursive: true });
+      writeFileSync(framework, 'module.exports = {};');
+      expect(resolveDefaultFrameworkImport(join(dist, 'es'))).toBe(framework);
+    } finally {
+      rmSync(dist, { recursive: true, force: true });
+    }
+  });
+
   test('resolves the framework entry from the CLI module dir, not process.argv[1]', () => {
     // Installed layout: the CLI module directory contains framework/index.js.
     const moduleDir = createTempDir();
