@@ -216,19 +216,26 @@ export const extractInputDescriptions = (
 export const processEventsForLLM = (
   events: ChromeRecordedEvent[],
   screenshotPathByEventHash: Map<string, string> = new Map(),
+): ProcessedEvent[] =>
+  processEventsWithInputs(
+    events,
+    events.filter((event) => event.type === 'input'),
+    screenshotPathByEventHash,
+  );
+
+const processEventsWithInputs = (
+  events: ChromeRecordedEvent[],
+  inputs: ChromeRecordedEvent[],
+  screenshotPathByEventHash: Map<string, string> = new Map(),
 ): ProcessedEvent[] => {
   let inputIndex = 0;
   return events.map((event, index) => {
     const previousEvent = events[index - 1];
     const nextEvent = events[index + 1];
-    const previousInput = events
-      .slice(0, index)
-      .reverse()
-      .find((candidate) => candidate.type === 'input');
-    const nextInput = events
-      .slice(index + 1)
-      .find((candidate) => candidate.type === 'input');
     const isInput = event.type === 'input';
+    // The index counts preceding inputs, regardless of intervening actions.
+    const previousInput = isInput ? inputs[inputIndex - 1] : undefined;
+    const nextInput = isInput ? inputs[inputIndex + 1] : undefined;
     const inputSequenceIndex = isInput ? ++inputIndex : undefined;
     const hasNeighborInput = Boolean(previousInput || nextInput);
     const neighborInputValues = isInput
@@ -310,8 +317,9 @@ export const prepareEventSummary = (
     .filter((url): url is string => Boolean(url))
     .slice(0, 5);
 
-  const processedEvents = processEventsForLLM(
+  const processedEvents = processEventsWithInputs(
     events,
+    filteredEvents.inputEvents,
     options.screenshotPathByEventHash,
   );
 
