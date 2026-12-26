@@ -234,6 +234,62 @@ describe('MjpegFrameSource', () => {
     }
   });
 
+  it('ignores stale bytes and compacts overlapping partial frames on a real response body', async () => {
+    rs.useFakeTimers();
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const response = new Response(
+      new ReadableStream<Uint8Array>({
+        start(stream) {
+          controller = stream;
+        },
+      }),
+    );
+    const fetchMock = rs.spyOn(globalThis, 'fetch').mockResolvedValue(response);
+    const source = new MjpegFrameSource('http://localhost:9100');
+    try {
+      const started = source.ensureStarted();
+      controller.enqueue(Buffer.concat([jpeg(1), jpeg(2), jpeg(3)]));
+      await rs.advanceTimersByTimeAsync(30);
+      await started;
+      const previous = source.getLatest();
+      expect(previous?.base64).toBe(
+        `data:image/jpeg;base64,${jpeg(3).toString('base64')}`,
+      );
+
+      // A stale EOI still sits just beyond this chunk in the reused buffer.
+      controller.enqueue(jpeg(4).subarray(0, 3));
+      controller.enqueue(new Uint8Array());
+      await rs.advanceTimersByTimeAsync(10);
+      expect(source.getLatest()).toEqual(previous);
+
+      const next = Buffer.from([
+        0xff,
+        0xd8,
+        ...Buffer.alloc(16, 5),
+        0xff,
+        0xd9,
+      ]);
+      controller.enqueue(
+        Buffer.concat([jpeg(4).subarray(3), next.subarray(0, -1)]),
+      );
+      await rs.advanceTimersByTimeAsync(10);
+      expect(source.getLatest()?.base64).toBe(
+        `data:image/jpeg;base64,${jpeg(4).toString('base64')}`,
+      );
+
+      controller.enqueue(next.subarray(-1));
+      await rs.advanceTimersByTimeAsync(10);
+      expect(source.getLatest()?.base64).toBe(
+        `data:image/jpeg;base64,${next.toString('base64')}`,
+      );
+    } finally {
+      source.stop();
+      controller.close();
+      fetchMock.mockRestore();
+      rs.useRealTimers();
+    }
+  });
+
   it('discards interrupted frames on reconnect and recovers after oversized input', async () => {
     rs.useFakeTimers();
     const interrupted = {

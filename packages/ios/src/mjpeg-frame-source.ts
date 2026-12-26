@@ -19,12 +19,13 @@ export interface ExtractedFrames {
  * scanning for SOI (`FF D8`) / EOI (`FF D9`) markers. Boundary headers between
  * parts are ignored — anything before the first SOI is discarded. The trailing
  * incomplete bytes are returned as `rest` so they can be prepended to the next
- * chunk. When appending to a previous rest, pass its length as scannedBytes.
+ * chunk.
  */
-export function extractJpegFrames(
-  buffer: Buffer,
-  scannedBytes = 0,
-): ExtractedFrames {
+export function extractJpegFrames(buffer: Buffer): ExtractedFrames {
+  return scanJpegFrames(buffer, 0);
+}
+
+function scanJpegFrames(buffer: Buffer, scannedBytes: number): ExtractedFrames {
   const frames: Buffer[] = [];
   let searchStart = 0;
 
@@ -52,6 +53,48 @@ export function extractJpegFrames(
 
     frames.push(buffer.subarray(soi, eoi + 2));
     searchStart = eoi + 2;
+  }
+}
+
+/** One decoder per response. No view into its reusable buffer escapes. */
+class MjpegDecoder {
+  private buffer: Buffer = Buffer.alloc(0);
+  private length = 0;
+
+  push(chunk: Uint8Array): string | undefined {
+    // Grow geometrically so even one-byte reads cost linear time overall.
+    const required = this.length + chunk.byteLength;
+    if (required > this.buffer.length) {
+      const capacity = Math.max(
+        required,
+        Math.min(MAX_PENDING_BYTES, this.buffer.length * 2),
+      );
+      const next = Buffer.alloc(capacity);
+      this.buffer.copy(next, 0, 0, this.length);
+      this.buffer = next;
+    }
+    this.buffer.set(chunk, this.length);
+    const { frames, rest } = scanJpegFrames(
+      this.buffer.subarray(0, required),
+      this.length,
+    );
+
+    // Encode before compacting: both the frame and rest share the buffer.
+    const latest = frames.at(-1);
+    const base64 = latest
+      ? `data:image/jpeg;base64,${latest.toString('base64')}`
+      : undefined;
+
+    // Preserve the existing recovery window for unmatched markers. Release
+    // oversized allocations even if they contained a complete frame.
+    const tail = rest.length > MAX_PENDING_BYTES ? rest.subarray(-1024) : rest;
+    if (this.buffer.length > MAX_PENDING_BYTES) {
+      this.buffer = Buffer.from(tail);
+    } else if (tail.length > 0 && tail.length < required) {
+      tail.copy(this.buffer);
+    }
+    this.length = tail.length;
+    return base64;
   }
 }
 
@@ -129,44 +172,12 @@ export class MjpegFrameSource {
         if (!response.ok || !response.body) {
           throw new Error(`MJPEG stream responded with ${response.status}`);
         }
-        let pending: Buffer = Buffer.alloc(0);
-        let length = 0;
+        const decoder = new MjpegDecoder();
         // response.body is a WHATWG ReadableStream in Node 18+.
         for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
           if (this.stopped || signal.aborted) break;
-          // Reuse storage across frames and grow geometrically so fragmented
-          // frames cost linear time even for very small network reads.
-          const required = length + chunk.byteLength;
-          if (required > pending.length) {
-            const capacity = Math.max(
-              required,
-              Math.min(MAX_PENDING_BYTES, pending.length * 2),
-            );
-            const next = Buffer.allocUnsafe(capacity);
-            pending.copy(next, 0, 0, length);
-            pending = next;
-          }
-          pending.set(chunk, length);
-          const { frames, rest } = extractJpegFrames(
-            pending.subarray(0, required),
-            length,
-          );
-          if (frames.length > 0) {
-            this.latest = {
-              base64: `data:image/jpeg;base64,${frames[frames.length - 1].toString('base64')}`,
-              capturedAt: this.nowFn(),
-            };
-          }
-          // Compact only after encoding, as the frame views share this buffer.
-          // Drop oversized storage as well as unmatched bytes on corrupt input.
-          const tail =
-            rest.length > MAX_PENDING_BYTES ? rest.subarray(-1024) : rest;
-          if (pending.length > MAX_PENDING_BYTES) {
-            pending = Buffer.from(tail);
-          } else if (tail.byteOffset !== pending.byteOffset) {
-            tail.copy(pending);
-          }
-          length = tail.length;
+          const base64 = decoder.push(chunk);
+          if (base64) this.latest = { base64, capturedAt: this.nowFn() };
         }
       } catch (error) {
         if (this.stopped || signal.aborted) return;
