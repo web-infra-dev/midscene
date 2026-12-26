@@ -21,8 +21,7 @@ export const useTabMonitoring = () => {
   const saveRecordingStateBeforeNavigation = useCallback(
     async (tabId: number, url?: string) => {
       try {
-        const isRecording = await dbManager.getRecordingState();
-        const currentSessionId = await dbManager.getCurrentSessionId();
+        const { isRecording, currentSessionId } = await dbManager.getConfig();
 
         if (isRecording && currentSessionId) {
           recordLogger.info('Saving recording state before navigation', {
