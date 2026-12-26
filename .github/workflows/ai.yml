@@ -122,6 +122,9 @@ jobs:
 
     - name: Run e2e tests report
       uses: ./.github/actions/ai-ci
+      # Read the first run's merged HTML in place, but upload only new reports.
+      env:
+        MIDSCENE_RUN_DIR: ${{ runner.temp }}/midscene-web-reporter
       with:
         command: pnpm run e2e:report
       id: e2e-tests-report
@@ -132,7 +135,7 @@ jobs:
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: e2e-report-output
-        path: ${{ github.workspace }}/packages/web-integration/midscene_run/report
+        path: ${{ runner.temp }}/midscene-web-reporter/report
         if-no-files-found: ignore
 
     - name: Check if tests failed
