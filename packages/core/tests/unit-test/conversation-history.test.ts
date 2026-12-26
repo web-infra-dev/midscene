@@ -1,7 +1,7 @@
 import { ConversationHistory } from '@/ai-model';
 import type { ConversationEntry } from '@/ai-model/service-caller/types';
 import type { ConversationMessage } from '@/ai-model/service-caller/types';
-import { describe, expect, it } from '@rstest/core';
+import { describe, expect, it, rs } from '@rstest/core';
 
 const historyMessages = (entries: ConversationEntry[]) =>
   entries.map((entry) =>
@@ -188,6 +188,74 @@ describe('ConversationHistory', () => {
       userMessageWithImage('first', 'data:image1'),
     );
     expect(snapshotWithoutLimit[2]).toEqual(messageWithTwoImages);
+  });
+
+  it('omits discarded image payloads before cloning a limited snapshot', () => {
+    const history = new ConversationHistory();
+    const first = userMessageWithImage('first', 'data:discarded');
+    const last = userMessageWithImage('last', 'data:retained');
+    history.appendMessage(first);
+    history.appendMessage(last);
+    const rawValue = {
+      role: 'assistant' as const,
+      content: 'answer',
+      refusal: null,
+      metadata: { tags: ['initial'] },
+    };
+    history.appendModelOutput({ type: 'chat-completion', rawValue });
+
+    const clone = rs.spyOn(globalThis, 'structuredClone');
+    let snapshot: ConversationEntry[];
+    try {
+      snapshot = history.snapshot(1);
+      expect(JSON.stringify(clone.mock.calls)).not.toContain('data:discarded');
+    } finally {
+      clone.mockRestore();
+    }
+
+    const [old, latest, output] = historyMessages(snapshot) as [
+      typeof first,
+      typeof last,
+      typeof rawValue,
+    ];
+    expect(old.content[1]).toEqual(ignoredImagePlaceholder);
+    expect(latest).toEqual(last);
+    old.content[0].text = 'changed';
+    latest.content[1].url = 'changed';
+    output.metadata.tags.push('changed');
+    expect(first).toEqual(userMessageWithImage('first', 'data:discarded'));
+    expect(last).toEqual(userMessageWithImage('last', 'data:retained'));
+    expect(rawValue.metadata.tags).toEqual(['initial']);
+  });
+
+  it('preserves aliases when the same content is used in several entries', () => {
+    const message = userMessageWithImage('shared', 'data:image');
+    const history = new ConversationHistory();
+    history.appendMessage(message);
+    history.appendMessage({ ...message });
+    history.appendMessage(message);
+
+    const [first, second, third] = historyMessages(
+      history.snapshot(1),
+    ) as (typeof message)[];
+    expect(first).toBe(third);
+    expect(first.content).toBe(second.content);
+    expect(first.content[1]).toEqual(ignoredImagePlaceholder);
+    expect(message.content[1]).toEqual({ type: 'image', url: 'data:image' });
+  });
+
+  it('keeps numeric image limit semantics', () => {
+    const history = new ConversationHistory();
+    const message = userMessageWithImage('only', 'data:image');
+    history.appendMessage(message);
+    for (const limit of [0, -1, 0.5]) {
+      expect(historyMessages(history.snapshot(limit))).toEqual([
+        { ...message, content: [message.content[0], ignoredImagePlaceholder] },
+      ]);
+    }
+    for (const limit of [Number.NaN, Number.POSITIVE_INFINITY, 1.5]) {
+      expect(historyMessages(history.snapshot(limit))).toEqual([message]);
+    }
   });
 
   // Sub-goal management tests
