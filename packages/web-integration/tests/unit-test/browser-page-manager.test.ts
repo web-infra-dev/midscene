@@ -230,6 +230,97 @@ describe('BrowserPageManager', () => {
     expect(docs.bringToFront).toHaveBeenCalledTimes(1);
   });
 
+  it('reads titles together and keeps the page index when replies arrive out of order', async () => {
+    const initial = createPage('initial');
+    const docs = createPage('docs');
+    const reads: string[] = [];
+    const ctx = createManager({
+      pages: [initial, docs],
+      pageTitle: async (page) => {
+        reads.push(page.id);
+        if (page === initial) {
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          expect(reads).toEqual(['initial', 'docs']);
+        } else {
+          page.url = 'https://example.com/new';
+        }
+        return page.title;
+      },
+    });
+    await expect(
+      ctx.manager.setActivePageBySelector({ title: 'Docs', url: '/new' }),
+    ).resolves.toMatchObject({ index: 1, active: true, title: 'docs' });
+    expect(ctx.activePage).toBe(docs);
+  });
+
+  it('ignores a match that closes while another title is pending', async () => {
+    const initial = createPage('initial');
+    const closing = createPage('closing', { title: 'Docs' });
+    const docs = createPage('docs', { title: 'Docs' });
+    const ctx = createManager({
+      pages: [initial, closing, docs],
+      pageTitle: async (page) => {
+        if (page === initial) {
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          closing.closed = true;
+        }
+        return page.title;
+      },
+    });
+    await expect(
+      ctx.manager.setActivePageBySelector({ title: 'docs' }),
+    ).resolves.toMatchObject({ index: 2 });
+    expect(ctx.activePage).toBe(docs);
+  });
+
+  it('propagates a failed title read before switching and reads only the indexed page on retry', async () => {
+    const initial = createPage('initial');
+    const docs = createPage('docs');
+    const pageTitle = rs.fn(async (page: PageMock) => {
+      if (page === initial) throw new Error('disconnected');
+      return page.title;
+    });
+    const ctx = createManager({ pages: [initial, docs], pageTitle });
+
+    await expect(
+      ctx.manager.setActivePageBySelector({ title: 'docs' }),
+    ).rejects.toThrow('disconnected');
+    expect(ctx.activePage).toBe(initial);
+    expect(docs.bringToFront).not.toHaveBeenCalled();
+    pageTitle.mockClear();
+    await ctx.manager.setActivePageBySelector({ index: 1 });
+    expect(pageTitle).toHaveBeenCalledTimes(1);
+    expect(pageTitle).toHaveBeenCalledWith(docs);
+  });
+
+  it('bounds outstanding reads and detects matches across batches', async () => {
+    const pages = Array.from({ length: 100 }, (_, index) =>
+      createPage(String(index)),
+    );
+    pages[0].title = 'Docs';
+    pages[99].title = 'Docs';
+    let pending = 0;
+    let peak = 0;
+    const ctx = createManager({
+      pages,
+      pageTitle: async (page) => {
+        peak = Math.max(peak, ++pending);
+        await Promise.resolve();
+        pending--;
+        return page.title;
+      },
+    });
+
+    await expect(
+      ctx.manager.setActivePageBySelector({ title: 'docs' }),
+    ).rejects.toThrow('Multiple TestBrowserAgent pages matched');
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(32);
+    await expect(
+      ctx.manager.setActivePageBySelector({ url: '/99' }),
+    ).resolves.toMatchObject({ index: 99, active: true });
+  });
+
   it('validates title and url when they accompany an index selector', async () => {
     const initial = createPage('initial', {
       title: 'Home',

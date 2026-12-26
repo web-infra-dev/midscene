@@ -53,6 +53,7 @@ export abstract class WebAgentCore<
 }
 
 const DEFAULT_NEW_PAGE_TIMEOUT = 5000;
+const PAGE_TITLE_BATCH_SIZE = 32;
 
 export function resolveBrowserAgentRuntimeOptions({
   agentName,
@@ -278,15 +279,23 @@ export class BrowserPageManager<Page, NewPageEvent> {
       page: Page;
       summary: BrowserAgentPageSummary;
     }> = [];
-    for (let index = 0; index < pages.length; index++) {
-      const page = pages[index];
-      if (this.adapter.isPageClosed(page)) {
-        continue;
-      }
-
-      const summary = await this.tryPageSummary(page, index, false);
-      if (summary && pageSummaryMatches(summary, title, url)) {
-        matchedPages.push({ page, summary });
+    // Each title can take a browser round trip. Bound the number in flight
+    // while keeping original indexes, including gaps left by closing pages.
+    for (let start = 0; start < pages.length; start += PAGE_TITLE_BATCH_SIZE) {
+      const batch = pages.slice(start, start + PAGE_TITLE_BATCH_SIZE);
+      const summaries = await Promise.all(
+        batch.map((page, offset) =>
+          this.adapter.isPageClosed(page)
+            ? undefined
+            : this.tryPageSummary(page, start + offset, false),
+        ),
+      );
+      for (const summary of summaries) {
+        if (!summary || !pageSummaryMatches(summary, title, url)) continue;
+        const page = pages[summary.index];
+        if (!this.adapter.isPageClosed(page)) {
+          matchedPages.push({ page, summary });
+        }
       }
     }
 
