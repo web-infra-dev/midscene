@@ -85,6 +85,7 @@ export function resolveImageSource(
   options: {
     reportPath: string;
     imageDirectory?: string;
+    readInlineImage?: (id: string) => string | null;
     fallbackId?: string;
     fallbackMimeType?: ScreenshotRef['mimeType'];
   },
@@ -122,7 +123,9 @@ export function resolveImageSource(
     }
   }
 
-  const inlineDataUri = extractImageByIdSync(options.reportPath, id);
+  const inlineDataUri = options.readInlineImage
+    ? options.readInlineImage(id)
+    : extractImageByIdSync(options.reportPath, id);
   if (inlineDataUri) {
     return {
       type: 'data-uri',

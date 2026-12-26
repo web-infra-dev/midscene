@@ -2,10 +2,12 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readSync,
   readdirSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import * as fs from 'node:fs' with { rstest: 'importActual' };
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseCliArgs, runToolsCLI } from '@midscene/shared/cli';
@@ -21,6 +23,11 @@ import {
 import { ReportGenerator } from '../../src/report-generator';
 import { ScreenshotItem } from '../../src/screenshot-item';
 import { ExecutionDump, ReportActionDump } from '../../src/types';
+
+rs.mock('node:fs', () => ({
+  ...fs,
+  readSync: rs.fn(fs.readSync),
+}));
 
 function fakeBase64(sizeBytes: number): string {
   return `data:image/png;base64,${'A'.repeat(sizeBytes)}`;
@@ -80,6 +87,56 @@ describe('createReportCliCommands', () => {
     expect(command.name).toBe('report-tool');
     expect('aliases' in command).toBe(false);
   });
+
+  it.each(['split', 'markdown'])(
+    'bounds report reads when exporting many inline images via %s',
+    async (format) => {
+      const htmlPath = join(tmpDir, 'report.html');
+      const outputDir = join(tmpDir, 'output');
+      const shots = Array.from({ length: 20 }, (_, i) =>
+        ScreenshotItem.create(
+          `data:image/png;base64,${Buffer.alloc(48 * 1024, i).toString('base64')}`,
+          i + 1,
+        ),
+      );
+      const dump = new ReportActionDump({
+        groupName: 'inline-images',
+        sdkVersion: '1.0.0-test',
+        modelBriefs: [],
+        executions: shots
+          .map((shot) => createExecution(shot.id, shot))
+          .reverse(),
+      });
+      const html = [
+        '报告🧪'.repeat(6553),
+        ...shots.map((shot) => generateImageScriptTag(shot.id, shot.base64)),
+        generateImageScriptTag(shots[0].id, 'data:image/png;base64,/w=='),
+        generateDumpScriptTag(dump.serialize(), { 'data-group-id': 'group-1' }),
+      ].join('\n');
+      writeFileSync(htmlPath, html);
+      const read = rs.mocked(readSync);
+      read.mockClear();
+      try {
+        const exportReport =
+          format === 'markdown' ? reportFileToMarkdown : splitReportFile;
+        const { screenshotFiles } = await exportReport({ htmlPath, outputDir });
+        const bytes = read.mock.results.reduce(
+          (total, result) => total + Number(result.value),
+          0,
+        );
+        // Allow sequential scans and a direct read of each requested image.
+        expect(bytes).toBeGreaterThan(0);
+        expect(bytes).toBeLessThanOrEqual(4 * Buffer.byteLength(html));
+        expect(
+          screenshotFiles
+            .map((path) => readFileSync(path)[0])
+            .sort((a, b) => a - b),
+        ).toEqual(shots.map((_, i) => i));
+      } finally {
+        read.mockClear();
+      }
+    },
+  );
 
   it('runs report split through the generic report command', async () => {
     const reportPath = join(tmpDir, 'input-report', 'index.html');

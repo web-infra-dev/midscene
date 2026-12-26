@@ -255,11 +255,13 @@ export const STREAMING_CHUNK_SIZE = 64 * 1024;
 /**
  * Callback for processing matched tags during streaming.
  * @param content - The content between open and close tags
+ * @param end - Offset of the close tag in the decoded stream
  * @returns true to stop scanning, false to continue
  */
-type TagMatchCallback = (content: string) => boolean;
+type TagMatchCallback = (content: string, end: number) => boolean;
 
 class StreamingTagMatcher {
+  private decodedLength = 0;
   private leftover = '';
   private capturing = false;
   private currentContent = '';
@@ -271,6 +273,8 @@ class StreamingTagMatcher {
   ) {}
 
   push(nextChunk: string): boolean {
+    const chunkStart = this.decodedLength - this.leftover.length;
+    this.decodedLength += nextChunk.length;
     const chunk = this.leftover + nextChunk;
     this.leftover = '';
     let searchStart = 0;
@@ -292,7 +296,8 @@ class StreamingTagMatcher {
       const endIndex = chunk.indexOf(this.closeTag, searchStart);
       if (endIndex !== -1) {
         this.currentContent += chunk.slice(searchStart, endIndex);
-        if (this.onMatch(this.currentContent)) return true;
+        if (this.onMatch(this.currentContent, chunkStart + endIndex))
+          return true;
         this.capturing = false;
         this.currentContent = '';
         searchStart = endIndex + this.closeTag.length;
@@ -327,11 +332,12 @@ export function streamScanTags(
   openTag: string,
   closeTag: string,
   onMatch: TagMatchCallback,
+  encoding: 'utf8' | 'latin1' = 'utf8',
 ): void {
   const fd = openSync(filePath, 'r');
   const fileSize = statSync(filePath).size;
   const buffer = Buffer.alloc(STREAMING_CHUNK_SIZE);
-  const decoder = new StringDecoder('utf8');
+  const decoder = new StringDecoder(encoding);
   const matcher = new StreamingTagMatcher(openTag, closeTag, onMatch);
   let position = 0;
 
@@ -403,6 +409,59 @@ export function extractImageByIdSync(
   });
 
   return result;
+}
+
+/** Index one export without retaining its image data. Latin-1 maps each byte to
+ * one string position, including when the surrounding report contains UTF-8. */
+export function indexInlineImages(
+  filePath: string,
+): (id: string) => string | null {
+  const locations = new Map<string, { start: number; length: number }>();
+  const type = ' type="midscene-image"';
+  streamScanTags(
+    filePath,
+    '<script',
+    htmlScriptCloseTag(),
+    (content, end) => {
+      if (!content.startsWith(type)) return false;
+      const id = parseImageScriptId(content.slice(type.length));
+      if (!id || locations.has(id)) return false;
+      const length = content.length - content.indexOf('>') - 1;
+      // A substring key can keep the entire image string alive in V8.
+      locations.set(Buffer.from(id).toString(), {
+        start: end - length,
+        length,
+      });
+      return false;
+    },
+    'latin1',
+  );
+
+  return (id) => {
+    const location = locations.get(id);
+    if (!location) return null;
+    const { start, length } = location;
+    const bytes = Buffer.allocUnsafe(length);
+    const fd = openSync(filePath, 'r');
+    try {
+      let offset = 0;
+      while (offset < length) {
+        const count = readSync(
+          fd,
+          bytes,
+          offset,
+          length - offset,
+          start + offset,
+        );
+        if (!count)
+          throw new Error(`Truncated report image "${id}" in ${filePath}`);
+        offset += count;
+      }
+      return unescapeContent(bytes.toString('utf8'));
+    } finally {
+      closeSync(fd);
+    }
+  };
 }
 
 /**

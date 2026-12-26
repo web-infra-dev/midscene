@@ -7,6 +7,7 @@ import {
   extractLastDumpScriptSync,
   generateAgentReportComment,
   generateImageScriptTag,
+  indexInlineImages,
   streamImageScriptsToFile,
   streamScanTags,
   streamScanTagsAsync,
@@ -134,6 +135,31 @@ describe('html-utils', () => {
 
     expect(comment).toContain('Executions: 1; Tasks: 0');
     expect(comment).toContain('Models: No model metadata recorded');
+  });
+
+  it('reads indexed image ranges across UTF-8 and tag boundaries', () => {
+    const path = getTmpFile('html')!;
+    const data = 'data:image/png;name=<示例>;base64,QUJD';
+    const first = generateImageScriptTag('one', data);
+    const padding = 'a'.repeat(64 * 1024 - Buffer.byteLength(first) + 3);
+    writeFileSync(
+      path,
+      [
+        padding,
+        first,
+        '📷'.repeat(20000),
+        generateImageScriptTag('two', data),
+        generateImageScriptTag('one', 'duplicate'),
+      ].join(''),
+    );
+    try {
+      const read = indexInlineImages(path);
+      expect(read('two')).toBe(data);
+      expect(read('one')).toBe(data);
+      expect(read('missing')).toBeNull();
+    } finally {
+      unlinkSync(path);
+    }
   });
 
   describe('extractImageByIdSync', () => {

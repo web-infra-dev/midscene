@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { indexInlineImages } from './html-utils';
 import { type StoredImageRef, imageRefFileExtension } from './image-reference';
 import {
   parseBase64ImageDataUrl,
@@ -11,6 +12,7 @@ import {
 export class ReportImageExporter {
   private readonly locations = new Map<string, string>();
   private readonly writtenFiles = new Set<string>();
+  private inlineImages?: (id: string) => string | null;
 
   constructor(
     private readonly reportPath: string,
@@ -23,7 +25,13 @@ export class ReportImageExporter {
     if (known) return known;
     const source = dataUri
       ? { type: 'data-uri' as const, dataUri }
-      : resolveImageSource(ref, { reportPath: this.reportPath });
+      : resolveImageSource(ref, {
+          reportPath: this.reportPath,
+          readInlineImage: (id) => {
+            this.inlineImages ??= indexInlineImages(this.reportPath);
+            return this.inlineImages(id);
+          },
+        });
     const bytes =
       source.type === 'file'
         ? readFileSync(source.filePath)
