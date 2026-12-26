@@ -557,6 +557,32 @@ describe('ReportActionDump', () => {
 });
 
 describe('ExecutionDump and ReportActionDump integration', () => {
+  it('parses deeply nested task output without walking it recursively', () => {
+    // A JSON reviver recursively visits every field, even opaque task output.
+    const depth = 10_000;
+    const output = `${'['.repeat(depth)}42${']'.repeat(depth)}`;
+    const screenshot = {
+      type: 'midscene_screenshot_ref',
+      id: 'img',
+      mimeType: 'image/jpeg',
+      storage: 'inline',
+      capturedAt: 123,
+    };
+    const task = `{"output":${output},"uiContext":{"screenshot":${JSON.stringify(screenshot)}}}`;
+    const execution = `{"name":"query","logTime":123,"tasks":[${task}]}`;
+    const report = `{"sdkVersion":"1","groupName":"test","executions":[${execution}]}`;
+
+    for (const dump of [
+      ExecutionDump.fromSerializedString(execution),
+      ReportActionDump.fromSerializedString(report).executions[0],
+    ]) {
+      expect(dump.tasks[0].uiContext?.screenshot).toEqual(screenshot);
+      let value = dump.tasks[0].output;
+      while (Array.isArray(value)) value = value[0];
+      expect(value).toBe(42);
+    }
+  });
+
   it('should work together in a typical workflow', () => {
     // Create ExecutionDump instances
     const execution1 = new ExecutionDump({

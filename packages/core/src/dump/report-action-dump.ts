@@ -146,27 +146,6 @@ function replaceReferenceImageUrls(
 }
 
 /**
- * Reviver function for JSON deserialization that keeps screenshot references
- * as plain objects. Resolution is handled lazily by restoreImageReferences.
- *
- * @param key - JSON key being processed
- * @param value - JSON value being processed
- * @returns Restored value
- */
-function reviverForDumpDeserialization(key: string, value: any): any {
-  // Only process screenshot fields
-  if (key !== 'screenshot' || typeof value !== 'object' || value === null) {
-    return value;
-  }
-
-  if (ScreenshotItem.isSerialized(value)) {
-    return value;
-  }
-
-  return value;
-}
-
-/**
  * ExecutionDump class for serializing and deserializing execution dumps
  */
 export class ExecutionDump implements IExecutionDump {
@@ -221,10 +200,7 @@ export class ExecutionDump implements IExecutionDump {
    * Create an ExecutionDump instance from a serialized JSON string
    */
   static fromSerializedString(serialized: string): ExecutionDump {
-    const parsed = JSON.parse(
-      serialized,
-      reviverForDumpDeserialization,
-    ) as IExecutionDump;
+    const parsed = JSON.parse(serialized) as IExecutionDump;
     return new ExecutionDump(parsed);
   }
 
@@ -365,10 +341,7 @@ export class ReportActionDump implements IReportActionDump {
    * Create a ReportActionDump instance from a serialized JSON string
    */
   static fromSerializedString(serialized: string): ReportActionDump {
-    const parsed = JSON.parse(
-      serialized,
-      reviverForDumpDeserialization,
-    ) as IReportActionDump;
+    const parsed = JSON.parse(serialized) as IReportActionDump;
     return new ReportActionDump(parsed);
   }
 
