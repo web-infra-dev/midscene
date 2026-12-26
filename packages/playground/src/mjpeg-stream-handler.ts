@@ -81,6 +81,7 @@ export class MjpegStreamHandler {
   private nativeAvailable: boolean | null = null;
   private nativeFailedAt: number | null = null;
   private lastPollingFrame?: string;
+  private readonly pollingResponses = new Set<Response>();
   private readonly interfaceMjpegHub: InterfaceMjpegHub =
     createInterfaceMjpegHub({
       initialFrameTimeoutMs: INTERFACE_MJPEG_INITIAL_FRAME_TIMEOUT_MS,
@@ -100,6 +101,7 @@ export class MjpegStreamHandler {
 
   shutdown(): void {
     this.interfaceMjpegHub.shutdown();
+    for (const response of this.pollingResponses) response.destroy();
   }
 
   getLastFrameBase64(): string | undefined {
@@ -149,7 +151,13 @@ export class MjpegStreamHandler {
       return;
     }
 
-    await this.streamPolling(req, res);
+    if (res.destroyed) return;
+    this.pollingResponses.add(res);
+    try {
+      await this.streamPolling(req, res);
+    } finally {
+      this.pollingResponses.delete(res);
+    }
   }
 
   private probeAndProxyNative(
@@ -250,6 +258,13 @@ export class MjpegStreamHandler {
     // the multipart frame visually frozen in some browsers.)
     const nativeUrl = this.source.getNativeUrl();
     let probeTimer: ReturnType<typeof setInterval> | undefined;
+    let resume: (() => void) | undefined;
+    const stop = () => {
+      stopped = true;
+      if (probeTimer) clearInterval(probeTimer);
+      resume?.();
+    };
+    req.on('close', stop);
     if (nativeUrl) {
       probeTimer = setInterval(async () => {
         if (stopped) return;
@@ -260,7 +275,7 @@ export class MjpegStreamHandler {
           );
           this.nativeAvailable = true;
           this.nativeFailedAt = null;
-          stopped = true;
+          stop();
           try {
             res.destroy();
           } catch {
@@ -269,12 +284,8 @@ export class MjpegStreamHandler {
         }
       }, NATIVE_PROBE_INTERVAL_MS);
     }
-    req.on('close', () => {
-      stopped = true;
-      if (probeTimer) clearInterval(probeTimer);
-    });
 
-    while (!stopped) {
+    while (!stopped && !res.destroyed) {
       if (!this.source.isAgentReady()) {
         await new Promise((r) => setTimeout(r, 200));
         continue;
@@ -283,14 +294,30 @@ export class MjpegStreamHandler {
       const frameStart = Date.now();
       try {
         const base64 = await this.source.takeScreenshot();
-        if (stopped) break;
+        if (stopped || res.destroyed) break;
         consecutiveErrors = 0;
         this.lastPollingFrame = base64;
 
-        writeMjpegFrame(res, boundary, {
+        const writable = writeMjpegFrame(res, boundary, {
           data: base64,
           contentType: 'image/jpeg',
         });
+        // A paused client may never drain. Let either disconnect or native
+        // recovery interrupt the wait without starting another capture.
+        if (!writable && !stopped && !res.destroyed) {
+          await new Promise<void>((resolve) => {
+            const onDrain = () => {
+              res.off('drain', onDrain);
+              res.off('close', stop);
+              resume = undefined;
+              resolve();
+            };
+            resume = onDrain;
+            res.once('drain', onDrain);
+            res.once('close', stop);
+          });
+        }
+        if (stopped || res.destroyed) break;
       } catch (err) {
         if (stopped) break;
         const recoveredInterface = await this.source.recoverFromPreviewError?.(
