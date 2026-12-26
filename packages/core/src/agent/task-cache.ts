@@ -102,6 +102,10 @@ export class TaskCache {
 
   private matchedCacheIndices = new Set<number>();
 
+  // Files group plans before locates, while replay can alternate between them.
+  // Only skip a prefix of consumed records or records of the other type.
+  private firstCandidate = { plan: 0, locate: 0 };
+
   // Per `${type}:${promptStr}`, the in-memory indices of cache entries consumed
   // by matchCache this run (most recent last). markLocateCacheStale() drains
   // from here into staleCacheIndices when the consumed entry's element is
@@ -189,7 +193,16 @@ export class TaskCache {
     }
     // Find the first unused matching cache
     const promptStr = this.promptKey(prompt);
-    for (let i = 0; i < this.cacheOriginalLength; i++) {
+    let start = this.firstCandidate[type];
+    while (
+      start < this.cacheOriginalLength &&
+      (this.cache.caches[start].type !== type ||
+        this.matchedCacheIndices.has(start))
+    ) {
+      start++;
+    }
+    this.firstCandidate[type] = start;
+    for (let i = start; i < this.cacheOriginalLength; i++) {
       const item = this.cache.caches[i];
       if (
         item.type === type &&
@@ -380,6 +393,7 @@ export class TaskCache {
     });
 
     this.cacheOriginalLength = retained.size;
+    this.firstCandidate = { plan: retained.size, locate: retained.size };
     this.matchedCacheIndices = new Set(retained.values());
     const remap = (index: number) => {
       const next = retained.get(index);

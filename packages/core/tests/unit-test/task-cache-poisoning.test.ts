@@ -226,3 +226,45 @@ describe('locate cache poisoning regression (#2529)', () => {
     expect(existsSync(filePath)).toBe(false);
   });
 });
+
+describe('cache replay order', () => {
+  it('bounds record reads during interleaved plan and locate replay', () => {
+    const cache = new TaskCache(uuid(), true, undefined, { readOnly: true });
+    const prompts = Array.from({ length: 64 }, (_, i) => `button ${i}`);
+    // Cache files group all plans before all locates, but replay interleaves them.
+    for (const prompt of prompts)
+      cache.cache.caches.push({ type: 'plan', prompt, yamlWorkflow: '' });
+    for (const prompt of prompts) seedStaleLocate(cache, prompt, prompt);
+
+    let reads = 0;
+    cache.cache.caches = new Proxy(cache.cache.caches, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    for (const prompt of prompts) {
+      expect(cache.matchCache(prompt, 'plan')?.cacheContent.prompt).toBe(
+        prompt,
+      );
+      expect(
+        cache.matchLocateCache(prompt)?.cacheContent.cache?.xpaths,
+      ).toEqual([prompt]);
+    }
+    expect(reads).toBeLessThanOrEqual(4 * cache.cacheOriginalLength);
+  });
+
+  it('leaves earlier unmatched prompts available after a miss or out-of-order hit', () => {
+    const cache = new TaskCache(uuid(), true, undefined, { readOnly: true });
+    seedStaleLocate(cache, 'first', '1');
+    seedStaleLocate(cache, 'other', '2');
+    seedStaleLocate(cache, 'first', '3');
+    const match = (prompt: string) =>
+      cache.matchLocateCache(prompt)?.cacheContent.cache?.xpaths;
+    expect(match('missing')).toBeUndefined();
+    expect(match('other')).toEqual(['2']);
+    expect(match('first')).toEqual(['1']);
+    expect(match('first')).toEqual(['3']);
+    expect(match('other')).toBeUndefined();
+  });
+});
