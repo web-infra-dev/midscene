@@ -178,7 +178,6 @@ export class IndexedDBStorageProvider implements StorageProvider {
           id,
           data: compressedResult,
           timestamp: Date.now(),
-          size: JSON.stringify(compressedResult).length,
         };
 
         await this.dbManager.put(RESULTS_STORE, data);
