@@ -11,6 +11,7 @@ import { type ExecutionDump, ReportActionDump } from '../types';
 const SCRIPT_OPEN = Buffer.from('<script');
 const SCRIPT_CLOSE = Buffer.from('</script>');
 const READ_CHUNK_SIZE = 32 * 1024 * 1024;
+const WRITE_BUFFER_SIZE = 64 * 1024;
 const DUMP_TYPE_ATTRIBUTE = 'type="midscene_web_dump"';
 const GROUP_ID_REGEXP = /data-group-id="([^"]+)"/;
 
@@ -167,7 +168,22 @@ async function rewriteReport(
   );
   const seenTagsByGroup = new Map<string, number>();
   const emittedGroups = new Set<string>();
+  // Dropping progress dumps leaves many one-byte newlines. Copy small
+  // spans so batching them cannot retain entire read chunks.
+  const buffer = Buffer.allocUnsafe(WRITE_BUFFER_SIZE);
+  let buffered = 0;
   const output = await open(targetPath, 'wx');
+  const flush = async () => {
+    if (!buffered) return;
+    await writeAll(output, buffer.subarray(0, buffered));
+    buffered = 0;
+  };
+  const write = async (data: Buffer) => {
+    if (buffered + data.length > buffer.length) await flush();
+    if (data.length >= buffer.length) return writeAll(output, data);
+    buffered += data.copy(buffer, buffered);
+  };
+
   let pending: Buffer = Buffer.alloc(0);
 
   try {
@@ -186,12 +202,12 @@ async function rewriteReport(
             0,
             pending.length - SCRIPT_OPEN.length + 1,
           );
-          await writeAll(output, pending.subarray(0, writableLength));
+          await write(pending.subarray(0, writableLength));
           pending = pending.subarray(writableLength);
           break;
         }
 
-        await writeAll(output, pending.subarray(0, scriptStart));
+        await write(pending.subarray(0, scriptStart));
         pending = pending.subarray(scriptStart);
 
         const openTagEnd = pending.indexOf(0x3e, SCRIPT_OPEN.length);
@@ -205,12 +221,12 @@ async function rewriteReport(
         const groupId = decodeGroupId(openTag);
 
         if (!groupId || !analysis.groups.has(groupId)) {
-          await writeAll(output, pending.subarray(0, scriptEnd));
+          await write(pending.subarray(0, scriptEnd));
         } else {
           const seenCount = (seenTagsByGroup.get(groupId) ?? 0) + 1;
           seenTagsByGroup.set(groupId, seenCount);
           if (seenCount === analysis.groups.get(groupId)!.tagCount) {
-            await writeAll(output, compactedTags.get(groupId)!);
+            await write(compactedTags.get(groupId)!);
             emittedGroups.add(groupId);
           }
         }
@@ -223,7 +239,8 @@ async function rewriteReport(
         `Report contains an unterminated script tag: ${sourcePath}`,
       );
     }
-    await writeAll(output, pending);
+    await write(pending);
+    await flush();
 
     for (const [groupId, group] of analysis.groups) {
       if (
