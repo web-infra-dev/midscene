@@ -10,6 +10,7 @@ import type {
 } from '@/types';
 import { getDebug } from '@midscene/shared/logger';
 import { renderUserContext } from '../../../agent/prompt-context';
+import { ScreenshotItem } from '../../../screenshot-item';
 import type { ModelRuntime } from '../../models';
 import {
   buildInsightSystemPrompt,
@@ -89,7 +90,6 @@ export async function AiExtractElementInfo<T>(
     referenceImagesIncluded: !!input.images?.length,
     insightProtocol,
   });
-  const screenshotBase64 = uiContext.screenshot.base64;
 
   const renderedUserContext = renderUserContext(extractOption?.userContext);
   const extractDataPromptText = extractDataQueryPrompt(
@@ -108,15 +108,13 @@ export async function AiExtractElementInfo<T>(
         text: `The following ${screenshotSequence.length} images are consecutive screenshots captured over a time window, ordered from earliest to latest (Frame 1 is first, Frame ${screenshotSequence.length} is last). They record what appeared on screen during that window. Some UI elements such as toasts, banners, or transitions may appear only in certain frames and be gone by later ones. Interpret the temporal scope from the statement or question itself: if it asks whether something appeared at any point, inspect the whole sequence; if it asks about the final or current state, use the relevant later frame; if it asks about a change or sequence, compare frames in order. Unless <DATA_DEMAND> explicitly asks for comparison or matching against reference images, base your answer on these screenshots and their contents.`,
       });
 
-      screenshotSequence.forEach((frame, index) => {
+      const images = ScreenshotItem.readSequenceBase64(screenshotSequence);
+      images.forEach((url, index) => {
         userContent.push({
           type: 'text',
           text: `Frame ${index + 1}/${screenshotSequence.length}`,
         });
-        userContent.push({
-          type: 'image',
-          url: frame.base64,
-        });
+        userContent.push({ type: 'image', url });
       });
     } else {
       userContent.push({
@@ -126,7 +124,7 @@ export async function AiExtractElementInfo<T>(
 
       userContent.push({
         type: 'image',
-        url: screenshotBase64,
+        url: uiContext.screenshot.base64,
       });
     }
   }

@@ -86,6 +86,32 @@ export class ScreenshotItem {
     return item;
   }
 
+  /**
+   * Observation frames can share a file but have distinct capture times.
+   * Only reuse borrowed file reads while assembling one model input.
+   * @internal
+   */
+  static readSequenceBase64(frames: readonly ScreenshotItem[]): string[] {
+    const images = new Map<string, string>();
+    return frames.map((frame) => {
+      if (
+        !ScreenshotItem.isScreenshotItem(frame) ||
+        frame._base64 !== null ||
+        frame._serializedRef !== null ||
+        !frame._persistedPath
+      ) {
+        return frame.base64;
+      }
+
+      const key = `${frame._format}:${frame._persistedPath}`;
+      const cached = images.get(key);
+      if (cached !== undefined) return cached;
+      const image = frame.base64;
+      images.set(key, image);
+      return image;
+    });
+  }
+
   get id(): string {
     return this._id;
   }

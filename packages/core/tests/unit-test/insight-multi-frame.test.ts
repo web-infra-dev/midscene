@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { getModelRuntime } from '@/ai-model/models';
 import { ScreenshotItem } from '@/screenshot-item';
 import type { UIContext } from '@/types';
@@ -51,6 +54,58 @@ describe('insight extraction multi-frame context', () => {
       screenshotSequence: sequence,
     };
   };
+
+  it('reads a repeated file once per request and preserves each frame', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'insight-frames-'));
+    const path = join(dir, 'frame.jpg');
+    const frames = [1, 2, 3].map((time) =>
+      ScreenshotItem.fromFile(path, 'image/jpeg', time),
+    );
+    const options = {
+      type: 'Query' as const,
+      input: { demand: { result: 'boolean' } },
+      uiContext: {
+        ...createFakeContext(),
+        screenshot: frames[2],
+        screenshotSequence: frames,
+      },
+      modelRuntime: getModelRuntime(modelConfig),
+    };
+    const reads = rs.spyOn(ScreenshotItem.prototype, 'base64', 'get');
+    try {
+      for (const content of ['first', 'replacement']) {
+        writeFileSync(path, content);
+        reads.mockClear();
+        await AiExtractElementInfo(options);
+        expect(reads).toHaveBeenCalledTimes(1);
+        const message = rs.mocked(callGenerativeAI).mock.calls.at(-1)?.[0][1];
+        assert(message && 'role' in message && Array.isArray(message.content));
+        expect(message.content.filter((part) => part.type === 'image')).toEqual(
+          frames.map(() => ({
+            type: 'image',
+            url: `data:image/jpeg;base64,${Buffer.from(content).toString('base64')}`,
+          })),
+        );
+        expect(frames.map((frame) => frame.capturedAt)).toEqual([1, 2, 3]);
+        expect(frames.every((frame) => !frame.hasBase64())).toBe(true);
+      }
+      const png = ScreenshotItem.fromFile(path, 'image/png', 4);
+      const inMemory = ScreenshotItem.create('data:image/png;base64,YQ==', 5);
+      const mixed = [frames[0], png, inMemory, frames[1]];
+      expect(ScreenshotItem.readSequenceBase64(mixed)).toEqual(
+        mixed.map((frame) => frame.base64),
+      );
+    } finally {
+      reads.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+    await expect(AiExtractElementInfo(options)).rejects.toThrow(/ENOENT/);
+    await AiExtractElementInfo({
+      ...options,
+      extractOption: { screenshotIncluded: false },
+    });
+    expect(callGenerativeAI).toHaveBeenCalledTimes(3);
+  });
 
   it('submits every frame plus a sequence note when more than one frame is present', async () => {
     const uiContext = withSequence(3);
