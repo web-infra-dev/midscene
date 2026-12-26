@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import { writeCliScreenshotFile } from './screenshot-file';
 
@@ -7,6 +8,7 @@ export interface CliVerboseScreenshotCollectOptions {
   reportFile?: unknown;
   exportMode?: CliVerboseScreenshotExportMode;
   cache?: Map<string, string>;
+  itemCache?: WeakMap<object, { key: string; path: string }>;
 }
 
 interface CliVerboseScreenshotRefLike {
@@ -49,19 +51,23 @@ function toSerializableScreenshot(
   return isCliVerboseScreenshotRefLike(value) ? value : null;
 }
 
-function getStringProperty(value: unknown, key: string): string | undefined {
+function getProperty(value: unknown, key: string | symbol): unknown {
   if (!isRecord(value)) {
     return undefined;
   }
 
   try {
-    const property = value[key];
-    return typeof property === 'string' && property.length > 0
-      ? property
-      : undefined;
+    return Reflect.get(value, key);
   } catch {
     return undefined;
   }
+}
+
+function getStringProperty(value: unknown, key: string): string | undefined {
+  const property = getProperty(value, key);
+  return typeof property === 'string' && property.length > 0
+    ? property
+    : undefined;
 }
 
 function screenshotRawBase64(value: unknown): string | undefined {
@@ -75,8 +81,11 @@ function screenshotRawBase64(value: unknown): string | undefined {
   return match?.[1];
 }
 
+// Same cross-package brand as ScreenshotItem.isScreenshotItem in core.
+const screenshotItemKey = Symbol.for('@midscene/core/screenshot-item');
+
 function inlineScreenshotCacheKey(
-  rawBase64: string,
+  rawBase64: string | undefined,
   serialized: CliVerboseScreenshotRefLike,
   directoryPath: string | undefined,
   directoryName: string | undefined,
@@ -106,9 +115,19 @@ function exportInlineScreenshotForVerbose(
     return undefined;
   }
 
-  const rawBase64 = screenshotRawBase64(value);
-  if (!rawBase64) {
-    return undefined;
+  // A ScreenshotItem represents one capture even after its bytes move
+  // into the report. Reading rawBase64 again can scan the entire HTML.
+  // Generic values may be mutable, so keep their content-based keys.
+  const item =
+    options.itemCache &&
+    isRecord(value) &&
+    getProperty(value, screenshotItemKey) === true
+      ? value
+      : undefined;
+  let rawBase64: string | undefined;
+  if (!item) {
+    rawBase64 = screenshotRawBase64(value);
+    if (!rawBase64) return undefined;
   }
 
   const directoryPath =
@@ -126,10 +145,15 @@ function exportInlineScreenshotForVerbose(
     directoryName,
     extension,
   );
-  const cachedPath = options.cache?.get(cacheKey);
-  if (cachedPath) {
-    return cachedPath;
+  if (item) {
+    const cached = options.itemCache?.get(item);
+    if (cached?.key === cacheKey && existsSync(cached.path)) return cached.path;
+    rawBase64 = screenshotRawBase64(item);
+  } else {
+    const cachedPath = options.cache?.get(cacheKey);
+    if (cachedPath) return cachedPath;
   }
+  if (!rawBase64) return undefined;
 
   try {
     const path = writeCliScreenshotFile(rawBase64, {
@@ -139,7 +163,8 @@ function exportInlineScreenshotForVerbose(
       ...(directoryPath ? { directoryPath } : { directoryName }),
       overwrite: false,
     });
-    options.cache?.set(cacheKey, path);
+    if (item) options.itemCache?.set(item, { key: cacheKey, path });
+    else options.cache?.set(cacheKey, path);
     return path;
   } catch {
     return undefined;

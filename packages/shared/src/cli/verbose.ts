@@ -694,7 +694,10 @@ export function attachCliVerboseDumpListener(
   }
 
   const isActTool = options?.toolName === 'act';
-  const screenshotExportCache = new Map<string, string>();
+  const screenshotCaches = {
+    cache: new Map<string, string>(),
+    itemCache: new WeakMap<object, { key: string; path: string }>(),
+  };
 
   if (isActTool && typeof agent.addProgressListener === 'function') {
     return agent.addProgressListener((event) => {
@@ -707,7 +710,7 @@ export function attachCliVerboseDumpListener(
       const progress = match.renderer.normalize(event, {
         reportFile: agent.reportFile,
         exportMode: isTextMode ? 'report' : 'none',
-        cache: screenshotExportCache,
+        ...screenshotCaches,
       });
       if (!progress) {
         return;
@@ -736,7 +739,7 @@ export function attachCliVerboseDumpListener(
       isTextMode && !isActTool ? 'tmp' : 'none';
     const summary = summarizeDumpUpdate(executionDump, {
       exportMode: summaryExportMode,
-      cache: screenshotExportCache,
+      ...screenshotCaches,
     });
     if (!summary) {
       return;
