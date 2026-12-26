@@ -816,6 +816,46 @@ describe('terminal reporter', () => {
     },
   );
 
+  it('sums interleaved retries without rescanning every document per file', () => {
+    const { reporter, io } = fixture();
+    const project = projectResult('web', []);
+    let reads = 0;
+    const attempt = (
+      id: number,
+      durationMs: number,
+      attemptIndex = 0,
+    ): TestExecutionProjectRunResult['documents'][number] => ({
+      get documentId() {
+        reads++;
+        return String(id);
+      },
+      documentRunId: `${id}:${attemptIndex}`,
+      attemptIndex,
+      projectId: 'web',
+      projectName: 'web',
+      sourcePath: `file-${id}.yaml`,
+      status: id === 0 && attemptIndex === 0 ? 'failed' : 'success',
+      startedAt: '',
+      endedAt: '',
+      durationMs,
+      beforeAll: [],
+      afterAll: [],
+    });
+    project.documents = [
+      attempt(0, 100),
+      ...Array.from({ length: 30 }, (_, index) => attempt(index + 1, 200)),
+      attempt(0, 250, 1),
+    ];
+    reporter.finish(runResult([project]));
+    const output = text(io);
+    expect(output).toContain('✓ file-0.yaml (0 cases) 350ms');
+    expect(output).toContain('✓ file-1.yaml (0 cases) 200ms');
+    expect(output.indexOf('file-0.yaml')).toBeLessThan(
+      output.indexOf('file-1.yaml'),
+    );
+    expect(reads).toBeLessThan(8 * project.documents.length);
+  });
+
   it('groups interleaved completions into one tree per Project in plan order, retaining final outcomes once', () => {
     rs.useFakeTimers();
     const { reporter, io } = fixture('default', true);

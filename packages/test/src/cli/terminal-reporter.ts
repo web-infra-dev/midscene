@@ -9,6 +9,7 @@ import type { ConsoleLogEntry } from '@midscene/shared/logger';
 import chalk from 'chalk';
 import stringWidth from 'string-width';
 import { version } from '../../package.json';
+import type { WorkflowDocumentRunResult } from '../engine/types';
 import { formatCliError } from './error-format';
 import { type CliFailureContext, formatFailureDetails } from './failure-format';
 import { CliModelUsage, formatModelUsage } from './model-usage';
@@ -754,9 +755,19 @@ export class TerminalReporter {
   private completeProject(project: TestExecutionProjectRunResult): void {
     this.projectPhases.delete(project.name);
     const projectFiles = new Set<FileState>();
-    const documents = new Map(
-      project.documents.map((document) => [document.documentId, document]),
-    );
+    // Keep the final attempt's status and sum the duration of all attempts.
+    const documents = new Map<
+      string,
+      { latest: WorkflowDocumentRunResult; durationMs: number }
+    >();
+    for (const document of project.documents) {
+      const { documentId, durationMs } = document;
+      const previous = documents.get(documentId);
+      documents.set(documentId, {
+        latest: document,
+        durationMs: (previous?.durationMs ?? 0) + durationMs,
+      });
+    }
     const resultSources = new Set([
       ...project.cases.map((outcome) => outcome.sourcePath),
       ...project.documents.map((document) => document.sourcePath),
@@ -774,13 +785,11 @@ export class TerminalReporter {
         outcome.caseId,
         outcome,
       );
-    for (const document of documents.values()) {
+    for (const { latest: document, durationMs } of documents.values()) {
       const file = this.file(project.name, document.sourcePath);
       file.status = document.status;
       file.retries = document.attemptIndex ?? 0;
-      file.durationMs = project.documents
-        .filter((item) => item.documentId === document.documentId)
-        .reduce((sum, item) => sum + item.durationMs, 0);
+      file.durationMs = durationMs;
     }
     for (const error of project.collectionErrors)
       this.file(project.name, error.sourcePath).status = 'failed';
