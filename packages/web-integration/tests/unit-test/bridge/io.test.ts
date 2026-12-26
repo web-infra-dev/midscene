@@ -1,7 +1,9 @@
-import { BridgeSignalKill } from '@/bridge-mode/common';
+import { once } from 'node:events';
+import { BridgeEvent } from '@/bridge-mode/common';
 import { BridgeClient } from '@/bridge-mode/io-client';
 import { BridgeServer, killRunningServer } from '@/bridge-mode/io-server';
 import { describe, expect, it, rs } from '@rstest/core';
+import { io } from 'socket.io-client';
 
 const DEFAULT_HOST = '127.0.0.1';
 let testPort = 1234;
@@ -489,5 +491,81 @@ describe('bridge-io', () => {
 
     await server.close();
     client2.disconnect();
+  });
+
+  it('releases replies while other calls are pending and ignores late responses', async () => {
+    const port = testPort++;
+    const server = new BridgeServer(DEFAULT_HOST, port);
+    await server.listen();
+    const client = io(`ws://${DEFAULT_HOST}:${port}`, {
+      transports: ['websocket'],
+      reconnection: false,
+    });
+    try {
+      await once(client, BridgeEvent.Connected);
+      const next = () => once(client, BridgeEvent.Call);
+      const first = next();
+      const pending = server.call('pending', []);
+      const [{ id: pendingId }] = await first;
+      const second = next();
+      const screenshot = server.call('screenshotBase64', []);
+      const [{ id }] = await second;
+      const response = 'x'.repeat(64 * 1024);
+      client.emit(BridgeEvent.CallResponse, { id, response });
+      expect(await screenshot).toBe(response);
+      expect(Object.keys(server.calls)).toEqual([pendingId]);
+
+      client.emit(BridgeEvent.CallResponse, { id, response: 'duplicate' });
+      const third = next();
+      const timedOut = expect(server.call('slow', [], 50)).rejects.toThrow(
+        /Bridge call timeout/,
+      );
+      const [{ id: slowId }] = await third;
+      await timedOut;
+      expect(Object.keys(server.calls)).toEqual([pendingId]);
+      client.emit(BridgeEvent.CallResponse, { id: slowId, response: 'late' });
+      client.emit(BridgeEvent.CallResponse, { id: pendingId, error: 'failed' });
+      await expect(pending).rejects.toThrow('failed');
+      expect(Object.keys(server.calls)).toEqual([]);
+    } finally {
+      client.close();
+      await server.close();
+    }
+  });
+
+  it('does not replay expired or disconnected calls on connection', async () => {
+    const port = testPort++;
+    const server = new BridgeServer(DEFAULT_HOST, port);
+    await server.listen();
+    const methods: string[] = [];
+    const client = new BridgeClient(
+      `ws://${DEFAULT_HOST}:${port}`,
+      async (method) => {
+        methods.push(method);
+        if (method === 'drop') client.disconnect();
+        return 'ok';
+      },
+    );
+    try {
+      await expect(server.call('expired', [], 10)).rejects.toThrow(
+        /Bridge call timeout/,
+      );
+      const queued = server.call('queued', []);
+      await client.connect();
+      expect(await queued).toEqual('ok');
+      expect(methods).toEqual(['queued']);
+      await expect(server.call('drop', [])).rejects.toThrow(/Connection lost/);
+      await expect(server.call('offline', [])).rejects.toThrow(
+        /Connection lost/,
+      );
+      expect(Object.keys(server.calls)).toEqual([]);
+      await client.connect();
+      expect(await server.call('fresh', [])).toEqual('ok');
+      expect(methods).toEqual(['queued', 'drop', 'fresh']);
+      expect(Object.keys(server.calls)).toEqual([]);
+    } finally {
+      client.disconnect();
+      await server.close();
+    }
   });
 });
