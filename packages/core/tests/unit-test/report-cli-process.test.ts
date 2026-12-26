@@ -38,10 +38,15 @@ describe('CLI report continuation across processes', () => {
     async () => {
       const root = mkdtempSync(join(tmpdir(), 'cli-report-process-'));
       roots.push(root);
+      const workerEnv = {
+        ...process.env,
+        MIDSCENE_RUN_DIR: join(root, 'midscene_run'),
+        NODE_COMPILE_CACHE: join(root, 'node-compile-cache'),
+      };
       const invoke = (platform: string, ...args: string[]) =>
         spawnSync(process.execPath, [worker, coreEntry, platform, ...args], {
           cwd: root,
-          env: { ...process.env, MIDSCENE_RUN_DIR: join(root, 'midscene_run') },
+          env: workerEnv,
           encoding: 'utf8',
           timeout: 20_000,
         });
@@ -165,7 +170,11 @@ describe('report-tool argv with generated Agent artifacts', () => {
             ],
             {
               cwd: root,
-              env: { ...process.env, MIDSCENE_RUN_DIR: join(root, 'run') },
+              env: {
+                ...process.env,
+                MIDSCENE_RUN_DIR: join(root, 'run'),
+                NODE_COMPILE_CACHE: join(root, 'node-compile-cache'),
+              },
               stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
             },
           );
@@ -221,6 +230,11 @@ describe('report-tool argv with generated Agent artifacts', () => {
     async (mode) => {
       const root = mkdtempSync(join(tmpdir(), 'cli-report-tools-'));
       roots.push(root);
+      const workerEnv = {
+        ...process.env,
+        MIDSCENE_RUN_DIR: join(root, 'midscene_run'),
+        NODE_COMPILE_CACHE: join(root, 'node-compile-cache'),
+      };
       const input = join(
         root,
         'source',
@@ -249,10 +263,7 @@ describe('report-tool argv with generated Agent artifacts', () => {
           [worker, coreEntry, 'web', 'report-tool', ...args],
           {
             cwd: root,
-            env: {
-              ...process.env,
-              MIDSCENE_RUN_DIR: join(root, 'midscene_run'),
-            },
+            env: workerEnv,
             encoding: 'utf8',
             timeout: 20_000,
           },

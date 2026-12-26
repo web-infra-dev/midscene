@@ -20,18 +20,24 @@ dotenv.config({
 rs.setConfig({
   testTimeout: 20 * 1000,
 });
-[
+const envFiles = [
   '.env.qwen',
   '.env.gemini',
   '.env.doubao',
   '.env.init_json',
   '.env.openai',
   '.env.ui-tars',
-].forEach((envFile) => {
+];
+const configuredEnvFiles = envFiles.filter((envFile) =>
+  existsSync(path.resolve(__dirname, `../../${envFile}`)),
+);
+
+if (configuredEnvFiles.length === 0) {
+  it.skip('requires a provider .env file for live connectivity checks', () => {});
+}
+
+configuredEnvFiles.forEach((envFile) => {
   const configPath = path.resolve(__dirname, `../../${envFile}`);
-  if (!existsSync(configPath)) {
-    return;
-  }
 
   const isUiTars = envFile === '.env.ui-tars';
 
@@ -153,11 +159,5 @@ rs.setConfig({
 
       expect(result.passed).toBe(true);
     });
-  });
-});
-
-describe('keep at least one test in each suite', () => {
-  it('test', () => {
-    expect(1).toBe(1);
   });
 });

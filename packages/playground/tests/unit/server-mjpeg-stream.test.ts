@@ -195,8 +195,6 @@ describe('PlaygroundServer MJPEG streaming', () => {
     rs.useFakeTimers();
     const mjpegHandler = getRouteHandler(server, 'get', '/mjpeg');
     try {
-      expect(mjpegHandler).toBeTypeOf('function');
-
       const request = createMockRequest();
       const response = createMockStreamResponse();
       await mjpegHandler(request, response);

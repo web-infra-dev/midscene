@@ -15,6 +15,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# These packages are already built for integration. Keep the two coverage
+# selections complementary when moving work between runners.
+env:
+  INTEGRATION_PROJECTS: '@midscene/web,@midscene/test,@midscene/cli'
+
 jobs:
   changes:
     uses: ./.github/workflows/ci-changes.yml
@@ -77,7 +82,7 @@ jobs:
           "/home/$MIDSCENE_XRDP_USERNAME"
         sudo chmod +x "/home/$MIDSCENE_XRDP_USERNAME/.xsession"
         sudo systemctl restart xrdp
-        for attempt in {1..20}; do
+        for _ in {1..20}; do
           if nc -z 127.0.0.1 3389; then exit 0; fi
           sleep 1
         done
@@ -108,7 +113,6 @@ jobs:
   unit-tests:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    # The viewport e2e relies on the hosted image's Chrome window behavior.
     runs-on: ubuntu-22.04
 
     # do NOT provide API keys here. The test cases should not rely on any API keys.
@@ -186,22 +190,17 @@ jobs:
       run: pnpm run type-check:tests
 
     - name: Run tests with coverage
-      run: pnpm run test:coverage
+      run: pnpm exec nx run-many --target=test --exclude="$INTEGRATION_PROJECTS" --verbose -- --coverage
 
-    - name: Upload coverage reports
-      id: upload-coverage
+    - name: Upload project coverage
       if: always()
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
-        name: coverage
+        name: ci-coverage-${{ github.job }}
+        overwrite: true
         path: coverage
-        if-no-files-found: ignore
-
-    - name: Write coverage summary
-      if: always()
-      env:
-        COVERAGE_ARTIFACT_URL: ${{ steps.upload-coverage.outputs.artifact-url }}
-      run: node scripts/github-coverage-summary.js
+        retention-days: 1
+        if-no-files-found: error
 
   integration:
     needs: changes
@@ -216,6 +215,7 @@ jobs:
     - name: Setup Puppeteer browser
       uses: ./.github/actions/setup-puppeteer-browser
     - name: Build integration projects
+      id: build-integration
       run: pnpm exec nx run-many --target=build --projects="@midscene/report,@midscene/cli,@midscene/test,@midscene/connect"
     - name: Test repository scripts
       run: pnpm run test:scripts
@@ -223,11 +223,24 @@ jobs:
     - name: Test generated Midscene Test projects with the built CLI
       run: pnpm --filter @midscene/test exec rstest run --config rstest.e2e.config.ts tests/e2e/create-cli.test.ts
 
-    # Browser integration has its own runner, isolated from unit-test workers.
+    # Keep the shared browser isolated from concurrent unit-test workers.
     - name: Run CLI shared-browser YAML e2e
       timeout-minutes: 5
       run: pnpm --filter @midscene/cli test:e2e:shared-browser
 
+    - name: Run Web, Test and CLI units with coverage
+      if: ${{ !cancelled() && steps.build-integration.outcome == 'success' }}
+      run: pnpm exec nx run-many --target=test --projects="$INTEGRATION_PROJECTS" --verbose -- --coverage
+
+    - name: Upload project coverage
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: ci-coverage-${{ github.job }}
+        overwrite: true
+        path: coverage
+        retention-days: 1
+        if-no-files-found: error
 
   # Keep the original check context; failures/skips in any required suite fail it.
   main:
@@ -244,3 +257,33 @@ jobs:
         INTEGRATION: ${{ needs.integration.result }}
         RDP: ${{ needs.rdp-native.result }}
       run: test "$UNIT" = success && test "$INTEGRATION" = success && test "$RDP" = success
+
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      if: always() && needs.changes.outputs.code == 'true'
+      with:
+        sparse-checkout: scripts/github-coverage-summary.js
+        sparse-checkout-cone-mode: false
+
+    - name: Collect project coverage
+      if: always() && needs.changes.outputs.code == 'true'
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      with:
+        pattern: ci-coverage-*
+        merge-multiple: true
+        path: coverage
+
+    - name: Upload coverage reports
+      id: upload-coverage
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: coverage
+        overwrite: true
+        path: coverage
+        if-no-files-found: ignore
+
+    - name: Write coverage summary
+      if: always()
+      env:
+        COVERAGE_ARTIFACT_URL: ${{ steps.upload-coverage.outputs.artifact-url }}
+      run: node scripts/github-coverage-summary.js

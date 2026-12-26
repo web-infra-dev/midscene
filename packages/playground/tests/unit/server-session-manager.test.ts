@@ -114,9 +114,6 @@ describe('PlaygroundServer session manager APIs', () => {
     const createSessionHandler = getRouteHandler(server, 'post', '/session');
     const deleteSessionHandler = getRouteHandler(server, 'delete', '/session');
 
-    expect(createSessionHandler).toBeTypeOf('function');
-    expect(deleteSessionHandler).toBeTypeOf('function');
-
     const createResponse = createMockResponse();
     await createSessionHandler(
       { body: { deviceId: 'SERIAL123' } },
@@ -198,7 +195,6 @@ describe('PlaygroundServer session manager APIs', () => {
 
     await server.launch(6105);
     const screenshotHandler = getRouteHandler(server, 'get', '/screenshot');
-    expect(screenshotHandler).toBeTypeOf('function');
 
     const response = createMockResponse();
     await screenshotHandler({}, response);
@@ -263,7 +259,6 @@ describe('PlaygroundServer session manager APIs', () => {
     rs.spyOn(server as any, 'recreateAgent').mockRejectedValue(recreateError);
 
     const createSessionHandler = getRouteHandler(server, 'post', '/session');
-    expect(createSessionHandler).toBeTypeOf('function');
 
     const createResponse = createMockResponse();
     await createSessionHandler(
@@ -340,7 +335,6 @@ describe('PlaygroundServer session manager APIs', () => {
     );
 
     const createSessionHandler = getRouteHandler(server, 'post', '/session');
-    expect(createSessionHandler).toBeTypeOf('function');
 
     const createResponse = createMockResponse();
     await createSessionHandler(
@@ -362,7 +356,6 @@ describe('PlaygroundServer session manager APIs', () => {
 
     await server.launch(6106);
     const configHandler = getRouteHandler(server, 'post', '/config');
-    expect(configHandler).toBeTypeOf('function');
 
     const response = createMockResponse();
     await configHandler(
@@ -398,7 +391,6 @@ describe('PlaygroundServer session manager APIs', () => {
 
     await server.launch(6107);
     const configHandler = getRouteHandler(server, 'post', '/config');
-    expect(configHandler).toBeTypeOf('function');
 
     const firstResponse = createMockResponse();
     await configHandler(

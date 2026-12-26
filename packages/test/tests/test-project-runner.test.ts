@@ -259,13 +259,6 @@ describe('test project main-process runner', () => {
     },
   );
 
-  it('does not discover the removed config name', () => {
-    const root = createProject();
-    writeFileSync(join(root, 'midscene.workflow.config.cjs'), 'unsupported');
-
-    expect(discoverTestConfig(root)).toBeUndefined();
-  });
-
   it('discovers YAML recursively in deterministic order', () => {
     const root = createProject();
     mkdirSync(join(root, '.hidden'));

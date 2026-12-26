@@ -9,8 +9,6 @@ rs.setConfig({
   testTimeout: 60 * 1000,
 });
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 // Get local network IP address
 function getLocalIP(): string {
   const interfaces = os.networkInterfaces();
@@ -42,11 +40,11 @@ describe.skipIf(!process.env.BRIDGE_MODE)(
         '  - Chrome extension should connect to: ws://localhost:3766',
       );
 
-      await agent.connectNewTabWithUrl('https://www.example.com');
-      await sleep(2000);
-
-      expect(true).toBe(true);
-      await agent.destroy();
+      try {
+        await agent.connectNewTabWithUrl('https://www.example.com');
+      } finally {
+        await agent.destroy();
+      }
     });
 
     it('should allow remote access with allowRemoteAccess flag', async () => {
@@ -68,11 +66,11 @@ describe.skipIf(!process.env.BRIDGE_MODE)(
       console.log('   3. Enable Bridge Mode');
       console.log('   4. The connection should succeed!');
 
-      await agent.connectNewTabWithUrl('https://www.example.com');
-      await sleep(2000);
-
-      expect(true).toBe(true);
-      await agent.destroy();
+      try {
+        await agent.connectNewTabWithUrl('https://www.example.com');
+      } finally {
+        await agent.destroy();
+      }
     });
 
     it('should allow custom host configuration', async () => {
@@ -89,11 +87,11 @@ describe.skipIf(!process.env.BRIDGE_MODE)(
         `  - Chrome extension should connect to: ws://${localIP}:3766`,
       );
 
-      await agent.connectNewTabWithUrl('https://www.example.com');
-      await sleep(2000);
-
-      expect(true).toBe(true);
-      await agent.destroy();
+      try {
+        await agent.connectNewTabWithUrl('https://www.example.com');
+      } finally {
+        await agent.destroy();
+      }
     });
 
     it('should support custom port', async () => {
@@ -109,49 +107,11 @@ describe.skipIf(!process.env.BRIDGE_MODE)(
         `  - Chrome extension should connect to: ws://localhost:${customPort}`,
       );
 
-      await agent.connectNewTabWithUrl('https://www.example.com');
-      await sleep(2000);
-
-      expect(true).toBe(true);
-      await agent.destroy();
-    });
-
-    it('verification: compare default vs remote access', async () => {
-      const localIP = getLocalIP();
-
-      console.log('');
-      console.log('='.repeat(60));
-      console.log('📊 Remote Access Feature Verification Summary');
-      console.log('='.repeat(60));
-      console.log('');
-      console.log('🔒 DEFAULT MODE (secure, local only):');
-      console.log('   Code: new AgentOverChromeBridge()');
-      console.log('   Listening: 127.0.0.1:3766');
-      console.log('   ✅ localhost can connect');
-      console.log(`   ❌ ${localIP} CANNOT connect`);
-      console.log('');
-      console.log('🌐 REMOTE ACCESS MODE (allows remote):');
-      console.log(
-        '   Code: new AgentOverChromeBridge({ allowRemoteAccess: true })',
-      );
-      console.log('   Listening: 0.0.0.0:3766');
-      console.log('   ✅ localhost can connect');
-      console.log(`   ✅ ${localIP} CAN connect`);
-      console.log('');
-      console.log('🎯 YOUR LOCAL IP:');
-      console.log(`   ${localIP}`);
-      console.log('');
-      console.log('📝 HOW TO TEST:');
-      console.log('   1. Run this test with BRIDGE_MODE=1');
-      console.log('   2. Open Chrome extension');
-      console.log('   3. Set server URL to:');
-      console.log('      - For default mode: ws://localhost:3766');
-      console.log(`      - For remote mode:  ws://${localIP}:3766`);
-      console.log('   4. Verify connection status');
-      console.log('='.repeat(60));
-      console.log('');
-
-      expect(localIP).toBeTruthy();
+      try {
+        await agent.connectNewTabWithUrl('https://www.example.com');
+      } finally {
+        await agent.destroy();
+      }
     });
   },
 );
