@@ -453,7 +453,11 @@ export class TerminalReporter {
           a.projectName.localeCompare(b.projectName) ||
           a.sourcePath.localeCompare(b.sourcePath),
       );
+    let minimumRows = files.length;
     for (const file of files) {
+      // Attempts and final results may overlap. The full tree always needs
+      // at least one row for each distinct Case, plus file and Project rows.
+      minimumRows += Math.max(file.attemptOutcomes.size, file.outcomes.size);
       const group = projects.get(file.projectName) ?? [];
       group.push(file);
       projects.set(file.projectName, group);
@@ -462,8 +466,12 @@ export class TerminalReporter {
       if (!projects.has(projectName)) projects.set(projectName, []);
     const footer = this.footer();
     const budget = Math.max(0, (this.io.rows ?? 24) - 2 - footer.length - 1);
-    let lines = this.liveTree(projects, 'full');
-    if (lines.length > budget) lines = this.liveTree(projects, 'recent');
+    let lines =
+      minimumRows + projects.size <= budget
+        ? this.liveTree(projects, 'full')
+        : undefined;
+    if (!lines || lines.length > budget)
+      lines = this.liveTree(projects, 'recent');
     if (lines.length > budget) lines = this.liveTree(projects, 'compact');
     if (lines.length > budget) lines = this.liveTree(projects, 'active');
     if (lines.length) lines.push('');
@@ -490,7 +498,10 @@ export class TerminalReporter {
         .sort((a, b) => b.completionOrder - a.completionOrder)
         .slice(0, mode === 'recent' ? 1 : 0);
       const visible = mode === 'full' ? files : [...running, ...recent];
-      const hidden = completed.filter((file) => !visible.includes(file));
+      const hidden =
+        mode === 'full'
+          ? []
+          : completed.filter((file) => !recent.includes(file));
       const hiddenFailures = hidden.filter(
         (file) => file.status === 'failed',
       ).length;
@@ -519,9 +530,12 @@ export class TerminalReporter {
           fileIndex === visible.length - 1 &&
           (!hidden.length || mode === 'active');
         const stem = lastFile ? '      ' : `   ${c.dim('│')}  `;
-        const outcomes = [
-          ...new Map([...file.attemptOutcomes, ...file.outcomes]).values(),
-        ].sort((a, b) => a.caseIndex - b.caseIndex);
+        const merged = file.attemptOutcomes.size
+          ? new Map([...file.attemptOutcomes, ...file.outcomes])
+          : file.outcomes;
+        const outcomes = [...merged.values()].sort(
+          (a, b) => a.caseIndex - b.caseIndex,
+        );
         const failedCases = outcomes.filter(
           (outcome) => outcome.status === 'failed',
         ).length;
@@ -548,9 +562,10 @@ export class TerminalReporter {
           children.sort(
             (a, b) => this.liveChildIndex(a) - this.liveChildIndex(b),
           );
-        const hiddenCases = outcomes.filter(
-          (outcome) => !shown.includes(outcome),
-        );
+        const hiddenCases =
+          mode === 'full'
+            ? []
+            : outcomes.filter((outcome) => !shown.includes(outcome));
         if (hiddenCases.length && mode !== 'active') {
           const failed = hiddenCases.filter(
             (outcome) => outcome.status === 'failed',

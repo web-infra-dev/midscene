@@ -1234,6 +1234,41 @@ describe('terminal reporter', () => {
     expect(summary).toContain('step[2]');
   });
 
+  it('formats only visible Case names when the full live tree cannot fit', () => {
+    rs.useFakeTimers();
+    const { reporter, io, resize } = fixture('default', true, 100);
+    reporter.event({
+      type: 'document-start',
+      documentId: 'shop',
+      projectName: 'web',
+      sourcePath: 'cases/shop.yaml',
+      cases: 100,
+    });
+    let reads = 0;
+    for (let i = 0; i < 100; i++) {
+      reporter.event({
+        type: 'case-end',
+        outcome: {
+          ...outcome(String(i), i === 0 ? 'failed' : 'success'),
+          caseIndex: i,
+          get name() {
+            reads++;
+            return `test-${i}`;
+          },
+        },
+      });
+    }
+    resize();
+    expect(reads).toBe(1);
+    expect(frame(io)).toContain('test-99');
+    expect(frame(io)).toContain('99 completed cases · 1 failed');
+    io.rows = 150;
+    resize();
+    expect(frame(io)).toContain('test-0');
+    expect(frame(io)).not.toContain('completed cases');
+    reporter.dispose();
+  });
+
   it('adapts to terminal size with a bounded tree, and removes its resize listener', () => {
     rs.useFakeTimers();
     const { reporter, io, resize, removeResizeListener } = fixture(
