@@ -69,14 +69,27 @@ export async function readPreview(
   }
   const marker = `--${boundary[1] ?? boundary[2]}`;
   const reader = response.body.getReader();
-  let buffer = Buffer.alloc(0);
+  let storage = Buffer.alloc(0);
+  let buffered = 0;
   let length: number | undefined;
   let ended = false;
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      buffer = Buffer.concat([buffer, Buffer.from(value)]);
+      // Grow only as bytes arrive. Reserving the advertised Content-Length
+      // would let a truncated header pin an entire 16 MiB allocation.
+      const required = buffered + value.length;
+      if (required > storage.length) {
+        const next = Buffer.alloc(
+          Math.max(required, Math.min(storage.length * 2, maxFrameBytes + 2)),
+        );
+        next.set(storage.subarray(0, buffered));
+        storage = next;
+      }
+      storage.set(value, buffered);
+      let buffer = storage.subarray(0, required);
+      let completedFrame = false;
       while (true) {
         if (length === undefined) {
           if (
@@ -116,6 +129,22 @@ export async function readPreview(
         });
         buffer = buffer.subarray(length + 2);
         length = undefined;
+        completedFrame = true;
+      }
+      // Only the unfinished part survives the next read. No view escapes
+      // the parser, as onFrame receives an immutable base64 string.
+      buffered = buffer.length;
+      // Release oversized batches, and shrink after a much smaller frame
+      // so an isolated large image does not pin memory for the whole stream.
+      if (
+        storage.length > maxFrameBytes + 2 ||
+        (completedFrame &&
+          storage.length > 1024 * 1024 &&
+          required < storage.length / 4)
+      ) {
+        storage = Buffer.from(buffer);
+      } else if (buffered && buffered < required) {
+        storage.copyWithin(0, required - buffered, required);
       }
     }
     if (!ended) throw new Error('Connect preview stream ended unexpectedly');

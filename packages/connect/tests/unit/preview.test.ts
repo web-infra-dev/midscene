@@ -81,6 +81,88 @@ describe('Connect preview', () => {
     }
   });
 
+  it('bounds reassembly allocations for fragmented and coalesced frames', async () => {
+    const image = Buffer.concat([
+      frame.subarray(0, 2),
+      Buffer.alloc(128 * 1024, 7),
+      frame.subarray(-2),
+    ]);
+    const part = (jpeg: Buffer) =>
+      Buffer.concat([
+        Buffer.from(
+          `--test\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpeg.length}\r\n\r\n`,
+        ),
+        jpeg,
+        Buffer.from('\r\n'),
+      ]);
+    const bytes = Buffer.concat([
+      part(image),
+      part(frame),
+      part(image),
+      Buffer.from('--test--\r\n'),
+    ]);
+    const stream = new ReadableStream({
+      start(controller) {
+        for (let offset = 0; offset < bytes.length; offset += 1024)
+          controller.enqueue(bytes.subarray(offset, offset + 1024));
+        controller.close();
+      },
+    });
+    const response = new Response(stream, {
+      headers: { 'Content-Type': 'multipart/x-mixed-replace; boundary=test' },
+    });
+    const frames: string[] = [];
+    const concat = rs.spyOn(Buffer, 'concat');
+    const alloc = rs.spyOn(Buffer, 'alloc');
+    let allocated = 0;
+    try {
+      await readPreview(response, { onFrame: ({ data }) => frames.push(data) });
+      for (const result of [...concat.mock.results, ...alloc.mock.results])
+        if (result.type === 'return') allocated += result.value.length;
+    } finally {
+      alloc.mockRestore();
+      concat.mockRestore();
+    }
+    expect(frames).toEqual(
+      [image, frame, image].map((jpeg) => jpeg.toString('base64')),
+    );
+    expect(allocated).toBeLessThan(4 * bytes.length);
+    expect(stream.locked).toBe(false);
+  });
+
+  it('rejects a split invalid delimiter without forwarding stale data', async () => {
+    const cancel = rs.fn();
+    const header = Buffer.from(
+      '--test\r\nContent-Type: image/jpeg\r\nContent-Length: 6\r\n\r\n',
+    );
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(
+          Buffer.concat([
+            header,
+            frame,
+            Buffer.from('\r\n'),
+            header,
+            frame,
+            Buffer.from('\r'),
+          ]),
+        );
+        controller.enqueue(Buffer.from('!'));
+      },
+      cancel,
+    });
+    const response = new Response(stream, {
+      headers: { 'Content-Type': 'multipart/x-mixed-replace; boundary=test' },
+    });
+    const onFrame = rs.fn();
+    await expect(readPreview(response, { onFrame })).rejects.toThrow(
+      /delimiter/,
+    );
+    expect(onFrame).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(stream.locked).toBe(false);
+  });
+
   it('parses every possible chunk boundary and rejects truncated or oversized frames', async () => {
     const part = Buffer.concat([
       Buffer.from(
