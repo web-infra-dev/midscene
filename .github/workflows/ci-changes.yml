@@ -16,5 +16,10 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           fetch-depth: 0
+      # Mini images have Git but no Node CLI. The selector needs no packages.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: runner.environment == 'self-hosted'
+        with:
+          node-version: 24.13.0
       - id: changes
         run: node scripts/ci-changes.mjs
