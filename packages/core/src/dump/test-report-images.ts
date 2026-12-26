@@ -44,7 +44,7 @@ export class TestReportImages {
           path: `./screenshots/${reportImageFileName(imageRefFileExtension(ref), Buffer.from(parseBase64ImageDataUrl(dataUri).rawBase64, 'base64'))}`,
         }
       : { storage: 'inline', path: undefined };
-    this.locations.set(ref.id, location);
+    if (!this.external) this.locations.set(ref.id, location);
     return { ...ref, ...location };
   }
 
@@ -64,6 +64,38 @@ export class TestReportImages {
       return value;
     });
     return [...refs.values()];
+  }
+
+  private *fileSources(
+    refs: StoredImageRef[],
+    sourcePath: string,
+    origins?: ReadonlyMap<string, string>,
+  ) {
+    // Separate captures can point to the same content-addressed file.
+    // Share only published locations, never bytes or observation metadata.
+    const published = new Map<
+      string,
+      Pick<StoredImageRef, 'storage' | 'path'>
+    >();
+    for (const ref of refs) {
+      if (ref.storage !== 'file') continue;
+      const file = resolve(
+        dirname(origins?.get(ref.id) ?? sourcePath),
+        ref.path!,
+      );
+      if (!this.external) {
+        yield { ref, file };
+        continue;
+      }
+      const key = JSON.stringify([file, ref.mimeType]);
+      const known = published.get(key);
+      if (known) {
+        this.locations.set(ref.id, known);
+        continue;
+      }
+      yield { ref, file };
+      published.set(key, this.locations.get(ref.id)!);
+    }
   }
 
   private inlineSources(
@@ -94,6 +126,7 @@ export class TestReportImages {
         );
         this.files.add(target.path!);
       }
+      this.locations.set(ref.id, { storage: 'file', path: target.path });
     } else
       appendFileSync(
         this.reportPath,
@@ -113,6 +146,7 @@ export class TestReportImages {
         );
         this.files.add(target.path!);
       }
+      this.locations.set(ref.id, { storage: 'file', path: target.path });
     } else
       await fs.appendFile(
         this.reportPath,
@@ -126,16 +160,13 @@ export class TestReportImages {
     origins?: ReadonlyMap<string, string>,
   ): string {
     const refs = this.collect(serialized);
-    for (const ref of refs)
-      if (ref.storage === 'file') {
-        const bytes = readFileSync(
-          resolve(dirname(origins?.get(ref.id) ?? sourcePath), ref.path!),
-        );
-        this.writeSync(
-          ref,
-          `data:${ref.mimeType};base64,${bytes.toString('base64')}`,
-        );
-      }
+    for (const { ref, file } of this.fileSources(refs, sourcePath, origins)) {
+      const bytes = readFileSync(file);
+      this.writeSync(
+        ref,
+        `data:${ref.mimeType};base64,${bytes.toString('base64')}`,
+      );
+    }
     for (const [source, images] of this.inlineSources(
       refs,
       sourcePath,
@@ -163,16 +194,13 @@ export class TestReportImages {
     origins?: ReadonlyMap<string, string>,
   ): Promise<string> {
     const refs = this.collect(serialized);
-    for (const ref of refs)
-      if (ref.storage === 'file') {
-        const bytes = await fs.readFile(
-          resolve(dirname(origins?.get(ref.id) ?? sourcePath), ref.path!),
-        );
-        await this.write(
-          ref,
-          `data:${ref.mimeType};base64,${bytes.toString('base64')}`,
-        );
-      }
+    for (const { ref, file } of this.fileSources(refs, sourcePath, origins)) {
+      const bytes = await fs.readFile(file);
+      await this.write(
+        ref,
+        `data:${ref.mimeType};base64,${bytes.toString('base64')}`,
+      );
+    }
     for (const [source, images] of this.inlineSources(
       refs,
       sourcePath,
