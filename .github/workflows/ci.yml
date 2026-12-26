@@ -15,6 +15,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Run these projects against the integration build. All other test targets,
+# including new projects, are covered by the complementary Nx exclusion.
+env:
+  INTEGRATION_COVERAGE: '@midscene/web,@midscene/test,@midscene/cli'
+
 jobs:
   changes:
     uses: ./.github/workflows/ci-changes.yml
@@ -108,8 +113,7 @@ jobs:
   unit-tests:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    # The viewport e2e relies on the hosted image's Chrome window behavior.
-    runs-on: ubuntu-22.04
+    runs-on: ${{ fromJSON(vars.LINUX_SELF_HOSTED_RUNNER_LABELS || '"ubuntu-22.04"') }}
 
     # do NOT provide API keys here. The test cases should not rely on any API keys.
     # env:
@@ -120,47 +124,20 @@ jobs:
     - name: Setup Node.js and pnpm
       uses: ./.github/actions/setup-node-pnpm
 
+    - name: Restore pnpm store
+      id: pnpm-cache
+      uses: ./.github/actions/pnpm-cache/restore
+
     - name: Install dependencies
       run: pnpm install --frozen-lockfile --ignore-scripts
+
+    - name: Save pnpm store
+      if: steps.pnpm-cache.outputs.cache-hit != 'true'
+      uses: ./.github/actions/pnpm-cache/save
 
     - name: Setup Puppeteer browser
       uses: ./.github/actions/setup-puppeteer-browser
 
-    - name: Build project
-      run: pnpm run build
-
-    - name: Run tests with coverage
-      run: pnpm run test:coverage
-
-    - name: Upload coverage reports
-      id: upload-coverage
-      if: always()
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-      with:
-        name: coverage
-        path: coverage
-        if-no-files-found: ignore
-
-    - name: Write coverage summary
-      if: always()
-      env:
-        COVERAGE_ARTIFACT_URL: ${{ steps.upload-coverage.outputs.artifact-url }}
-      run: node scripts/github-coverage-summary.js
-
-  integration:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-22.04
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-    - name: Setup Node.js and pnpm
-      uses: ./.github/actions/setup-node-pnpm
-    - name: Install dependencies
-      run: pnpm install --frozen-lockfile --ignore-scripts
-    - name: Setup Puppeteer browser
-      uses: ./.github/actions/setup-puppeteer-browser
-    # Run workspace checks alongside coverage without queuing another runner.
-    # Type checks need built declarations across the workspace.
     - name: Check tsconfig references
       run: pnpm run check:references
 
@@ -220,6 +197,33 @@ jobs:
     - name: Type check tests
       run: pnpm run type-check:tests
 
+    - name: Run workspace coverage
+      run: pnpm exec nx run-many --target=test --exclude="$INTEGRATION_COVERAGE" --verbose -- --coverage
+
+    - name: Upload workspace coverage
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: coverage-workspace
+        path: coverage
+        overwrite: true
+        if-no-files-found: error
+
+  # Keep Web viewport tests on the hosted image for Chrome window behavior.
+  integration:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-22.04
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+    - name: Setup Node.js and pnpm
+      uses: ./.github/actions/setup-node-pnpm
+    - name: Install dependencies
+      run: pnpm install --frozen-lockfile --ignore-scripts
+    - name: Setup Puppeteer browser
+      uses: ./.github/actions/setup-puppeteer-browser
+    - name: Build integration projects
+      run: pnpm exec nx run-many --target=build --projects="@midscene/report,@midscene/cli,@midscene/test,@midscene/connect"
     - name: Test repository scripts
       run: pnpm run test:scripts
 
@@ -231,6 +235,17 @@ jobs:
       timeout-minutes: 5
       run: pnpm --filter @midscene/cli test:e2e:shared-browser
 
+    - name: Run integration coverage
+      run: pnpm exec nx run-many --target=test --projects="$INTEGRATION_COVERAGE" --verbose -- --coverage
+
+    - name: Upload integration coverage
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: coverage-integration
+        path: coverage
+        overwrite: true
+        if-no-files-found: error
 
   # Keep the original check context; failures/skips in any required suite fail it.
   main:
@@ -247,3 +262,34 @@ jobs:
         INTEGRATION: ${{ needs.integration.result }}
         RDP: ${{ needs.rdp-native.result }}
       run: test "$UNIT" = success && test "$INTEGRATION" = success && test "$RDP" = success
+
+    # Reuse the required final job. Download exact names so missing shards fail.
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      with:
+        sparse-checkout-cone-mode: false
+        sparse-checkout: /scripts/github-coverage-summary.js
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      if: runner.environment == 'self-hosted'
+      with:
+        node-version: ${{ matrix.node-version }}
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      with:
+        name: coverage-workspace
+        path: coverage
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      with:
+        name: coverage-integration
+        path: coverage
+    - name: Upload coverage reports
+      id: upload-coverage
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: coverage
+        path: coverage
+        if-no-files-found: error
+        overwrite: true
+
+    - name: Write coverage summary
+      env:
+        COVERAGE_ARTIFACT_URL: ${{ steps.upload-coverage.outputs.artifact-url }}
+      run: node scripts/github-coverage-summary.js
