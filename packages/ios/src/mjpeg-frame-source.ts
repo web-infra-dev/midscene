@@ -3,9 +3,9 @@ import { getDebug } from '@midscene/shared/logger';
 const debug = getDebug('ios:mjpeg');
 
 // JPEG markers.
-const SOI_0 = 0xff;
-const SOI_1 = 0xd8;
-const EOI_1 = 0xd9;
+const SOI = Buffer.from([0xff, 0xd8]);
+const EOI = Buffer.from([0xff, 0xd9]);
+const MAX_PENDING_BYTES = 8 * 1024 * 1024;
 
 export interface ExtractedFrames {
   /** Complete JPEG frames found in the buffer, in order. */
@@ -19,40 +19,32 @@ export interface ExtractedFrames {
  * scanning for SOI (`FF D8`) / EOI (`FF D9`) markers. Boundary headers between
  * parts are ignored — anything before the first SOI is discarded. The trailing
  * incomplete bytes are returned as `rest` so they can be prepended to the next
- * chunk.
+ * chunk. When appending to a previous rest, pass its length as scannedBytes.
  */
-export function extractJpegFrames(buffer: Buffer): ExtractedFrames {
+export function extractJpegFrames(
+  buffer: Buffer,
+  scannedBytes = 0,
+): ExtractedFrames {
   const frames: Buffer[] = [];
   let searchStart = 0;
 
   while (true) {
     // Find the next SOI marker.
-    let soi = -1;
-    for (let i = searchStart; i + 1 < buffer.length; i++) {
-      if (buffer[i] === SOI_0 && buffer[i + 1] === SOI_1) {
-        soi = i;
-        break;
-      }
-    }
+    const soi = buffer.indexOf(SOI, searchStart);
     if (soi === -1) {
       // No start marker in the unconsumed region. Discard boundary/garbage, but
       // keep a trailing 0xFF that might be the first half of a split SOI marker.
       const last = buffer.length - 1;
       const rest =
-        last >= searchStart && buffer[last] === SOI_0
+        last >= searchStart && buffer[last] === SOI[0]
           ? buffer.subarray(last)
           : Buffer.alloc(0);
       return { frames, rest };
     }
 
-    // Find the matching EOI marker after the SOI.
-    let eoi = -1;
-    for (let i = soi + 2; i + 1 < buffer.length; i++) {
-      if (buffer[i] === SOI_0 && buffer[i + 1] === EOI_1) {
-        eoi = i;
-        break;
-      }
-    }
+    // The old rest contains no EOI. Recheck its final byte in case the
+    // marker straddles two chunks.
+    const eoi = buffer.indexOf(EOI, Math.max(soi + 2, scannedBytes - 1));
     if (eoi === -1) {
       // Incomplete frame; carry everything from the SOI forward.
       return { frames, rest: buffer.subarray(soi) };
@@ -138,22 +130,43 @@ export class MjpegFrameSource {
           throw new Error(`MJPEG stream responded with ${response.status}`);
         }
         let pending: Buffer = Buffer.alloc(0);
+        let length = 0;
         // response.body is a WHATWG ReadableStream in Node 18+.
         for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
           if (this.stopped || signal.aborted) break;
-          pending = Buffer.concat([pending, Buffer.from(chunk)]);
-          const { frames, rest } = extractJpegFrames(pending);
+          // Reuse storage across frames and grow geometrically so fragmented
+          // frames cost linear time even for very small network reads.
+          const required = length + chunk.byteLength;
+          if (required > pending.length) {
+            const capacity = Math.max(
+              required,
+              Math.min(MAX_PENDING_BYTES, pending.length * 2),
+            );
+            const next = Buffer.allocUnsafe(capacity);
+            pending.copy(next, 0, 0, length);
+            pending = next;
+          }
+          pending.set(chunk, length);
+          const { frames, rest } = extractJpegFrames(
+            pending.subarray(0, required),
+            length,
+          );
           if (frames.length > 0) {
             this.latest = {
               base64: `data:image/jpeg;base64,${frames[frames.length - 1].toString('base64')}`,
               capturedAt: this.nowFn(),
             };
           }
-          pending = rest;
-          // Guard against unbounded growth if markers never match.
-          if (pending.length > 8 * 1024 * 1024) {
-            pending = pending.subarray(pending.length - 1024);
+          // Compact only after encoding, as the frame views share this buffer.
+          // Drop oversized storage as well as unmatched bytes on corrupt input.
+          const tail =
+            rest.length > MAX_PENDING_BYTES ? rest.subarray(-1024) : rest;
+          if (pending.length > MAX_PENDING_BYTES) {
+            pending = Buffer.from(tail);
+          } else if (tail.byteOffset !== pending.byteOffset) {
+            tail.copy(pending);
           }
+          length = tail.length;
         }
       } catch (error) {
         if (this.stopped || signal.aborted) return;

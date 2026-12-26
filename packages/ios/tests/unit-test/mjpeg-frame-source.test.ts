@@ -196,6 +196,91 @@ describe('MjpegFrameSource', () => {
     }
   });
 
+  it('keeps split markers and partial frames across buffer growth and reuse', async () => {
+    const large = Buffer.concat([
+      Buffer.from([0xff, 0xd8]),
+      Buffer.alloc(64 * 1024, 0x42),
+      Buffer.from([0xff, 0xd9]),
+    ]);
+    const body = {
+      async *[Symbol.asyncIterator]() {
+        // A complete frame, boundary and split SOI in the same chunk.
+        yield Buffer.concat([
+          jpeg(1),
+          Buffer.from('\r\n--part'),
+          large.subarray(0, 1),
+        ]);
+        for (let i = 1; i < large.length - 1; i += 257) {
+          yield large.subarray(i, Math.min(i + 257, large.length - 1));
+        }
+        // Complete the split EOI, then leave a new partial frame. The partial
+        // frame must not overwrite the bytes just published.
+        yield Buffer.concat([large.subarray(-1), jpeg(3).subarray(0, 3)]);
+      },
+    };
+    const fetchMock = rs.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      body,
+    } as unknown as Response);
+    const source = new MjpegFrameSource('http://localhost:9100');
+    try {
+      await source.ensureStarted();
+      expect(source.getLatest()?.base64).toBe(
+        `data:image/jpeg;base64,${large.toString('base64')}`,
+      );
+    } finally {
+      source.stop();
+      fetchMock.mockRestore();
+    }
+  });
+
+  it('discards interrupted frames on reconnect and recovers after oversized input', async () => {
+    rs.useFakeTimers();
+    const interrupted = {
+      async *[Symbol.asyncIterator]() {
+        yield jpeg(1).subarray(0, 3);
+        throw new Error('stream disconnected');
+      },
+    };
+    const recovered = {
+      async *[Symbol.asyncIterator]() {
+        yield jpeg(1).subarray(3);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        const invalid = Buffer.alloc(8 * 1024 * 1024 + 1);
+        jpeg(2).copy(invalid, 0, 0, 3);
+        invalid[invalid.length - 1] = 0xff;
+        yield invalid;
+        for (const byte of jpeg(3).subarray(1)) yield Uint8Array.of(byte);
+      },
+    };
+    const fetchMock = rs
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({
+        ok: true,
+        body: interrupted,
+      } as unknown as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        body: recovered,
+      } as unknown as Response);
+    const source = new MjpegFrameSource('http://localhost:9100');
+    try {
+      const started = source.ensureStarted();
+      await rs.advanceTimersByTimeAsync(550);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(source.getLatest()).toBeNull();
+      await rs.advanceTimersByTimeAsync(100);
+      await started;
+      expect(source.getLatest()?.base64).toBe(
+        `data:image/jpeg;base64,${jpeg(3).toString('base64')}`,
+      );
+    } finally {
+      source.stop();
+      fetchMock.mockRestore();
+      rs.useRealTimers();
+    }
+  });
+
   it('does not include a signed stream URL in a startup timeout', async () => {
     const originalFetch = globalThis.fetch;
     (globalThis as any).fetch = async () =>
