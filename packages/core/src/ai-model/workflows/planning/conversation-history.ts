@@ -1,4 +1,7 @@
-import type { ConversationMessage } from '@/ai-model/service-caller/types';
+import type {
+  ConversationMessage,
+  MessageContent,
+} from '@/ai-model/service-caller/types';
 import type { RawAssistantOutput, SubGoal } from '@/types';
 import { buildSubGoalsText } from '../../prompt/planning/sub-goals-text';
 import type { ConversationEntry } from '../../service-caller/types';
@@ -59,39 +62,49 @@ export class ConversationHistory {
       return [...this.messages];
     }
 
-    const clonedMessages = structuredClone(this.messages);
-    let imageCount = 0;
-
-    // Traverse from the end to the beginning
-    for (let i = clonedMessages.length - 1; i >= 0; i--) {
-      const entry = clonedMessages[i];
-      if (entry.type !== 'input-message') {
-        continue;
+    // Copy only the containers we will edit. Cloning the complete history
+    // here would copy every base64 screenshot, including those we discard.
+    const seen = new Set<MessageContent[]>();
+    let entries = [...this.messages];
+    let sharedContent = false;
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i];
+      if (entry.type !== 'input-message') continue;
+      const { content } = entry.message;
+      if (!Array.isArray(content)) continue;
+      if (seen.has(content)) {
+        // Seeded or repeated messages can share an array. Preserve its
+        // identity so a replacement is visible at every occurrence.
+        entries = structuredClone(this.messages);
+        sharedContent = true;
+        break;
       }
-      const content = entry.message.content;
+      seen.add(content);
+      const message = { ...entry.message };
+      message.content = content.slice();
+      entries[i] = { ...entry, message };
+    }
 
-      // Only process if content is an array
-      if (Array.isArray(content)) {
-        for (let j = 0; j < content.length; j++) {
-          const item = content[j];
-
-          // Check if this is an image
-          if (item.type === 'image') {
-            imageCount++;
-
-            // If we've exceeded the limit, replace with text
-            if (imageCount > maxImages) {
-              content[j] = {
-                type: 'text',
-                text: '(image ignored due to size optimization)',
-              };
-            }
-          }
+    // Newest messages first, left to right within each message.
+    let imageCount = 0;
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const entry = entries[i];
+      if (entry.type !== 'input-message') continue;
+      const { content } = entry.message;
+      if (!Array.isArray(content)) continue;
+      for (let j = 0; j < content.length; j++) {
+        if (content[j].type !== 'image') continue;
+        imageCount++;
+        if (imageCount > maxImages) {
+          content[j] = {
+            type: 'text',
+            text: '(image ignored due to size optimization)',
+          };
         }
       }
     }
 
-    return clonedMessages;
+    return sharedContent ? entries : structuredClone(entries);
   }
 
   get length(): number {
