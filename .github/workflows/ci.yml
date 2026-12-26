@@ -126,6 +126,41 @@ jobs:
     - name: Setup Puppeteer browser
       uses: ./.github/actions/setup-puppeteer-browser
 
+    - name: Build project
+      run: pnpm run build
+
+    - name: Run tests with coverage
+      run: pnpm run test:coverage
+
+    - name: Upload coverage reports
+      id: upload-coverage
+      if: always()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: coverage
+        path: coverage
+        if-no-files-found: ignore
+
+    - name: Write coverage summary
+      if: always()
+      env:
+        COVERAGE_ARTIFACT_URL: ${{ steps.upload-coverage.outputs.artifact-url }}
+      run: node scripts/github-coverage-summary.js
+
+  integration:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-22.04
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+    - name: Setup Node.js and pnpm
+      uses: ./.github/actions/setup-node-pnpm
+    - name: Install dependencies
+      run: pnpm install --frozen-lockfile --ignore-scripts
+    - name: Setup Puppeteer browser
+      uses: ./.github/actions/setup-puppeteer-browser
+    # Run workspace checks alongside coverage without queuing another runner.
+    # Type checks need built declarations across the workspace.
     - name: Check tsconfig references
       run: pnpm run check:references
 
@@ -185,38 +220,6 @@ jobs:
     - name: Type check tests
       run: pnpm run type-check:tests
 
-    - name: Run tests with coverage
-      run: pnpm run test:coverage
-
-    - name: Upload coverage reports
-      id: upload-coverage
-      if: always()
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-      with:
-        name: coverage
-        path: coverage
-        if-no-files-found: ignore
-
-    - name: Write coverage summary
-      if: always()
-      env:
-        COVERAGE_ARTIFACT_URL: ${{ steps.upload-coverage.outputs.artifact-url }}
-      run: node scripts/github-coverage-summary.js
-
-  integration:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-22.04
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-    - name: Setup Node.js and pnpm
-      uses: ./.github/actions/setup-node-pnpm
-    - name: Install dependencies
-      run: pnpm install --frozen-lockfile --ignore-scripts
-    - name: Setup Puppeteer browser
-      uses: ./.github/actions/setup-puppeteer-browser
-    - name: Build integration projects
-      run: pnpm exec nx run-many --target=build --projects="@midscene/report,@midscene/cli,@midscene/test,@midscene/connect"
     - name: Test repository scripts
       run: pnpm run test:scripts
 
