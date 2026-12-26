@@ -329,6 +329,8 @@ class CodexAppServerConnection {
   private lineReader: any;
   private pendingMessages: JsonRpcMessage[] = [];
   private lineBuffer: string[] = [];
+  // SerializedRunner allows only one active reader per connection.
+  private wakeReader?: () => void;
   private nextRequestId = 1;
   private closed = false;
   private lastExitCode: number | null = null;
@@ -383,7 +385,7 @@ class CodexAppServerConnection {
     stream,
     onChunk,
     params,
-    abortSignal,
+    abortSignal: callerSignal,
     onRecordEvent,
   }: {
     messages: ModelCallMessages;
@@ -395,6 +397,9 @@ class CodexAppServerConnection {
     abortSignal?: AbortSignal;
     onRecordEvent?: (event: CodexAppServerRecordEvent) => void;
   }): Promise<CodexTurnResult> {
+    // Wait on a private signal so an earlier listener on the caller's signal
+    // cannot block a pending read by stopping abort event propagation.
+    const abortSignal = callerSignal && AbortSignal.any([callerSignal]);
     const isStreaming = !!(stream && onChunk);
 
     const { developerInstructions, input } = buildCodexTurnPayloadFromMessages(
@@ -668,6 +673,7 @@ class CodexAppServerConnection {
   async dispose(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
+    this.wakeReader?.();
 
     try {
       this.lineReader?.close?.();
@@ -685,6 +691,7 @@ class CodexAppServerConnection {
   private attachProcessListeners() {
     this.lineReader.on('line', (line: string) => {
       this.lineBuffer.push(line);
+      this.wakeReader?.();
     });
 
     this.child.stderr.on('data', (chunk: Buffer | string) => {
@@ -700,11 +707,13 @@ class CodexAppServerConnection {
     this.child.on('exit', (code: number | null) => {
       this.closed = true;
       this.lastExitCode = code;
+      this.wakeReader?.();
     });
 
     this.child.on('error', (error: Error) => {
       this.closed = true;
       this.processErrorMessage = error.message;
+      this.wakeReader?.();
     });
   }
 
@@ -898,7 +907,25 @@ class CodexAppServerConnection {
         throw this.createClosedConnectionError();
       }
 
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await new Promise<void>((resolve) => {
+        // An active read must keep one-shot scripts alive even without a
+        // deadline. Idle connections remain detached from the event loop.
+        this.child.ref();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const wake = () => {
+          this.wakeReader = undefined;
+          this.child.unref();
+          if (timer) clearTimeout(timer);
+          abortSignal?.removeEventListener('abort', wake);
+          resolve();
+        };
+        this.wakeReader = wake;
+        abortSignal?.addEventListener('abort', wake, { once: true });
+        if (deadlineAt !== undefined) {
+          // nextMessage checks a strict "after deadline" on every wake.
+          timer = setTimeout(wake, deadlineAt - Date.now() + 1);
+        }
+      });
     }
   }
 

@@ -1,3 +1,4 @@
+import { getEventListeners } from 'node:events';
 import {
   chmod,
   copyFile,
@@ -63,6 +64,8 @@ if (message.method === 'initialize') {
   appendFileSync(path.join(__dirname, 'requests.log'), 'thread/start\\n');
   send({ id: message.id, result: { thread: { id: 'thread-1' } } });
 } else if (message.method === 'turn/start') {
+  const command = message.params.input[0].text;
+  if (command.endsWith('exit early')) process.exit(23);
   send({ id: message.id, result: { turn: { id: 'turn-1' } } });
   send({
     method: 'item/agentMessage/delta',
@@ -74,6 +77,7 @@ if (message.method === 'initialize') {
       last: { inputTokens: 10, outputTokens: 5, totalTokens: 15, cachedInputTokens: 3, reasoningOutputTokens: 2 },
     } },
   });
+  if (command.endsWith('wait for interrupt')) return;
   const complete = () => {
   if (${holdTurns} && !existsSync(path.join(__dirname, 'release'))) {
     setTimeout(complete, 10);
@@ -88,6 +92,9 @@ if (message.method === 'initialize') {
   });
   };
   complete();
+} else if (message.method === 'turn/interrupt') {
+  appendFileSync(path.join(__dirname, 'requests.log'), 'turn/interrupt\\n');
+  send({ id: message.id, result: {} });
 } else if (message.method === 'thread/unsubscribe') {
   send({ id: message.id, result: {} });
 }
@@ -382,6 +389,54 @@ describe('codex app-server provider helper', () => {
         'win32',
       ),
     ).toBe('\\\\server\\share\\local-shot.png');
+  });
+
+  it('consumes server notifications without scheduling 20 ms polls', async () => {
+    await setupCodexServer();
+    const timer = rs.spyOn(globalThis, 'setTimeout');
+    const { signal } = new AbortController();
+    const result = await callAIWithCodexAppServer(
+      [{ role: 'user', content: 'hello' }],
+      baseModelConfig,
+      { resolveImageDetail, abortSignal: signal },
+    );
+    expect(result.content).toBe('hello');
+    expect(timer.mock.calls.some(([, delay]) => delay === 20)).toBe(false);
+    expect(getEventListeners(signal, 'abort')).toHaveLength(0);
+  });
+
+  it('interrupts a silent turn and releases the abort listener', async () => {
+    const { requestLog } = await setupCodexServer();
+    const controller = new AbortController();
+    controller.signal.addEventListener(
+      'abort',
+      (event) => event.stopImmediatePropagation(),
+      { once: true },
+    );
+    await expect(
+      callAIWithCodexAppServer(
+        [{ role: 'user', content: 'wait for interrupt' }],
+        baseModelConfig,
+        {
+          resolveImageDetail,
+          stream: true,
+          abortSignal: controller.signal,
+          onChunk: () => setImmediate(() => controller.abort()),
+        },
+      ),
+    ).rejects.toThrow('codex app-server request aborted');
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0);
+    expect(await readFile(requestLog, 'utf8')).toContain('turn/interrupt');
+  });
+
+  it('rejects a pending read on exit and reconnects for the next turn', async () => {
+    await setupCodexServer();
+    const turn = (content: string) =>
+      callAIWithCodexAppServer([{ role: 'user', content }], baseModelConfig, {
+        resolveImageDetail,
+      });
+    await expect(turn('exit early')).rejects.toThrow('exitCode=23');
+    await expect(turn('hello')).resolves.toMatchObject({ content: 'hello' });
   });
 
   it('surfaces codex spawn errors as regular model errors', async () => {
