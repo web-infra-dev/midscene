@@ -217,6 +217,54 @@ describe('playwright-generator', () => {
       );
     });
 
+    test('keeps input neighbors separate from adjacent actions', () => {
+      const first = mockEvents[2];
+      const blank = {
+        ...first,
+        hashId: 'blank',
+        value: '',
+        semantic: undefined,
+      };
+      const last = { ...first, hashId: 'last', value: 'last' };
+      const events = [first, mockEvents[1], blank, last];
+      const processed = processEventsForLLM(events);
+      expect(processed[0]).toMatchObject({
+        inputIndex: 1,
+        isSequentialInput: false,
+        hasNeighborInput: true,
+        neighborInputValues: undefined,
+        nextActionDescription: 'Login button',
+      });
+      expect(processed[1]).not.toHaveProperty('inputIndex');
+      expect(processed[2]).toMatchObject({
+        inputIndex: 2,
+        isSequentialInput: true,
+        previousInputDescription: 'Username field',
+        neighborInputValues: ['testuser', 'last'],
+      });
+      expect(processed[3]).toMatchObject({
+        inputIndex: 3,
+        isSequentialInput: true,
+        hasNeighborInput: true,
+        neighborInputValues: undefined,
+      });
+      expect(processEventsForLLM([first])[0].hasNeighborInput).toBe(false);
+    });
+
+    test('does not rescan the recording for each non-input event', () => {
+      let reads = 0;
+      const events = Array.from({ length: 100 }, (_, index) => ({
+        ...mockEvents[1],
+        hashId: String(index),
+        get type() {
+          reads++;
+          return 'click' as const;
+        },
+      }));
+      expect(processEventsForLLM(events)).toHaveLength(events.length);
+      expect(reads).toBeLessThan(20 * events.length);
+    });
+
     test('should attach screenshot paths when provided', () => {
       const processed = processEventsForLLM(
         mockEvents,
