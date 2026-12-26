@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { EventEmitter } from 'node:events';
 import { Page } from '@/puppeteer/base-page';
 import * as coreUtilsActual from '@midscene/core/utils' with {
   rstest: 'importActual',
@@ -135,6 +136,72 @@ describe('Page startMjpegStream', () => {
       'Page.screencastFrame',
       expect.any(Function),
     );
+  });
+
+  it('reads just the JPEG header and handles frames with long metadata', async () => {
+    const client = Object.assign(new EventEmitter(), {
+      send: rs.fn().mockResolvedValue(undefined),
+      detach: rs.fn().mockResolvedValue(undefined),
+    });
+    const page = new Page(
+      {
+        evaluate: async () => ({ width: 1280, height: 720 }),
+        target: () => ({ createCDPSession: async () => client }),
+        url: () => 'http://example.com',
+      } as any,
+      'puppeteer',
+    );
+    const onFrame = rs.fn();
+    const handle = await page.startMjpegStream({ onFrame });
+    const jpeg = Buffer.from(jpegBase64(1280, 720), 'base64');
+    const large = Buffer.concat([jpeg, Buffer.alloc(1024 * 1024)]).toString(
+      'base64',
+    );
+    // APP1 segment with 4 KiB of metadata before the dimension marker.
+    const longHeader = Buffer.concat([
+      jpeg.subarray(0, 2),
+      Buffer.from([0xff, 0xe1, 0x10, 0x02]),
+      Buffer.alloc(4096),
+      jpeg.subarray(2),
+    ]).toString('base64');
+    const emit = (data: string, sessionId: number) =>
+      client.emit('Page.screencastFrame', {
+        data,
+        sessionId,
+        // Stale metadata would reject these frames if JPEG detection failed.
+        metadata: { deviceWidth: 720, deviceHeight: 1280 },
+      });
+    const decode = rs.spyOn(Buffer, 'from');
+    let bytes = 0;
+    try {
+      emit(large, 1);
+      for (const result of decode.mock.results) {
+        if (result.type === 'return') bytes += result.value.length;
+      }
+    } finally {
+      decode.mockRestore();
+    }
+    emit(`data:image/jpeg;base64,${longHeader}`, 2);
+    // Fill bytes followed by a malformed, short SOF. Fall back to metadata
+    // without throwing, so the browser can send its next frame.
+    client.emit('Page.screencastFrame', {
+      data: Buffer.from([
+        0xff, 0xd8, 0xff, 0xff, 0xff, 0xff, 0xff, 0xc0, 0, 2,
+      ]).toString('base64'),
+      sessionId: 3,
+      metadata: { deviceWidth: 1280, deviceHeight: 720 },
+    });
+    await handle.stop();
+    expect(client.send).toHaveBeenCalledWith('Page.screencastFrameAck', {
+      sessionId: 3,
+    });
+    expect(client.listenerCount('Page.screencastFrame')).toBe(0);
+    expect(onFrame).toHaveBeenCalledTimes(3);
+    expect(onFrame.mock.calls[0][0].data).toBe(large);
+    expect(onFrame.mock.calls[1][0].data).toBe(
+      `data:image/jpeg;base64,${longHeader}`,
+    );
+    expect(bytes).toBeLessThan(1024);
   });
 
   it('falls back to a screenshot when a screencast JPEG does not match the viewport', async () => {

@@ -164,12 +164,17 @@ function isJpegStartOfFrameMarker(marker: number): boolean {
   );
 }
 
-/**
- * Reads JPEG dimensions without decoding pixels. CDP already sends JPEG for
- * screencast frames, so this is cheap enough to validate every frame.
- */
 function jpegSizeFromBase64(data: string): Size | undefined {
-  const bytes = Buffer.from(data.replace(DATA_URL_BASE64_PREFIX, ''), 'base64');
+  // Chromium normally puts the dimensions near the start. Decode 384 bytes
+  // first, then retry with the full frame for unusually long JPEG headers.
+  const base64 = data.replace(DATA_URL_BASE64_PREFIX, '');
+  const prefix = base64.slice(0, 512);
+  const size = jpegSizeFromBytes(Buffer.from(prefix, 'base64'));
+  if (size || prefix.length === base64.length) return size;
+  return jpegSizeFromBytes(Buffer.from(base64, 'base64'));
+}
+
+function jpegSizeFromBytes(bytes: Buffer): Size | undefined {
   if (bytes.length < 10 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
     return undefined;
   }
@@ -197,6 +202,8 @@ function jpegSizeFromBase64(data: string): Size | undefined {
       return undefined;
     }
     if (isJpegStartOfFrameMarker(marker)) {
+      // Fill bytes before the marker can leave a truncated dimension pair.
+      if (offset + 7 > bytes.length) return undefined;
       return {
         height: bytes.readUInt16BE(offset + 3),
         width: bytes.readUInt16BE(offset + 5),
