@@ -48,6 +48,27 @@ describe('workflow YAML source snapshot', () => {
     });
   });
 
+  it('locates steps in any order beyond the report cutoff with mixed line endings', () => {
+    const source = [
+      '\ufeffbeforeAll:\r  - test.record: first\r\n',
+      `# ${'x'.repeat(70 * 1024)}\n`,
+      'cases:\r\n  - name: 🧪\r    steps:\n',
+      '      # comment\r\n      - test.record: last\r',
+      'afterAll: [{test.record: 🧪}, {test.record: done}]',
+    ].join('');
+    const snapshot = parseWorkflowSource(source);
+    expect(snapshot.locate(['afterAll', 1])).toEqual({
+      line: 9,
+      column: 'afterAll: [{test.record: 🧪}, '.length + 1,
+    });
+    expect(snapshot.locate(['beforeAll', 0])).toEqual({ line: 2, column: 5 });
+    expect(snapshot.locate(['cases', 0, 'steps', 0])).toEqual({
+      line: 8,
+      column: 9,
+    });
+    expect(snapshot.locate([])).toEqual({ line: 1, column: 2 });
+  });
+
   it('locates an aliased step at the alias instead of its anchor definition', () => {
     const snapshot = parseWorkflowSource(
       'beforeAll:\n  - &shared {test.record: first}\ncases:\n  - name: test\n    steps:\n      - *shared\n',

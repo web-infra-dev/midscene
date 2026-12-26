@@ -44,6 +44,12 @@ export function parseWorkflowSource(source: string): {
       else root = node;
     },
   });
+  // Index the original YAML once. The report copy can be truncated, and
+  // lifecycle steps and case steps can be looked up out of source order.
+  const lineStarts = [0];
+  const newline = /\r\n|\r|\n/g;
+  while (newline.test(source)) lineStarts.push(newline.lastIndex);
+
   const value = sanitizeReportText(source, 64 * 1024);
   return {
     parsed,
@@ -79,8 +85,15 @@ export function parseWorkflowSource(source: string): {
           start = end + 1;
         } else break;
       }
-      const prefix = source.slice(0, start).split(/\r\n|\r|\n/);
-      return { line: prefix.length, column: prefix.at(-1)!.length + 1 };
+      // Find the last line starting at or before the step.
+      let low = 0;
+      let high = lineStarts.length;
+      while (low + 1 < high) {
+        const mid = Math.floor((low + high) / 2);
+        if (lineStarts[mid] <= start) low = mid;
+        else high = mid;
+      }
+      return { line: low + 1, column: start - lineStarts[low] + 1 };
     },
     sourceYaml: {
       value,
