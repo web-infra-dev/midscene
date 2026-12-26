@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import http from 'node:http';
 import https from 'node:https';
 import type { Agent as PageAgent } from '@midscene/core/agent';
@@ -81,7 +82,7 @@ export class MjpegStreamHandler {
   private nativeAvailable: boolean | null = null;
   private nativeFailedAt: number | null = null;
   private lastPollingFrame?: string;
-  private readonly pollingResponses = new Set<Response>();
+  private readonly closePollingStreams = new Set<() => void>();
   private readonly interfaceMjpegHub: InterfaceMjpegHub =
     createInterfaceMjpegHub({
       initialFrameTimeoutMs: INTERFACE_MJPEG_INITIAL_FRAME_TIMEOUT_MS,
@@ -101,7 +102,7 @@ export class MjpegStreamHandler {
 
   shutdown(): void {
     this.interfaceMjpegHub.shutdown();
-    for (const response of this.pollingResponses) response.destroy();
+    for (const close of this.closePollingStreams) close();
   }
 
   getLastFrameBase64(): string | undefined {
@@ -151,13 +152,8 @@ export class MjpegStreamHandler {
       return;
     }
 
-    if (res.destroyed) return;
-    this.pollingResponses.add(res);
-    try {
-      await this.streamPolling(req, res);
-    } finally {
-      this.pollingResponses.delete(res);
-    }
+    if (res.destroyed || res.writableEnded) return;
+    await this.streamPolling(req, res);
   }
 
   private probeAndProxyNative(
@@ -249,81 +245,77 @@ export class MjpegStreamHandler {
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.setHeader('Connection', 'keep-alive');
 
-    let stopped = false;
-    let consecutiveErrors = 0;
+    const controller = new AbortController();
+    const { signal } = controller;
 
-    // While in polling mode, periodically re-probe the native URL. As soon
-    // as it becomes reachable, destroy this socket so the client's <img>
-    // fires onError and reconnects onto the native stream. (res.end() leaves
-    // the multipart frame visually frozen in some browsers.)
-    const nativeUrl = this.source.getNativeUrl();
     let probeTimer: ReturnType<typeof setInterval> | undefined;
-    let resume: (() => void) | undefined;
     const stop = () => {
-      stopped = true;
+      if (signal.aborted) return;
+      controller.abort();
       if (probeTimer) clearInterval(probeTimer);
-      resume?.();
+      this.closePollingStreams.delete(close);
+      req.off('close', stop);
+      res.off('close', stop);
+      res.off('error', close);
     };
+    const close = () => {
+      stop();
+      res.destroy();
+    };
+    this.closePollingStreams.add(close);
     req.on('close', stop);
+    res.on('close', stop);
+    res.on('error', close);
+
+    // Destroy the socket on native recovery so the client's <img> reconnects.
+    // A graceful end can leave the multipart frame frozen in some browsers.
+    const nativeUrl = this.source.getNativeUrl();
     if (nativeUrl) {
       probeTimer = setInterval(async () => {
-        if (stopped) return;
+        if (signal.aborted) return;
         const reachable = await this.probeNativeLiveness(nativeUrl);
-        if (reachable && !stopped) {
+        if (reachable && !signal.aborted) {
           debugMjpeg(
             'native stream came online, ending polling so client reconnects',
           );
           this.nativeAvailable = true;
           this.nativeFailedAt = null;
-          stop();
-          try {
-            res.destroy();
-          } catch {
-            /* socket already closed */
-          }
+          close();
         }
       }, NATIVE_PROBE_INTERVAL_MS);
     }
 
-    while (!stopped && !res.destroyed) {
+    try {
+      await this.pollFrames(res, boundary, interval, signal);
+    } finally {
+      stop();
+    }
+  }
+
+  private async pollFrames(
+    res: Response,
+    boundary: string,
+    interval: number,
+    signal: AbortSignal,
+  ): Promise<void> {
+    let consecutiveErrors = 0;
+    while (!signal.aborted && !res.destroyed && !res.writableEnded) {
       if (!this.source.isAgentReady()) {
         await new Promise((r) => setTimeout(r, 200));
         continue;
       }
 
       const frameStart = Date.now();
+      let base64: string;
       try {
-        const base64 = await this.source.takeScreenshot();
-        if (stopped || res.destroyed) break;
-        consecutiveErrors = 0;
-        this.lastPollingFrame = base64;
-
-        const writable = writeMjpegFrame(res, boundary, {
-          data: base64,
-          contentType: 'image/jpeg',
-        });
-        // A paused client may never drain. Let either disconnect or native
-        // recovery interrupt the wait without starting another capture.
-        if (!writable && !stopped && !res.destroyed) {
-          await new Promise<void>((resolve) => {
-            const onDrain = () => {
-              res.off('drain', onDrain);
-              res.off('close', stop);
-              resume = undefined;
-              resolve();
-            };
-            resume = onDrain;
-            res.once('drain', onDrain);
-            res.once('close', stop);
-          });
-        }
-        if (stopped || res.destroyed) break;
+        base64 = await this.source.takeScreenshot();
       } catch (err) {
-        if (stopped) break;
+        if (signal.aborted) break;
         const recoveredInterface = await this.source.recoverFromPreviewError?.(
           err,
           'polling MJPEG frame capture',
         );
+        if (signal.aborted) break;
         if (recoveredInterface) {
           consecutiveErrors = 0;
           continue;
@@ -344,10 +336,29 @@ export class MjpegStreamHandler {
         continue;
       }
 
+      if (signal.aborted || res.destroyed || res.writableEnded) break;
+      consecutiveErrors = 0;
+      this.lastPollingFrame = base64;
+      try {
+        const writable = writeMjpegFrame(res, boundary, {
+          data: base64,
+          contentType: 'image/jpeg',
+        });
+        // A blocked client may never drain. Abort removes the listener on
+        // disconnect, native recovery, and shutdown.
+        if (!writable) await once(res, 'drain', { signal });
+      } catch (error) {
+        // A broken transport must not trigger device session recovery.
+        if (!signal.aborted) {
+          debugMjpeg('polling frame write failed: %s', error);
+          res.destroy();
+        }
+        break;
+      }
+      if (signal.aborted) break;
       const elapsed = Date.now() - frameStart;
       const remaining = interval - elapsed;
       if (remaining > 0) await new Promise((r) => setTimeout(r, remaining));
     }
-    if (probeTimer) clearInterval(probeTimer);
   }
 }

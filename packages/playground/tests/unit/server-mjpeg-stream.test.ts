@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import type { MjpegStreamOptions } from '@midscene/core/device';
 import { describe, expect, rs, test } from '@rstest/core';
 import { PlaygroundServer } from '../../src/server';
@@ -6,7 +7,7 @@ function createMockStreamResponse() {
   const headers = new Map<string, string>();
   const chunks: Array<string | Buffer> = [];
 
-  return {
+  return Object.assign(new EventEmitter(), {
     headersSent: false,
     destroyed: false,
     ended: false,
@@ -39,7 +40,7 @@ function createMockStreamResponse() {
     },
     statusCode: 200,
     body: undefined as unknown,
-  };
+  });
 }
 
 function createMockRequest() {
@@ -47,6 +48,10 @@ function createMockRequest() {
   return {
     query: {},
     listeners,
+    off(event: string) {
+      listeners.delete(event);
+      return this;
+    },
     on(event: string, listener: () => void) {
       listeners.set(event, listener);
       return this;

@@ -83,13 +83,13 @@ describe('MjpegStreamHandler native stream', () => {
 
   test('falls back to screenshot polling when an HTTPS stream cannot connect', async () => {
     const request = Object.assign(new EventEmitter(), { query: {} }) as any;
-    const response = {
+    const response = Object.assign(new EventEmitter(), {
       setHeader: rs.fn(),
       write: rs.fn(() => {
         request.emit('close');
         return true;
       }),
-    } as any;
+    }) as any;
     const nativeRequest = new EventEmitter();
     rs.spyOn(https, 'get').mockImplementation(() => {
       queueMicrotask(() =>
@@ -125,7 +125,7 @@ describe('MjpegStreamHandler polling backpressure', () => {
     rs.restoreAllMocks();
   });
 
-  function startPolling(nativeUrl?: string) {
+  function startPolling(nativeUrl?: string, capture?: () => Promise<string>) {
     rs.useFakeTimers();
     const request = Object.assign(new EventEmitter(), { query: {} });
     const response = Object.assign(new EventEmitter(), {
@@ -133,16 +133,25 @@ describe('MjpegStreamHandler polling backpressure', () => {
       write: rs.fn((chunk: unknown) => !Buffer.isBuffer(chunk)),
       destroy: rs.fn((): boolean => response.emit('close')),
     });
-    const takeScreenshot = rs.fn().mockResolvedValue('FRAME');
+    const takeScreenshot = rs.fn(capture ?? (async () => 'FRAME'));
+    const recoverFromPreviewError = rs.fn(async () => null);
     const handler = new MjpegStreamHandler({
       getNativeUrl: () => nativeUrl,
       getActiveInterface: () => null,
       takeScreenshot,
+      recoverFromPreviewError,
       canTakeScreenshot: () => true,
       isAgentReady: () => true,
     });
     const stream = handler.serve(request as any, response as any);
-    return { request, response, takeScreenshot, handler, stream };
+    return {
+      request,
+      response,
+      takeScreenshot,
+      recoverFromPreviewError,
+      handler,
+      stream,
+    };
   }
 
   test('stops capturing until the client drains and releases listeners on disconnect', async () => {
@@ -166,9 +175,75 @@ describe('MjpegStreamHandler polling backpressure', () => {
     const { response, handler, stream } = startPolling();
     await rs.advanceTimersByTimeAsync(1000);
     handler.shutdown();
+    handler.shutdown();
     await stream;
     expect(response.destroy).toHaveBeenCalledTimes(1);
     expect(response.listenerCount('drain')).toBe(0);
+  });
+
+  test('an error on a blocked response only stops that client', async () => {
+    const { request, response, handler, stream, recoverFromPreviewError } =
+      startPolling();
+    const secondRequest = Object.assign(new EventEmitter(), { query: {} });
+    const secondResponse = Object.assign(new EventEmitter(), {
+      setHeader: rs.fn(),
+      write: rs.fn(() => true),
+      destroy: rs.fn(),
+    });
+    const second = handler.serve(secondRequest as any, secondResponse as any);
+    await rs.advanceTimersByTimeAsync(500);
+    response.emit('error', new Error('socket failed'));
+    await stream;
+    expect(recoverFromPreviewError).not.toHaveBeenCalled();
+    expect(response.listenerCount('drain')).toBe(0);
+    expect(request.listenerCount('close')).toBe(0);
+    expect(response.destroy).toHaveBeenCalledTimes(1);
+    const writes = secondResponse.write.mock.calls.length;
+    await rs.advanceTimersByTimeAsync(500);
+    expect(secondResponse.write.mock.calls.length).toBeGreaterThan(writes);
+    handler.shutdown();
+    await rs.advanceTimersByTimeAsync(100);
+    await second;
+    expect(secondResponse.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  test('discards a capture if the response closed before it finished', async () => {
+    let finish!: (data: string) => void;
+    const { response, stream } = startPolling(
+      undefined,
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    response.emit('close');
+    finish('FRAME');
+    await stream;
+    expect(response.write).not.toHaveBeenCalled();
+    expect(response.listenerCount('drain')).toBe(0);
+  });
+
+  test('recovers from capture errors but does not retry a failed socket write', async () => {
+    const lostSession = new Error('closed page');
+    const capture = rs
+      .fn(async () => 'FRAME')
+      .mockRejectedValueOnce(lostSession);
+    const { response, stream, takeScreenshot, recoverFromPreviewError } =
+      startPolling(undefined, capture);
+    const log = rs.spyOn(console, 'error').mockImplementation(() => {});
+    response.write.mockImplementation(() => {
+      throw new Error('closed socket');
+    });
+    await rs.advanceTimersByTimeAsync(1500);
+    await stream;
+    expect(takeScreenshot).toHaveBeenCalledTimes(2);
+    expect(recoverFromPreviewError).toHaveBeenCalledTimes(1);
+    expect(recoverFromPreviewError).toHaveBeenCalledWith(
+      lostSession,
+      'polling MJPEG frame capture',
+    );
+    expect(response.destroy).toHaveBeenCalledTimes(1);
+    log.mockRestore();
   });
 
   test('switches back to a recovered native stream without waiting for drain', async () => {
