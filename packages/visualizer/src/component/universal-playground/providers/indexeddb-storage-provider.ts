@@ -67,31 +67,41 @@ export class IndexedDBStorageProvider implements StorageProvider {
   async saveMessages(messages: InfoListItem[]): Promise<void> {
     await withErrorHandling(
       async () => {
-        // Clear existing messages first
-        await this.dbManager.clear(MESSAGES_STORE);
+        const db = await this.dbManager.getDBPromise();
+        const snapshot = messages.slice(-MAX_STORED_MESSAGES);
+        // Queue the entire replacement before yielding so other saves cannot
+        // interleave with this snapshot. Only report success after commit.
+        await new Promise<void>((resolve, reject) => {
+          const transaction = db.transaction(MESSAGES_STORE, 'readwrite');
+          transaction.oncomplete = () => resolve();
+          transaction.onabort = () =>
+            reject(
+              transaction.error ??
+                new DOMException('Message save aborted', 'AbortError'),
+            );
 
-        // Limit messages to prevent storage bloat
-        const messagesToSave = messages.slice(-MAX_STORED_MESSAGES);
-
-        // Store each message (without heavy result data)
-        await Promise.all(
-          messagesToSave.map((msg, index) => {
-            const lightMessage = {
-              ...msg,
-              result: msg.type === 'result' ? undefined : msg.result, // Remove heavy result data only for 'result' type
-            };
-
-            const data = {
-              id: msg.id || `msg-${index}`,
-              data: lightMessage,
-              timestamp: msg.timestamp
-                ? msg.timestamp.getTime()
-                : Date.now() + index,
-            };
-
-            return this.dbManager.put(MESSAGES_STORE, data);
-          }),
-        );
+          const store = transaction.objectStore(MESSAGES_STORE);
+          try {
+            store.clear();
+            snapshot.forEach((msg, index) => {
+              store.put({
+                id: msg.id || `msg-${index}`,
+                data: {
+                  ...msg,
+                  result: msg.type === 'result' ? undefined : msg.result,
+                },
+                timestamp: msg.timestamp
+                  ? msg.timestamp.getTime()
+                  : Date.now() + index,
+              });
+            });
+          } catch (error) {
+            // A synchronous put error (e.g. DataCloneError) does not abort
+            // earlier requests automatically, including the clear.
+            transaction.abort();
+            reject(error);
+          }
+        });
       },
       'Failed to save messages to IndexedDB',
       undefined,
