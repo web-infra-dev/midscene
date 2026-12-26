@@ -167,6 +167,56 @@ describe('UIObserver', () => {
     expect(record.frames[0]).not.toHaveProperty('base64');
   });
 
+  it('reuses only consecutive scaled source frames across buffer thinning', async () => {
+    const fake = makeFakeSource();
+    const { deps } = makeDeps(fake);
+    const persist = rs.spyOn(deps.observationRecordWriter, 'persistFrame');
+    const observer = new UIObserverImpl(
+      { ...deps, screenshotShrinkFactor: 2 },
+      { maxFrames: 2 },
+    );
+    (observer as any).source = fake.source;
+    const frames = [testPngDataUrl, largeTestPngDataUrl, testPngDataUrl];
+    for (let i = 0; i < frames.length; i++) {
+      for (const timestamp of [2 * i, 2 * i + 1]) {
+        fake.setLatest(frames[i], timestamp);
+        await (observer as any).captureOnce();
+      }
+    }
+    const record = await (await observer.stop()).exportRecord();
+    expect(persist).toHaveBeenCalledTimes(3);
+    expect(record.frames.map((frame) => frame.capturedAt)).toEqual([0, 5, 5]);
+    expect(record.frames[0].path).toBe(record.frames[1].path);
+    expectJpegFrame(record.frames[1].path);
+    expect(JSON.stringify((observer as any).frames)).not.toContain('base64');
+    await observer.dispose();
+  });
+
+  it('retries failed fallback writes and timestamps every repeated sample', async () => {
+    const { deps } = makeDeps(null);
+    const persist = rs
+      .spyOn(deps.observationRecordWriter, 'persistFrame')
+      .mockImplementationOnce(() => {
+        throw new Error('write failed');
+      });
+    const observer = new UIObserverImpl(deps);
+    rs.useFakeTimers();
+    for (const timestamp of [100, 200, 300]) {
+      rs.setSystemTime(timestamp);
+      await (observer as any).captureOnce();
+    }
+    expect(deps.captureRawScreenshot).toHaveBeenCalledTimes(3);
+    expect(persist).toHaveBeenCalledTimes(2);
+    const record = await (await observer.stop()).exportRecord();
+    expect(record.frames.map((frame) => frame.capturedAt)).toEqual([
+      200, 300, 9999,
+    ]);
+    expect(record.frames[0].path).toBe(record.frames[1].path);
+    expectJpegFrame(record.frames[0].path);
+    expect(persist).toHaveBeenCalledTimes(3);
+    await observer.dispose();
+  });
+
   it('decodes opaque source handles in bounded batches and detaches exports', async () => {
     const fake = makeFakeSource();
     const { deps } = makeDeps(fake);

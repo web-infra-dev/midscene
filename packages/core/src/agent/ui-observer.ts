@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   type UIObservationRecordMetadata,
   UIObservationRecordWriter,
@@ -209,6 +210,7 @@ export class UIObservationImpl implements UIObservation {
 interface BufferedFrame extends DeviceFrameRef {
   /** Present once the frame no longer needs to retain an in-memory data URL. */
   persisted?: UIObservationFrame;
+  sourceDigest?: string;
 }
 
 function isImageDataUrl(value: unknown): value is string {
@@ -496,40 +498,52 @@ export class UIObserverImpl implements UIObserver {
     }
   }
 
+  private async captureImage(
+    dataUrl: string,
+    capturedAt?: number,
+  ): Promise<void> {
+    // Resize and PNG conversion are expensive. Unscaled JPEGs already pass
+    // through without re-encoding, so avoid hashing those a second time.
+    const sourceDigest =
+      this.screenshotShrinkFactor > 1 ||
+      /^data:image\/png;base64,/i.test(dataUrl)
+        ? createHash('sha256').update(dataUrl).digest('hex')
+        : undefined;
+    // Thinning always retains the last sample and its file. Compare only that
+    // sample so pruned files can never be reused, and keep every timestamp.
+    const previous = this.frames.at(-1);
+    const persisted =
+      sourceDigest &&
+      previous?.sourceDigest === sourceDigest &&
+      previous.persisted
+        ? { ...previous.persisted, capturedAt: capturedAt ?? Date.now() }
+        : this.writer.persistFrame(
+            await prepareScreenshotForPersistence(dataUrl, {
+              shrinkFactor: this.screenshotShrinkFactor,
+            }),
+            capturedAt ?? Date.now(),
+          );
+    this.pushFrame({
+      ref: persisted.path,
+      capturedAt: persisted.capturedAt,
+      persisted,
+      sourceDigest,
+    });
+  }
+
   private async captureOnce(): Promise<void> {
     try {
       if (this.source) {
         const frame = this.source.latest();
         if (!frame) return;
         if (isImageDataUrl(frame.ref)) {
-          const preparedDataUrl = await prepareScreenshotForPersistence(
-            frame.ref,
-            { shrinkFactor: this.screenshotShrinkFactor },
-          );
-          const persisted = this.writer.persistFrame(
-            preparedDataUrl,
-            frame.capturedAt,
-          );
-          this.pushFrame({
-            ref: persisted.path,
-            capturedAt: frame.capturedAt,
-            persisted,
-          });
+          await this.captureImage(frame.ref, frame.capturedAt);
         } else {
           this.pushFrame(frame);
         }
         return;
       }
-      const preparedDataUrl = await prepareScreenshotForPersistence(
-        await this.deps.captureRawScreenshot(),
-        { shrinkFactor: this.screenshotShrinkFactor },
-      );
-      const persisted = this.writer.persistFrame(preparedDataUrl, Date.now());
-      this.pushFrame({
-        ref: persisted.path,
-        capturedAt: persisted.capturedAt,
-        persisted,
-      });
+      await this.captureImage(await this.deps.captureRawScreenshot());
     } catch (error) {
       debug(`frame capture failed, skipping tick: ${error}`);
     }
