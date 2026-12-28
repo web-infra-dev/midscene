@@ -30,11 +30,11 @@ afterEach(() => {
   rs.restoreAllMocks();
 });
 
-it.each(['off', 'single', 'delta'])(
-  'keeps live model bytes independent of %s report compression',
-  async (mode) => {
+it.each(['webp', 'avif'])(
+  'keeps live model bytes independent of %s report compression format and quality',
+  async (format) => {
     const raw = await fixture();
-    rs.stubEnv('MIDSCENE_REPORT_IMAGE_COMPRESSION', mode);
+    rs.stubEnv('MIDSCENE_REPORT_IMAGE_FORMAT', format);
     rs.stubEnv('MIDSCENE_REPORT_IMAGE_QUALITY', '25');
     const device = {
       interfaceType: 'test',
@@ -69,7 +69,6 @@ it('keeps a cached planning frame intact after the report has released it and ev
   const dir = await mkdtemp(join(tmpdir(), 'model-report-isolation-'));
   try {
     const reportPath = join(dir, 'report.html');
-    rs.stubEnv('MIDSCENE_REPORT_IMAGE_COMPRESSION', 'delta');
     const encodings: (string | undefined)[] = [];
     const store = new ReportImageStore({
       mode: 'inline',

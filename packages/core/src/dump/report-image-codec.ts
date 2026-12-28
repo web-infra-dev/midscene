@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import {
-  MIDSCENE_REPORT_IMAGE_COMPRESSION,
   MIDSCENE_REPORT_IMAGE_FORMAT,
   MIDSCENE_REPORT_IMAGE_QUALITY,
   globalConfigManager,
@@ -12,6 +11,7 @@ import {
   type DeltaImagePayload,
   MAX_WEBP_DIMENSION,
   applyDeltaToRgb,
+  buildUpdatedReferenceRgb,
   estimateScrollDy,
   findChangedTiles,
   packChangedTilesStrip,
@@ -20,6 +20,7 @@ import {
 export {
   type DeltaImagePayload,
   applyDeltaToRgb,
+  buildUpdatedReferenceRgb,
   estimateScrollDy,
   findChangedTiles,
   packChangedTilesStrip,
@@ -112,20 +113,7 @@ async function supportsAvifEncoding(): Promise<boolean> {
 export function resolveReportImageCompressionConfig(
   overrides?: Partial<ReportImageCompressionConfig>,
 ): ReportImageCompressionConfig {
-  const rawMode = (
-    overrides?.mode ??
-    globalConfigManager.getEnvConfigValue(MIDSCENE_REPORT_IMAGE_COMPRESSION) ??
-    'delta'
-  )
-    .toString()
-    .trim()
-    .toLowerCase();
-  const mode: ReportImageCompressionMode =
-    rawMode === 'off' || rawMode === 'false' || rawMode === '0'
-      ? 'off'
-      : rawMode === 'single'
-        ? 'single'
-        : 'delta';
+  const mode: ReportImageCompressionMode = overrides?.mode ?? 'delta';
 
   const rawFormat = (
     overrides?.format ??
@@ -448,9 +436,18 @@ export class TileDeltaImageEncoder {
 
               // Delta frames reconstruct to image/jpeg in both Node and browser decoders.
               const deltaMimeType = 'image/jpeg' as const;
+              const effectiveSourceRgb = buildUpdatedReferenceRgb(
+                bestMatch.ref.sourceRgb,
+                curRgb,
+                width,
+                height,
+                tileSize,
+                bestMatch.dy,
+                bestMatch.changed,
+              );
               this.pushRefFrame({
                 id: requestedId,
-                sourceRgb: curRgb,
+                sourceRgb: effectiveSourceRgb,
                 w: width,
                 h: height,
                 chainDepth: bestMatch.ref.chainDepth + 1,

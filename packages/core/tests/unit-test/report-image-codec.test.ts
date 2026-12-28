@@ -8,7 +8,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import getSharp from '@midscene/shared/img/get-sharp';
-import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { prepareRawScreenshot } from '../../src/agent/screenshot-preparation';
 import {
   DUMP_ENCODING_GZIP_BASE64,
@@ -1166,6 +1166,279 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
       mse /= expected.length;
       const psnr = mse === 0 ? 99 : 10 * Math.log10((255 * 255) / mse);
       expect(psnr).toBeGreaterThanOrEqual(35);
+    }
+  });
+
+  it('defaults to delta compression and ignores legacy MIDSCENE_REPORT_IMAGE_COMPRESSION env var', () => {
+    rs.stubEnv('MIDSCENE_REPORT_IMAGE_COMPRESSION', 'off');
+    try {
+      const cfg = resolveReportImageCompressionConfig();
+      expect(cfg.mode).toBe('delta');
+      expect(cfg.format).toBe('webp');
+      expect(cfg.quality).toBe(75);
+    } finally {
+      rs.unstubAllEnvs();
+    }
+  });
+
+  it('records cumulative sub-threshold brightness drift across multi-frame JPEG delta chains', async () => {
+    const sharp = await getSharp();
+    const w = 160;
+    const h = 160;
+    const encoder = new TileDeltaImageEncoder();
+    const entries = new Map<string, { content: string; encoding?: string }>();
+    const ids: string[] = [];
+    let deltaCount = 0;
+
+    for (let step = 0; step <= 16; step++) {
+      const rgb = Buffer.alloc(w * h * 3, 40);
+      // Tile (0,0) [0..32, 0..32]: slow +2 brightness increment per frame (100 -> 132)
+      const slowVal = 100 + step * 2;
+      for (let y = 0; y < 32; y++) {
+        for (let x = 0; x < 32; x++) {
+          const i = (y * w + x) * 3;
+          rgb[i] = slowVal;
+          rgb[i + 1] = slowVal;
+          rgb[i + 2] = slowVal;
+        }
+      }
+      // Tile (4,4) [128..160, 128..160]: obvious change every frame so every frame emits a delta
+      const fastVal = step % 2 === 0 ? 20 : 230;
+      for (let y = 128; y < 160; y++) {
+        for (let x = 128; x < 160; x++) {
+          const i = (y * w + x) * 3;
+          rgb[i] = fastVal;
+          rgb[i + 1] = (step * 15) % 256;
+          rgb[i + 2] = 255 - fastVal;
+        }
+      }
+
+      const jpgBuf = await sharp(rgb, {
+        raw: { width: w, height: h, channels: 3 },
+      })
+        .jpeg({ quality: 90 })
+        .toBuffer();
+      const dataUri = `data:image/jpeg;base64,${jpgBuf.toString('base64')}`;
+      const res = await encoder.encodeDataUri(`drift-${step}`, dataUri);
+      ids.push(res.id);
+      if (!res.reused) {
+        entries.set(res.id, { content: res.content, encoding: res.encoding });
+        if (res.encoding === IMAGE_ENCODING_DELTA) deltaCount++;
+      }
+    }
+    encoder.clear();
+
+    // Must actually exercise multi-layer delta encoding
+    expect(deltaCount).toBeGreaterThanOrEqual(14);
+
+    // Decode final frame (step 16, true tile brightness = 132)
+    const decodedUri = await decodeInlineImageEntryAsync(
+      ids[ids.length - 1],
+      entries,
+    );
+    const decodedBuf = Buffer.from(
+      decodedUri.replace(/^data:image\/[^;]+;base64,/, ''),
+      'base64',
+    );
+    const decodedRgb = await sharp(decodedBuf).removeAlpha().raw().toBuffer();
+
+    // Sample interior of slow-drifting tile (0,0)
+    let sum = 0;
+    let count = 0;
+    for (let y = 8; y < 24; y++) {
+      for (let x = 8; x < 24; x++) {
+        const i = (y * w + x) * 3;
+        sum += decodedRgb[i];
+        count++;
+      }
+    }
+    const avgBrightness = sum / count;
+    // Without the reference-frame fix, avgBrightness remained stuck near 100.
+    expect(avgBrightness).toBeGreaterThanOrEqual(125);
+    expect(avgBrightness).toBeLessThanOrEqual(138);
+  });
+
+  it('keeps source snapshot and external-assets export MIME, extensions, actual bytes, and observation metadata aligned', async () => {
+    const tmpDir = join(tmpdir(), `midscene-snapshot-mime-${Date.now()}`);
+    mkdirSync(tmpDir, { recursive: true });
+    try {
+      const frame0 = await createSyntheticPngDataUri(160, 120, (x, y) => [
+        (x * 2) % 256,
+        (y * 2) % 256,
+        120,
+      ]);
+      const frame1 = await createSyntheticPngDataUri(160, 120, (x, y) =>
+        x >= 64 && x < 88 && y >= 48 && y < 72
+          ? [230, 40, 40]
+          : [(x * 2) % 256, (y * 2) % 256, 120],
+      );
+
+      const prep0 = await prepareRawScreenshot(frame0);
+      const prep1 = await prepareRawScreenshot(frame1);
+      const prep2 = await prepareRawScreenshot(frame0); // duplicate pixels of frame0
+
+      const shot0 = ScreenshotItem.create(prep0.base64, 1001);
+      const shot1 = ScreenshotItem.create(prep1.base64, 2002);
+      const shot2 = ScreenshotItem.create(prep2.base64, 3003);
+
+      const reportPath = join(tmpDir, 'snapshot-mime.html');
+      const generator = new ReportGenerator({
+        reportPath,
+        screenshotMode: 'inline',
+        autoPrint: false,
+      });
+      const exec = new ExecutionDump({
+        id: 'exec-mime',
+        name: 'mime-check',
+        tasks: [
+          {
+            taskId: 't0',
+            type: 'Insight',
+            subType: 'Locate',
+            status: 'finished',
+            param: { prompt: 'keyframe' },
+            uiContext: {
+              screenshot: shot0,
+              shotSize: prep0.shotSize,
+              shrunkShotToLogicalRatio: 1,
+            },
+            recorder: [],
+            executor: async () => undefined,
+          },
+          {
+            taskId: 't1',
+            type: 'Insight',
+            subType: 'Locate',
+            status: 'finished',
+            param: { prompt: 'delta' },
+            uiContext: {
+              screenshot: shot1,
+              shotSize: prep1.shotSize,
+              shrunkShotToLogicalRatio: 1,
+            },
+            recorder: [],
+            executor: async () => undefined,
+          },
+          {
+            taskId: 't2',
+            type: 'Insight',
+            subType: 'Locate',
+            status: 'finished',
+            param: { prompt: 'dedup' },
+            uiContext: {
+              screenshot: shot2,
+              shotSize: prep2.shotSize,
+              shrunkShotToLogicalRatio: 1,
+            },
+            recorder: [],
+            executor: async () => undefined,
+          },
+        ],
+      });
+      generator.onExecutionUpdate(exec, {
+        sdkVersion: '1.0.0-test',
+        groupName: 'snapshot-mime-check',
+        modelBriefs: [],
+      });
+      await generator.flush();
+
+      // Confirm inline HTML actually persisted keyframe WebP + delta + deduped ref
+      const inlineEntries = new Map<
+        string,
+        { data: string; encoding?: string }
+      >();
+      for await (const entry of streamInlineReportImagesAsync(
+        generator.getReportPath()!,
+      )) {
+        inlineEntries.set(entry.id, {
+          data: entry.data,
+          encoding: entry.encoding,
+        });
+      }
+      expect(inlineEntries.size).toBe(2);
+      const hasWebpKeyframe = [...inlineEntries.values()].some(
+        (e) => !e.encoding && e.data.startsWith('data:image/webp;'),
+      );
+      const hasDelta = [...inlineEntries.values()].some(
+        (e) => e.encoding === IMAGE_ENCODING_DELTA,
+      );
+      expect(hasWebpKeyframe).toBe(true);
+      expect(hasDelta).toBe(true);
+
+      // Create source snapshot from the inline report generator
+      const snapshot = await generator.createSourceSnapshot('case-1');
+      await generator.finalize();
+
+      const snapshotJson = JSON.parse(readFileSync(snapshot.dumpPath, 'utf-8'));
+      const snapshotRefs = snapshotJson.executions[0].tasks.map(
+        (t: any) => t.uiContext.screenshot,
+      );
+      expect(snapshotRefs).toHaveLength(3);
+
+      // Preserve distinct observation IDs and capturedAt timestamps
+      expect(snapshotRefs.map((r: any) => r.id)).toEqual([
+        shot0.id,
+        shot1.id,
+        shot2.id,
+      ]);
+      expect(snapshotRefs.map((r: any) => r.capturedAt)).toEqual([
+        1001, 2002, 3003,
+      ]);
+
+      const snapshotDir = join(snapshot.dumpPath, '..');
+      for (const ref of snapshotRefs) {
+        expect(ref.storage).toBe('file');
+        expect(ref.assetId).toBeUndefined();
+        expect(ref.mimeType).toBe('image/jpeg');
+        expect(ref.path).toMatch(/\.jpeg$/);
+        const bytes = readFileSync(join(snapshotDir, ref.path));
+        // JPEG magic bytes: FF D8 FF
+        expect(bytes[0]).toBe(0xff);
+        expect(bytes[1]).toBe(0xd8);
+        expect(bytes[2]).toBe(0xff);
+      }
+
+      // Publish snapshot to html-and-external-assets and verify exported files & metadata match
+      const exportedDir = join(tmpDir, 'exported-from-snapshot');
+      const publishedIndex = join(exportedDir, 'index.html');
+      const writer = new ReportArtifactWriter(
+        publishedIndex,
+        true,
+        'test',
+        'run-snapshot-mime',
+      );
+      await writer.initialize();
+      await writer.addGroup(
+        'g-snap',
+        readFileSync(snapshot.dumpPath, 'utf-8'),
+        snapshot.dumpPath,
+        { 'data-group-id': 'g-snap' },
+      );
+      await writer.finish();
+      const exportedManifest = readReportArtifactManifest(publishedIndex);
+      expect(exportedManifest).toBeDefined();
+      const exportedDump = JSON.parse(
+        readFileSync(
+          join(exportedDir, exportedManifest!.groups[0].dumps[0]),
+          'utf-8',
+        ),
+      );
+      const exportedRefs = exportedDump.executions[0].tasks.map(
+        (t: any) => t.uiContext.screenshot,
+      );
+      expect(exportedRefs).toHaveLength(3);
+      for (const ref of exportedRefs) {
+        expect(ref.storage).toBe('file');
+        expect(ref.assetId).toBeUndefined();
+        expect(ref.mimeType).toBe('image/jpeg');
+        expect(ref.path).toMatch(/\.jpeg$/);
+        const bytes = readFileSync(join(exportedDir, ref.path));
+        expect(bytes[0]).toBe(0xff);
+        expect(bytes[1]).toBe(0xd8);
+        expect(bytes[2]).toBe(0xff);
+      }
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 });

@@ -306,8 +306,9 @@ export class ScreenshotItem {
   registerPersistedFileCopy(
     relativePath: string,
     absolutePath: string,
+    persistedMimeType?: ScreenshotRef['mimeType'],
   ): ScreenshotRef {
-    const ref = this.createRef('file', relativePath);
+    const ref = this.createRef('file', relativePath, persistedMimeType);
     this._persistedPath = absolutePath;
     this._base64 = null;
     return ref;
@@ -322,8 +323,13 @@ export class ScreenshotItem {
   markPersistedToPath(
     relativePath: string,
     absolutePath: string,
+    persistedMimeType?: ScreenshotRef['mimeType'],
   ): ScreenshotRef {
-    const ref = this.registerPersistedFileCopy(relativePath, absolutePath);
+    const ref = this.registerPersistedFileCopy(
+      relativePath,
+      absolutePath,
+      persistedMimeType,
+    );
     this._serializedRef = ref;
     return ref;
   }
@@ -349,12 +355,13 @@ export class ScreenshotItem {
   private createRef(
     storage: 'inline' | 'file',
     relativePath?: string,
+    persistedMimeType?: ScreenshotRef['mimeType'],
   ): ScreenshotRef {
     const baseRef: Omit<ScreenshotRef, 'path'> = {
       type: 'midscene_screenshot_ref',
       id: this._id,
       capturedAt: this._capturedAt,
-      mimeType: formatToMimeType(this._format),
+      mimeType: persistedMimeType ?? formatToMimeType(this._format),
       storage,
     };
     if (storage === 'file') {

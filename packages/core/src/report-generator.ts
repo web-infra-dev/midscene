@@ -38,7 +38,10 @@ import {
   getBaseUrlFixScript,
   streamInlineReportImagesAsync,
 } from './dump/html-utils';
-import { normalizeStoredImageRef } from './dump/image-reference';
+import {
+  type ScreenshotRef,
+  normalizeStoredImageRef,
+} from './dump/image-reference';
 import { readReportArtifactManifest } from './dump/report-artifact-reader';
 import { ReportArtifactStore } from './dump/report-artifact-store';
 import { compactReportDumps } from './dump/report-dump-compactor';
@@ -513,11 +516,19 @@ ${generateAgentReportComment(agentDump)}`;
           modelBriefs: [],
         },
       );
-    for (const screenshot of captured.screenshots)
-      await store.persistFileCopy(screenshot);
+    const persistedScreenshotRefs = new Map<string, ScreenshotRef>();
+    for (const screenshot of captured.screenshots) {
+      persistedScreenshotRefs.set(
+        screenshot.id,
+        await store.persistFileCopy(screenshot),
+      );
+    }
     const references = new Map<string, ImageUrlRef>();
+    const persistedReferenceRefs = new Map<string, ImageUrlRef>();
     for (const url of captured.referenceImageUrls) {
-      references.set(url, await store.persistReferenceImage(url));
+      const persistedRef = await store.persistReferenceImage(url);
+      references.set(url, persistedRef);
+      persistedReferenceRefs.set(persistedRef.id, persistedRef);
     }
     const images = new Map<
       string,
@@ -528,10 +539,25 @@ ${generateAgentReportComment(agentDump)}`;
       (_key, value) => {
         const ref = normalizeStoredImageRef(value);
         if (!ref) return value;
-        const stored = {
-          ...ref,
-          storage: 'file' as const,
-          path: store.getFilePath(ref.id),
+        if (ref.type === 'midscene_screenshot_ref') {
+          const persisted = persistedScreenshotRefs.get(ref.id);
+          const { assetId: _droppedInlineAssetId, ...baseRef } = ref;
+          const stored: ScreenshotRef = {
+            ...baseRef,
+            mimeType: persisted?.mimeType ?? ref.mimeType,
+            storage: 'file',
+            path: persisted?.path ?? store.getFilePath(ref.id),
+          };
+          images.set(ref.id, stored);
+          return stored;
+        }
+        const persisted = persistedReferenceRefs.get(ref.id);
+        const { assetId: _droppedInlineAssetId, ...baseRef } = ref;
+        const stored: ImageUrlRef = {
+          ...baseRef,
+          mimeType: persisted?.mimeType ?? ref.mimeType,
+          storage: 'file',
+          path: persisted?.path ?? store.getFilePath(ref.id),
         };
         images.set(ref.id, stored);
         return stored;

@@ -127,6 +127,19 @@ await agent.act('登录');
   - `'single-html'`（默认）：生成自包含 HTML，直接用浏览器打开，支持离线查看和单文件分享。
   - `'html-and-external-assets'`：生成 HTML 和外置资源，重复图片自动复用。分享时上传整个报告目录。预览时，在报告目录运行 `pnpm dlx serve`，再打开终端显示的地址。
 
+:::info 单文件报告图片压缩
+
+在 `'single-html'` 模式下，Midscene 默认对内联截图做内容哈希去重与帧间瓦片差分（tile-delta）压缩，并对较大的 dump 数据做 gzip 压缩，以控制长流程报告的体积。
+
+可以通过以下两个环境变量调整报告图片编码：
+
+- `MIDSCENE_REPORT_IMAGE_FORMAT`：可选 `'webp'`（默认）或 `'avif'`。
+- `MIDSCENE_REPORT_IMAGE_QUALITY`：`1`–`100` 的整数（WebP 默认 `75`，AVIF 默认 `40`）。调低数值可以进一步缩小报告体积，但会增加有损压缩带来的画质损失。
+
+以上配置仅作用于报告存储，不会改变发给模型的图片。如需记录发给模型的精确请求与图片用于排查，请设置 `MIDSCENE_RECORD_MODEL_CALL=true`。
+
+:::
+
 ### 回调 {#callback-options}
 
 - `onTaskStartTip?: (tip: string) => void | Promise<void>` —— 每个子任务开始执行前触发的可选钩子，入参 `tip` 为可读的任务摘要。默认值：`undefined`。

@@ -223,6 +223,53 @@ export function packChangedTilesStrip(
 }
 
 /**
+ * Build the effective reference RGB after applying only the changed tiles
+ * from `curRgb` on top of `baseRgb` shifted vertically by `dy`.
+ * Untouched tiles keep `baseRgb` pixels so sub-threshold changes accumulate
+ * across subsequent frames instead of drifting away silently.
+ */
+export function buildUpdatedReferenceRgb(
+  baseRgb: Uint8Array,
+  curRgb: Uint8Array,
+  w: number,
+  h: number,
+  tileSize: number,
+  dy: number,
+  changed: readonly number[],
+): Buffer {
+  const out = Buffer.alloc(w * h * 3);
+  const rowStride = w * 3;
+
+  for (let y = 0; y < h; y++) {
+    const srcY = y - dy;
+    if (srcY >= 0 && srcY < h) {
+      const srcOff = srcY * rowStride;
+      const dstOff = y * rowStride;
+      out.set(baseRgb.subarray(srcOff, srcOff + rowStride), dstOff);
+    }
+  }
+
+  const cols = Math.ceil(w / tileSize);
+  for (let k = 0; k < changed.length; k++) {
+    const idx = changed[k];
+    const tx = idx % cols;
+    const ty = Math.floor(idx / cols);
+    const x0 = tx * tileSize;
+    const y0 = ty * tileSize;
+    const copyW = Math.min(tileSize, w - x0);
+    const copyH = Math.min(tileSize, h - y0);
+    const rowBytes = copyW * 3;
+
+    for (let py = 0; py < copyH; py++) {
+      const off = ((y0 + py) * w + x0) * 3;
+      out.set(curRgb.subarray(off, off + rowBytes), off);
+    }
+  }
+
+  return out;
+}
+
+/**
  * Reconstruct a full RGB frame by shifting `baseRgb` vertically by `dy`
  * and compositing decoded tile strips from `patchRgb` at `changed` tile positions.
  */

@@ -16,7 +16,6 @@ import {
 } from './html-utils';
 import {
   type StoredImageRef,
-  imageRefFileExtension,
   normalizeStoredImageRef,
 } from './image-reference';
 import {
@@ -105,24 +104,24 @@ export class TestReportImages {
     if (known) return;
 
     if (this.external) {
-      const fileName = reportImageFileName(
-        imageRefFileExtension(ref),
-        Buffer.from(parseBase64ImageDataUrl(data).rawBase64, 'base64'),
-      );
+      const parsed = parseBase64ImageDataUrl(data);
+      const bytes = Buffer.from(parsed.rawBase64, 'base64');
+      const fileName = reportImageFileName(parsed.extension, bytes);
       const relativePath = `./screenshots/${fileName}`;
       if (!this.files.has(relativePath)) {
         const file = join(dirname(this.reportPath), relativePath);
         mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(
-          file,
-          Buffer.from(parseBase64ImageDataUrl(data).rawBase64, 'base64'),
-        );
+        writeFileSync(file, bytes);
         this.files.add(relativePath);
       }
       this.locations.set(ref.id, {
         storage: 'file',
         path: relativePath,
         assetId: undefined,
+        mimeType:
+          ref.type === 'midscene_screenshot_ref'
+            ? (parsed.mimeType as StoredImageRef['mimeType'])
+            : parsed.mimeType,
       });
       return;
     }

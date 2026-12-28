@@ -199,11 +199,19 @@ export class ReportImageStore {
   private readonly writtenFileIds = new Set<string>();
   private readonly fileLocations = new Map<
     string,
-    { relativePath: string; absolutePath: string }
+    {
+      relativePath: string;
+      absolutePath: string;
+      mimeType?: ScreenshotRef['mimeType'];
+    }
   >();
   private readonly pendingFiles = new Map<
     string,
-    Promise<{ relativePath: string; absolutePath: string }>
+    Promise<{
+      relativePath: string;
+      absolutePath: string;
+      mimeType?: ScreenshotRef['mimeType'];
+    }>
   >();
   private readonly shouldReuseExistingInlineReport: boolean;
   private existingInlineImageIdsPromise?: Promise<void>;
@@ -413,26 +421,47 @@ export class ReportImageStore {
     if (!location) {
       const dataUri = await screenshot.loadBase64Async();
       const parsed = parseBase64ImageDataUrl(dataUri);
+      const writtenMimeType = (
+        parsed.mimeType === 'image/jpeg' ||
+        parsed.mimeType === 'image/webp' ||
+        parsed.mimeType === 'image/avif'
+          ? parsed.mimeType
+          : 'image/png'
+      ) as ScreenshotRef['mimeType'];
       location = await this.writeImageFileIfNeeded({
         id: screenshot.id,
         extension: parsed.extension,
         rawBase64: parsed.rawBase64,
+        mimeType: writtenMimeType,
       });
     }
-    const { relativePath, absolutePath } = location;
+    const { relativePath, absolutePath, mimeType } = location;
 
     if (options.markAsPersisted) {
-      return screenshot.markPersistedToPath(relativePath, absolutePath);
+      return screenshot.markPersistedToPath(
+        relativePath,
+        absolutePath,
+        mimeType,
+      );
     }
 
-    return screenshot.registerPersistedFileCopy(relativePath, absolutePath);
+    return screenshot.registerPersistedFileCopy(
+      relativePath,
+      absolutePath,
+      mimeType,
+    );
   }
 
   private async writeImageFileIfNeeded(image: {
     id: string;
     extension: string;
     rawBase64: string;
-  }): Promise<{ relativePath: string; absolutePath: string }> {
+    mimeType?: ScreenshotRef['mimeType'];
+  }): Promise<{
+    relativePath: string;
+    absolutePath: string;
+    mimeType?: ScreenshotRef['mimeType'];
+  }> {
     const screenshotsDir = this.screenshotsDir;
     if (!screenshotsDir) {
       throw new Error(
@@ -456,7 +485,7 @@ export class ReportImageStore {
           await writeReportArtifactFile(absolutePath, bytes);
           this.writtenFileIds.add(fileName);
         }
-        return { relativePath, absolutePath };
+        return { relativePath, absolutePath, mimeType: image.mimeType };
       })();
       this.pendingFiles.set(fileName, publication);
     }
