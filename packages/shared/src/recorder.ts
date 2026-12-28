@@ -307,6 +307,8 @@ export function getMidsceneRecorderScreenshotsForLLM(
   events: MidsceneRecorderEvent[],
   maxScreenshots = 1,
 ) {
+  if (maxScreenshots <= 0) return [];
+
   return selectRecorderScreenshotCandidates(
     getRecorderScreenshotCandidates(events),
     maxScreenshots,
@@ -578,6 +580,9 @@ export function createMidsceneRecorderMarkdownScreenshotAssets(
   const maxScreenshots =
     options.maxScreenshots ??
     DEFAULT_MIDSCENE_RECORDER_MARKDOWN_MAX_SCREENSHOTS;
+  // Text-only retries can still carry the original recording's image data.
+  if (maxScreenshots <= 0) return [];
+
   const candidates: Array<
     RecorderScreenshotCandidate & {
       parsedScreenshot: NonNullable<ReturnType<typeof parseScreenshotDataUrl>>;

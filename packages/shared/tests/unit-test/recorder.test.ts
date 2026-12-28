@@ -92,6 +92,38 @@ describe('recorder shared schema helpers', () => {
     ).toBe('Input 2');
   });
 
+  it('skips reading screenshot data when screenshots are disabled', () => {
+    let reads = 0;
+    const events: MidsceneRecorderEvent[] = [
+      {
+        type: 'click',
+        get screenshotWithBox() {
+          reads++;
+          return 'data:image/png;base64,AAAA';
+        },
+        pageInfo: { width: 100, height: 100 },
+        timestamp: 1,
+        hashId: 'click',
+      },
+    ];
+
+    for (const maxScreenshots of [0, -1]) {
+      expect(
+        getMidsceneRecorderScreenshotsForLLM(events, maxScreenshots),
+      ).toEqual([]);
+      expect(
+        createMidsceneRecorderMarkdownScreenshotAssets(events, {
+          maxScreenshots,
+        }),
+      ).toEqual([]);
+    }
+    expect(reads).toBe(0);
+    expect(getMidsceneRecorderScreenshotsForLLM(events)).toHaveLength(1);
+    expect(createMidsceneRecorderMarkdownScreenshotAssets(events)).toHaveLength(
+      1,
+    );
+  });
+
   it('selects screenshots by timeline distribution and removes duplicates', () => {
     expect(
       getMidsceneRecorderScreenshotsForLLM(
