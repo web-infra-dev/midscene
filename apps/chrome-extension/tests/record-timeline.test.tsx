@@ -79,6 +79,22 @@ describe('RecordTimeline event details', () => {
     expect(card(1).querySelector('pre')).not.toBeNull();
   });
 
+  it('keeps expanded details with their event across insertions and reordering', () => {
+    const first = event('first');
+    const second = event('second');
+    const render = (events: RecordedEvent[]) =>
+      act(() => root.render(<RecordTimeline events={events} />));
+    render([first, second]);
+    act(() => card(1).click());
+    render([event('new'), first, second]);
+    expect(card(1).querySelector('pre')).toBeNull();
+    expect(card(2).querySelector('pre')?.textContent).toContain('second');
+    render([second, first]);
+    expect(card(0).querySelector('pre')?.textContent).toContain('second');
+    render([event('replacement'), first]);
+    expect(container.querySelector('pre')).toBeNull();
+  });
+
   it('keeps screenshot and copy clicks separate from row toggles', async () => {
     const onEventClick = rs.fn();
     const writeText = rs.fn().mockResolvedValue(undefined);

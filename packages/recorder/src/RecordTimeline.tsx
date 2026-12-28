@@ -346,6 +346,7 @@ export const RecordTimeline = ({
     const eventDescriptionText = getEventDescriptionText(event);
 
     return {
+      key: event.hashId,
       dot: getEventIcon(event.type),
       color: getEventColor(event.type),
       children: (
