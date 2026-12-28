@@ -1,4 +1,8 @@
-import type { ExecutionTask, GroupedActionDump } from '@midscene/core';
+import {
+  ExecutionDump,
+  type ExecutionTask,
+  type GroupedActionDump,
+} from '@midscene/core';
 import { describe, expect, it } from '@rstest/core';
 import {
   buildNiceTimelineTicks,
@@ -94,16 +98,16 @@ describe('collectReportTimingBreakdown', () => {
 
     const dump: Pick<GroupedActionDump, 'executions'> = {
       executions: [
-        {
+        new ExecutionDump({
           name: 'Act - Click button',
           logTime: 1000,
           tasks: [planTask, actionTask],
-        },
-        {
+        }),
+        new ExecutionDump({
           name: 'Assert - Result visible',
           logTime: 9850,
           tasks: [assertTask],
-        },
+        }),
       ],
     };
 
@@ -203,8 +207,8 @@ describe('collectReportTimingBreakdown', () => {
 
     const result = collectReportTimingBreakdown({
       executions: [
-        { name: 'Query A', logTime: 1000, tasks: [t1] },
-        { name: 'Assert B', logTime: 2000, tasks: [t2] },
+        new ExecutionDump({ name: 'Query A', logTime: 1000, tasks: [t1] }),
+        new ExecutionDump({ name: 'Assert B', logTime: 2000, tasks: [t2] }),
       ],
     });
 
@@ -247,8 +251,16 @@ describe('collectReportTimingBreakdown', () => {
 
     const result = collectReportTimingBreakdown({
       executions: [
-        { name: 'Second in time', logTime: 3000, tasks: [laterTask] },
-        { name: 'First in time', logTime: 1000, tasks: [earlierTask] },
+        new ExecutionDump({
+          name: 'Second in time',
+          logTime: 3000,
+          tasks: [laterTask],
+        }),
+        new ExecutionDump({
+          name: 'First in time',
+          logTime: 1000,
+          tasks: [earlierTask],
+        }),
       ],
     });
 
@@ -289,7 +301,13 @@ describe('collectReportTimingBreakdown', () => {
     });
 
     const result = collectReportTimingBreakdown({
-      executions: [{ name: 'Tap - Submit', logTime: 1000, tasks: [failedTap] }],
+      executions: [
+        new ExecutionDump({
+          name: 'Tap - Submit',
+          logTime: 1000,
+          tasks: [failedTap],
+        }),
+      ],
     });
 
     const byKey = Object.fromEntries(result.categories.map((c) => [c.key, c]));
@@ -328,7 +346,13 @@ describe('collectReportTimingBreakdown', () => {
     });
 
     const result = collectReportTimingBreakdown({
-      executions: [{ name: 'Act - Open', logTime: 1000, tasks: [t1, t2] }],
+      executions: [
+        new ExecutionDump({
+          name: 'Act - Open',
+          logTime: 1000,
+          tasks: [t1, t2],
+        }),
+      ],
     });
 
     const byKey = Object.fromEntries(result.categories.map((c) => [c.key, c]));
