@@ -1,4 +1,5 @@
 import { useLang } from '@rspress/core/runtime';
+import { Callout, getCustomMDXComponent } from '@rspress/core/theme';
 import {
   Children,
   type ReactElement,
@@ -70,6 +71,8 @@ function formatEconomy(value: number, isZh: boolean): string {
   return isZh ? `${formatted} 次 / $1` : `${formatted} / $1`;
 }
 
+const PUBLIC_SITE_ORIGIN = 'https://www.midscenejs.com';
+
 function ModelBenchmarkSection({
   models,
   extraModels,
@@ -77,6 +80,7 @@ function ModelBenchmarkSection({
   selectedModel,
   onSelectModel,
   comparisonHref,
+  embed,
   isZh,
 }: {
   models: GroundingModelBenchmark[];
@@ -85,6 +89,7 @@ function ModelBenchmarkSection({
   selectedModel?: string;
   onSelectModel?: (modelName: string) => void;
   comparisonHref: string;
+  embed?: boolean;
   isZh: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -149,7 +154,12 @@ function ModelBenchmarkSection({
             </span>
           ) : null}
         </div>
-        <a className="model-benchmark-more" href={comparisonHref}>
+        <a
+          className="model-benchmark-more"
+          href={comparisonHref}
+          target={embed ? '_blank' : undefined}
+          rel={embed ? 'noreferrer' : undefined}
+        >
           {isZh ? '完整模型对比 ↗' : 'Full comparison ↗'}
         </a>
       </div>
@@ -303,14 +313,32 @@ function ModelConfigBody({
   body,
   isZh,
   comparisonHref,
+  embed,
 }: {
   item: ModelConfigItemProps;
   body: ReactNode[];
   isZh: boolean;
   comparisonHref: string;
+  embed?: boolean;
 }) {
   const lang = isZh ? 'zh' : 'en';
   const hasExtraNotes = body.length > 0;
+  const extraNotesRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!embed) return;
+    const container = extraNotesRef.current;
+    if (!container) return;
+    for (const anchor of container.querySelectorAll<HTMLAnchorElement>('a')) {
+      const rawHref = anchor.getAttribute('href');
+      if (!rawHref || rawHref.startsWith('#')) continue;
+      if (rawHref.startsWith('/')) {
+        anchor.setAttribute('href', `${PUBLIC_SITE_ORIGIN}${rawHref}`);
+      }
+      anchor.setAttribute('target', '_blank');
+      anchor.setAttribute('rel', 'noreferrer');
+    }
+  }, [embed, item.id]);
   const benchmarkModels = getGroundingSeriesModels(item.family);
   const extraModels = useMemo(
     () => getSeriesExtraModels(item.family),
@@ -370,6 +398,7 @@ function ModelConfigBody({
         selectedModel={selectedModel}
         onSelectModel={setSelectedModel}
         comparisonHref={comparisonHref}
+        embed={embed}
         isZh={isZh}
       />
 
@@ -402,7 +431,11 @@ function ModelConfigBody({
           </ul>
         </details>
       ) : null}
-      {hasExtraNotes ? <div className="model-extra-notes">{body}</div> : null}
+      {hasExtraNotes ? (
+        <div ref={extraNotesRef} className="model-extra-notes">
+          {body}
+        </div>
+      ) : null}
     </>
   );
 }
@@ -428,16 +461,29 @@ function isPlainLeftClick(event: ReactMouseEvent<HTMLAnchorElement>): boolean {
   );
 }
 
+/** Provides Rspress MDX components (code blocks, callouts, etc.) on `pageType: blank` embed pages. */
+export function getEmbedMdxComponents() {
+  return {
+    ...getCustomMDXComponent(),
+    $$$callout$$$: Callout,
+  };
+}
+
 export function ModelConfigBrowser({
   activeModel,
+  embed = false,
   children,
 }: {
   activeModel?: string;
+  embed?: boolean;
   children: ReactNode;
 }) {
   const lang = useLang();
   const isZh = lang === 'zh';
-  const comparisonHref = isZh ? '/zh/model-comparison' : '/model-comparison';
+  const comparisonPath = isZh ? '/zh/model-comparison' : '/model-comparison';
+  const comparisonHref = embed
+    ? `${PUBLIC_SITE_ORIGIN}${comparisonPath}`
+    : comparisonPath;
 
   const items = useMemo<ParsedModelItem[]>(() => {
     const result: ParsedModelItem[] = [];
@@ -479,14 +525,15 @@ export function ModelConfigBrowser({
   useEffect(() => {
     if (!activeModel) return;
     setSelectedId(activeModel);
-    if (typeof window === 'undefined' || window.location.hash) return;
+    if (embed || typeof window === 'undefined' || window.location.hash) return;
     const frameId = window.requestAnimationFrame(() => {
       scrollToModelsSection();
     });
     return () => window.cancelAnimationFrame(frameId);
-  }, [activeModel, scrollToModelsSection]);
+  }, [activeModel, embed, scrollToModelsSection]);
 
-  // Redirect legacy #hash links (e.g. /model-api-setup#deepseek) in place to the real model route.
+  // Sync selection from #hash links (in normal mode, redirect in place to the dedicated model route;
+  // in embed mode, keep selection synced with #hash without mutating pathname).
   useEffect(() => {
     const syncFromHash = () => {
       if (typeof window === 'undefined') return;
@@ -495,6 +542,7 @@ export function ModelConfigBrowser({
       const matched = items.find((item) => matchesItem(item.props, hash));
       if (!matched) return;
       setSelectedId(matched.props.id);
+      if (embed) return;
       const target = modelApiSetupRoute(
         lang,
         matched.props.id as ModelManifestId,
@@ -510,7 +558,7 @@ export function ModelConfigBrowser({
     syncFromHash();
     window.addEventListener('hashchange', syncFromHash);
     return () => window.removeEventListener('hashchange', syncFromHash);
-  }, [items, lang, scrollToModelsSection]);
+  }, [embed, items, lang, scrollToModelsSection]);
 
   const activeEntry =
     items.find((item) => item.props.id === selectedId) ?? items[0];
@@ -556,7 +604,10 @@ export function ModelConfigBrowser({
     : undefined;
 
   return (
-    <div ref={containerRef} className="model-config-browser">
+    <div
+      ref={containerRef}
+      className={`model-config-browser${embed ? ' is-embed rp-doc' : ''}`}
+    >
       <nav
         className="model-config-grid"
         aria-label={isZh ? '支持的模型列表' : 'Supported models'}
@@ -567,7 +618,9 @@ export function ModelConfigBrowser({
             ? getGroundingSeriesLogo(item.family)
             : undefined;
           const featuredTags = getFeaturedProvidersForSeries(item.family, lang);
-          const href = modelApiSetupRoute(lang, item.id as ModelManifestId);
+          const href = embed
+            ? `#${item.id}`
+            : modelApiSetupRoute(lang, item.id as ModelManifestId);
 
           return (
             <a
@@ -580,9 +633,14 @@ export function ModelConfigBrowser({
                 if (!isPlainLeftClick(event)) return;
                 event.preventDefault();
                 setSelectedId(item.id);
-                if (
-                  typeof window !== 'undefined' &&
-                  (window.location.pathname !== href || window.location.hash)
+                if (typeof window === 'undefined') return;
+                if (embed) {
+                  if (window.location.hash !== href) {
+                    window.history.replaceState(window.history.state, '', href);
+                  }
+                } else if (
+                  window.location.pathname !== href ||
+                  window.location.hash
                 ) {
                   window.history.replaceState(window.history.state, '', href);
                 }
@@ -666,6 +724,8 @@ export function ModelConfigBrowser({
               <a
                 className="model-detail-benchmark-link"
                 href={comparisonHref}
+                target={embed ? '_blank' : undefined}
+                rel={embed ? 'noreferrer' : undefined}
                 title={
                   isZh
                     ? `Midscene grounding benchmark 最高准确率：${activeHighlight.model} (${activeHighlight.accuracy})`
@@ -686,6 +746,7 @@ export function ModelConfigBrowser({
               body={activeEntry.body}
               isZh={isZh}
               comparisonHref={comparisonHref}
+              embed={embed}
             />
           </div>
         </div>

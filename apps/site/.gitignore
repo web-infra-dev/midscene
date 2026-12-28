@@ -23,6 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 doc_build
+doc_build_embed
 
 # Midscene.js dump files
 midscene_run/report

@@ -55,6 +55,7 @@ export { ModelConfigSection } from './components/ModelConfigSection';
 export {
   ModelConfigBrowser,
   ModelConfigItem,
+  getEmbedMdxComponents,
 } from './components/ModelConfigBrowser';
 
 export {

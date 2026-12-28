@@ -2,6 +2,12 @@
   margin: 1rem 0 2rem;
 }
 
+.model-config-browser.is-embed {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px 20px 24px;
+}
+
 /* Compact multi-column selector grid */
 .model-config-grid {
   display: grid;
