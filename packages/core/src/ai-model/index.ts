@@ -96,3 +96,24 @@ export {
   type JevDecisionResult,
   type JevPreparedImages,
 } from './jev-client';
+
+export {
+  ECHO_CONTROL_TYPES,
+  ECHO_SPATIAL_RELATIONS,
+  _matchEcho,
+  type EchoBbox,
+  type EchoControlType,
+  type EchoImageSize,
+  type EchoMatchImageSizes,
+  type EchoMatchItem,
+  type EchoMatchPayload,
+  type EchoMatchRequest,
+  type EchoMatchResponse,
+  type EchoMatchResult,
+  type EchoMatchStatus,
+  type EchoPoint,
+  type EchoQueryTarget,
+  type EchoReferenceAnchor,
+  type EchoSpatialRelation,
+  type MatchEchoOptions,
+} from './workflows/replay/echo-match';

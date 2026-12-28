@@ -1,0 +1,12 @@
+import type { TModelFamily } from '@midscene/shared/env';
+import type { ModelAdapterDefinition } from '../model-adapter/types';
+
+export const echoAdapters = {
+  echo: {
+    allowedTaskTypes: ['replay'],
+    chatCompletion: {
+      // Echo accepts a fixed matching prompt without generation controls.
+      buildChatCompletionParams: () => ({ config: {} }),
+    },
+  },
+} satisfies Pick<Record<TModelFamily, ModelAdapterDefinition>, 'echo'>;

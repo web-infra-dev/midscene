@@ -7,6 +7,9 @@ import { getVersion } from './utils';
 export {
   standardPlan,
   AiLocateElement,
+  _matchEcho,
+  ECHO_CONTROL_TYPES,
+  ECHO_SPATIAL_RELATIONS,
   runConnectivityTest,
   getMidsceneLocationSchema,
   PointSchema,
@@ -19,6 +22,21 @@ export {
   type ConnectivityTestConfig,
   type ConnectivityTestResult,
   type ConnectivityCheckResultItem,
+  type EchoBbox,
+  type EchoControlType,
+  type EchoImageSize,
+  type EchoMatchImageSizes,
+  type EchoMatchItem,
+  type EchoMatchPayload,
+  type EchoMatchRequest,
+  type EchoMatchResponse,
+  type EchoMatchResult,
+  type EchoMatchStatus,
+  type EchoPoint,
+  type EchoQueryTarget,
+  type EchoReferenceAnchor,
+  type EchoSpatialRelation,
+  type MatchEchoOptions,
 } from './ai-model/index';
 
 export {
