@@ -77,10 +77,17 @@ export function ModelConfigCard(input: ModelConfigCardInput) {
   const purposes = props.purposes ?? purposeOrder;
   const combined = props.layout === 'combined';
 
-  const [providerIndex, setProviderIndex] = useState(0);
+  const [providerIndex, setProviderIndex] = useState(() => {
+    const firstAvailable = providers.findIndex((item) => !item.unavailable);
+    return firstAvailable >= 0 ? firstAvailable : 0;
+  });
   const [purpose, setPurpose] = useState<ModelPurpose>(purposes[0]);
   const [selectedProtocol, setProtocol] =
     useState<ModelProtocol>('openai-chat');
+
+  const activeProviderIndex =
+    providerIndex < providers.length ? providerIndex : 0;
+  const provider = providers[activeProviderIndex];
 
   // SSG-MD renders pages to Markdown for LLMs. The toolbar is interactive, so
   // list every provider with its key link and configuration instead.
@@ -99,7 +106,7 @@ export function ModelConfigCard(input: ModelConfigCardInput) {
                 {item.href ? (
                   <>
                     {' ('}
-                    <a href={item.href}>{text.getApiKey}</a>
+                    <a href={item.href}>{item.hrefLabel ?? text.getApiKey}</a>
                     {')'}
                   </>
                 ) : null}
@@ -112,14 +119,17 @@ export function ModelConfigCard(input: ModelConfigCardInput) {
     );
   }
 
-  const provider = providers[providerIndex];
+  const isUnavailable = Boolean(provider.unavailable);
   const config = resolveModelConfig(props, provider);
-  const showProtocolSwitch = Boolean(config.responses) && !config.protocol;
+  const showProtocolSwitch =
+    !isUnavailable && Boolean(config.responses) && !config.protocol;
   // Providers without a Responses API always fall back to Chat.
   const protocol = showProtocolSwitch ? selectedProtocol : 'openai-chat';
-  const code = combined
-    ? buildCombinedModelConfigCode(config, purposes, protocol)
-    : buildModelConfigCode(config, purpose, protocol);
+  const code = isUnavailable
+    ? ''
+    : combined
+      ? buildCombinedModelConfigCode(config, purposes, protocol)
+      : buildModelConfigCode(config, purpose, protocol);
 
   return (
     <div className="model-config-card">
@@ -134,7 +144,8 @@ export function ModelConfigCard(input: ModelConfigCardInput) {
                 <button
                   key={item.name}
                   type="button"
-                  aria-pressed={index === providerIndex}
+                  aria-pressed={index === activeProviderIndex}
+                  className={item.unavailable ? 'is-unavailable' : undefined}
                   onClick={() => setProviderIndex(index)}
                 >
                   {item.name}
@@ -144,7 +155,7 @@ export function ModelConfigCard(input: ModelConfigCardInput) {
           ) : (
             <span className="model-config-provider-name">{provider.name}</span>
           )}
-          {provider.href && (
+          {!isUnavailable && provider.href && (
             <>
               <span className="model-config-divider" aria-hidden="true" />
               <a
@@ -153,7 +164,7 @@ export function ModelConfigCard(input: ModelConfigCardInput) {
                 target="_blank"
                 rel="noreferrer"
               >
-                {text.getApiKey} ↗
+                {provider.hrefLabel ?? text.getApiKey} ↗
               </a>
             </>
           )}
@@ -189,7 +200,7 @@ export function ModelConfigCard(input: ModelConfigCardInput) {
               </a>
             </div>
           )}
-          {!combined && purposes.length > 1 && (
+          {!isUnavailable && !combined && purposes.length > 1 && (
             <span className="model-config-purpose">
               <label className="model-config-label" htmlFor={purposeSelectId}>
                 {text.useAs}
@@ -219,8 +230,20 @@ export function ModelConfigCard(input: ModelConfigCardInput) {
           )}
         </div>
       </div>
-      {/* Remount on change so the unhighlighted fallback never shows stale code. */}
-      <CodeBlockRuntime key={code} lang="bash" code={code} wrapCode />
+      {!isUnavailable && provider.notice ? (
+        <div className="model-config-notice">{provider.notice}</div>
+      ) : null}
+      {isUnavailable ? (
+        <output className="model-config-unavailable">
+          {provider.unavailableMessage ??
+            (lang === 'zh'
+              ? `${provider.name}渠道暂未提供该模型`
+              : `This model is not available on ${provider.name}.`)}
+        </output>
+      ) : (
+        /* Remount on change so the unhighlighted fallback never shows stale code. */
+        <CodeBlockRuntime key={code} lang="bash" code={code} wrapCode />
+      )}
     </div>
   );
 }

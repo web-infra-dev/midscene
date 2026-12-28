@@ -161,15 +161,12 @@ According to Kimi documentation, K3 always has reasoning enabled and defaults to
   title="Jev"
   family="Jev"
   badge="Experimental"
+  example={<ModelConfigCard preset="jev" />}
 >
 
 Jev is a model for making choices. You can use it to select the next action, locate UI elements, and evaluate whether a condition holds. It is fast and inexpensive, but is not suitable for tasks that require complex reasoning. Midscene support for Jev is experimental.
 
-Copy the following configuration to use Jev for Planning, Locate, and Insight:
-
-<ModelConfigCard preset="jev" />
-
-When the corresponding model role is configured to use Jev, tasks are handled as follows:
+To use Jev, apply the configuration above for Planning, Locate, and Insight while also configuring a general-purpose default model (`MIDSCENE_MODEL_*`) for complex tasks. Tasks are handled as follows:
 
 - **Locate**: Jev performs element localization.
 - **Insight**: Jev evaluates `boolean`, `assert`, and `waitFor`. The general-purpose default model handles `query`, `string`, `number`, and `ask`.

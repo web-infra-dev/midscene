@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { ModelConfigCard } from './ModelConfigCard';
 import {
   type GroundingModelBenchmark,
   type ModelLogoSeries,
@@ -21,7 +22,17 @@ import {
   isRecommendedBenchmarkModel,
 } from './grounding-series-data';
 import {
+  type ExtraCatalogModel,
+  getFeaturedProvidersForSeries,
+  getModelFamily,
+  getSeriesExtraModels,
+  getSeriesProvidersForModel,
+  isCatalogModelRecommended,
+} from './model-catalog';
+import type { ModelProvider } from './model-config-code';
+import {
   type ModelManifestId,
+  getModelCardConfig,
   modelApiSetupRoute,
   modelManifest,
 } from './model-manifest';
@@ -52,7 +63,7 @@ export function ModelConfigItem({ children }: ModelConfigItemProps) {
   return <>{children}</>;
 }
 
-const DEFAULT_VISIBLE_BENCHMARK_ROWS = 5;
+const DEFAULT_VISIBLE_BENCHMARK_ROWS = 3;
 
 function formatEconomy(value: number, isZh: boolean): string {
   const formatted = Math.round(value).toLocaleString('en-US');
@@ -61,18 +72,25 @@ function formatEconomy(value: number, isZh: boolean): string {
 
 function ModelBenchmarkSection({
   models,
+  extraModels,
   recommendedLabel,
+  selectedModel,
+  onSelectModel,
   comparisonHref,
   isZh,
 }: {
   models: GroundingModelBenchmark[];
+  extraModels: ExtraCatalogModel[];
   recommendedLabel?: string;
+  selectedModel?: string;
+  onSelectModel?: (modelName: string) => void;
   comparisonHref: string;
   isZh: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
 
-  if (models.length === 0) return null;
+  const totalCount = models.length + extraModels.length;
+  if (totalCount === 0) return null;
 
   if (import.meta.env.SSG_MD) {
     return (
@@ -90,7 +108,7 @@ function ModelBenchmarkSection({
             <tr key={row.model}>
               <td>
                 {row.model}
-                {isRecommendedBenchmarkModel(row.model, recommendedLabel)
+                {isCatalogModelRecommended(row.model, recommendedLabel)
                   ? isZh
                     ? '（推荐）'
                     : ' (Recommended)'
@@ -106,22 +124,28 @@ function ModelBenchmarkSection({
     );
   }
 
-  const canExpand = models.length > DEFAULT_VISIBLE_BENCHMARK_ROWS;
+  const canExpand = totalCount > DEFAULT_VISIBLE_BENCHMARK_ROWS;
   const visibleModels =
     canExpand && !expanded
       ? models.slice(0, DEFAULT_VISIBLE_BENCHMARK_ROWS)
       : models;
+  const remainingSlots = Math.max(
+    0,
+    DEFAULT_VISIBLE_BENCHMARK_ROWS - visibleModels.length,
+  );
+  const visibleExtra =
+    canExpand && !expanded ? extraModels.slice(0, remainingSlots) : extraModels;
 
   return (
-    <div className="model-benchmark-section">
+    <div className="model-benchmark-section is-top">
       <div className="model-benchmark-header">
         <div className="model-benchmark-heading">
           <span className="model-benchmark-title">
             {isZh ? '定位基准测评' : 'Grounding benchmark'}
           </span>
-          {models.length > 1 ? (
+          {totalCount > 1 ? (
             <span className="model-benchmark-count">
-              {isZh ? `共 ${models.length} 款` : `${models.length} models`}
+              {isZh ? `共 ${totalCount} 款` : `${totalCount} models`}
             </span>
           ) : null}
         </div>
@@ -154,18 +178,22 @@ function ModelBenchmarkSection({
               >
                 {isZh ? '性价比' : 'Economy'}
               </th>
+              <th className="model-benchmark-action-col">
+                {isZh ? '操作' : 'Action'}
+              </th>
             </tr>
           </thead>
           <tbody>
             {visibleModels.map((row) => {
-              const isRec = isRecommendedBenchmarkModel(
+              const isRec = isCatalogModelRecommended(
                 row.model,
                 recommendedLabel,
               );
+              const isSelected = row.model === selectedModel;
               return (
                 <tr
                   key={row.model}
-                  className={isRec ? 'is-recommended' : undefined}
+                  className={isSelected ? 'is-recommended' : undefined}
                 >
                   <td className="model-benchmark-name-cell">
                     <span className="model-benchmark-name-inner">
@@ -188,6 +216,61 @@ function ModelBenchmarkSection({
                   <td className="model-benchmark-num-cell">
                     {formatEconomy(row.economy, isZh)}
                   </td>
+                  <td className="model-benchmark-action-col">
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      className={`model-use-btn${isSelected ? ' is-selected' : ''}`}
+                      onClick={() => onSelectModel?.(row.model)}
+                    >
+                      {isZh ? '使用' : 'Use'}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+            {visibleExtra.map((row) => {
+              const isRec = isCatalogModelRecommended(
+                row.model,
+                recommendedLabel,
+              );
+              const isSelected = row.model === selectedModel;
+              return (
+                <tr
+                  key={row.model}
+                  className={isSelected ? 'is-recommended' : undefined}
+                >
+                  <td className="model-benchmark-name-cell">
+                    <span className="model-benchmark-name-inner">
+                      <span className="model-benchmark-model-name">
+                        {row.model}
+                      </span>
+                      {isRec ? (
+                        <span className="model-benchmark-rec-badge">
+                          {isZh ? '推荐' : 'Recommended'}
+                        </span>
+                      ) : null}
+                    </span>
+                  </td>
+                  <td className="model-benchmark-num-cell">
+                    <span className="model-benchmark-empty">—</span>
+                  </td>
+                  <td className="model-benchmark-num-cell">
+                    <span className="model-benchmark-empty">—</span>
+                  </td>
+                  <td className="model-benchmark-num-cell">
+                    <span className="model-benchmark-empty">—</span>
+                  </td>
+                  <td className="model-benchmark-action-col">
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      className={`model-use-btn${isSelected ? ' is-selected' : ''}`}
+                      onClick={() => onSelectModel?.(row.model)}
+                    >
+                      {isZh ? '使用' : 'Use'}
+                    </button>
+                  </td>
                 </tr>
               );
             })}
@@ -205,8 +288,8 @@ function ModelBenchmarkSection({
                 ? '收起'
                 : 'Show fewer'
               : isZh
-                ? `展开全部 ${models.length} 款模型`
-                : `Show all ${models.length} models`}
+                ? `展开全部 ${totalCount} 款模型`
+                : `Show all ${totalCount} models`}
           </button>
         ) : null}
       </div>
@@ -214,7 +297,7 @@ function ModelBenchmarkSection({
   );
 }
 
-/** Renders the structured slots (example, other recommended, benchmark, legacy) plus free-form notes. */
+/** Renders the benchmark table on top, linked to the config card below, followed by legacy and extra notes. */
 function ModelConfigBody({
   item,
   body,
@@ -226,12 +309,79 @@ function ModelConfigBody({
   isZh: boolean;
   comparisonHref: string;
 }) {
+  const lang = isZh ? 'zh' : 'en';
   const hasExtraNotes = body.length > 0;
   const benchmarkModels = getGroundingSeriesModels(item.family);
+  const extraModels = useMemo(
+    () => getSeriesExtraModels(item.family),
+    [item.family],
+  );
   const recommendedLabel = getItemDescription(item);
+
+  const defaultSelectedModel = useMemo(() => {
+    const matched = benchmarkModels.find((row) =>
+      isRecommendedBenchmarkModel(row.model, recommendedLabel),
+    );
+    return matched?.model ?? benchmarkModels[0]?.model ?? extraModels[0]?.model;
+  }, [benchmarkModels, extraModels, recommendedLabel]);
+
+  const [selectedModel, setSelectedModel] = useState<string | undefined>(
+    defaultSelectedModel,
+  );
+
+  const manifestEntry =
+    item.id in modelManifest
+      ? modelManifest[item.id as ModelManifestId]
+      : undefined;
+
+  const dynamicCardNode = useMemo(() => {
+    if (!manifestEntry || !selectedModel || import.meta.env.SSG_MD) {
+      return null;
+    }
+    const baseConfig = getModelCardConfig(item.id as ModelManifestId, lang);
+    const defaultFamily =
+      typeof baseConfig.modelFamily === 'string'
+        ? baseConfig.modelFamily
+        : baseConfig.modelFamily.value;
+    const resolvedFamily = getModelFamily(selectedModel, defaultFamily);
+    const providers = getSeriesProvidersForModel(
+      item.family,
+      selectedModel,
+      lang,
+    );
+    if (providers.length === 0) return null;
+
+    return (
+      <ModelConfigCard
+        {...baseConfig}
+        modelFamily={resolvedFamily}
+        providers={providers as [ModelProvider, ...ModelProvider[]]}
+      />
+    );
+  }, [item.id, item.family, lang, manifestEntry, selectedModel]);
+
   return (
     <>
-      {item.example ? (
+      <ModelBenchmarkSection
+        key={item.id}
+        models={benchmarkModels}
+        extraModels={extraModels}
+        recommendedLabel={recommendedLabel}
+        selectedModel={selectedModel}
+        onSelectModel={setSelectedModel}
+        comparisonHref={comparisonHref}
+        isZh={isZh}
+      />
+
+      {dynamicCardNode ? (
+        <>
+          <p className="model-config-example-label">
+            {isZh ? '配置示例' : 'Configuration example'}
+            {selectedModel ? ` · ${selectedModel}` : ''}
+          </p>
+          {dynamicCardNode}
+        </>
+      ) : item.example ? (
         <>
           <p className="model-config-example-label">
             {isZh ? '配置示例' : 'Configuration example'}
@@ -239,13 +389,7 @@ function ModelConfigBody({
           {item.example}
         </>
       ) : null}
-      <ModelBenchmarkSection
-        key={item.id}
-        models={benchmarkModels}
-        recommendedLabel={recommendedLabel}
-        comparisonHref={comparisonHref}
-        isZh={isZh}
-      />
+
       {item.legacy && item.legacy.length > 0 ? (
         <details className="model-legacy-details">
           <summary>
@@ -422,6 +566,7 @@ export function ModelConfigBrowser({
           const logo = item.family
             ? getGroundingSeriesLogo(item.family)
             : undefined;
+          const featuredTags = getFeaturedProvidersForSeries(item.family, lang);
           const href = modelApiSetupRoute(lang, item.id as ModelManifestId);
 
           return (
@@ -461,10 +606,26 @@ export function ModelConfigBrowser({
                   {item.title.slice(0, 1)}
                 </span>
               )}
-              <span className="model-grid-card-name">{item.title}</span>
-              {item.badge ? (
-                <span className="model-grid-card-tag">{item.badge}</span>
-              ) : null}
+              <span className="model-grid-card-content">
+                <span className="model-grid-card-top">
+                  <span className="model-grid-card-name">{item.title}</span>
+                  {item.badge ? (
+                    <span className="model-grid-card-tag">{item.badge}</span>
+                  ) : null}
+                </span>
+                {featuredTags.length > 0 ? (
+                  <span className="model-grid-card-meta">
+                    {featuredTags.map((tag) => (
+                      <span
+                        key={tag.id}
+                        className={`model-grid-card-provider is-tone-${tag.tone}`}
+                      >
+                        {tag.name}
+                      </span>
+                    ))}
+                  </span>
+                ) : null}
+              </span>
             </a>
           );
         })}
@@ -520,6 +681,7 @@ export function ModelConfigBrowser({
 
           <div className="model-detail-body">
             <ModelConfigBody
+              key={activeItem.id}
               item={activeItem}
               body={activeEntry.body}
               isZh={isZh}

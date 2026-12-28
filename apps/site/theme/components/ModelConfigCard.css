@@ -113,6 +113,21 @@
   font-weight: 600;
 }
 
+.model-config-segmented-track button.is-unavailable {
+  color: var(--rp-c-text-2);
+  opacity: 0.58;
+}
+
+.model-config-segmented-track button.is-unavailable:hover {
+  opacity: 0.85;
+}
+
+.model-config-segmented-track button.is-unavailable[aria-pressed="true"] {
+  color: var(--rp-c-text-1);
+  border-bottom-color: var(--rp-c-text-2);
+  opacity: 0.78;
+}
+
 .model-config-provider-name {
   color: var(--rp-c-text-1);
   font-weight: 600;
@@ -183,6 +198,24 @@
 .model-config-help:hover {
   color: var(--rp-c-text-1);
   background: var(--rp-c-bg-mute);
+}
+
+.model-config-notice {
+  padding: 7px 14px;
+  border-bottom: var(--rp-code-block-border);
+  background: color-mix(in srgb, var(--rp-c-brand) 5%, var(--rp-c-bg));
+  color: var(--rp-c-text-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.model-config-unavailable {
+  display: block;
+  padding: 20px 16px;
+  background: var(--rp-c-bg);
+  color: var(--rp-c-text-2);
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 /* The card owns the frame; flatten the inner code block. */

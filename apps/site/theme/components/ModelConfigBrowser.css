@@ -75,6 +75,55 @@
   font-weight: 600;
 }
 
+.model-grid-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.model-grid-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.model-grid-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 1px;
+}
+
+.model-grid-card-provider {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.model-grid-card-provider.is-tone-green {
+  background: color-mix(in srgb, #10b981 14%, transparent);
+  color: #059669;
+}
+
+.dark .model-grid-card-provider.is-tone-green {
+  color: #34d399;
+}
+
+.model-grid-card-provider.is-tone-brand {
+  background: color-mix(in srgb, var(--rp-c-brand) 12%, transparent);
+  color: var(--rp-c-brand);
+}
+
 .model-grid-card-name {
   min-width: 0;
   overflow: hidden;
@@ -244,6 +293,11 @@
   margin-top: 18px;
 }
 
+.model-benchmark-section.is-top {
+  margin-top: 12px;
+  margin-bottom: 18px;
+}
+
 .model-benchmark-header {
   display: flex;
   align-items: center;
@@ -336,6 +390,54 @@
 .rp-doc .model-benchmark-table tbody tr.is-recommended,
 .model-benchmark-table tbody tr.is-recommended {
   background: color-mix(in srgb, var(--rp-c-brand) 5%, transparent);
+}
+
+.rp-doc .model-benchmark-table th.model-benchmark-action-col,
+.rp-doc .model-benchmark-table td.model-benchmark-action-col,
+.model-benchmark-action-col {
+  text-align: right;
+}
+
+.model-use-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border: 1px solid var(--rp-c-divider);
+  border-radius: 6px;
+  background: var(--rp-c-bg);
+  color: var(--rp-c-text-1);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s
+    ease;
+}
+
+.model-use-btn:hover {
+  border-color: var(--rp-c-brand);
+  color: var(--rp-c-brand);
+  background: color-mix(in srgb, var(--rp-c-brand) 6%, var(--rp-c-bg));
+}
+
+.model-use-btn.is-selected {
+  border-color: var(--rp-c-brand);
+  background: var(--rp-c-brand);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.model-use-btn.is-selected:hover {
+  opacity: 0.92;
+  color: #ffffff;
+}
+
+.model-benchmark-empty {
+  color: var(--rp-c-text-3, var(--rp-c-text-2));
+  opacity: 0.45;
 }
 
 .model-benchmark-name-inner {

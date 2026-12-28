@@ -161,15 +161,12 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON='{"service_tier":"fast"}'
   title="Jev"
   family="Jev"
   badge="实验性"
+  example={<ModelConfigCard preset="jev" />}
 >
 
 Jev 是一个做选择的模型，可以用它选择下一步动作、定位界面元素，以及判断条件是否成立。它的优势是速度快、成本低，但不适用于需要复杂推理的任务。Midscene 对 Jev 的支持是实验性的。
 
-复制以下配置，将 Planning、Locate 和 Insight 配置为 Jev：
-
-<ModelConfigCard preset="jev" />
-
-将相应模型职责配置为 Jev 后，各类任务的处理方式如下：
+使用 Jev 时，按上方配置将 Planning、Locate 和 Insight 配置为 Jev，同时仍需配置一个通用默认模型（`MIDSCENE_MODEL_*`）来处理复杂任务。各类任务的处理方式如下：
 
 - **定位**：由 Jev 执行元素定位。
 - **Insight**：`boolean`、`assert` 和 `waitFor` 由 Jev 执行判断；`query`、`string`、`number` 和 `ask` 由通用默认模型处理。
