@@ -1256,7 +1256,7 @@ export class TaskExecutor {
               ...runtime,
               executionId: session.getRunner().id,
               onUsage(usage) {
-                task.usage = withUsageIntent(usage, 'insight');
+                recordTaskUsage(task, usage, 'insight');
                 runtime.onUsage?.(usage);
               },
             },

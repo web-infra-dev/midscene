@@ -9,6 +9,10 @@ rs.mock('@/ai-model/workflows/planning', () => ({
   standardPlan: rs.fn(),
 }));
 
+rs.mock('@/ai-model/workflows/insight/analyze-failure', () => ({
+  analyzeFailure: rs.fn(),
+}));
+
 import * as sharedImgActual from '@midscene/shared/img' with {
   rstest: 'importActual',
 };
@@ -23,10 +27,11 @@ import { TaskCache } from '@/agent/task-cache';
 import { TaskExecutor } from '@/agent/tasks';
 import { getMidsceneLocationSchema } from '@/ai-model';
 import { getModelRuntime } from '@/ai-model/models';
+import { analyzeFailure } from '@/ai-model/workflows/insight/analyze-failure';
 import { standardPlan } from '@/ai-model/workflows/planning';
 import type { AbstractInterface } from '@/device';
 import { ScreenshotItem } from '@/screenshot-item';
-import type { DeviceAction, ExecutorContext } from '@/types';
+import type { AIUsageInfo, DeviceAction, ExecutorContext } from '@/types';
 import { preProcessImageUrl } from '@midscene/shared/img';
 import { z } from 'zod';
 import type Service from '../../src';
@@ -105,6 +110,58 @@ describe('TaskExecutor concurrency isolation', () => {
   afterEach(() => {
     rs.restoreAllMocks();
     rs.useRealTimers();
+  });
+
+  it('persists failure-analysis usage and forwards the model usage callback', async () => {
+    const usage: AIUsageInfo = {
+      prompt_tokens: 120,
+      completion_tokens: 15,
+      total_tokens: 135,
+      cached_input: undefined,
+      time_cost: 20,
+      model_name: 'default-model',
+      model_description: undefined,
+      response_model_name: undefined,
+      intent: undefined,
+      slot: 'default',
+      request_id: undefined,
+    };
+    const onUsage = rs.fn();
+    const onSnapshotChange = rs.fn();
+    const runtime = { ...defaultModel(), onUsage };
+    const executor = new TaskExecutor(mockInterface, mockService, {
+      getDefaultModelRuntime: defaultModel,
+      actionSpace: [],
+      hooks: {
+        getInsightModelRuntime: () => runtime,
+        onSnapshotChange,
+      },
+    });
+    rs.mocked(analyzeFailure).mockImplementationOnce(async (_input, model) => {
+      model.onUsage?.(usage);
+      return 'The expected button is missing.';
+    });
+
+    await expect(
+      executor._runFailureAnalysis({
+        title: 'Diagnose failed tap',
+        intent: 'Tap the submit button',
+        error: 'Target not found',
+        uiContext: await mockService.contextRetrieverFn(),
+        abortSignal: new AbortController().signal,
+      }),
+    ).resolves.toBe('The expected button is missing.');
+
+    const runner = onSnapshotChange.mock.calls.at(-1)?.[0];
+    expect(runner.tasks).toHaveLength(1);
+    expect(runner.tasks[0]).toMatchObject({
+      subType: 'FailureAnalysis',
+      status: 'finished',
+      output: 'The expected button is missing.',
+      usages: [{ usage: { ...usage, intent: 'insight' } }],
+    });
+    expect(onUsage).toHaveBeenCalledTimes(1);
+    expect(onUsage).toHaveBeenCalledWith(usage);
   });
 
   it('keeps a failed replay action and AI recovery in the same execution', async () => {
