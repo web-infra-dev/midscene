@@ -39,6 +39,7 @@ const anchorsOutsideMarkdown: Record<string, string[]> = {
     'gpt',
     'jev',
     'kimi',
+    'muse-ember',
     'qwen',
     'tencent-hy',
     'ui-tars',
