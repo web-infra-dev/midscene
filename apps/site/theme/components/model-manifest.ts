@@ -130,16 +130,16 @@ export const modelManifest = {
   },
   'xiaomi-mimo': {
     title: { zh: '小米 MiMo', en: 'Xiaomi MiMo' },
-    recommendedLabel: 'MiMo V2.6 Flash',
+    recommendedLabel: 'MiMo V2.6 Pro',
     providers: [
       {
         name: { zh: '小米 MiMo', en: 'Xiaomi MiMo' },
         href: 'https://platform.xiaomimimo.com/',
         baseUrl: 'https://api.xiaomimimo.com/v1',
-        modelName: 'mimo-v2.6-flash',
+        modelName: 'mimo-v2.6-pro',
       },
     ],
-    openRouterModel: 'xiaomi/mimo-v2.6-flash',
+    openRouterModel: 'xiaomi/mimo-v2.6-pro',
     modelFamily: 'xiaomi-mimo',
   },
   'muse-ember': {
@@ -226,13 +226,13 @@ export const modelManifest = {
   },
   jev: {
     title: { zh: 'Jev', en: 'Jev' },
-    recommendedLabel: 'Jev 1.14.0',
+    recommendedLabel: 'Jev 1.16.0',
     providers: [
       {
         name: 'TypeSafe',
         href: 'https://console.typesafe.ai/',
         baseUrl: 'https://api.typesafe.ai/v1',
-        modelName: 'jev-1.14.0',
+        modelName: 'jev-1.16.0',
       },
     ],
     openRouterModel: 'typesafe/jev-router',
