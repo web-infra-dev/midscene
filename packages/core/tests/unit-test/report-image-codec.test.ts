@@ -1290,6 +1290,7 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
       const exec = new ExecutionDump({
         id: 'exec-mime',
         name: 'mime-check',
+        logTime: 1000,
         tasks: [
           {
             taskId: 't0',
