@@ -11,6 +11,13 @@ export function getGroundingSeriesLogo(
   return style && 'logo' in style ? style.logo : undefined;
 }
 
+/** Monochrome black SVGs from @lobehub/icons-static-svg need inversion on dark backgrounds. */
+export function isMonochromeLogo(url?: string): boolean {
+  return Boolean(
+    url?.includes('@lobehub/icons-static-svg') && !url.endsWith('-color.svg'),
+  );
+}
+
 export interface GroundingAccuracyHighlight {
   model: string;
   accuracy: string;

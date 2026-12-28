@@ -12,6 +12,7 @@ import {
   type ModelLogoSeries,
   getGroundingAccuracyHighlight,
   getGroundingSeriesLogo,
+  isMonochromeLogo,
 } from './grounding-series-data';
 import { type ModelManifestId, modelManifest } from './model-manifest';
 import './ModelConfigBrowser.css';
@@ -260,7 +261,7 @@ export function ModelConfigBrowser({ children }: { children: ReactNode }) {
                   <img
                     src={logo}
                     alt=""
-                    className="no-zoom"
+                    className={`no-zoom${isMonochromeLogo(logo) ? ' is-monochrome' : ''}`}
                     width={18}
                     height={18}
                   />
@@ -295,7 +296,7 @@ export function ModelConfigBrowser({ children }: { children: ReactNode }) {
                   <img
                     src={activeLogo}
                     alt=""
-                    className="no-zoom"
+                    className={`no-zoom${isMonochromeLogo(activeLogo) ? ' is-monochrome' : ''}`}
                     width={24}
                     height={24}
                   />

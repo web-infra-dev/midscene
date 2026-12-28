@@ -5,6 +5,7 @@ import {
   type ModelLogoSeries,
   getGroundingAccuracyHighlight,
   getGroundingSeriesLogo,
+  isMonochromeLogo,
 } from './grounding-series-data';
 import { revealModelConfigSection } from './model-config-section-anchor';
 import './ModelConfigSection.css';
@@ -68,7 +69,7 @@ export function ModelConfigSection({
               <img
                 src={logo}
                 alt=""
-                className="no-zoom"
+                className={`no-zoom${isMonochromeLogo(logo) ? ' is-monochrome' : ''}`}
                 width={22}
                 height={22}
               />
