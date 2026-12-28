@@ -1,0 +1,205 @@
+{
+  "evaluationId": "1795427046466",
+  "models": [
+    {
+      "model": "coze-2.2-turbo",
+      "series": "Coze",
+      "accuracy": 91.0
+    },
+    {
+      "model": "deepseek-v4.1-flash",
+      "series": "DeepSeek",
+      "accuracy": 71.0
+    },
+    {
+      "model": "seed-evolving",
+      "series": "Doubao",
+      "accuracy": 90.5
+    },
+    {
+      "model": "seed-2.2-turbo",
+      "series": "Doubao",
+      "accuracy": 87.0
+    },
+    {
+      "model": "seed-2.1-turbo",
+      "series": "Doubao",
+      "accuracy": 84.5
+    },
+    {
+      "model": "seed-2.1-pro",
+      "series": "Doubao",
+      "accuracy": 84.0
+    },
+    {
+      "model": "seed-2.0-lite",
+      "series": "Doubao",
+      "accuracy": 80.0
+    },
+    {
+      "model": "seed-2.1-lite",
+      "series": "Doubao",
+      "accuracy": 80.0
+    },
+    {
+      "model": "seed-2.0-mini",
+      "series": "Doubao",
+      "accuracy": 73.0
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "series": "GPT",
+      "accuracy": 98.0
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "series": "GPT",
+      "accuracy": 98.0
+    },
+    {
+      "model": "gpt-6.2-astra",
+      "series": "GPT",
+      "accuracy": 97.5
+    },
+    {
+      "model": "gpt-6-astra",
+      "series": "GPT",
+      "accuracy": 97.0
+    },
+    {
+      "model": "gpt-6.1-terra",
+      "series": "GPT",
+      "accuracy": 97.0
+    },
+    {
+      "model": "gpt-6.1-sol",
+      "series": "GPT",
+      "accuracy": 96.5
+    },
+    {
+      "model": "gpt-6-sol",
+      "series": "GPT",
+      "accuracy": 91.0
+    },
+    {
+      "model": "gpt-6-luna",
+      "series": "GPT",
+      "accuracy": 90.5
+    },
+    {
+      "model": "gpt-5.6-sol",
+      "series": "GPT",
+      "accuracy": 79.5
+    },
+    {
+      "model": "gpt-5.6-terra",
+      "series": "GPT",
+      "accuracy": 72.0
+    },
+    {
+      "model": "gpt-5.6-luna",
+      "series": "GPT",
+      "accuracy": 68.0
+    },
+    {
+      "model": "gemini-helium",
+      "series": "Gemini",
+      "accuracy": 99.5
+    },
+    {
+      "model": "gemini-4-carbon",
+      "series": "Gemini",
+      "accuracy": 99.0
+    },
+    {
+      "model": "gemini-4-hydrogen",
+      "series": "Gemini",
+      "accuracy": 99.0
+    },
+    {
+      "model": "gemini-4-neon",
+      "series": "Gemini",
+      "accuracy": 99.0
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "series": "Gemini",
+      "accuracy": 95.5
+    },
+    {
+      "model": "gemini-3.5-flash",
+      "series": "Gemini",
+      "accuracy": 80.0
+    },
+    {
+      "model": "hy4",
+      "series": "Hunyuan",
+      "accuracy": 82.5
+    },
+    {
+      "model": "hy4-flash",
+      "series": "Hunyuan",
+      "accuracy": 74.5
+    },
+    {
+      "model": "jev-1.14",
+      "series": "Jev",
+      "accuracy": 57.5
+    },
+    {
+      "model": "kimi-k3",
+      "series": "Kimi",
+      "accuracy": 81.0
+    },
+    {
+      "model": "kimi-k3.1-pro",
+      "series": "Kimi",
+      "accuracy": 79.0
+    },
+    {
+      "model": "ling-3.2-flash",
+      "series": "Ling",
+      "accuracy": 80.5
+    },
+    {
+      "model": "mimo-v2.6-flash",
+      "series": "MiMo",
+      "accuracy": 73.0
+    },
+    {
+      "model": "qwen3.8-max",
+      "series": "Qwen",
+      "accuracy": 90.0
+    },
+    {
+      "model": "qwen4-max",
+      "series": "Qwen",
+      "accuracy": 84.0
+    },
+    {
+      "model": "qwen3.7-plus",
+      "series": "Qwen",
+      "accuracy": 79.0
+    },
+    {
+      "model": "qwen4-35b",
+      "series": "Qwen",
+      "accuracy": 77.0
+    },
+    {
+      "model": "qwen3.6-plus",
+      "series": "Qwen",
+      "accuracy": 73.5
+    },
+    {
+      "model": "qwen3.8-flash",
+      "series": "Qwen",
+      "accuracy": 70.5
+    },
+    {
+      "model": "step-3.7-flash",
+      "series": "StepFun",
+      "accuracy": 77.0
+    }
+  ]
+}

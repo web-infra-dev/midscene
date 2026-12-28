@@ -1,20 +1,21 @@
-import { ModelConfigCard, ModelConfigSection } from '@theme';
-import DoubaoSeedModelCard from './common/model-cards/doubao-seed-model.mdx';
-import QwenModelCard from './common/model-cards/qwen.mdx';
-import DeepseekModelCard from './common/model-cards/deepseek.mdx';
-import GeminiModelCard from './common/model-cards/gemini.mdx';
-import GptModelCard from './common/model-cards/gpt.mdx';
-import KimiModelCard from './common/model-cards/kimi.mdx';
-import XiaomiMimoModelCard from './common/model-cards/xiaomi-mimo.mdx';
-import MuseEmberModelCard from './common/model-cards/muse-ember.mdx';
-import GlmVModelCard from './common/model-cards/glm-v.mdx';
-import StepFunModelCard from './common/model-cards/stepfun.mdx';
-import AntLingModelCard from './common/model-cards/ant-ling.mdx';
-import TencentHyModelCard from './common/model-cards/tencent-hy.mdx';
+import {
+  ModelConfigBrowser,
+  ModelConfigCard,
+  ModelConfigItem,
+  ModelConfigSection,
+} from '@theme';
 
 # Use a model API key
 
 Connect Midscene using an API key from a model provider. This guide covers model configuration and connection verification. If you already have a ChatGPT subscription, you can also follow [Use a ChatGPT subscription](./chatgpt-subscription).
+
+:::info Choosing a model
+
+- Compare grounding accuracy, latency, and cost across models: [Model comparison](./model-comparison).
+- Learn about default models and multi-model combinations: [Model Selection Guide](./model-selection).
+- This page provides environment variable configuration examples for each model.
+
+:::
 
 The model configuration shown on this page consists of environment variables. Provide it according to how you use Midscene:
 
@@ -25,26 +26,24 @@ For advanced parameter definitions, see [Model advanced configuration and debugg
 
 ## Supported models
 
-For an overview of supported models and connection methods, see the [Model Selection Guide](./model-selection). Configuration examples for each model follow.
+<ModelConfigBrowser>
 
-Each configuration requires a Base URL, API key, model name, and `MIDSCENE_MODEL_FAMILY`. The model family (`MIDSCENE_MODEL_FAMILY`) selects the model adapter, which determines coordinate handling, supported API protocols, and how reasoning and output parameters are sent. Use the family listed for your model below.
-
-<ModelConfigSection description="Doubao-Seed-2.1 Turbo">
-
-### Doubao Seed Series {#doubao-seed-model}
-
-<div className="model-series-table">
-
-| Model<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` | Notes |
-| --- | --- | --- |
-| **2.x series**<br />`doubao-seed-2-1-pro-260915` `doubao-seed-2-1-turbo-260628` | `doubao-seed` | — |
-| **1.x series**<br />`Doubao-Seed-1.6-Vision` `Doubao-Seed-1.8` | `doubao-seed` | Older generation. |
-
-</div>
-
-Configuration example (`doubao-seed-2-1-turbo-260628`):
-
-<DoubaoSeedModelCard />
+<ModelConfigItem
+  id="doubao-seed-model"
+  title="Doubao Seed"
+  description="Doubao-Seed-2.1 Turbo"
+  family="Doubao"
+  example={<ModelConfigCard preset="doubao-seed-model" />}
+  otherRecommended={['doubao-seed-2-1-pro-260915']}
+  legacy={[
+    {
+      title: 'Doubao 1.x series',
+      models: ['Doubao-Seed-1.6-Vision', 'Doubao-Seed-1.8'],
+      family: 'doubao-seed',
+      reuseFamily: true,
+    },
+  ]}
+>
 
 If your Volcano Engine account has Fast Tier quota enabled, add the extra request body below to use it. This usually improves model response speed by about 30%-50%.
 
@@ -52,104 +51,88 @@ If your Volcano Engine account has Fast Tier quota enabled, add the extra reques
 MIDSCENE_MODEL_EXTRA_BODY_JSON={"service_tier":"fast"}
 ```
 
-</ModelConfigSection>
+</ModelConfigItem>
 
-<ModelConfigSection description="Qwen3.7 Plus">
-
-### Qwen Series {#qwen}
-
-<span id="qwen3x" />
-<span id="qwen3-vl" />
-<span id="qwen25-vl" />
-
-<div className="model-series-table">
-
-| Model<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` | Notes |
-| --- | --- | --- |
-| **Qwen4 series**<br />`qwen4-max` | `qwen4` | |
-| **Qwen3.x series**<br />`qwen3.7-plus` `qwen3.5-plus` `qwen3.6-plus` | `qwen3` | The previous `qwen3.5` and `qwen3.6` families remain compatible. |
-| **Qwen3-VL series**<br />`qwen3-vl-plus` | `qwen3-vl` | Older generation. |
-| **Qwen2.5-VL series**<br />`qwen-vl-max-latest` | `qwen2.5-vl` | Older generation. |
-
-</div>
-
-Configuration example (`qwen3.7-plus`):
-
-<QwenModelCard />
+<ModelConfigItem
+  id="qwen"
+  aliases={['qwen3x', 'qwen3-vl', 'qwen25-vl']}
+  title="Qwen"
+  description="Qwen4 Max"
+  family="Qwen"
+  example={<ModelConfigCard preset="qwen" />}
+  legacy={[
+    {
+      title: 'Qwen3.x series',
+      models: ['qwen3.7-plus', 'qwen3.5-plus', 'qwen3.6-plus'],
+      family: 'qwen3',
+      note: 'the previous qwen3.5 and qwen3.6 families remain compatible',
+    },
+    {
+      title: 'Qwen3-VL series',
+      models: ['qwen3-vl-plus'],
+      family: 'qwen3-vl',
+    },
+    {
+      title: 'Qwen2.5-VL series',
+      models: ['qwen-vl-max-latest'],
+      family: 'qwen2.5-vl',
+    },
+  ]}
+>
 
 The Alibaba Cloud example uses the Singapore region. The API key, Base URL, and model must belong to the same region. For other regions, see [Regions and endpoints](https://www.alibabacloud.com/help/en/model-studio/regions).
 
-</ModelConfigSection>
+</ModelConfigItem>
 
-<ModelConfigSection description="DeepSeek V4.1 Flash">
+<ModelConfigItem
+  id="deepseek"
+  title="DeepSeek"
+  description="DeepSeek V4.1 Flash"
+  family="DeepSeek"
+  example={<ModelConfigCard preset="deepseek" />}
+  otherRecommended={['deepseek-v4-flash-vision-exp']}
+  otherRecommendedNote="(V4 Flash Vision)"
+>
 
-### DeepSeek Series {#deepseek}
+Midscene supports DeepSeek starting from v1.12.0. DeepSeek-V4-Pro does not support visual input and cannot be used with Midscene.
 
-Midscene supports DeepSeek starting from v1.12.0.
+</ModelConfigItem>
 
-<div className="model-series-table">
+<ModelConfigItem
+  id="gemini"
+  title="Google Gemini"
+  description="Gemini 3.5 Flash"
+  family="Gemini"
+  example={<ModelConfigCard preset="gemini" />}
+  otherRecommended={['gemini-helium', 'gemini-3-flash-preview']}
+/>
 
-| Model<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` | Notes |
-| --- | --- | --- |
-| **DeepSeek V4 series**<br />`deepseek-flash` (V4.1 Flash) `deepseek-v4-flash-vision-exp` (V4 Flash Vision) | `deepseek` | DeepSeek-V4-Pro does not support visual input and cannot be used with Midscene. |
-
-</div>
-
-Configuration example (`deepseek-flash`):
-
-<DeepseekModelCard />
-
-</ModelConfigSection>
-
-<ModelConfigSection description="Gemini 3.5 Flash">
-
-### Google Gemini Series {#gemini}
-
-<div className="model-series-table">
-
-| Model<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` | Notes |
-| --- | --- | --- |
-| **Gemini Helium**<br />`gemini-helium` | `gemini` | — |
-| **Gemini 3.x series**<br />`gemini-3.5-flash` `gemini-3-flash-preview` | `gemini` | — |
-
-</div>
-
-Configuration example (`gemini-3.5-flash`):
-
-<GeminiModelCard />
-
-</ModelConfigSection>
-
-<ModelConfigSection description="GPT-6 Sol">
-
-### OpenAI GPT Series {#gpt}
-
-<span id="use-codex-app-server-oauth-no-api-key" />
+<ModelConfigItem
+  id="gpt"
+  aliases={['use-codex-app-server-oauth-no-api-key']}
+  title="OpenAI GPT"
+  description="GPT-6 Sol"
+  family="GPT"
+  example={<ModelConfigCard preset="gpt" />}
+  otherRecommended={['gpt-6-astra', 'gpt-6-luna']}
+  legacy={[
+    {
+      title: 'GPT-5 series',
+      models: ['gpt-5.4', 'gpt-5.5', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna'],
+      family: 'gpt-5',
+    },
+  ]}
+>
 
 :::info
 
-To connect using your ChatGPT subscription, see [Use a ChatGPT subscription](./chatgpt-subscription).
+To connect using your ChatGPT subscription, see [Use a ChatGPT subscription](./chatgpt-subscription). To reuse a Codex CLI session, see [Use Codex App Server](./chatgpt-subscription#use-codex-app-server-oauth-no-api-key).
 
 :::
 
-<div className="model-series-table">
-
-| Model<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` | Notes |
-| --- | --- | --- |
-| **GPT-6 series**<br />`gpt-6-astra` `gpt-6-sol` `gpt-6-luna` | `gpt-6` | — |
-| **GPT-5 series**<br />`gpt-5.4` `gpt-5.5` `gpt-5.6-sol` `gpt-5.6-terra` `gpt-5.6-luna` | `gpt-5` | Older generation. |
-
-</div>
-
-**Use an API Key**
-
-Configuration example (`gpt-6-sol`):
-
-<GptModelCard />
-
 **Enable Fast mode (`service_tier="fast"`)**
 
-GPT-6 Astra supports Fast mode. Add the `service_tier` request body parameter to enable it:
+GPT-6 Astra supports Fast mode. Add the `service_tier` request body parameter to enable it. According to OpenAI, Fast mode delivers up to 2–2.5× the speed at twice the Standard rate; see the [official documentation](https://developers.openai.com/api/docs/guides/fast-mode).
 
 ```bash
 MIDSCENE_MODEL_NAME="gpt-6-astra"
@@ -157,153 +140,122 @@ MIDSCENE_MODEL_FAMILY="gpt-6"
 MIDSCENE_MODEL_EXTRA_BODY_JSON='{"service_tier":"fast"}'
 ```
 
-According to OpenAI, Fast mode can deliver up to 2–2.5× the speed at twice the Standard rate. Refer to the [official documentation](https://developers.openai.com/api/docs/guides/fast-mode) for current speed, pricing, and usage restrictions.
-
-To reuse a Codex CLI session, see [Use Codex App Server](./chatgpt-subscription#use-codex-app-server-oauth-no-api-key).
-
-**When using GPT, note the following:**
-
-- In the computer use guide, OpenAI says they observe good performance around `1440x900` and `1600x900`. We recommend adjusting screenshot sizes accordingly. In Midscene, you can control screenshot compression with `screenshotShrinkFactor` in the agent options. For browser automation, you can also control the page size and scale through the browser `viewport`.
-- Azure OpenAI's Chat Completions API may not handle `"detail": "original"` correctly, causing click-coordinate offsets. If you encounter this issue, you can switch to the Responses API. See [Clicks are offset when using Azure OpenAI](./faq#clicks-are-offset-when-using-azure-openai).
-
-</ModelConfigSection>
-
-<ModelConfigSection description="Kimi K3">
-
-### Moonshot Kimi Series {#kimi}
-
-<div className="model-series-table">
-
-| Model<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` | Notes |
-| --- | --- | --- |
-| **K3 series**<br />`kimi-k3` | `kimi3` | According to the Kimi documentation, K3 always has reasoning enabled and cannot be disabled. Its reasoning effort defaults to `max`. |
-| **K2.x series**<br />`kimi-k2.5` `kimi-k2.6` | `kimi` | — |
-
-</div>
-
-Configuration example (`kimi-k3`):
-
-<KimiModelCard />
-
-</ModelConfigSection>
-
-<ModelConfigSection description="MiMo V2.6 Flash">
-
-### Xiaomi MiMo Series {#xiaomi-mimo}
-
-<div className="model-series-table">
-
-| Model<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` | Notes |
-| --- | --- | --- |
-| **V2.x series**<br />`mimo-v2.6-flash` `mimo-v2.6-pro-ultraspeed` `mimo-v2.5` | `xiaomi-mimo` | All 2.6 models support multimodal input; for 2.5, only the Omni series supports multimodal input. |
-
-</div>
-
-Configuration example (`mimo-v2.6-flash`):
-
-<XiaomiMimoModelCard />
-
-</ModelConfigSection>
-
-<ModelConfigSection description="Muse Ember 1.1">
-
-### Meta Muse Ember {#muse-ember}
-
-<div className="model-series-table">
-
-| Model<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` |
-| --- | --- |
-| `muse-ember-1.1` | `muse-ember` |
-
-</div>
-
-Configuration example (`muse-ember-1.1`):
-
-<MuseEmberModelCard />
-
-</ModelConfigSection>
-
-<ModelConfigSection description="GLM-5V-Turbo">
-
-### Zhipu GLM-V Series {#glm-v}
-
-<div className="model-series-table">
-
-| Model<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` | Notes |
-| --- | --- | --- |
-| **GLM-5V series**<br />`glm-5v-turbo` | `glm-v` | — |
-| **GLM-4.6 series**<br />`glm-4.6v` | `glm-v` | `glm-4.6v` is open-source. |
-
-</div>
-
-Configuration example (`glm-5v-turbo`):
-
-<GlmVModelCard />
-
-**Learn more about the open-source GLM-4.6V model**
-
-- Github: [https://github.com/zai-org/GLM-V](https://github.com/zai-org/GLM-V)
-- Hugging Face: [https://huggingface.co/zai-org/GLM-4.6V](https://huggingface.co/zai-org/GLM-4.6V)
-
-</ModelConfigSection>
-
-<ModelConfigSection description="Step 3.7 Flash">
-
-### StepFun {#stepfun}
-
-<StepFunModelCard />
-
-</ModelConfigSection>
-
-<ModelConfigSection description="Ling-3.2-flash">
-
-### Ant Ling {#ant-ling}
-
-<div className="model-series-table">
-
-| Model<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` | Notes |
-| --- | --- | --- |
-| **Ling 3 series**<br />`Ling-3.2-flash` `Ling-3.0-flash-VL` | `ant-ling` | — |
-
-</div>
-
-Configuration example (`Ling-3.2-flash`):
-
-<AntLingModelCard />
-
-:::info Screenshot dimensions
-
-We observed that `Ling-3.0-flash-VL` may locate elements less accurately when the longest image edge exceeds 2000 pixels. Use the Agent's `screenshotShrinkFactor` option to resize images. We did not observe this issue with `Ling-3.2-flash`.
-
-:::
-
-</ModelConfigSection>
-
-<ModelConfigSection description="Hy4">
-
-### Tencent HY {#tencent-hy}
-
-<div className="model-series-table">
-
-| Model<br />`MIDSCENE_MODEL_NAME` | Model family<br />`MIDSCENE_MODEL_FAMILY` | Notes |
-| --- | --- | --- |
-| **Hy4 series**<br />`hy4` `hy4-flash` | `tencent-hy` | — |
-
-</div>
-
-Configuration example (`hy4`):
-
-<TencentHyModelCard />
-
-</ModelConfigSection>
-
-<ModelConfigSection description="Jev 1.14.0">
-
-### Jev (experimental) {#jev}
-
-Jev is a model for making choices. You can use it to select the next action, locate UI elements, and evaluate whether a condition holds. It is fast and inexpensive, but is not suitable for tasks that require complex reasoning.
-
-Midscene support for Jev is experimental.
+**Notes:**
+
+- In the [Computer use guide](https://developers.openai.com/api/docs/guides/tools-computer-use), OpenAI observes good performance around `1440x900` and `1600x900`. In Midscene, adjust screenshot size with `screenshotShrinkFactor` or the browser `viewport`.
+- Azure OpenAI's Chat Completions API may not handle `"detail": "original"` correctly, causing click-coordinate offsets. Switch to the Responses API if needed. See [Clicks are offset when using Azure OpenAI](./faq#clicks-are-offset-when-using-azure-openai).
+
+</ModelConfigItem>
+
+<ModelConfigItem
+  id="kimi"
+  title="Moonshot Kimi"
+  description="Kimi K3"
+  family="Kimi"
+  example={<ModelConfigCard preset="kimi" />}
+  legacy={[
+    {
+      title: 'K2.x series',
+      models: ['kimi-k2.5', 'kimi-k2.6'],
+      family: 'kimi',
+    },
+  ]}
+>
+
+According to Kimi documentation, K3 always has reasoning enabled and defaults to `max`.
+
+</ModelConfigItem>
+
+<ModelConfigItem
+  id="xiaomi-mimo"
+  title="Xiaomi MiMo"
+  description="MiMo V2.6 Flash"
+  family="MiMo"
+  example={<ModelConfigCard preset="xiaomi-mimo" />}
+  otherRecommended={['mimo-v2.6-pro-ultraspeed']}
+  otherRecommendedNote="(all 2.6 models support multimodal input)"
+  legacy={[
+    {
+      title: 'MiMo 2.5',
+      models: ['mimo-v2.5'],
+      family: 'xiaomi-mimo',
+      reuseFamily: true,
+      note: 'only the Omni series supports multimodal input',
+    },
+  ]}
+/>
+
+<ModelConfigItem
+  id="muse-ember"
+  title="Meta Muse Ember"
+  description="Muse Ember 1.1"
+  family="Meta"
+  example={<ModelConfigCard preset="muse-ember" />}
+/>
+
+<ModelConfigItem
+  id="glm-v"
+  title="Zhipu GLM-V"
+  description="GLM-5V-Turbo"
+  family="Zhipu"
+  example={<ModelConfigCard preset="glm-v" />}
+  legacy={[
+    {
+      title: 'GLM-4.6 series',
+      models: ['glm-4.6v'],
+      family: 'glm-v',
+      reuseFamily: true,
+      note: 'open-source',
+      links: [
+        { label: 'GitHub', href: 'https://github.com/zai-org/GLM-V' },
+        { label: 'Hugging Face', href: 'https://huggingface.co/zai-org/GLM-4.6V' },
+      ],
+    },
+  ]}
+/>
+
+<ModelConfigItem
+  id="stepfun"
+  title="StepFun"
+  description="Step 3.7 Flash"
+  family="StepFun"
+  example={<ModelConfigCard preset="stepfun" />}
+/>
+
+<ModelConfigItem
+  id="ant-ling"
+  title="Ant Ling"
+  description="Ling-3.2-flash"
+  family="Ling"
+  example={<ModelConfigCard preset="ant-ling" />}
+  legacy={[
+    {
+      title: 'Ling-3.0-flash-VL',
+      family: 'ant-ling',
+      reuseFamily: true,
+      note: 'when the longest image edge exceeds 2000 pixels, element localization may be less accurate; use the Agent screenshotShrinkFactor option to resize images. Not observed with Ling-3.2-flash',
+    },
+  ]}
+/>
+
+<ModelConfigItem
+  id="tencent-hy"
+  title="Tencent HY"
+  description="Hy4"
+  family="Hunyuan"
+  example={<ModelConfigCard preset="tencent-hy" />}
+  otherRecommended={['hy4-flash']}
+/>
+
+<ModelConfigItem
+  id="jev"
+  title="Jev"
+  description="Jev 1.14.0"
+  family="Jev"
+  badge="Experimental"
+>
+
+Jev is a model for making choices. You can use it to select the next action, locate UI elements, and evaluate whether a condition holds. It is fast and inexpensive, but is not suitable for tasks that require complex reasoning. Midscene support for Jev is experimental.
 
 Copy the following configuration to use Jev for Planning, Locate, and Insight:
 
@@ -339,7 +291,9 @@ Jev uses TypeSafe's System One protocol, not an OpenAI protocol. Some OpenAI mod
 
 :::
 
-</ModelConfigSection>
+</ModelConfigItem>
+
+</ModelConfigBrowser>
 
 ## Set environment variables
 
@@ -385,7 +339,7 @@ The Midscene SDK reads model configuration from `process.env`. When writing test
 
 The following smaller models are also compatible with Midscene and designed for automation. They require less deployment hardware but may struggle with complex tasks or large screenshots. Evaluate them against your tasks and deployment constraints before choosing one.
 
-<ModelConfigSection description="AutoGLM-Phone-9B">
+<ModelConfigSection family="Zhipu" description="AutoGLM-Phone-9B">
 
 ### Zhipu AutoGLM Series {#auto-glm}
 
@@ -433,7 +387,7 @@ MIDSCENE_MODEL_NAME="ep-2025..." # Inference endpoint ID or model name from Volc
 MIDSCENE_MODEL_FAMILY="vlm-ui-tars-doubao-1.5"
 ```
 
-**About `MIDSCENE_MODEL_FAMILY`**
+**About `MIDSCENE_MODEL_FAMILY` Configuration**
 
 This variable selects the UI-TARS version. Supported values:
 - `vlm-ui-tars` – for the 1.0 release

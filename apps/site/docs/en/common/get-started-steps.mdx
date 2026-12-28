@@ -6,17 +6,8 @@ import {
   GetStartedStep,
   GetStartedSwitch,
   GetStartedWhen,
+  ModelConfigCard,
 } from '@theme';
-import DoubaoSeedModelCard from './model-cards/doubao-seed-model.mdx';
-import QwenModelCard from './model-cards/qwen.mdx';
-import DeepseekModelCard from './model-cards/deepseek.mdx';
-import GeminiModelCard from './model-cards/gemini.mdx';
-import GptModelCard from './model-cards/gpt.mdx';
-import KimiModelCard from './model-cards/kimi.mdx';
-import XiaomiMimoModelCard from './model-cards/xiaomi-mimo.mdx';
-import GlmVModelCard from './model-cards/glm-v.mdx';
-import AntLingModelCard from './model-cards/ant-ling.mdx';
-import TencentHyModelCard from './model-cards/tencent-hy.mdx';
 import AndroidConnect from './android-connect.mdx';
 import IosConnect from './ios-connect.mdx';
 import HarmonyosConnect from './harmonyos-connect.mdx';
@@ -130,7 +121,7 @@ Choose a model below. Its configuration has four values. Open **Get API key** to
 
 <GetStartedWhen llm="doubao-seed-model">
 
-<DoubaoSeedModelCard purposes={["default"]} />
+<ModelConfigCard preset="doubao-seed-model" purposes={["default"]} />
 
 For other versions and usage notes, see [Doubao Seed series](../model-api-setup#doubao-seed-model).
 
@@ -138,7 +129,7 @@ For other versions and usage notes, see [Doubao Seed series](../model-api-setup#
 
 <GetStartedWhen llm="qwen">
 
-<QwenModelCard purposes={["default"]} />
+<ModelConfigCard preset="qwen" purposes={["default"]} />
 
 For other versions and usage notes, see [Qwen series](../model-api-setup#qwen).
 
@@ -146,7 +137,7 @@ For other versions and usage notes, see [Qwen series](../model-api-setup#qwen).
 
 <GetStartedWhen llm="deepseek">
 
-<DeepseekModelCard purposes={["default"]} />
+<ModelConfigCard preset="deepseek" purposes={["default"]} />
 
 For other versions and usage notes, see [DeepSeek series](../model-api-setup#deepseek).
 
@@ -154,7 +145,7 @@ For other versions and usage notes, see [DeepSeek series](../model-api-setup#dee
 
 <GetStartedWhen llm="gemini">
 
-<GeminiModelCard purposes={["default"]} />
+<ModelConfigCard preset="gemini" purposes={["default"]} />
 
 For other versions and usage notes, see [Google Gemini series](../model-api-setup#gemini).
 
@@ -162,7 +153,7 @@ For other versions and usage notes, see [Google Gemini series](../model-api-setu
 
 <GetStartedWhen llm="gpt">
 
-<GptModelCard purposes={["default"]} />
+<ModelConfigCard preset="gpt" purposes={["default"]} />
 
 For other versions and usage notes, see [OpenAI GPT series](../model-api-setup#gpt).
 
@@ -170,7 +161,7 @@ For other versions and usage notes, see [OpenAI GPT series](../model-api-setup#g
 
 <GetStartedWhen llm="kimi">
 
-<KimiModelCard purposes={["default"]} />
+<ModelConfigCard preset="kimi" purposes={["default"]} />
 
 For other versions and usage notes, see [Moonshot Kimi series](../model-api-setup#kimi).
 
@@ -178,7 +169,7 @@ For other versions and usage notes, see [Moonshot Kimi series](../model-api-setu
 
 <GetStartedWhen llm="xiaomi-mimo">
 
-<XiaomiMimoModelCard purposes={["default"]} />
+<ModelConfigCard preset="xiaomi-mimo" purposes={["default"]} />
 
 For other versions and usage notes, see [Xiaomi MiMo series](../model-api-setup#xiaomi-mimo).
 
@@ -186,7 +177,7 @@ For other versions and usage notes, see [Xiaomi MiMo series](../model-api-setup#
 
 <GetStartedWhen llm="glm-v">
 
-<GlmVModelCard purposes={["default"]} />
+<ModelConfigCard preset="glm-v" purposes={["default"]} />
 
 For other versions and usage notes, see [Zhipu GLM-V series](../model-api-setup#glm-v).
 
@@ -194,7 +185,7 @@ For other versions and usage notes, see [Zhipu GLM-V series](../model-api-setup#
 
 <GetStartedWhen llm="ant-ling">
 
-<AntLingModelCard purposes={["default"]} />
+<ModelConfigCard preset="ant-ling" purposes={["default"]} />
 
 For other versions and usage notes, see [Ant Ling](../model-api-setup#ant-ling).
 
@@ -202,7 +193,7 @@ For other versions and usage notes, see [Ant Ling](../model-api-setup#ant-ling).
 
 <GetStartedWhen llm="tencent-hy">
 
-<TencentHyModelCard purposes={["default"]} />
+<ModelConfigCard preset="tencent-hy" purposes={["default"]} />
 
 For usage details, see [Tencent HY](../model-api-setup#tencent-hy).
 
