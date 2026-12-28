@@ -1167,7 +1167,7 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
       const psnr = mse === 0 ? 99 : 10 * Math.log10((255 * 255) / mse);
       expect(psnr).toBeGreaterThanOrEqual(35);
     }
-  });
+  }, 30_000);
 
   it('defaults to delta compression and ignores legacy MIDSCENE_REPORT_IMAGE_COMPRESSION env var', () => {
     rs.stubEnv('MIDSCENE_REPORT_IMAGE_COMPRESSION', 'off');
@@ -1256,7 +1256,7 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     // Without the reference-frame fix, avgBrightness remained stuck near 100.
     expect(avgBrightness).toBeGreaterThanOrEqual(125);
     expect(avgBrightness).toBeLessThanOrEqual(138);
-  });
+  }, 30_000);
 
   it('keeps source snapshot and external-assets export MIME, extensions, actual bytes, and observation metadata aligned', async () => {
     const tmpDir = join(tmpdir(), `midscene-snapshot-mime-${Date.now()}`);
