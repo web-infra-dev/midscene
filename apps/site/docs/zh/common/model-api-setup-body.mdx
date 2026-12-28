@@ -1,0 +1,145 @@
+import { ModelConfigSection } from '@theme';
+import Models from './model-api-setup-models.mdx';
+
+本文介绍如何使用模型服务商提供的 API Key 接入 Midscene，包括完成配置和验证连接。如果你已有 ChatGPT 订阅，也可以参考[使用 ChatGPT 订阅](/zh/chatgpt-subscription)文档中的描述操作。
+
+:::info 如何选型
+
+- 查看各模型在 UI 定位上的准确率、耗时和成本对比：[模型对比](/zh/model-comparison)。
+- 了解默认模型与多模型组合思路：[模型概览](/zh/model-selection)。
+
+:::
+
+本页列出的模型配置，本质上都是环境变量。你可以根据使用方式提供这些配置：
+
+- 使用 Playground 时，在设置页面直接粘贴本页的配置文本。
+- 使用 SDK 或命令行工具时，按照[设置环境变量](#设置环境变量)中的说明加载配置。
+
+如需查询高级配置参数，请阅读[模型高级配置与调试](/zh/model-config)。
+
+## 支持的模型
+
+<Models activeModel={props.activeModel} />
+
+## 设置环境变量
+
+Midscene 从环境变量读取模型配置。请选择与你的使用方式对应的方法，也可以沿用项目已有的环境变量管理方式。
+
+### 在当前 Shell 中设置环境变量
+
+以下示例适用于 Bash 和 Zsh。变量只在当前 Shell 会话及其启动的子进程中有效。
+
+```bash
+# 将全部值替换为所选模型服务商提供的配置
+export MIDSCENE_MODEL_BASE_URL="https://替换为你的模型服务地址/v1"
+export MIDSCENE_MODEL_API_KEY="替换为你的 API Key"
+export MIDSCENE_MODEL_NAME="替换为你的模型名称"
+export MIDSCENE_MODEL_FAMILY="替换为你的模型对应的 family"
+```
+
+### 通过 `.env` 文件配置
+
+Midscene Test 的脚手架配置会加载配置文件旁的 `.env`，默认保留已有环境变量。手写配置需要显式加载文件或由 Shell / CI 提供环境变量，详见[加载环境变量](/zh/midscene-test/running#加载环境变量)。[旧版 YAML 脚本运行器](/zh/yaml-script-runner)（`@midscene/cli`）会自动读取工作目录中的 `.env`。
+
+使用 Midscene Test 时，在生成的测试项目目录中将 `.env.example` 复制为 `.env`，填入模型配置后运行 `pnpm test`，详见[创建测试项目](/zh/midscene-test/use)。使用旧版 YAML 脚本运行器时，在运行 `midscene` 命令的目录中创建 `.env`。
+
+`.env` 文件内容示例：
+
+```bash
+# 将全部值替换为所选模型服务商提供的配置
+MIDSCENE_MODEL_BASE_URL="https://替换为你的模型服务地址/v1"
+MIDSCENE_MODEL_API_KEY="替换为你的 API Key"
+MIDSCENE_MODEL_NAME="替换为你的模型名称"
+MIDSCENE_MODEL_FAMILY="替换为你的模型对应的 family"
+```
+
+`.env` 中的每一行都不需要添加 `export`。使用旧版 YAML 脚本运行器时，当前 Shell 中已有的同名变量默认优先于 `.env`；可通过 `--dotenv-override` 让文件中的值优先。
+
+:::info JavaScript SDK
+
+Midscene SDK 从 `process.env` 读取模型配置。编写测试脚本时，可以在自己的测试项目中安装 [dotenv](https://www.npmjs.com/package/dotenv)，将模型配置放入项目根目录的 `.env` 文件，并在脚本入口添加 `import 'dotenv/config'`，然后从项目根目录运行脚本。请在创建 Agent 前加载配置。
+
+:::
+
+## 其他兼容模型
+
+以下小参数模型也与 Midscene 兼容，主要面向自动化场景。它们对部署硬件的要求较低，但处理复杂任务或大尺寸截图的能力可能受限。选择前，请结合实际任务和部署条件进行评估。
+
+<ModelConfigSection family="Zhipu" description="AutoGLM-Phone-9B">
+
+### 智谱 AutoGLM 系列 {#auto-glm}
+
+智谱 AutoGLM 是智谱 AI 推出的开源移动端 UI 自动化模型，模型尺寸为 9B。
+
+从 [Z.AI（国际）](https://z.ai/manage-apikey/apikey-list) 或 [BigModel（国内）](https://bigmodel.cn/usercenter/proj-mgmt/apikeys) 获取 API Key 后，可以使用以下配置：
+
+```bash
+MIDSCENE_MODEL_BASE_URL="https://open.bigmodel.cn/api/paas/v4" # 或 https://api.z.ai/api/paas/v4
+MIDSCENE_MODEL_API_KEY="......"
+MIDSCENE_MODEL_NAME="autoglm-phone" # 模型名以平台实际模型名为准
+MIDSCENE_MODEL_FAMILY="auto-glm" # 或 "auto-glm-multilingual"
+```
+
+**关于 `MIDSCENE_MODEL_FAMILY` 配置**
+
+AutoGLM 提供了两个版本的模型，通过 `MIDSCENE_MODEL_FAMILY` 区分：
+
+- `auto-glm` - 对应 AutoGLM-Phone-9B，针对**中文环境**优化
+- `auto-glm-multilingual` - 对应 AutoGLM-Phone-9B-Multilingual，支持**英语等其他语言**场景
+
+请根据你的应用语言选择合适的版本。
+
+:::info
+AutoGLM 更适合移动端交互。`assert` 和 `query` 等 API 需要理解页面。使用这些 API 时，请通过 `MIDSCENE_INSIGHT_MODEL_...` 环境变量配置独立的 Insight 模型。详情请参考[模型选择指南](/zh/model-selection)。
+:::
+
+**了解更多关于智谱 AutoGLM**
+
+- GitHub: [https://github.com/zai-org/Open-AutoGLM](https://github.com/zai-org/Open-AutoGLM)
+- Hugging Face: [https://huggingface.co/zai-org/AutoGLM-Phone-9B](https://huggingface.co/zai-org/AutoGLM-Phone-9B)
+
+</ModelConfigSection>
+
+<ModelConfigSection description="UI-TARS 1.5">
+
+### UI-TARS 系列 {#ui-tars}
+
+你可以在 [火山引擎](https://volcengine.com) 上使用已部署的 `doubao-1.5-ui-tars`。
+
+```bash
+MIDSCENE_MODEL_BASE_URL="https://ark.cn-beijing.volces.com/api/v3"
+MIDSCENE_MODEL_API_KEY="...."
+MIDSCENE_MODEL_NAME="ep-2025..." # 来自火山引擎的推理接入点 ID 或模型名称
+MIDSCENE_MODEL_FAMILY="vlm-ui-tars-doubao-1.5"
+```
+
+**关于 `MIDSCENE_MODEL_FAMILY` 配置**
+
+`MIDSCENE_MODEL_FAMILY` 用于指定 UI-TARS 版本，使用以下值之一：
+
+- `vlm-ui-tars`：用于模型版本 `1.0`
+- `vlm-ui-tars-doubao`：用于在火山引擎上部署的模型版本 `1.5`（与 `vlm-ui-tars-doubao-1.5` 等效）
+- `vlm-ui-tars-doubao-1.5`：用于在火山引擎上部署的模型版本 `1.5`
+
+:::info
+
+旧版本使用 `MIDSCENE_USE_VLM_UI_TARS=DOUBAO` 或 `MIDSCENE_USE_VLM_UI_TARS=1.5` 配置，该配置仍然兼容但已废弃，建议迁移到 `MIDSCENE_MODEL_FAMILY`。
+
+迁移对应关系：
+
+- `MIDSCENE_USE_VLM_UI_TARS=1.0` → `MIDSCENE_MODEL_FAMILY="vlm-ui-tars"`
+- `MIDSCENE_USE_VLM_UI_TARS=1.5` → `MIDSCENE_MODEL_FAMILY="vlm-ui-tars-doubao-1.5"`
+- `MIDSCENE_USE_VLM_UI_TARS=DOUBAO` → `MIDSCENE_MODEL_FAMILY="vlm-ui-tars-doubao"`
+
+:::
+
+</ModelConfigSection>
+
+<span id="验证配置" />
+
+## 下一步
+
+- [验证模型连接](/zh/model-config#verify-model-connectivity) — 检查已配置的模型能否在 Midscene 中正常使用。
+- [按意图配置模型](/zh/model-config#dedicated-models) — 为规划、定位或页面理解配置专用模型，并查看可展开的配置示例。
+- [常见配置错误](/zh/model-config#common-configuration-errors) — 排查模型家族、API 地址或模型名称错误。
+- [模型结果不可靠时](/zh/model-config#when-model-results-are-unreliable) — 排查操作错误、目标遗漏或页面理解偏差。

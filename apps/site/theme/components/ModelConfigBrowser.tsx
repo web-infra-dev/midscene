@@ -2,10 +2,13 @@ import { useLang } from '@rspress/core/runtime';
 import {
   Children,
   type ReactElement,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   isValidElement,
+  useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -14,7 +17,11 @@ import {
   getGroundingSeriesLogo,
   isMonochromeLogo,
 } from './grounding-series-data';
-import { type ModelManifestId, modelManifest } from './model-manifest';
+import {
+  type ModelManifestId,
+  modelApiSetupRoute,
+  modelManifest,
+} from './model-manifest';
 import './ModelConfigBrowser.css';
 
 export interface ModelConfigItemProps {
@@ -89,13 +96,7 @@ function ModelConfigBody({
 
 interface ParsedModelItem {
   props: ModelConfigItemProps;
-  heading: ReactNode;
   body: ReactNode[];
-}
-
-function getHashTarget(): string {
-  if (typeof window === 'undefined') return '';
-  return decodeURIComponent(window.location.hash.replace(/^#/, ''));
 }
 
 function matchesItem(item: ModelConfigItemProps, hash: string): boolean {
@@ -104,20 +105,23 @@ function matchesItem(item: ModelConfigItemProps, hash: string): boolean {
   return Boolean(item.aliases?.includes(hash));
 }
 
-function isHeadingElement(node: ReactNode): boolean {
-  if (!isValidElement(node)) return false;
-  if (typeof node.type === 'string') {
-    return /^h[1-6]$/.test(node.type);
-  }
-  return Boolean(
-    node.props &&
-      typeof node.props === 'object' &&
-      'id' in node.props &&
-      typeof (node.props as { id?: unknown }).id === 'string',
+function isPlainLeftClick(event: ReactMouseEvent<HTMLAnchorElement>): boolean {
+  return (
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.shiftKey
   );
 }
 
-export function ModelConfigBrowser({ children }: { children: ReactNode }) {
+export function ModelConfigBrowser({
+  activeModel,
+  children,
+}: {
+  activeModel?: string;
+  children: ReactNode;
+}) {
   const lang = useLang();
   const isZh = lang === 'zh';
   const comparisonHref = isZh ? '/zh/model-comparison' : '/model-comparison';
@@ -130,94 +134,106 @@ export function ModelConfigBrowser({ children }: { children: ReactNode }) {
         (child as ReactElement<ModelConfigItemProps>).props?.id
       ) {
         const props = (child as ReactElement<ModelConfigItemProps>).props;
-        const childNodes = Children.toArray(props.children);
-        if (childNodes.length > 0 && isHeadingElement(childNodes[0])) {
-          result.push({
-            props,
-            heading: childNodes[0],
-            body: childNodes.slice(1),
-          });
-        } else {
-          result.push({
-            props,
-            heading: null,
-            body: childNodes,
-          });
-        }
+        result.push({
+          props,
+          body: Children.toArray(props.children),
+        });
       }
     });
     return result;
   }, [children]);
 
-  const [activeId, setActiveId] = useState<string>(() => {
-    const initialHash = getHashTarget();
-    const matched = items.find((item) => matchesItem(item.props, initialHash));
-    return matched?.props.id ?? items[0]?.props.id ?? '';
-  });
+  const containerRef = useRef<HTMLDivElement>(null);
 
+  const scrollToModelsSection = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const el = containerRef.current;
+    if (!el) return;
+    // Offset enough to show the "## 支持的模型" / "## Supported models" heading below the fixed nav bar.
+    const top = Math.max(
+      0,
+      el.getBoundingClientRect().top + window.scrollY - 140,
+    );
+    window.scrollTo({ top, behavior: 'auto' });
+  }, []);
+
+  const [selectedId, setSelectedId] = useState<string>(
+    () => activeModel ?? items[0]?.props.id ?? '',
+  );
+
+  // When landing on a dedicated model route (/model-api-setup/<id>), sync selection
+  // and scroll straight to the Supported Models section (like a #hash anchor).
   useEffect(() => {
-    const selectByHash = (rawHash: string, scroll: boolean) => {
-      const hash = decodeURIComponent(rawHash.replace(/^#/, ''));
+    if (!activeModel) return;
+    setSelectedId(activeModel);
+    if (typeof window === 'undefined' || window.location.hash) return;
+    const frameId = window.requestAnimationFrame(() => {
+      scrollToModelsSection();
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [activeModel, scrollToModelsSection]);
+
+  // Redirect legacy #hash links (e.g. /model-api-setup#deepseek) in place to the real model route.
+  useEffect(() => {
+    const syncFromHash = () => {
+      if (typeof window === 'undefined') return;
+      const hash = decodeURIComponent(window.location.hash.replace(/^#/, ''));
       if (!hash) return;
       const matched = items.find((item) => matchesItem(item.props, hash));
       if (!matched) return;
-      setActiveId(matched.props.id);
-      if (scroll) {
-        const browser = document.getElementById('model-config-browser-top');
-        if (browser) {
-          browser.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+      setSelectedId(matched.props.id);
+      const target = modelApiSetupRoute(
+        lang,
+        matched.props.id as ModelManifestId,
+      );
+      if (window.location.pathname !== target || window.location.hash) {
+        window.history.replaceState(window.history.state, '', target);
       }
+      window.requestAnimationFrame(() => {
+        scrollToModelsSection();
+      });
     };
 
-    const onHashChange = () => selectByHash(window.location.hash, true);
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, [items, lang, scrollToModelsSection]);
 
-    // Intercept same-page TOC / anchor clicks so switching works even on repeat clicks.
-    const onClick = (event: MouseEvent) => {
-      if (!(event.target instanceof Element)) return;
-      const link = event.target.closest('a[href]');
-      if (!link) return;
-      const href = link.getAttribute('href');
-      if (!href) return;
-      const url = new URL(href, window.location.href);
-      if (
-        url.origin === window.location.origin &&
-        url.pathname === window.location.pathname &&
-        url.search === window.location.search &&
-        url.hash
-      ) {
-        const hash = decodeURIComponent(url.hash.replace(/^#/, ''));
-        if (items.some((item) => matchesItem(item.props, hash))) {
-          selectByHash(url.hash, true);
-        }
-      }
-    };
+  const activeEntry =
+    items.find((item) => item.props.id === selectedId) ?? items[0];
+  const activeItem = activeEntry?.props;
 
-    selectByHash(window.location.hash, false);
-    window.addEventListener('hashchange', onHashChange);
-    document.addEventListener('click', onClick, true);
-    return () => {
-      window.removeEventListener('hashchange', onHashChange);
-      document.removeEventListener('click', onClick, true);
-    };
-  }, [items]);
-
+  // SSG-MD output for LLMs/Agents:
+  // - On a dedicated model route (/model-api-setup/<id>), emit only that model's config.
+  // - On the entry page (/model-api-setup), emit a compact directory linking to each model route.
   if (import.meta.env.SSG_MD) {
+    if (activeModel && activeEntry && activeItem) {
+      return (
+        <section id={activeItem.id}>
+          <ModelConfigBody
+            item={activeItem}
+            body={activeEntry.body}
+            isZh={isZh}
+          />
+        </section>
+      );
+    }
     return (
-      <>
-        {items.map(({ props, body }) => (
-          <section key={props.id} id={props.id}>
-            <h3>{props.title}</h3>
-            <ModelConfigBody item={props} body={body} isZh={isZh} />
-          </section>
-        ))}
-      </>
+      <ul>
+        {items.map(({ props }) => {
+          const href = modelApiSetupRoute(lang, props.id as ModelManifestId);
+          const desc = getItemDescription(props);
+          return (
+            <li key={props.id}>
+              <a href={href}>{props.title}</a>
+              {desc ? ` — ${desc}` : null}
+            </li>
+          );
+        })}
+      </ul>
     );
   }
 
-  const activeEntry =
-    items.find((item) => item.props.id === activeId) ?? items[0];
-  const activeItem = activeEntry?.props;
   const activeLogo = activeItem?.family
     ? getGroundingSeriesLogo(activeItem.family)
     : undefined;
@@ -225,18 +241,10 @@ export function ModelConfigBrowser({ children }: { children: ReactNode }) {
     ? getGroundingAccuracyHighlight(activeItem.family)
     : undefined;
 
-  const handleSelect = (item: ModelConfigItemProps) => {
-    setActiveId(item.id);
-    if (typeof window !== 'undefined') {
-      window.history.replaceState(null, '', `#${item.id}`);
-    }
-  };
-
   return (
-    <div id="model-config-browser-top" className="model-config-browser">
-      <div
+    <div ref={containerRef} className="model-config-browser">
+      <nav
         className="model-config-grid"
-        role="tablist"
         aria-label={isZh ? '支持的模型列表' : 'Supported models'}
       >
         {items.map(({ props: item }) => {
@@ -244,17 +252,26 @@ export function ModelConfigBrowser({ children }: { children: ReactNode }) {
           const logo = item.family
             ? getGroundingSeriesLogo(item.family)
             : undefined;
+          const href = modelApiSetupRoute(lang, item.id as ModelManifestId);
 
           return (
-            <button
+            <a
               key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              aria-controls="model-config-detail-panel"
+              href={href}
+              aria-current={isActive ? 'page' : undefined}
               className={`model-grid-card${isActive ? ' is-active' : ''}`}
-              onClick={() => handleSelect(item)}
               title={getItemDescription(item)}
+              onClick={(event) => {
+                if (!isPlainLeftClick(event)) return;
+                event.preventDefault();
+                setSelectedId(item.id);
+                if (
+                  typeof window !== 'undefined' &&
+                  (window.location.pathname !== href || window.location.hash)
+                ) {
+                  window.history.replaceState(window.history.state, '', href);
+                }
+              }}
             >
               {logo ? (
                 <span className="model-grid-card-logo" aria-hidden="true">
@@ -278,17 +295,13 @@ export function ModelConfigBrowser({ children }: { children: ReactNode }) {
               {item.badge ? (
                 <span className="model-grid-card-tag">{item.badge}</span>
               ) : null}
-            </button>
+            </a>
           );
         })}
-      </div>
+      </nav>
 
       {activeEntry && activeItem ? (
-        <div
-          id="model-config-detail-panel"
-          className="model-detail-panel"
-          role="tabpanel"
-        >
+        <div className="model-detail-panel">
           <div className="model-detail-header">
             <div className="model-detail-identity">
               {activeLogo ? (

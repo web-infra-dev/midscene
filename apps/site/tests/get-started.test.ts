@@ -282,7 +282,10 @@ describe('get started pages', () => {
 
       // Every model choice links to its section and reuses the shared card.
       const setup = readFileSync(
-        new URL(`../docs/${lang}/model-api-setup.mdx`, import.meta.url),
+        new URL(
+          `../docs/${lang}/common/model-api-setup-models.mdx`,
+          import.meta.url,
+        ),
         'utf8',
       );
       const choices = Array.from(
