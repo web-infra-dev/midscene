@@ -2,12 +2,14 @@ import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import {
+  STREAMING_CHUNK_SIZE,
   collectImageScriptIds,
   extractImageByIdSync,
   extractLastDumpScriptSync,
   generateAgentReportComment,
   generateImageScriptTag,
   streamImageScriptsToFile,
+  streamInlineReportImagesAsync,
   streamScanTags,
   streamScanTagsAsync,
 } from '../../src/dump/html-utils';
@@ -35,6 +37,51 @@ describe('html-utils', () => {
       unlinkSync(file);
     }
   });
+  it('streams inline images across split tags and UTF-8 characters', async () => {
+    const file = getTmpFile('html')!;
+    const chunk = STREAMING_CHUNK_SIZE;
+    const prefix = '<script>viewer</script>'.padEnd(chunk - 3);
+    const openLength = generateImageScriptTag('one', '').indexOf('>') + 1;
+    const beforeEmoji = 'a'.repeat(2 * chunk - prefix.length - openLength - 1);
+    const data = `${beforeEmoji}🧪${'b'.repeat(chunk - 7)}`;
+    const second = 'embedded </script> text';
+    // Split the opening tag after "<sc", the emoji after its first byte,
+    // and the closing tag after "</sc".
+    writeFileSync(
+      file,
+      prefix +
+        generateImageScriptTag('one', data) +
+        generateImageScriptTag('two', second),
+    );
+    try {
+      const images = streamInlineReportImagesAsync(file);
+      expect((await images.next()).value).toEqual({ id: 'one', data });
+      expect((await images.next()).value).toEqual({ id: 'two', data: second });
+      expect((await images.next()).done).toBe(true);
+    } finally {
+      unlinkSync(file);
+    }
+  });
+
+  it('only fails on truncated scripts if the consumer keeps reading', async () => {
+    const file = getTmpFile('html')!;
+    writeFileSync(
+      file,
+      `${generateImageScriptTag('first', 'data')}<script>${'x'.repeat(2 * STREAMING_CHUNK_SIZE)}</scr`,
+    );
+    try {
+      const early = streamInlineReportImagesAsync(file);
+      expect((await early.next()).value).toEqual({ id: 'first', data: 'data' });
+      await early.return(undefined);
+
+      const all = streamInlineReportImagesAsync(file);
+      expect((await all.next()).value).toEqual({ id: 'first', data: 'data' });
+      await expect(all.next()).rejects.toThrow('Unterminated report script');
+    } finally {
+      unlinkSync(file);
+    }
+  });
+
   it('keeps report-bundled sources free of raw script close tokens', () => {
     const unsafeCloseTag = [String.fromCharCode(60), '/script>'].join('');
     const bundledSourceFiles = [

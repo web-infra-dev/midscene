@@ -621,6 +621,7 @@ export async function* streamInlineReportImagesAsync(
   const open = `${String.fromCharCode(60)}script`;
   const close = htmlScriptCloseTag();
   let pending = '';
+  let content = '';
   let capturing = false;
   for await (const chunk of createReadStream(filePath, { encoding: 'utf8' })) {
     pending += chunk;
@@ -635,11 +636,18 @@ export async function* streamInlineReportImagesAsync(
         capturing = true;
       }
       const end = pending.indexOf(close);
-      if (end < 0) break;
-      const content = pending.slice(0, end);
+      if (end < 0) {
+        // Only a partial closing tag can span reads. Keep the rest of the
+        // script out of the next search, even for multi-megabyte images.
+        const overlap = close.length - 1;
+        content += pending.slice(0, -overlap);
+        pending = pending.slice(-overlap);
+        break;
+      }
+      const image = inlineImageElement(content + pending.slice(0, end));
+      content = '';
       pending = pending.slice(end + close.length);
       capturing = false;
-      const image = inlineImageElement(content);
       if (image) yield image;
     }
   }
