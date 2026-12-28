@@ -31,17 +31,16 @@ For advanced parameter definitions, see [Model advanced configuration and debugg
 <ModelConfigItem
   id="doubao-seed-model"
   title="Doubao Seed"
-  description="Doubao-Seed-2.1 Turbo"
   family="Doubao"
   example={<ModelConfigCard preset="doubao-seed-model" />}
-  otherRecommended={['doubao-seed-2-1-pro-260915']}
+  otherRecommended={
+    <>
+      Also recommended: <code>doubao-seed-2-2-turbo-261215</code> and{' '}
+      <code>coze-2-2-turbo-261215</code>.
+    </>
+  }
   legacy={[
-    {
-      title: 'Doubao 1.x series',
-      models: ['Doubao-Seed-1.6-Vision', 'Doubao-Seed-1.8'],
-      family: 'doubao-seed',
-      reuseFamily: true,
-    },
+    <>All Doubao models use <code>doubao-seed</code> as the family; <code>doubao-vision</code> remains compatible as a legacy family.</>,
   ]}
 >
 
@@ -57,26 +56,18 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON={"service_tier":"fast"}
   id="qwen"
   aliases={['qwen3x', 'qwen3-vl', 'qwen25-vl']}
   title="Qwen"
-  description="Qwen4 Max"
   family="Qwen"
   example={<ModelConfigCard preset="qwen" />}
+  otherRecommended={
+    <>
+      <code>qwen3.8-max</code> achieves higher grounding accuracy and <code>qwen3.8-flash</code> offers good speed; when using Qwen3 series models, set <code>MIDSCENE_MODEL_FAMILY</code> to <code>qwen3</code>.
+    </>
+  }
   legacy={[
-    {
-      title: 'Qwen3.x series',
-      models: ['qwen3.7-plus', 'qwen3.5-plus', 'qwen3.6-plus'],
-      family: 'qwen3',
-      note: 'the previous qwen3.5 and qwen3.6 families remain compatible',
-    },
-    {
-      title: 'Qwen3-VL series',
-      models: ['qwen3-vl-plus'],
-      family: 'qwen3-vl',
-    },
-    {
-      title: 'Qwen2.5-VL series',
-      models: ['qwen-vl-max-latest'],
-      family: 'qwen2.5-vl',
-    },
+    <>Qwen4.x series use <code>qwen4</code> as the family.</>,
+    <>Qwen3.x series (such as <code>qwen3.7-plus</code>, <code>qwen3.5-plus</code>, and <code>qwen3.6-plus</code>) use <code>qwen3</code> as the family; the previous <code>qwen3.5</code> and <code>qwen3.6</code> families remain compatible.</>,
+    <>Qwen3-VL series (such as <code>qwen3-vl-plus</code>) use <code>qwen3-vl</code> as the family.</>,
+    <>Qwen2.5-VL series (such as <code>qwen-vl-max-latest</code>) use <code>qwen2.5-vl</code> as the family.</>,
   ]}
 >
 
@@ -87,11 +78,8 @@ The Alibaba Cloud example uses the Singapore region. The API key, Base URL, and 
 <ModelConfigItem
   id="deepseek"
   title="DeepSeek"
-  description="DeepSeek V4.1 Flash"
   family="DeepSeek"
   example={<ModelConfigCard preset="deepseek" />}
-  otherRecommended={['deepseek-v4-flash-vision-exp']}
-  otherRecommendedNote="(V4 Flash Vision)"
 >
 
 Midscene supports DeepSeek starting from v1.12.0. DeepSeek-V4-Pro does not support visual input and cannot be used with Midscene.
@@ -101,26 +89,28 @@ Midscene supports DeepSeek starting from v1.12.0. DeepSeek-V4-Pro does not suppo
 <ModelConfigItem
   id="gemini"
   title="Google Gemini"
-  description="Gemini 3.5 Flash"
   family="Gemini"
   example={<ModelConfigCard preset="gemini" />}
-  otherRecommended={['gemini-helium', 'gemini-3-flash-preview']}
+  otherRecommended={
+    <>
+      The Gemini 4 series (<code>gemini-4-carbon</code>, <code>gemini-4-neon</code>, <code>gemini-4-argon</code>, and <code>gemini-helium</code>) all perform well at grounding; <code>gemini-3.8-flash</code> is lower-cost and a solid value option.
+    </>
+  }
 />
 
 <ModelConfigItem
   id="gpt"
   aliases={['use-codex-app-server-oauth-no-api-key']}
   title="OpenAI GPT"
-  description="GPT-6 Sol"
   family="GPT"
   example={<ModelConfigCard preset="gpt" />}
-  otherRecommended={['gpt-6-astra', 'gpt-6-luna']}
+  otherRecommended={
+    <>
+      Sol and Terra models in the GPT 6.x series all perform well, and Astra is stronger at a higher price; <code>gpt-6-luna</code> also performs well at a lower cost.
+    </>
+  }
   legacy={[
-    {
-      title: 'GPT-5 series',
-      models: ['gpt-5.4', 'gpt-5.5', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna'],
-      family: 'gpt-5',
-    },
+    <>GPT-5 series (such as <code>gpt-5.4</code>, <code>gpt-5.5</code>, <code>gpt-5.6-sol</code>, <code>gpt-5.6-terra</code>, and <code>gpt-5.6-luna</code>) use <code>gpt-5</code> as the family.</>,
   ]}
 >
 
@@ -150,15 +140,15 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON='{"service_tier":"fast"}'
 <ModelConfigItem
   id="kimi"
   title="Moonshot Kimi"
-  description="Kimi K3"
   family="Kimi"
   example={<ModelConfigCard preset="kimi" />}
+  otherRecommended={
+    <>
+      <code>kimi-k3.1-pro</code>
+    </>
+  }
   legacy={[
-    {
-      title: 'K2.x series',
-      models: ['kimi-k2.5', 'kimi-k2.6'],
-      family: 'kimi',
-    },
+    <>K2.x series (such as <code>kimi-k2.5</code> and <code>kimi-k2.6</code>) use <code>kimi</code> as the family.</>,
   ]}
 >
 
@@ -169,26 +159,13 @@ According to Kimi documentation, K3 always has reasoning enabled and defaults to
 <ModelConfigItem
   id="xiaomi-mimo"
   title="Xiaomi MiMo"
-  description="MiMo V2.6 Flash"
   family="MiMo"
   example={<ModelConfigCard preset="xiaomi-mimo" />}
-  otherRecommended={['mimo-v2.6-pro-ultraspeed']}
-  otherRecommendedNote="(all 2.6 models support multimodal input)"
-  legacy={[
-    {
-      title: 'MiMo 2.5',
-      models: ['mimo-v2.5'],
-      family: 'xiaomi-mimo',
-      reuseFamily: true,
-      note: 'only the Omni series supports multimodal input',
-    },
-  ]}
 />
 
 <ModelConfigItem
   id="muse-ember"
   title="Meta Muse Ember"
-  description="Muse Ember 1.1"
   family="Meta"
   example={<ModelConfigCard preset="muse-ember" />}
 />
@@ -196,28 +173,16 @@ According to Kimi documentation, K3 always has reasoning enabled and defaults to
 <ModelConfigItem
   id="glm-v"
   title="Zhipu GLM-V"
-  description="GLM-5V-Turbo"
   family="Zhipu"
   example={<ModelConfigCard preset="glm-v" />}
   legacy={[
-    {
-      title: 'GLM-4.6 series',
-      models: ['glm-4.6v'],
-      family: 'glm-v',
-      reuseFamily: true,
-      note: 'open-source',
-      links: [
-        { label: 'GitHub', href: 'https://github.com/zai-org/GLM-V' },
-        { label: 'Hugging Face', href: 'https://huggingface.co/zai-org/GLM-4.6V' },
-      ],
-    },
+    <>The older GLM-4.6 series (such as open-source <code>glm-4.6v</code>) also works with <code>glm-v</code> as the family (<a href="https://github.com/zai-org/GLM-V" target="_blank" rel="noreferrer">GitHub</a> · <a href="https://huggingface.co/zai-org/GLM-4.6V" target="_blank" rel="noreferrer">Hugging Face</a>).</>,
   ]}
 />
 
 <ModelConfigItem
   id="stepfun"
   title="StepFun"
-  description="Step 3.7 Flash"
   family="StepFun"
   example={<ModelConfigCard preset="stepfun" />}
 />
@@ -225,32 +190,28 @@ According to Kimi documentation, K3 always has reasoning enabled and defaults to
 <ModelConfigItem
   id="ant-ling"
   title="Ant Ling"
-  description="Ling-3.2-flash"
   family="Ling"
   example={<ModelConfigCard preset="ant-ling" />}
   legacy={[
-    {
-      title: 'Ling-3.0-flash-VL',
-      family: 'ant-ling',
-      reuseFamily: true,
-      note: 'when the longest image edge exceeds 2000 pixels, element localization may be less accurate; use the Agent screenshotShrinkFactor option to resize images. Not observed with Ling-3.2-flash',
-    },
+    <>The older <code>Ling-3.0-flash-VL</code> model also works with <code>ant-ling</code> as the family. When the longest image edge exceeds 2000 pixels, element localization may be less accurate; use the Agent <code>screenshotShrinkFactor</code> option to resize images (not observed with <code>Ling-3.2-flash</code>).</>,
   ]}
 />
 
 <ModelConfigItem
   id="tencent-hy"
   title="Tencent HY"
-  description="Hy4"
   family="Hunyuan"
   example={<ModelConfigCard preset="tencent-hy" />}
-  otherRecommended={['hy4-flash']}
+  otherRecommended={
+    <>
+      <code>hy4</code> has higher grounding accuracy, though its speed is slower.
+    </>
+  }
 />
 
 <ModelConfigItem
   id="jev"
   title="Jev"
-  description="Jev 1.14.0"
   family="Jev"
   badge="Experimental"
 >
@@ -259,20 +220,7 @@ Jev is a model for making choices. You can use it to select the next action, loc
 
 Copy the following configuration to use Jev for Planning, Locate, and Insight:
 
-<ModelConfigCard
-  providers={[
-    {
-      name: "TypeSafe",
-      href: "https://console.typesafe.ai/",
-      baseUrl: "https://api.typesafe.ai/v1",
-      modelName: "jev-1.14.0",
-    },
-  ]}
-  openRouterModel="typesafe/jev-router"
-  modelFamily="jev"
-  layout="combined"
-  purposes={['planning', 'locate', 'insight']}
-/>
+<ModelConfigCard preset="jev" />
 
 When the corresponding model role is configured to use Jev, tasks are handled as follows:
 

@@ -1,5 +1,6 @@
 import { useLang } from '@rspress/core/runtime';
 import { CodeBlockRuntime } from '@rspress/core/theme';
+import { CircleHelp } from 'lucide-react';
 import { useId, useState } from 'react';
 import {
   type ModelConfigCardProps,
@@ -10,6 +11,7 @@ import {
   getModelProviders,
   resolveModelConfig,
 } from './model-config-code';
+import { type ModelManifestId, getModelCardConfig } from './model-manifest';
 import './ModelConfigCard.css';
 
 const purposeOrder: ModelPurpose[] = [
@@ -50,8 +52,23 @@ const copy = {
   },
 };
 
-export function ModelConfigCard(props: ModelConfigCardProps) {
+export type ModelConfigCardInput =
+  | ModelConfigCardProps
+  | {
+      preset: ModelManifestId;
+      purposes?: ModelPurpose[];
+    };
+
+export function ModelConfigCard(input: ModelConfigCardInput) {
   const lang = useLang();
+  const presetProps =
+    'preset' in input ? getModelCardConfig(input.preset, lang) : undefined;
+  const props: ModelConfigCardProps = presetProps
+    ? {
+        ...presetProps,
+        purposes: input.purposes ?? presetProps.purposes,
+      }
+    : (input as ModelConfigCardProps);
   const text = lang === 'zh' ? copy.zh : copy.en;
   const docPrefix = lang === 'zh' ? '/zh' : '';
   const purposeSelectId = useId();
@@ -107,10 +124,12 @@ export function ModelConfigCard(props: ModelConfigCardProps) {
   return (
     <div className="model-config-card">
       <div className="model-config-toolbar">
-        <div className="model-config-toolbar-group">
+        <div className="model-config-toolbar-group model-config-toolbar-tabs">
           {providers.length > 1 ? (
-            <fieldset className="model-config-segmented">
-              <legend className="model-config-label">{text.provider}</legend>
+            <fieldset
+              className="model-config-segmented-track"
+              aria-label={text.provider}
+            >
               {providers.map((item, index) => (
                 <button
                   key={item.name}
@@ -126,41 +145,49 @@ export function ModelConfigCard(props: ModelConfigCardProps) {
             <span className="model-config-provider-name">{provider.name}</span>
           )}
           {provider.href && (
-            <a
-              className="model-config-provider-link"
-              href={provider.href}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {text.getApiKey} ↗
-            </a>
+            <>
+              <span className="model-config-divider" aria-hidden="true" />
+              <a
+                className="model-config-provider-link"
+                href={provider.href}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {text.getApiKey} ↗
+              </a>
+            </>
           )}
         </div>
-        <div className="model-config-toolbar-group">
+        <div className="model-config-toolbar-group model-config-toolbar-actions">
           {showProtocolSwitch && (
-            <fieldset className="model-config-segmented">
-              <legend className="model-config-visually-hidden">
+            <div className="model-config-segmented model-config-protocol-tabs">
+              <span className="model-config-visually-hidden">
                 {text.protocol}
-              </legend>
-              {(['openai-chat', 'openai-responses'] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={protocol === value}
-                  onClick={() => setProtocol(value)}
-                >
-                  {value === 'openai-responses' ? 'Responses' : 'Chat'}
-                </button>
-              ))}
+              </span>
+              <fieldset
+                className="model-config-segmented-track"
+                aria-label={text.protocol}
+              >
+                {(['openai-chat', 'openai-responses'] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={protocol === value}
+                    onClick={() => setProtocol(value)}
+                  >
+                    {value === 'openai-responses' ? 'Responses' : 'Chat'}
+                  </button>
+                ))}
+              </fieldset>
               <a
                 className="model-config-help"
                 href={`${docPrefix}/model-config#model-api-type`}
                 aria-label={text.protocolHelp}
                 title={text.protocolHelp}
               >
-                ?
+                <CircleHelp size={14} aria-hidden="true" />
               </a>
-            </fieldset>
+            </div>
           )}
           {!combined && purposes.length > 1 && (
             <span className="model-config-purpose">
@@ -186,7 +213,7 @@ export function ModelConfigCard(props: ModelConfigCardProps) {
                 aria-label={text.purposeHelp}
                 title={text.purposeHelp}
               >
-                ?
+                <CircleHelp size={14} aria-hidden="true" />
               </a>
             </span>
           )}

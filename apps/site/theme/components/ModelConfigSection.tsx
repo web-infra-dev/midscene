@@ -1,20 +1,32 @@
 import { useLang } from '@rspress/core/runtime';
 import { ChevronDown } from 'lucide-react';
 import { Children, type ReactNode, useEffect, useRef } from 'react';
+import {
+  type ModelLogoSeries,
+  getGroundingAccuracyHighlight,
+  getGroundingSeriesLogo,
+} from './grounding-series-data';
 import { revealModelConfigSection } from './model-config-section-anchor';
 import './ModelConfigSection.css';
 
 /** Keep a Markdown heading as the first child so Rspress retains its TOC entry. */
 export function ModelConfigSection({
   description,
+  family,
   children,
 }: {
   description: string;
+  family?: ModelLogoSeries;
   children: ReactNode;
 }) {
   const lang = useLang();
   const ref = useRef<HTMLDetailsElement>(null);
   const [heading, ...content] = Children.toArray(children);
+
+  const logo = family ? getGroundingSeriesLogo(family) : undefined;
+  const highlight = getGroundingAccuracyHighlight(family);
+  const comparisonHref =
+    lang === 'zh' ? '/zh/model-comparison' : '/model-comparison';
 
   useEffect(() => {
     const section = ref.current;
@@ -50,11 +62,42 @@ export function ModelConfigSection({
   return (
     <details ref={ref} className="model-config-section">
       <summary>
-        <div className="model-config-section-heading">
-          {heading}
-          <span className="model-config-section-description">
-            {description}
-          </span>
+        <div className="model-config-section-identity">
+          {logo && !import.meta.env.SSG_MD ? (
+            <span className="model-config-section-logo" aria-hidden="true">
+              <img
+                src={logo}
+                alt=""
+                className="no-zoom"
+                width={22}
+                height={22}
+              />
+            </span>
+          ) : null}
+          <div className="model-config-section-heading">
+            <div className="model-config-section-title-row">
+              {heading}
+              {highlight ? (
+                <a
+                  className="model-config-section-badge"
+                  href={comparisonHref}
+                  onClick={(event) => event.stopPropagation()}
+                  title={
+                    lang === 'zh'
+                      ? `Midscene grounding benchmark 最高准确率：${highlight.model} (${highlight.accuracy})`
+                      : `Top Midscene grounding benchmark accuracy: ${highlight.model} (${highlight.accuracy})`
+                  }
+                >
+                  {lang === 'zh'
+                    ? `最高定位准确率 ${highlight.accuracy}`
+                    : `Top grounding accuracy ${highlight.accuracy}`}
+                </a>
+              ) : null}
+            </div>
+            <span className="model-config-section-description">
+              {description}
+            </span>
+          </div>
         </div>
         <span className="model-config-section-action">
           <span className="model-config-section-label">
@@ -67,7 +110,7 @@ export function ModelConfigSection({
           </span>
           <ChevronDown
             className="model-config-section-chevron"
-            size={20}
+            size={18}
             aria-hidden="true"
           />
         </span>

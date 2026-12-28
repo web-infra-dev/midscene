@@ -31,17 +31,16 @@ import {
 <ModelConfigItem
   id="doubao-seed-model"
   title="豆包 Seed"
-  description="Doubao-Seed-2.1 Turbo"
   family="Doubao"
   example={<ModelConfigCard preset="doubao-seed-model" />}
-  otherRecommended={['doubao-seed-2-1-pro-260915']}
+  otherRecommended={
+    <>
+      还推荐 <code>doubao-seed-2-2-turbo-261215</code> 和{' '}
+      <code>coze-2-2-turbo-261215</code>。
+    </>
+  }
   legacy={[
-    {
-      title: 'Doubao 1.x 系列',
-      models: ['Doubao-Seed-1.6-Vision', 'Doubao-Seed-1.8'],
-      family: 'doubao-seed',
-      reuseFamily: true,
-    },
+    <>所有豆包模型均使用 <code>doubao-seed</code> 作为 Family；<code>doubao-vision</code> 作为历史 Family 仍然兼容。</>,
   ]}
 >
 
@@ -57,26 +56,18 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON={"service_tier":"fast"}
   id="qwen"
   aliases={['qwen3x', 'qwen3-vl', 'qwen25-vl']}
   title="千问 Qwen"
-  description="Qwen4 Max"
   family="Qwen"
   example={<ModelConfigCard preset="qwen" />}
+  otherRecommended={
+    <>
+      <code>qwen3.8-max</code> 定位效果更好，<code>qwen3.8-flash</code> 速度不错；使用 Qwen3 系列模型时，需要将 <code>MIDSCENE_MODEL_FAMILY</code> 换成 <code>qwen3</code>。
+    </>
+  }
   legacy={[
-    {
-      title: 'Qwen3.x 系列',
-      models: ['qwen3.7-plus', 'qwen3.5-plus', 'qwen3.6-plus'],
-      family: 'qwen3',
-      note: '旧 family qwen3.5、qwen3.6 仍然兼容',
-    },
-    {
-      title: 'Qwen3-VL 系列',
-      models: ['qwen3-vl-plus'],
-      family: 'qwen3-vl',
-    },
-    {
-      title: 'Qwen2.5-VL 系列',
-      models: ['qwen-vl-max-latest'],
-      family: 'qwen2.5-vl',
-    },
+    <>Qwen4.x 系列使用 <code>qwen4</code> 作为 Family。</>,
+    <>Qwen3.x 系列（如 <code>qwen3.7-plus</code>、<code>qwen3.5-plus</code>、<code>qwen3.6-plus</code>）使用 <code>qwen3</code> 作为 Family；旧 family <code>qwen3.5</code>、<code>qwen3.6</code> 仍然兼容。</>,
+    <>Qwen3-VL 系列（如 <code>qwen3-vl-plus</code>）使用 <code>qwen3-vl</code> 作为 Family。</>,
+    <>Qwen2.5-VL 系列（如 <code>qwen-vl-max-latest</code>）使用 <code>qwen2.5-vl</code> 作为 Family。</>,
   ]}
 >
 
@@ -87,11 +78,8 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON={"service_tier":"fast"}
 <ModelConfigItem
   id="deepseek"
   title="深度求索 DeepSeek"
-  description="DeepSeek V4.1 Flash"
   family="DeepSeek"
   example={<ModelConfigCard preset="deepseek" />}
-  otherRecommended={['deepseek-v4-flash-vision-exp']}
-  otherRecommendedNote="（V4 Flash Vision）"
 >
 
 Midscene 从 v1.12.0 开始支持 DeepSeek。DeepSeek-V4-Pro 不支持视觉输入，不能用于 Midscene。
@@ -101,26 +89,28 @@ Midscene 从 v1.12.0 开始支持 DeepSeek。DeepSeek-V4-Pro 不支持视觉输�
 <ModelConfigItem
   id="gemini"
   title="Google Gemini"
-  description="Gemini 3.5 Flash"
   family="Gemini"
   example={<ModelConfigCard preset="gemini" />}
-  otherRecommended={['gemini-helium', 'gemini-3-flash-preview']}
+  otherRecommended={
+    <>
+      Gemini 4 系列（<code>gemini-4-carbon</code>、<code>gemini-4-neon</code>、<code>gemini-4-argon</code>、<code>gemini-helium</code>）定位表现都很好；<code>gemini-3.8-flash</code> 价格更便宜，性价比不错。
+    </>
+  }
 />
 
 <ModelConfigItem
   id="gpt"
   aliases={['use-codex-app-server-oauth-no-api-key']}
   title="OpenAI GPT"
-  description="GPT-6 Sol"
   family="GPT"
   example={<ModelConfigCard preset="gpt" />}
-  otherRecommended={['gpt-6-astra', 'gpt-6-luna']}
+  otherRecommended={
+    <>
+      GPT 6.x 系列的 Sol 和 Terra 表现都很不错，Astra 表现更强但价格更贵；<code>gpt-6-luna</code> 表现也不错，价格更实惠。
+    </>
+  }
   legacy={[
-    {
-      title: 'GPT-5 系列',
-      models: ['gpt-5.4', 'gpt-5.5', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna'],
-      family: 'gpt-5',
-    },
+    <>GPT-5 系列（如 <code>gpt-5.4</code>、<code>gpt-5.5</code>、<code>gpt-5.6-sol</code>、<code>gpt-5.6-terra</code>、<code>gpt-5.6-luna</code>）使用 <code>gpt-5</code> 作为 Family。</>,
   ]}
 >
 
@@ -150,15 +140,15 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON='{"service_tier":"fast"}'
 <ModelConfigItem
   id="kimi"
   title="月之暗面 Kimi"
-  description="Kimi K3"
   family="Kimi"
   example={<ModelConfigCard preset="kimi" />}
+  otherRecommended={
+    <>
+      <code>kimi-k3.1-pro</code>
+    </>
+  }
   legacy={[
-    {
-      title: 'K2.x 系列',
-      models: ['kimi-k2.5', 'kimi-k2.6'],
-      family: 'kimi',
-    },
+    <>K2.x 系列（如 <code>kimi-k2.5</code>、<code>kimi-k2.6</code>）使用 <code>kimi</code> 作为 Family。</>,
   ]}
 >
 
@@ -169,26 +159,13 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON='{"service_tier":"fast"}'
 <ModelConfigItem
   id="xiaomi-mimo"
   title="小米 MiMo"
-  description="MiMo V2.6 Flash"
   family="MiMo"
   example={<ModelConfigCard preset="xiaomi-mimo" />}
-  otherRecommended={['mimo-v2.6-pro-ultraspeed']}
-  otherRecommendedNote="（2.6 全系列支持多模态）"
-  legacy={[
-    {
-      title: 'MiMo 2.5',
-      models: ['mimo-v2.5'],
-      family: 'xiaomi-mimo',
-      reuseFamily: true,
-      note: '2.5 仅 Omni 系列支持多模态输入',
-    },
-  ]}
 />
 
 <ModelConfigItem
   id="muse-ember"
   title="Meta Muse Ember"
-  description="Muse Ember 1.1"
   family="Meta"
   example={<ModelConfigCard preset="muse-ember" />}
 />
@@ -196,28 +173,16 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON='{"service_tier":"fast"}'
 <ModelConfigItem
   id="glm-v"
   title="智谱 GLM-V"
-  description="GLM-5V-Turbo"
   family="Zhipu"
   example={<ModelConfigCard preset="glm-v" />}
   legacy={[
-    {
-      title: 'GLM-4.6 系列',
-      models: ['glm-4.6v'],
-      family: 'glm-v',
-      reuseFamily: true,
-      note: '开源模型',
-      links: [
-        { label: 'GitHub', href: 'https://github.com/zai-org/GLM-V' },
-        { label: 'Hugging Face', href: 'https://huggingface.co/zai-org/GLM-4.6V' },
-      ],
-    },
+    <>旧版本 GLM-4.6 系列（如开源模型 <code>glm-4.6v</code>）也同样支持以 <code>glm-v</code> 作为 Family 使用（<a href="https://github.com/zai-org/GLM-V" target="_blank" rel="noreferrer">GitHub</a> · <a href="https://huggingface.co/zai-org/GLM-4.6V" target="_blank" rel="noreferrer">Hugging Face</a>）。</>,
   ]}
 />
 
 <ModelConfigItem
   id="stepfun"
   title="阶跃星辰 Step"
-  description="Step 3.7 Flash"
   family="StepFun"
   example={<ModelConfigCard preset="stepfun" />}
 />
@@ -225,32 +190,28 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON='{"service_tier":"fast"}'
 <ModelConfigItem
   id="ant-ling"
   title="蚂蚁百灵 Ling"
-  description="Ling-3.2-flash"
   family="Ling"
   example={<ModelConfigCard preset="ant-ling" />}
   legacy={[
-    {
-      title: 'Ling-3.0-flash-VL',
-      family: 'ant-ling',
-      reuseFamily: true,
-      note: '图片最长边超过 2000 像素时定位精度可能下降，建议通过 Agent 的 screenshotShrinkFactor 缩放图片；Ling-3.2-flash 未观察到这一问题',
-    },
+    <>旧版本 <code>Ling-3.0-flash-VL</code> 也同样支持以 <code>ant-ling</code> 作为 Family 使用；该版本在图片最长边超过 2000 像素时定位精度可能下降，建议通过 Agent 的 <code>screenshotShrinkFactor</code> 缩放图片；<code>Ling-3.2-flash</code> 未观察到这一问题。</>,
   ]}
 />
 
 <ModelConfigItem
   id="tencent-hy"
   title="腾讯混元 HY"
-  description="Hy4"
   family="Hunyuan"
   example={<ModelConfigCard preset="tencent-hy" />}
-  otherRecommended={['hy4-flash']}
+  otherRecommended={
+    <>
+      <code>hy4</code> 定位精度更好，但速度相对较慢。
+    </>
+  }
 />
 
 <ModelConfigItem
   id="jev"
   title="Jev"
-  description="Jev 1.14.0"
   family="Jev"
   badge="实验性"
 >
@@ -259,20 +220,7 @@ Jev 是一个做选择的模型，可以用它选择下一步动作、定位界�
 
 复制以下配置，将 Planning、Locate 和 Insight 配置为 Jev：
 
-<ModelConfigCard
-  providers={[
-    {
-      name: "TypeSafe",
-      href: "https://console.typesafe.ai/",
-      baseUrl: "https://api.typesafe.ai/v1",
-      modelName: "jev-1.14.0",
-    },
-  ]}
-  openRouterModel="typesafe/jev-router"
-  modelFamily="jev"
-  layout="combined"
-  purposes={['planning', 'locate', 'insight']}
-/>
+<ModelConfigCard preset="jev" />
 
 将相应模型职责配置为 Jev 后，各类任务的处理方式如下：
 
