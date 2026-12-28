@@ -1,3 +1,4 @@
+import { DeferredImage } from '@midscene/visualizer';
 import { useRef, useState } from 'react';
 import { useExecutionDump } from '../store';
 import './index.less';
@@ -52,9 +53,9 @@ const GlobalHoverPreview = () => {
       ref={wrapperRef}
     >
       {images?.length ? (
-        // biome-ignore lint/a11y/useAltText: <explanation>
-        <img
+        <DeferredImage
           src={images[0]}
+          alt=""
           onLoad={(img) => {
             const imgElement = img.target as HTMLImageElement;
             const width = imgElement.naturalWidth;

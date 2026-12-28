@@ -1,3 +1,8 @@
+import {
+  isDeferredImageUrl,
+  resolveDeferredImageUrl,
+} from '@midscene/visualizer';
+
 const FULL_PRELOAD_IMAGE_LIMIT = 120;
 const IMAGE_LOAD_CONCURRENCY = 6;
 const IMAGE_LOAD_TIMEOUT_MS = 15_000;
@@ -90,9 +95,8 @@ export async function prepareTimelineImageGroups<T>(
   }
 }
 
-/** Retain a small canvas rather than the full-resolution decoded screenshot. */
-export function loadTimelineThumbnail(
-  src: string,
+function loadResolvedTimelineThumbnail(
+  resolvedSrc: string,
   height: number,
   signal: AbortSignal,
 ): Promise<TimelineThumbnail> {
@@ -141,6 +145,20 @@ export function loadTimelineThumbnail(
         fail(error);
       }
     };
-    img.src = src;
+    img.src = resolvedSrc;
   });
+}
+
+/** Retain a small canvas rather than the full-resolution decoded screenshot. */
+export function loadTimelineThumbnail(
+  src: string,
+  height: number,
+  signal: AbortSignal,
+): Promise<TimelineThumbnail> {
+  if (!isDeferredImageUrl(src)) {
+    return loadResolvedTimelineThumbnail(src, height, signal);
+  }
+  return resolveDeferredImageUrl(src, { signal }).then((resolvedSrc) =>
+    loadResolvedTimelineThumbnail(resolvedSrc, height, signal),
+  );
 }

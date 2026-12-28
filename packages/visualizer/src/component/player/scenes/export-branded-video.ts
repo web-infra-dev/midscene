@@ -1,5 +1,6 @@
 import type { Rect } from '@midscene/core';
 import { mouseLoading, mousePointer } from '../../../utils';
+import { resolveDeferredImageUrl } from '../../../utils/deferred-image';
 import { getCenterHighlightBox } from '../../../utils/highlight-element';
 import { deriveFrameState, shouldRenderCursor } from './derive-frame-state';
 import type { InsightOverlay } from './derive-frame-state';
@@ -70,13 +71,14 @@ export function resolveExportCamera(
   };
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
+async function loadImage(src: string): Promise<HTMLImageElement> {
+  const resolvedSrc = await resolveDeferredImageUrl(src);
+  return await new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = reject;
-    img.src = src;
+    img.src = resolvedSrc;
   });
 }
 

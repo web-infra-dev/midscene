@@ -10,6 +10,7 @@ import type {
   TestRunReportPlannedStep,
   TestRunReportStep,
 } from '@midscene/core';
+import { DeferredImage } from '@midscene/visualizer';
 import type { ReactNode } from 'react';
 import type { PlaywrightTasks } from '../../types';
 import { formatTimelineTime } from '../timeline/timeline-scale';
@@ -119,9 +120,10 @@ export function RunnerEvidenceInspector({
           </span>
         </div>
         <div className="runner-detail-screenshot-canvas">
-          <img
+          <DeferredImage
             alt={`Captured evidence for ${step.node}`}
             src={activeFrame.screenshot.base64}
+            keepPreviousOnLoad
           />
         </div>
         <div className="runner-detail-screenshot-caption">

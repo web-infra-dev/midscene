@@ -22,8 +22,10 @@ import {
 } from '@midscene/core';
 import { antiEscapeScriptTag } from '@midscene/shared/utils';
 import {
+  DEFERRED_DELTA_IMAGE_PREFIX,
   Player,
   globalThemeConfig,
+  registerDeferredImageResolver,
   useGlobalPreference,
 } from '@midscene/visualizer';
 import AgentScreenshotView from './components/agent-screenshot-view';
@@ -59,16 +61,17 @@ import {
   parseDumpAttributes,
 } from './utils/report-dump';
 import {
+  OnDemandDeltaImageStore,
   hydrateCompressedDumpScripts,
-  hydrateDeltaImages,
 } from './utils/report-media-decoder';
 import { parseTestRunReportDump } from './utils/test-run-report';
 
 const MOBILE_REPORT_MEDIA_QUERY =
   '(max-width: 640px), (max-width: 932px) and (max-height: 500px) and (pointer: coarse)';
 
-// Shared image cache across all test cases — resolved images are cached by id
+// Shared image cache across all test cases — non-delta images are cached by id
 const imageCache = new Map<string, string>();
+let activeDeltaStore: OnDemandDeltaImageStore | null = null;
 
 function resolveImageFromDom(
   refOrId:
@@ -85,10 +88,17 @@ function resolveImageFromDom(
   const cached = imageCache.get(id);
   if (cached) return cached;
 
+  if (activeDeltaStore?.isDeltaImage(id)) {
+    return `${DEFERRED_DELTA_IMAGE_PREFIX}${id}`;
+  }
+
   const el = document.querySelector(
     `script[type="midscene-image"][data-id="${CSS.escape(id)}"]`,
   );
   if (el?.textContent) {
+    if (el.getAttribute('data-encoding') === 'delta') {
+      return `${DEFERRED_DELTA_IMAGE_PREFIX}${id}`;
+    }
     const data = antiEscapeScriptTag(el.textContent);
     imageCache.set(id, data);
     return data;
@@ -859,7 +869,10 @@ export function App() {
       try {
         await hydrateDirectoryReport(document, fetch, controller.signal);
         await hydrateCompressedDumpScripts(document);
-        await hydrateDeltaImages(document, imageCache);
+        activeDeltaStore?.dispose();
+        const deltaStore = new OnDemandDeltaImageStore(document);
+        activeDeltaStore = deltaStore;
+        registerDeferredImageResolver(deltaStore);
       } catch (error) {
         if (!controller.signal.aborted)
           setError(error instanceof Error ? error.message : String(error));
@@ -887,10 +900,19 @@ export function App() {
       document.addEventListener('DOMContentLoaded', loadDumps);
     }
 
+    const handlePageHide = () => {
+      activeDeltaStore?.dispose();
+      activeDeltaStore = null;
+      registerDeferredImageResolver(null);
+    };
+    window.addEventListener('pagehide', handlePageHide);
+
     return () => {
       controller.abort();
       clearTimeout(timer);
       document.removeEventListener('DOMContentLoaded', loadDumps);
+      window.removeEventListener('pagehide', handlePageHide);
+      handlePageHide();
     };
   }, []);
 

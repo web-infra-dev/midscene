@@ -1,5 +1,6 @@
 import './index.less';
 
+import { DeferredImage } from '@midscene/visualizer';
 import { Empty } from 'antd';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Ref } from 'react';
@@ -93,10 +94,11 @@ const AgentScreenshotView = ({
               </figcaption>
               <div className="agent-screenshot-image-frame">
                 {screenshot.previewSrc ? (
-                  <img
+                  <DeferredImage
                     src={screenshot.previewSrc}
                     alt={screenshot.markdownPath}
                     loading="lazy"
+                    lazyDecode
                   />
                 ) : (
                   <div className="agent-screenshot-preview-missing">

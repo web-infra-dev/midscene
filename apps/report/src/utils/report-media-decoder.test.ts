@@ -1,7 +1,9 @@
 import { gzipSync } from 'node:zlib';
+import { DEFERRED_DELTA_IMAGE_PREFIX } from '@midscene/visualizer';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { hydrateDirectoryReport } from './directory-report';
 import {
+  OnDemandDeltaImageStore,
   decompressGzipBase64,
   hydrateCompressedDumpScripts,
   hydrateDeltaImages,
@@ -284,5 +286,135 @@ describe('report-media-decoder', () => {
     expect(JSON.parse(insertedScripts[0].textContent)).toEqual(
       JSON.parse(plainDump),
     );
+  });
+
+  it('decodes delta chains lazily on demand, deduplicates ancestor decodes, and revokes evicted unpinned URLs', async () => {
+    const prevImage = globalThis.Image;
+    const prevCreateBitmap = globalThis.createImageBitmap;
+    const prevCreateObjectUrl = URL.createObjectURL;
+    const prevRevokeObjectUrl = URL.revokeObjectURL;
+
+    let decodedImageCount = 0;
+    let blobSeq = 0;
+    const revokedUrls: string[] = [];
+
+    globalThis.createImageBitmap =
+      undefined as unknown as typeof createImageBitmap;
+    globalThis.Image = class MockLazyImage {
+      width = 64;
+      height = 64;
+      naturalWidth = 64;
+      naturalHeight = 64;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_value: string) {
+        decodedImageCount++;
+        queueMicrotask(() => this.onload?.());
+      }
+    } as unknown as typeof Image;
+    URL.createObjectURL = () => `blob:mock-${++blobSeq}`;
+    URL.revokeObjectURL = (url: string) => {
+      revokedUrls.push(url);
+    };
+
+    try {
+      const baseEl = createMockScriptElement('data:image/webp;base64,BASE', {
+        'data-id': 'f0',
+      });
+      const delta1 = createMockScriptElement(
+        JSON.stringify({
+          b: 'f0',
+          w: 64,
+          h: 64,
+          t: 32,
+          c: [0],
+          p: 'data:image/webp;base64,P1',
+        }),
+        { 'data-id': 'f1', 'data-encoding': 'delta' },
+      );
+      const delta2 = createMockScriptElement(
+        JSON.stringify({
+          b: 'f1',
+          w: 64,
+          h: 64,
+          t: 32,
+          c: [1],
+          p: 'data:image/webp;base64,P2',
+        }),
+        { 'data-id': 'f2', 'data-encoding': 'delta' },
+      );
+      const delta3 = createMockScriptElement(
+        JSON.stringify({
+          b: 'f2',
+          w: 64,
+          h: 64,
+          t: 32,
+          c: [2],
+          p: 'data:image/webp;base64,P3',
+        }),
+        { 'data-id': 'f3', 'data-encoding': 'delta' },
+      );
+      const unusedDelta = createMockScriptElement(
+        JSON.stringify({
+          b: 'f0',
+          w: 64,
+          h: 64,
+          t: 32,
+          c: [3],
+          p: 'data:image/webp;base64,P_UNUSED',
+        }),
+        { 'data-id': 'f-unused', 'data-encoding': 'delta' },
+      );
+
+      const mockDoc = {
+        querySelectorAll: () => [baseEl, delta1, delta2, delta3, unusedDelta],
+        createElement: () => ({
+          width: 0,
+          height: 0,
+          getContext: () => ({ drawImage: () => {} }),
+          toBlob: (cb: (b: Blob | null) => void) => cb(new Blob(['img'])),
+          toDataURL: () => 'data:image/jpeg;base64,FALLBACK',
+        }),
+      } as unknown as Document;
+
+      const store = new OnDemandDeltaImageStore(mockDoc, {
+        maxCachedCanvases: 4,
+        maxCachedUrls: 2,
+      });
+
+      // Zero frames decoded at index time
+      expect(decodedImageCount).toBe(0);
+      expect(store.isDeltaImage('f2')).toBe(true);
+      expect(store.isDeltaImage('f0')).toBe(false);
+
+      // Concurrent requests for f1 and f2 share f0/f1 ancestor decoding (f0 + P1 + P2 = 3 decodes total)
+      const [u1, u2] = await Promise.all([
+        store.resolveUrl(`${DEFERRED_DELTA_IMAGE_PREFIX}f1`),
+        store.resolveUrl(`${DEFERRED_DELTA_IMAGE_PREFIX}f2`),
+      ]);
+      expect(u1).toBe('blob:mock-1');
+      expect(u2).toBe('blob:mock-2');
+      expect(decodedImageCount).toBe(3);
+
+      // Pin f1 so LRU eviction skips f1 and evicts unpinned f2 when f3 is decoded
+      store.pin('f1');
+      const u3 = await store.resolveUrl(`${DEFERRED_DELTA_IMAGE_PREFIX}f3`);
+      expect(u3).toBe('blob:mock-3');
+      expect(store.getCachedUrl('f1')).toBe('blob:mock-1');
+      expect(store.getCachedUrl('f2')).toBeUndefined();
+      expect(revokedUrls).toEqual(['blob:mock-2']);
+
+      // Disposing revokes all remaining Blob URLs and clears caches
+      store.dispose();
+      expect(revokedUrls).toContain('blob:mock-1');
+      expect(revokedUrls).toContain('blob:mock-3');
+      expect(store.getStats().cachedUrlCount).toBe(0);
+      expect(store.getStats().cachedCanvasCount).toBe(0);
+    } finally {
+      globalThis.Image = prevImage;
+      globalThis.createImageBitmap = prevCreateBitmap;
+      URL.createObjectURL = prevCreateObjectUrl;
+      URL.revokeObjectURL = prevRevokeObjectUrl;
+    }
   });
 });
