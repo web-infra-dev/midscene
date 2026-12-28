@@ -11,12 +11,6 @@ import {
   title="豆包 Seed"
   family="Doubao"
   example={<ModelConfigCard preset="doubao-seed-model" />}
-  otherRecommended={
-    <>
-      还推荐 <code>doubao-seed-2-2-turbo-261215</code> 和{' '}
-      <code>coze-2-2-turbo-261215</code>。
-    </>
-  }
   legacy={[
     <>所有豆包模型均使用 <code>doubao-seed</code> 作为 Family；<code>doubao-vision</code> 作为历史 Family 仍然兼容。</>,
   ]}
@@ -36,11 +30,6 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON={"service_tier":"fast"}
   title="千问 Qwen"
   family="Qwen"
   example={<ModelConfigCard preset="qwen" />}
-  otherRecommended={
-    <>
-      <code>qwen3.8-max</code> 定位效果更好，<code>qwen3.8-flash</code> 速度不错；使用 Qwen3 系列模型时，需要将 <code>MIDSCENE_MODEL_FAMILY</code> 换成 <code>qwen3</code>。
-    </>
-  }
   legacy={[
     <>Qwen4.x 系列使用 <code>qwen4</code> 作为 Family。</>,
     <>Qwen3.x 系列（如 <code>qwen3.7-plus</code>、<code>qwen3.5-plus</code>、<code>qwen3.6-plus</code>）使用 <code>qwen3</code> 作为 Family；旧 family <code>qwen3.5</code>、<code>qwen3.6</code> 仍然兼容。</>,
@@ -69,11 +58,6 @@ Midscene 从 v1.12.0 开始支持 DeepSeek。DeepSeek-V4-Pro 不支持视觉输�
   title="Google Gemini"
   family="Gemini"
   example={<ModelConfigCard preset="gemini" />}
-  otherRecommended={
-    <>
-      Gemini 4 系列（<code>gemini-4-carbon</code>、<code>gemini-4-neon</code>、<code>gemini-4-argon</code>、<code>gemini-helium</code>）定位表现都很好；<code>gemini-3.8-flash</code> 价格更便宜，性价比不错。
-    </>
-  }
 />
 
 <ModelConfigItem
@@ -82,11 +66,6 @@ Midscene 从 v1.12.0 开始支持 DeepSeek。DeepSeek-V4-Pro 不支持视觉输�
   title="OpenAI GPT"
   family="GPT"
   example={<ModelConfigCard preset="gpt" />}
-  otherRecommended={
-    <>
-      GPT 6.x 系列的 Sol 和 Terra 表现都很不错，Astra 表现更强但价格更贵；<code>gpt-6-luna</code> 表现也不错，价格更实惠。
-    </>
-  }
   legacy={[
     <>GPT-5 系列（如 <code>gpt-5.4</code>、<code>gpt-5.5</code>、<code>gpt-5.6-sol</code>、<code>gpt-5.6-terra</code>、<code>gpt-5.6-luna</code>）使用 <code>gpt-5</code> 作为 Family。</>,
   ]}
@@ -120,11 +99,6 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON='{"service_tier":"fast"}'
   title="月之暗面 Kimi"
   family="Kimi"
   example={<ModelConfigCard preset="kimi" />}
-  otherRecommended={
-    <>
-      <code>kimi-k3.1-pro</code>
-    </>
-  }
   legacy={[
     <>K2.x 系列（如 <code>kimi-k2.5</code>、<code>kimi-k2.6</code>）使用 <code>kimi</code> 作为 Family。</>,
   ]}
@@ -180,11 +154,6 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON='{"service_tier":"fast"}'
   title="腾讯混元 HY"
   family="Hunyuan"
   example={<ModelConfigCard preset="tencent-hy" />}
-  otherRecommended={
-    <>
-      <code>hy4</code> 定位精度更好，但速度相对较慢。
-    </>
-  }
 />
 
 <ModelConfigItem

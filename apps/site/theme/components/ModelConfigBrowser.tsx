@@ -12,10 +12,13 @@ import {
   useState,
 } from 'react';
 import {
+  type GroundingModelBenchmark,
   type ModelLogoSeries,
   getGroundingAccuracyHighlight,
   getGroundingSeriesLogo,
+  getGroundingSeriesModels,
   isMonochromeLogo,
+  isRecommendedBenchmarkModel,
 } from './grounding-series-data';
 import {
   type ModelManifestId,
@@ -32,7 +35,6 @@ export interface ModelConfigItemProps {
   aliases?: string[];
   badge?: string;
   example?: ReactNode;
-  otherRecommended?: ReactNode;
   legacy?: ReactNode[];
   children?: ReactNode;
 }
@@ -50,17 +52,183 @@ export function ModelConfigItem({ children }: ModelConfigItemProps) {
   return <>{children}</>;
 }
 
-/** Renders the structured slots (example, other recommended, legacy) plus free-form notes. */
+const DEFAULT_VISIBLE_BENCHMARK_ROWS = 5;
+
+function formatEconomy(value: number, isZh: boolean): string {
+  const formatted = Math.round(value).toLocaleString('en-US');
+  return isZh ? `${formatted} 次 / $1` : `${formatted} / $1`;
+}
+
+function ModelBenchmarkSection({
+  models,
+  recommendedLabel,
+  comparisonHref,
+  isZh,
+}: {
+  models: GroundingModelBenchmark[];
+  recommendedLabel?: string;
+  comparisonHref: string;
+  isZh: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  if (models.length === 0) return null;
+
+  if (import.meta.env.SSG_MD) {
+    return (
+      <table>
+        <thead>
+          <tr>
+            <th>{isZh ? '模型' : 'Model'}</th>
+            <th>{isZh ? '定位准确率' : 'Accuracy'}</th>
+            <th>{isZh ? '平均估算耗时' : 'Est. avg. latency'}</th>
+            <th>{isZh ? '性价比（每 $1）' : 'Economy (per $1)'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {models.map((row) => (
+            <tr key={row.model}>
+              <td>
+                {row.model}
+                {isRecommendedBenchmarkModel(row.model, recommendedLabel)
+                  ? isZh
+                    ? '（推荐）'
+                    : ' (Recommended)'
+                  : ''}
+              </td>
+              <td>{row.accuracy.toFixed(1)}%</td>
+              <td>{row.performance.toFixed(2)}s</td>
+              <td>{formatEconomy(row.economy, isZh)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  }
+
+  const canExpand = models.length > DEFAULT_VISIBLE_BENCHMARK_ROWS;
+  const visibleModels =
+    canExpand && !expanded
+      ? models.slice(0, DEFAULT_VISIBLE_BENCHMARK_ROWS)
+      : models;
+
+  return (
+    <div className="model-benchmark-section">
+      <div className="model-benchmark-header">
+        <div className="model-benchmark-heading">
+          <span className="model-benchmark-title">
+            {isZh ? '定位基准测评' : 'Grounding benchmark'}
+          </span>
+          {models.length > 1 ? (
+            <span className="model-benchmark-count">
+              {isZh ? `共 ${models.length} 款` : `${models.length} models`}
+            </span>
+          ) : null}
+        </div>
+        <a className="model-benchmark-more" href={comparisonHref}>
+          {isZh ? '完整模型对比 ↗' : 'Full comparison ↗'}
+        </a>
+      </div>
+
+      <div className="model-benchmark-table-wrap">
+        <table className="model-benchmark-table">
+          <thead>
+            <tr>
+              <th>{isZh ? '模型' : 'Model'}</th>
+              <th>{isZh ? '定位准确率' : 'Accuracy'}</th>
+              <th
+                title={
+                  isZh
+                    ? '基于 token 用量、延迟与吞吐估算的理论定位耗时（越低越快）'
+                    : 'Estimated average grounding latency calculated from token usage, model latency, and throughput (lower is faster)'
+                }
+              >
+                {isZh ? '平均估算耗时' : 'Est. avg. latency'}
+              </th>
+              <th
+                title={
+                  isZh
+                    ? '平均每 1 美元可运行的定位题数（越高越省）'
+                    : 'Average grounding tasks per $1 (higher is cheaper)'
+                }
+              >
+                {isZh ? '性价比' : 'Economy'}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {visibleModels.map((row) => {
+              const isRec = isRecommendedBenchmarkModel(
+                row.model,
+                recommendedLabel,
+              );
+              return (
+                <tr
+                  key={row.model}
+                  className={isRec ? 'is-recommended' : undefined}
+                >
+                  <td className="model-benchmark-name-cell">
+                    <span className="model-benchmark-name-inner">
+                      <span className="model-benchmark-model-name">
+                        {row.model}
+                      </span>
+                      {isRec ? (
+                        <span className="model-benchmark-rec-badge">
+                          {isZh ? '推荐' : 'Recommended'}
+                        </span>
+                      ) : null}
+                    </span>
+                  </td>
+                  <td className="model-benchmark-acc-cell">
+                    {row.accuracy.toFixed(1)}%
+                  </td>
+                  <td className="model-benchmark-num-cell">
+                    {row.performance.toFixed(2)}s
+                  </td>
+                  <td className="model-benchmark-num-cell">
+                    {formatEconomy(row.economy, isZh)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+
+        {canExpand ? (
+          <button
+            type="button"
+            className="model-benchmark-toggle"
+            onClick={() => setExpanded((prev) => !prev)}
+          >
+            {expanded
+              ? isZh
+                ? '收起'
+                : 'Show fewer'
+              : isZh
+                ? `展开全部 ${models.length} 款模型`
+                : `Show all ${models.length} models`}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Renders the structured slots (example, other recommended, benchmark, legacy) plus free-form notes. */
 function ModelConfigBody({
   item,
   body,
   isZh,
+  comparisonHref,
 }: {
   item: ModelConfigItemProps;
   body: ReactNode[];
   isZh: boolean;
+  comparisonHref: string;
 }) {
   const hasExtraNotes = body.length > 0;
+  const benchmarkModels = getGroundingSeriesModels(item.family);
+  const recommendedLabel = getItemDescription(item);
   return (
     <>
       {item.example ? (
@@ -71,12 +239,13 @@ function ModelConfigBody({
           {item.example}
         </>
       ) : null}
-      {item.otherRecommended ? (
-        <p className="model-siblings-note">
-          <span>{isZh ? '其他推荐模型：' : 'Other recommended:'}</span>
-          <span>{item.otherRecommended}</span>
-        </p>
-      ) : null}
+      <ModelBenchmarkSection
+        key={item.id}
+        models={benchmarkModels}
+        recommendedLabel={recommendedLabel}
+        comparisonHref={comparisonHref}
+        isZh={isZh}
+      />
       {item.legacy && item.legacy.length > 0 ? (
         <details className="model-legacy-details">
           <summary>
@@ -214,6 +383,7 @@ export function ModelConfigBrowser({
             item={activeItem}
             body={activeEntry.body}
             isZh={isZh}
+            comparisonHref={comparisonHref}
           />
         </section>
       );
@@ -353,6 +523,7 @@ export function ModelConfigBrowser({
               item={activeItem}
               body={activeEntry.body}
               isZh={isZh}
+              comparisonHref={comparisonHref}
             />
           </div>
         </div>

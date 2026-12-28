@@ -11,12 +11,6 @@ import {
   title="Doubao Seed"
   family="Doubao"
   example={<ModelConfigCard preset="doubao-seed-model" />}
-  otherRecommended={
-    <>
-      Also recommended: <code>doubao-seed-2-2-turbo-261215</code> and{' '}
-      <code>coze-2-2-turbo-261215</code>.
-    </>
-  }
   legacy={[
     <>All Doubao models use <code>doubao-seed</code> as the family; <code>doubao-vision</code> remains compatible as a legacy family.</>,
   ]}
@@ -36,11 +30,6 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON={"service_tier":"fast"}
   title="Qwen"
   family="Qwen"
   example={<ModelConfigCard preset="qwen" />}
-  otherRecommended={
-    <>
-      <code>qwen3.8-max</code> achieves higher grounding accuracy and <code>qwen3.8-flash</code> offers good speed; when using Qwen3 series models, set <code>MIDSCENE_MODEL_FAMILY</code> to <code>qwen3</code>.
-    </>
-  }
   legacy={[
     <>Qwen4.x series use <code>qwen4</code> as the family.</>,
     <>Qwen3.x series (such as <code>qwen3.7-plus</code>, <code>qwen3.5-plus</code>, and <code>qwen3.6-plus</code>) use <code>qwen3</code> as the family; the previous <code>qwen3.5</code> and <code>qwen3.6</code> families remain compatible.</>,
@@ -69,11 +58,6 @@ Midscene supports DeepSeek starting from v1.12.0. DeepSeek-V4-Pro does not suppo
   title="Google Gemini"
   family="Gemini"
   example={<ModelConfigCard preset="gemini" />}
-  otherRecommended={
-    <>
-      The Gemini 4 series (<code>gemini-4-carbon</code>, <code>gemini-4-neon</code>, <code>gemini-4-argon</code>, and <code>gemini-helium</code>) all perform well at grounding; <code>gemini-3.8-flash</code> is lower-cost and a solid value option.
-    </>
-  }
 />
 
 <ModelConfigItem
@@ -82,11 +66,6 @@ Midscene supports DeepSeek starting from v1.12.0. DeepSeek-V4-Pro does not suppo
   title="OpenAI GPT"
   family="GPT"
   example={<ModelConfigCard preset="gpt" />}
-  otherRecommended={
-    <>
-      Sol and Terra models in the GPT 6.x series all perform well, and Astra is stronger at a higher price; <code>gpt-6-luna</code> also performs well at a lower cost.
-    </>
-  }
   legacy={[
     <>GPT-5 series (such as <code>gpt-5.4</code>, <code>gpt-5.5</code>, <code>gpt-5.6-sol</code>, <code>gpt-5.6-terra</code>, and <code>gpt-5.6-luna</code>) use <code>gpt-5</code> as the family.</>,
   ]}
@@ -120,11 +99,6 @@ MIDSCENE_MODEL_EXTRA_BODY_JSON='{"service_tier":"fast"}'
   title="Moonshot Kimi"
   family="Kimi"
   example={<ModelConfigCard preset="kimi" />}
-  otherRecommended={
-    <>
-      <code>kimi-k3.1-pro</code>
-    </>
-  }
   legacy={[
     <>K2.x series (such as <code>kimi-k2.5</code> and <code>kimi-k2.6</code>) use <code>kimi</code> as the family.</>,
   ]}
@@ -180,11 +154,6 @@ According to Kimi documentation, K3 always has reasoning enabled and defaults to
   title="Tencent HY"
   family="Hunyuan"
   example={<ModelConfigCard preset="tencent-hy" />}
-  otherRecommended={
-    <>
-      <code>hy4</code> has higher grounding accuracy, though its speed is slower.
-    </>
-  }
 />
 
 <ModelConfigItem
