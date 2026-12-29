@@ -384,7 +384,7 @@ steps:
   });
 });
 
-describe('Agent.replay execution with @midscene/echo', () => {
+describe('Agent._replay execution with @midscene/echo', () => {
   it('replays Input, Tap, DragAndDrop, and Sleep via Echo without calling VLM planning or locate', async () => {
     const { replayFilePath } = await writeReplayBookFixture({
       includeDragStep: true,
@@ -430,7 +430,7 @@ describe('Agent.replay execution with @midscene/echo', () => {
     });
     rs.stubGlobal('fetch', fetchMock);
 
-    await agent.replay(replayFilePath, { fallbackStrategy: 'none' });
+    await agent._replay(replayFilePath, { fallbackStrategy: 'none' });
 
     expect(standardPlan).not.toHaveBeenCalled();
     // 1 target (Input) + 1 target (Tap) + 2 targets (DragAndDrop) = 4 Echo requests; 0 for Sleep.
@@ -527,7 +527,7 @@ describe('Agent.replay execution with @midscene/echo', () => {
       log: 'Completed step 2 via AI fallback',
     });
 
-    await agent.replay(replayFilePath, {
+    await agent._replay(replayFilePath, {
       fallbackStrategy: 'recover-step',
       maxFallbacks: 1,
     });
@@ -576,7 +576,7 @@ describe('Agent.replay execution with @midscene/echo', () => {
       log: 'Goal completed by AI',
     });
 
-    await agent.replay(replayFilePath, {
+    await agent._replay(replayFilePath, {
       fallbackStrategy: 'handoff-task',
     });
 
@@ -607,18 +607,18 @@ describe('Agent.replay execution with @midscene/echo', () => {
     rs.stubGlobal('fetch', fetchMock);
 
     await expect(
-      agent.replay(replayFilePath, { fallbackStrategy: 'none' }),
+      agent._replay(replayFilePath, { fallbackStrategy: 'none' }),
     ).rejects.toThrow('Replay step 1: Echo returned NOT_FOUND for locate');
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(standardPlan).not.toHaveBeenCalled();
 
     await expect(
-      agent.replay(replayFilePath, { maxFallbacks: 0 }),
+      agent._replay(replayFilePath, { maxFallbacks: 0 }),
     ).rejects.toThrow('Replay fallback limit reached (0/0)');
     expect(standardPlan).not.toHaveBeenCalled();
 
     await expect(
-      agent.replay(replayFilePath, {
+      agent._replay(replayFilePath, {
         fallbackStrategy: 'path-first' as never,
       }),
     ).rejects.toThrow(
@@ -634,7 +634,7 @@ describe('Agent.replay execution with @midscene/echo', () => {
     const fetchMock = rs.fn();
     rs.stubGlobal('fetch', fetchMock);
 
-    await expect(agent.replay(replayFilePath)).rejects.toThrow(
+    await expect(agent._replay(replayFilePath)).rejects.toThrow(
       'requires precompiled Echo sidecar',
     );
     expect(fetchMock).not.toHaveBeenCalled();
@@ -657,7 +657,7 @@ describe('Agent.replay execution with @midscene/echo', () => {
       }),
       'utf8',
     );
-    await expect(agent.replay(missReplayPath)).rejects.toThrow(
+    await expect(agent._replay(missReplayPath)).rejects.toThrow(
       'missing precompiled point "81,40"',
     );
     expect(fetchMock).not.toHaveBeenCalled();
@@ -665,7 +665,7 @@ describe('Agent.replay execution with @midscene/echo', () => {
     const { agent: wrongFamilyAgent } = createFakeAgent({
       MIDSCENE_REPLAY_LOCATE_MODEL_FAMILY: 'qwen3-vl',
     });
-    await expect(wrongFamilyAgent.replay(replayFilePath)).rejects.toThrow(
+    await expect(wrongFamilyAgent._replay(replayFilePath)).rejects.toThrow(
       'MIDSCENE_REPLAY_LOCATE_MODEL_FAMILY=midscene-echo',
     );
   });

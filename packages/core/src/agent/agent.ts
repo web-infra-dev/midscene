@@ -1351,7 +1351,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
   }
 
   /** Replay a ReplayBook (.replay.yaml) from the current UI. Relative paths resolve from process.cwd(). */
-  async replay(
+  async _replay(
     replayBookPath: string,
     options: ReplayOptions = {},
   ): Promise<void> {
