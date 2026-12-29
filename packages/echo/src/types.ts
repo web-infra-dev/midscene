@@ -79,7 +79,6 @@ export interface EchoMatchPayload {
 }
 
 export interface MatchEchoOptions {
-  executionId?: string;
   signal?: AbortSignal;
 }
 

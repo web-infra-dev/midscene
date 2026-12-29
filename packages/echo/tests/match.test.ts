@@ -161,16 +161,18 @@ it('parses MATCH and NOT_FOUND responses and validates bounds', () => {
 });
 
 it('invokes transport and returns EchoMatchResult', async () => {
+  const controller = new AbortController();
   const transport = rs.fn(async () => ({
     rawResponse: JSON.stringify(sampleResponse),
     usage: { total_tokens: 42 },
   }));
 
   const result = await matchEcho(baseConfig, baseRequest, transport, {
-    executionId: 'exec-echo',
+    signal: controller.signal,
   });
 
   expect(transport).toHaveBeenCalledOnce();
+  expect(transport.mock.calls[0][0].options?.signal).toBe(controller.signal);
   expect(result.status).toBe('MATCH');
   expect(result.usage).toEqual({ total_tokens: 42 });
   expect(result.request.references).toEqual(baseRequest.references);

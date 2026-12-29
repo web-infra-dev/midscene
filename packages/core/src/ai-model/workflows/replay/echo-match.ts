@@ -34,7 +34,7 @@ export {
 export async function _matchEcho(
   config: IModelConfig,
   request: EchoMatchRequest,
-  options?: MatchEchoOptions,
+  options?: MatchEchoOptions & { executionId?: string },
 ): Promise<EchoMatchResult<AIUsageInfo>> {
   return matchEcho<AIUsageInfo>(
     config,
@@ -58,7 +58,7 @@ export async function _matchEcho(
             ],
           },
         ],
-        { ...runtime, executionId: transportOptions?.executionId },
+        { ...runtime, executionId: options?.executionId },
         {
           stream: false,
           abortSignal: transportOptions?.signal,
@@ -66,6 +66,6 @@ export async function _matchEcho(
       );
       return { rawResponse, usage };
     },
-    options,
+    options?.signal ? { signal: options.signal } : undefined,
   );
 }
