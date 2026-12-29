@@ -87,6 +87,13 @@ it('rejects Echo for planning at task resolution', () => {
 });
 
 it('sends raw images and Echo payload via OpenAI chat completions and parses MATCH response', async () => {
+  const usage = {
+    prompt_tokens: 10,
+    completion_tokens: 20,
+    total_tokens: 30,
+    prompt_tokens_details: { cached_tokens: 4 },
+    completion_tokens_details: { reasoning_tokens: 8 },
+  };
   const fetchMock = rs.fn(async (_url: unknown, init: RequestInit) => {
     const body = JSON.parse(init.body as string);
     expect(body.model).toBe('midscene-echo-v26.3.ds2.clean');
@@ -120,11 +127,7 @@ it('sends raw images and Echo payload via OpenAI chat completions and parses MAT
           },
         },
       ],
-      usage: {
-        prompt_tokens: 10,
-        completion_tokens: 20,
-        total_tokens: 30,
-      },
+      usage,
     });
   });
   rs.stubGlobal('fetch', fetchMock);
@@ -145,10 +148,11 @@ it('sends raw images and Echo payload via OpenAI chat completions and parses MAT
       max_candidates: 10,
       include_trace: false,
     },
-    rawResponse: JSON.stringify(sampleMatchResponse),
+    rawContent: JSON.stringify(sampleMatchResponse),
     clientElapsedMs: expect.any(Number),
   });
-  expect(result.usage?.total_tokens).toBe(30);
+  expect(result.usage).toEqual(usage);
+  expect(result).not.toHaveProperty('rawResponse');
 });
 
 it('handles NOT_FOUND responses with null point and bbox', async () => {

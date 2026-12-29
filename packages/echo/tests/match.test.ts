@@ -131,21 +131,16 @@ it('parses MATCH and NOT_FOUND responses and validates bounds', () => {
 
 it('invokes transport and returns EchoMatchResult', async () => {
   const controller = new AbortController();
+  const usage = {
+    prompt_tokens: 12,
+    completion_tokens: 30,
+    total_tokens: 42,
+    prompt_tokens_details: { cached_tokens: 5, audio_tokens: 1 },
+    completion_tokens_details: { reasoning_tokens: 8 },
+  };
   const transport = rs.fn(async () => ({
-    rawResponse: JSON.stringify(sampleResponse),
-    usage: {
-      prompt_tokens: 12,
-      completion_tokens: 30,
-      total_tokens: 42,
-      cached_input: undefined,
-      time_cost: 50,
-      model_name: 'midscene-echo-v26.3.ds2.clean',
-      model_description: 'midscene-echo mode',
-      response_model_name: 'midscene-echo-v26.3.ds2.clean',
-      intent: 'replay-locate',
-      slot: 'replay-locate',
-      request_id: 'req-1',
-    },
+    rawContent: JSON.stringify(sampleResponse),
+    usage,
   }));
 
   const result = await matchEcho(baseRequest, transport, {
@@ -156,11 +151,26 @@ it('invokes transport and returns EchoMatchResult', async () => {
   expect(transport.mock.calls[0][0].options?.signal).toBe(controller.signal);
   expect(result.status).toBe('MATCH');
   expect(result.usage?.total_tokens).toBe(42);
+  expect(result.rawContent).toBe(JSON.stringify(sampleResponse));
+  expect(result).not.toHaveProperty('rawResponse');
+  expect(result.usage).toBe(usage);
   expect(result.request.references).toEqual(baseRequest.references);
   expect(result.clientElapsedMs).toBeGreaterThanOrEqual(0);
 });
 
 it('uses the built-in OpenAI-compatible HTTP transport when given endpoint config', async () => {
+  const usage = {
+    prompt_tokens: 12,
+    completion_tokens: 6,
+    total_tokens: 18,
+    prompt_tokens_details: { cached_tokens: 4, audio_tokens: 2 },
+    completion_tokens_details: {
+      reasoning_tokens: 3,
+      accepted_prediction_tokens: 1,
+      rejected_prediction_tokens: 2,
+      audio_tokens: 1,
+    },
+  };
   const fetchMock = rs.fn(
     async (url: string | URL | Request, init?: RequestInit) => {
       expect(url).toBe('https://echo.invalid/v1/chat/completions');
@@ -190,7 +200,7 @@ it('uses the built-in OpenAI-compatible HTTP transport when given endpoint confi
 
       return Response.json({
         choices: [{ message: { content: JSON.stringify(sampleResponse) } }],
-        usage: { total_tokens: 18 },
+        usage,
       });
     },
   );
@@ -205,11 +215,23 @@ it('uses the built-in OpenAI-compatible HTTP transport when given endpoint confi
   expect(fetchMock).toHaveBeenCalledOnce();
   expect(result.status).toBe('MATCH');
   expect(result.point).toEqual({ x: 48, y: 318 });
-  expect(result.usage).toMatchObject({
-    total_tokens: 18,
-    model_name: 'midscene-echo-v26.3.ds2.clean',
-    intent: 'replay-locate',
+  expect(result.usage).toEqual(usage);
+  expect(result.rawContent).toBe(JSON.stringify(sampleResponse));
+  expect(result).not.toHaveProperty('rawResponse');
+});
+
+it('keeps usage absent when the HTTP response omits it', async () => {
+  const result = await matchEcho(baseRequest, {
+    baseURL: 'https://echo.invalid/v1',
+    model: 'fixture',
+    fetch: (async () =>
+      Response.json({
+        choices: [{ message: { content: JSON.stringify(sampleResponse) } }],
+      })) as typeof fetch,
   });
+
+  expect(result.usage).toBeUndefined();
+  expect(result.rawContent).toBe(JSON.stringify(sampleResponse));
 });
 
 it('reports HTTP and config errors clearly in the built-in transport', async () => {

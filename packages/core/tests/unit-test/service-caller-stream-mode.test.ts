@@ -42,6 +42,41 @@ afterEach(() => {
 });
 
 describe('model request stream mode', () => {
+  it('retains provider usage separately from Midscene reporting metadata', async () => {
+    const usage = {
+      prompt_tokens: 10,
+      completion_tokens: 2,
+      total_tokens: 12,
+      prompt_tokens_details: { cached_tokens: 4, audio_tokens: 1 },
+      completion_tokens_details: { reasoning_tokens: 1 },
+    };
+    fetchMock.mockResolvedValue(Response.json({ ...chatResponse, usage }));
+    const runtime = getModelRuntime({
+      modelName: 'fixture',
+      modelFamily: 'gpt-5',
+      modelDescription: 'test',
+      openaiApiKey: 'test-key',
+      openaiBaseURL: 'https://example.test/v1',
+      intent: 'default',
+      slot: 'default',
+      protocol: 'openai-chat',
+      retryCount: 0,
+    });
+    runtime.onUsage = rs.fn();
+
+    const result = await callGenerativeAI(messages, runtime, { stream: false });
+
+    expect(result.rawUsage).toEqual(usage);
+    expect(result.rawUsage).not.toHaveProperty('cached_input');
+    expect(result.usage).toMatchObject({
+      ...usage,
+      cached_input: 4,
+      model_name: 'fixture',
+      slot: 'default',
+    });
+    expect(runtime.onUsage).toHaveBeenCalledWith(result.usage);
+  });
+
   for (const protocol of ['openai-chat', 'openai-responses'] as const) {
     const baseConfig: IModelConfig = {
       modelName: 'test-model',

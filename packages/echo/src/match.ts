@@ -185,10 +185,10 @@ function validateMatchItem(
   return item as EchoMatchItem;
 }
 
-export function parseEchoMatchResponse(rawResponse: string): EchoMatchResponse {
+export function parseEchoMatchResponse(rawContent: string): EchoMatchResponse {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(rawResponse);
+    parsed = JSON.parse(rawContent);
   } catch (error) {
     throw new Error(
       `Echo returned invalid JSON: ${error instanceof Error ? error.message : String(error)}`,
@@ -286,18 +286,18 @@ export async function matchEcho(
   const payload = validateEchoMatchRequest(request);
   const startedAt = performance.now();
 
-  const { rawResponse, usage } = await transport({
+  const { rawContent, usage } = await transport({
     reference_image: request.reference_image,
     current_image: request.current_image,
     payload,
     options,
   });
 
-  const parsed = parseEchoMatchResponse(rawResponse);
+  const parsed = parseEchoMatchResponse(rawContent);
   return {
     ...parsed,
     request: payload,
-    rawResponse,
+    rawContent,
     usage,
     clientElapsedMs: performance.now() - startedAt,
   };

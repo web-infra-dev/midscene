@@ -9,7 +9,6 @@ export {
   DEFAULT_ECHO_TIMEOUT_MS,
   ECHO_CONTROL_TYPES,
   ECHO_SPATIAL_RELATIONS,
-  type AIUsageInfo,
   type EchoBbox,
   type EchoControlType,
   type EchoEndpointConfig,
@@ -28,5 +27,6 @@ export {
   type EchoQueryTarget,
   type EchoReferenceAnchor,
   type EchoSpatialRelation,
+  type EchoUsage,
   type MatchEchoOptions,
 } from './types';
