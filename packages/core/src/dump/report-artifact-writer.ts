@@ -153,6 +153,7 @@ export class ReportArtifactWriter {
       );
     }
     await appendFile(this.entry, this.footer(runner, comment));
+    this.images.clear();
   }
   finishSync(runner?: TestRunReportDump, comment = ''): void {
     if (this.external) {
@@ -171,5 +172,6 @@ export class ReportArtifactWriter {
       );
     }
     appendFileSync(this.entry, this.footer(runner, comment));
+    this.images.clear();
   }
 }

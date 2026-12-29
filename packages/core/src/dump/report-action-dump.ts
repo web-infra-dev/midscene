@@ -5,6 +5,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ScreenshotItem } from '../screenshot-item';
 import type {
@@ -423,6 +424,36 @@ export class ReportActionDump implements IReportActionDump {
 
     // Write dump JSON with references
     writeFileSync(basePath, this.serialize(), 'utf-8');
+  }
+
+  /**
+   * Async variant of `serializeToFiles` that also recovers delta-encoded inline
+   * screenshots before writing external files.
+   */
+  async serializeToFilesAsync(basePath: string): Promise<void> {
+    const screenshotsDir = `${basePath}.screenshots`;
+    await mkdir(screenshotsDir, { recursive: true });
+
+    const screenshots = this.collectAllScreenshots();
+
+    for (const screenshot of screenshots) {
+      const imagePath = join(
+        screenshotsDir,
+        `${screenshot.id}.${screenshot.extension}`,
+      );
+      if (existsSync(imagePath)) {
+        continue;
+      }
+
+      const dataUri = await screenshot.loadBase64Async();
+      const rawBase64 = dataUri.replace(
+        /^data:image\/(png|jpeg|jpg|webp|avif);base64,/,
+        '',
+      );
+      await writeFile(imagePath, Buffer.from(rawBase64, 'base64'));
+    }
+
+    await writeFile(basePath, this.serialize(), 'utf-8');
   }
 
   /**

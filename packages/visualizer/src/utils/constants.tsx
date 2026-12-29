@@ -69,10 +69,6 @@ export const getWelcomeMessageTemplate = (
   verticalMode: false,
 });
 
-// keep backward compatibility
-export const WELCOME_MESSAGE_TEMPLATE: Omit<InfoListItem, 'id' | 'timestamp'> =
-  getWelcomeMessageTemplate();
-
 // blank result template
 export const BLANK_RESULT: PlaygroundResult = {
   result: undefined,

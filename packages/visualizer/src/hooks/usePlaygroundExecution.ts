@@ -24,6 +24,7 @@ import type {
 } from '../types';
 
 import { BLANK_RESULT } from '../utils/constants';
+import { parseReportHtmlForReplayAsync } from '../utils/replay-report-html';
 import { allScriptsFromDump } from '../utils/replay-scripts';
 
 /**
@@ -146,22 +147,33 @@ function replayInfoFromExecutionResult(
 }
 
 async function loadReportReplay(
-  result: Pick<PlaygroundResult, 'dump' | 'report'>,
+  result: Pick<PlaygroundResult, 'dump' | 'report' | 'reportHTML'>,
 ): Promise<void> {
-  if (result.dump || !result.report?.replayUrl) return;
+  if (result.dump) return;
 
-  try {
-    const response = await fetch(result.report.replayUrl);
-    if (!response.ok) {
-      throw new Error(`Report replay request failed (${response.status})`);
+  if (result.report?.replayUrl) {
+    try {
+      const response = await fetch(result.report.replayUrl);
+      if (!response.ok) {
+        throw new Error(`Report replay request failed (${response.status})`);
+      }
+      const dump = (await response.json()) as IReportActionDump;
+      result.dump = restoreReportImageReferences(
+        dump,
+        result.report.url,
+      ) as IReportActionDump;
+      return;
+    } catch (error) {
+      console.error('Failed to load playground report replay:', error);
     }
-    const dump = (await response.json()) as IReportActionDump;
-    result.dump = restoreReportImageReferences(
-      dump,
-      result.report.url,
-    ) as IReportActionDump;
-  } catch (error) {
-    console.error('Failed to load playground report replay:', error);
+  }
+
+  if (result.reportHTML) {
+    try {
+      result.dump = await parseReportHtmlForReplayAsync(result.reportHTML);
+    } catch (error) {
+      console.error('Failed to restore replay from playground report:', error);
+    }
   }
 }
 

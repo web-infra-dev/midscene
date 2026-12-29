@@ -1,7 +1,10 @@
 import { sleep } from '@midscene/core/utils';
 import { beforeAll, describe, it, rs } from '@rstest/core';
+import { useSite } from '../../../../scripts/e2e/use-site';
 import { type ComputerAgent, agentFromComputer } from '../../src';
 import { openBrowserAndNavigate } from './test-utils';
+
+const siteUrl = useSite();
 
 rs.setConfig({
   testTimeout: 120 * 1000,
@@ -26,7 +29,7 @@ describe('computer shop app automation', () => {
         rs.setConfig({ testTimeout: 1000 * 1000 });
       }
 
-      await openBrowserAndNavigate(agent, 'https://www.saucedemo.com/');
+      await openBrowserAndNavigate(agent, siteUrl('shop.html'));
 
       // Wait for page to load
       await agent.aiAssert('The login form is visible');

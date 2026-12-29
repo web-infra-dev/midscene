@@ -1,5 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { mouseLoading } from '../../../utils';
+import {
+  prefetchDeferredImageUrls,
+  useResolvedImageSrc,
+} from '../../../utils/deferred-image';
 import { getCenterHighlightBox } from '../../../utils/highlight-element';
 import { deriveFrameState, shouldRenderCursor } from './derive-frame-state';
 import type { FrameMap } from './frame-calculator';
@@ -37,13 +41,35 @@ export const StepsTimeline: React.FC<{
     [scriptFrames, frame, baseImgW, baseImgH, fps],
   );
 
+  // Prefetch the next few upcoming script frames so continuous playback stays smooth
+  // when report delta images are decoded on demand.
+  useEffect(() => {
+    const upcoming: string[] = [];
+    for (let i = 0; i < scriptFrames.length && upcoming.length < 4; i++) {
+      const sf = scriptFrames[i];
+      if (sf.startFrame >= frame && sf.img) {
+        if (upcoming[upcoming.length - 1] !== sf.img) {
+          upcoming.push(sf.img);
+        }
+      }
+    }
+    if (upcoming.length > 0) {
+      prefetchDeferredImageUrls(upcoming);
+    }
+  }, [scriptFrames, frame]);
+
+  const resolvedImg = useResolvedImageSrc(state.img ?? undefined, {
+    keepPreviousOnLoad: true,
+  });
+  const resolvedPrevImg = useResolvedImageSrc(state.prevImg ?? undefined, {
+    keepPreviousOnLoad: true,
+  });
+
   if (!state.img) return null;
 
   const {
-    img,
     imageWidth: imgW,
     imageHeight: imgH,
-    prevImg,
     camera,
     prevCamera,
     insights,
@@ -188,7 +214,7 @@ export const StepsTimeline: React.FC<{
         overflow: 'hidden',
       }}
     >
-      {imageChanged && prevImg && crossfadeAlpha < 1 && (
+      {imageChanged && resolvedPrevImg && crossfadeAlpha < 1 && (
         <div
           style={{
             position: 'absolute',
@@ -200,7 +226,7 @@ export const StepsTimeline: React.FC<{
         >
           <img
             alt=""
-            src={prevImg}
+            src={resolvedPrevImg}
             style={{
               width: w,
               height: h,
@@ -220,16 +246,18 @@ export const StepsTimeline: React.FC<{
           opacity: imageChanged ? crossfadeAlpha : 1,
         }}
       >
-        <img
-          alt=""
-          src={img}
-          style={{
-            width: w,
-            height: h,
-            transformOrigin: '0 0',
-            transform: transformStyle,
-          }}
-        />
+        {resolvedImg && (
+          <img
+            alt=""
+            src={resolvedImg}
+            style={{
+              width: w,
+              height: h,
+              transformOrigin: '0 0',
+              transform: transformStyle,
+            }}
+          />
+        )}
         <div
           style={{
             position: 'absolute',

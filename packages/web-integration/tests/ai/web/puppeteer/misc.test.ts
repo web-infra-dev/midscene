@@ -1,6 +1,6 @@
 import { PuppeteerAgent } from '@/puppeteer';
-import { sleep } from '@midscene/core/utils';
 import { describe, expect, it } from '@rstest/core';
+import { useSite } from '../../../../../../scripts/e2e/use-site';
 import {
   DEFAULT_TEST_TIMEOUT,
   createTestContext,
@@ -8,15 +8,15 @@ import {
 } from './test-utils';
 import { launchPage } from './utils';
 
+const siteUrl = useSite();
+
 describe(
   'Miscellaneous Tests',
   () => {
     const ctx = createTestContext();
 
     it('error in beforeInvokeAction', async () => {
-      const { originPage, reset } = await launchPage(
-        'https://www.saucedemo.com/',
-      );
+      const { originPage, reset } = await launchPage(siteUrl('shop.html'));
       ctx.resetFn = reset;
       ctx.agent = new PuppeteerAgent(originPage, {
         beforeInvokeAction: () => {
@@ -25,40 +25,33 @@ describe(
       });
 
       await expect(async () => {
-        await ctx.agent!.aiAct(
-          'type "standard_user" in user name input, type "secret_sauce" in password',
-        );
-      }).rejects.toThrowError();
+        // A planner can retry the action and paraphrase the hook error.
+        await ctx.agent!.aiInput('the username field', {
+          value: 'standard_user',
+        });
+      }).rejects.toThrow('this is an error in beforeInvokeAction');
     });
 
     it('extract the Github service status', async () => {
-      const { originPage, reset } = await launchPage(
-        'https://www.githubstatus.com/',
-      );
+      const { originPage, reset } = await launchPage(siteUrl('status.html'));
       ctx.resetFn = reset;
       ctx.agent = new PuppeteerAgent(originPage);
 
       const result = await ctx.agent.aiQuery(
-        'this is a service status page. Extract all status data with this scheme: {[serviceName]: [statusText]}',
+        'this is a service status page. Extract all status data as a JSON object keyed by service name with string status values',
       );
-      console.log('Github service status', result);
+      expect(result).toMatchObject({ Issues: 'Operational' });
 
-      expect(async () => {
-        // there is no food delivery service on Github
-        await ctx.agent!.aiAssert(
-          'there is a "food delivery" service on page and is in normal state',
-        );
-      });
+      await ctx.agent.aiAssert(
+        'There is no food delivery service listed on this status page',
+      );
     });
 
-    it.skipIf(!!process.env.CI)('find widgets in antd', async () => {
-      const { originPage, reset } = await launchPage(
-        'https://ant.design/components/form/', // will be banned by the website on CI
-      );
+    it('find widgets in component demo', async () => {
+      const { originPage, reset } = await launchPage(siteUrl('widgets.html'));
       ctx.resetFn = reset;
       ctx.agent = new PuppeteerAgent(originPage);
 
-      await sleep(8000);
       await ctx.agent.aiAct(
         'Click the password input in the demo section on page, type "abc"',
       );

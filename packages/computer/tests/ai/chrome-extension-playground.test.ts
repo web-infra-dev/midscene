@@ -8,6 +8,7 @@
 import path from 'node:path';
 import { sleep } from '@midscene/core/utils';
 import { beforeAll, describe, it, rs } from '@rstest/core';
+import { useSite } from '../../../../scripts/e2e/use-site';
 import { type ComputerAgent, agentFromComputer } from '../../src';
 import {
   bringPageToFront,
@@ -20,11 +21,12 @@ import {
   reloadViaWebSocket,
 } from './chrome-extension-helpers';
 
+const siteUrl = useSite();
+
 rs.setConfig({ testTimeout: 600 * 1000 });
 
 const SIDE_PANEL =
   'the Midscene side panel on the right side of the browser window';
-const TODO_MVC_URL_PREFIX = 'https://todomvc.com/examples/react/dist/';
 
 describe('chrome extension playground advanced tests', () => {
   let agent: ComputerAgent;
@@ -39,16 +41,13 @@ describe('chrome extension playground advanced tests', () => {
       aiActionContext:
         'Chrome browser with Midscene.js extension loaded. The target page is a TodoMVC app. The extension side panel is on the right side. The main page content is on the left.',
     });
-    await launchChromeWithExtension(
-      extensionPath,
-      'https://todomvc.com/examples/react/dist/',
-    );
+    await launchChromeWithExtension(extensionPath, siteUrl('todo-mvc.html'));
     extId = await readExtensionId();
     console.log('Extension ID:', extId);
   });
 
   async function focusTodoMvcPage(): Promise<void> {
-    const target = await findPageTargetByUrlPrefix(TODO_MVC_URL_PREFIX);
+    const target = await findPageTargetByUrlPrefix(siteUrl('todo-mvc.html'));
     if (!target?.webSocketDebuggerUrl) {
       throw new Error('TodoMVC page target not found');
     }

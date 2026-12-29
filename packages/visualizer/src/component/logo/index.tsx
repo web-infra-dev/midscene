@@ -1,9 +1,6 @@
 import { useTheme } from '../../hooks/useTheme';
 import './index.less';
 
-export const LogoUrl =
-  'https://lf3-static.bytednsdoc.com/obj/eden-cn/vhaeh7vhabf/Midscene.png';
-
 const LogoUrlLight =
   'https://lf3-static.bytednsdoc.com/obj/eden-cn/nupipfups/Midscene/midscene_with_text_light.png';
 const LogoUrlDark =

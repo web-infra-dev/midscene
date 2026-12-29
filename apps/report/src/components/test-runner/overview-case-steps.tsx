@@ -1,3 +1,4 @@
+import { DeferredImage } from '@midscene/visualizer';
 import { Button, Modal, Tooltip } from 'antd';
 import { useMemo, useState } from 'react';
 import { getCaseWorkspaceStepGroups } from './case-workspace-model';
@@ -138,7 +139,10 @@ export function OverviewCaseFilmstrip({
             title={
               selected === undefined && (
                 <div className="runner-overview-thumb-popover">
-                  <img src={frame.screenshot.base64} alt={frame.label} />
+                  <DeferredImage
+                    src={frame.screenshot.base64}
+                    alt={frame.label}
+                  />
                   <span>
                     {index + 1}/{frames.length} · {frame.label}
                     {failed ? ' (failed step)' : ''}
@@ -153,10 +157,11 @@ export function OverviewCaseFilmstrip({
               aria-label={`Open screenshot ${index + 1}: ${frame.label}${failed ? ' (failed step)' : ''}`}
               onClick={() => setSelected(index)}
             >
-              <img
+              <DeferredImage
                 src={frame.screenshot.base64}
                 alt={frame.label}
                 loading="lazy"
+                lazyDecode
               />
             </button>
           </Tooltip>
@@ -205,10 +210,11 @@ export function OverviewCaseFilmstrip({
             </>
           }
         >
-          <img
+          <DeferredImage
             className="runner-overview-screenshot"
             alt={current.frame.label}
             src={current.frame.screenshot.base64}
+            keepPreviousOnLoad
           />
         </Modal>
       ) : null}

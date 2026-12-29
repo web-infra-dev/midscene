@@ -148,7 +148,7 @@ describe(
     });
 
     it('profiling', async () => {
-      const { page, reset } = await launchPage('https://www.bytedance.com');
+      const { page, reset } = await launchPage(`http://127.0.0.1:${port}`);
       await new Promise((resolve) => setTimeout(resolve, 1000));
       console.time('total - commonContextParser');
       await commonContextParser(page, {});
