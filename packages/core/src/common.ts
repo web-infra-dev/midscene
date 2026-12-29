@@ -389,8 +389,6 @@ export const parseActionParam = (
   return validated;
 };
 
-export const finalizeActionName = 'Finalize';
-
 /**
  * Get a readable time string for a given timestamp or the current time
  * @param format - Optional format string. Supports: YYYY, MM, DD, HH, mm, ss. Default: 'YYYY-MM-DD HH:mm:ss'
