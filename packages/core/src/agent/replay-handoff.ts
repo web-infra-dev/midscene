@@ -1,6 +1,6 @@
 import { type TUserPrompt, findAllMidsceneLocatorField } from '@/common';
 import type {
-  EchoFrameTarget,
+  EchoSidecarEntry,
   LoadedReplayFrame,
   ReplayBook,
   ReplayBookStep,
@@ -11,7 +11,7 @@ import { locateParamStr } from './ui-utils';
 
 export interface ResolvedStepTarget {
   recordedPoint: [number, number];
-  target: EchoFrameTarget;
+  target: EchoSidecarEntry & { desc: string };
 }
 
 export interface PreparedReplayStep {

@@ -5,8 +5,7 @@ import { findAllMidsceneLocatorField } from '@/common';
 import {
   type LoadedReplayBook,
   loadReplayBook,
-  resolveEchoTargetForPoint,
-  toEchoReferenceAnchors,
+  toEchoPointKey,
 } from '@/replay-book';
 import { setTimingFieldOnce } from '@/task-timing';
 import type {
@@ -98,22 +97,21 @@ function prepareValidatedSteps(
         stepId,
         field,
       );
-      if (!frame.echoTargets) {
+      if (!frame.echoSidecar) {
         throw new Error(
-          `Replay step ${stepId} (${step.action}.${field}) requires precompiled Echo targets file "${frame.echoTargetsPath}"`,
+          `Replay step ${stepId} (${step.action}.${field}) requires precompiled Echo sidecar "${frame.echoSidecarPath}"`,
         );
       }
-      const matchedTarget = resolveEchoTargetForPoint(
-        frame.echoTargets,
-        recordedPoint,
-      );
-      if (!matchedTarget) {
+      const key = toEchoPointKey(recordedPoint);
+      const entry = frame.echoSidecar.points[key];
+      if (!entry) {
         throw new Error(
-          `Replay step ${stepId} (${step.action}.${field}): point [${recordedPoint[0]}, ${recordedPoint[1]}] does not fall inside any target BBox in "${frame.echoTargetsPath}"`,
+          `Replay step ${stepId} (${step.action}.${field}): missing precompiled point "${key}" in "${frame.echoSidecarPath}"`,
         );
       }
-      targets.set(field, { recordedPoint, target: matchedTarget });
-      paramForValidation[field] = { prompt: matchedTarget.desc };
+      const desc = entry.desc ?? entry.query.control_type;
+      targets.set(field, { recordedPoint, target: { ...entry, desc } });
+      paramForValidation[field] = { prompt: desc };
     }
 
     action.paramSchema?.parse(paramForValidation);
@@ -369,7 +367,7 @@ async function prepareReplayStep(
               reference_image: frame.dataUrl,
               current_image: uiContext.screenshot.base64,
               query: target.query,
-              references: toEchoReferenceAnchors(target.references),
+              references: target.references ?? [],
             },
             {
               executionId: runner.id,

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -15,9 +14,9 @@ import {
 } from '@/device';
 import {
   loadReplayBook,
-  parseEchoFrameTargetsYaml,
+  parseEchoSidecarYaml,
   parseReplayBookYaml,
-  resolveEchoTargetForPoint,
+  toEchoPointKey,
 } from '@/replay-book';
 import { ScreenshotItem } from '@/screenshot-item';
 import type { DeviceAction } from '@/types';
@@ -33,7 +32,6 @@ rs.mock('@/ai-model/workflows/planning', () => ({
 
 let pngBuffer200x160: Buffer;
 let pngDataUrl200x160: string;
-let pngSha256: string;
 
 beforeAll(async () => {
   pngBuffer200x160 = await sharp({
@@ -47,7 +45,6 @@ beforeAll(async () => {
     .png()
     .toBuffer();
   pngDataUrl200x160 = `data:image/png;base64,${pngBuffer200x160.toString('base64')}`;
-  pngSha256 = createHash('sha256').update(pngBuffer200x160).digest('hex');
 });
 
 const tempDirs: string[] = [];
@@ -70,7 +67,6 @@ interface FixtureOptions {
   includeDragStep?: boolean;
   includeSleepStep?: boolean;
   omitSidecarForShot2?: boolean;
-  overrideSha256?: string;
 }
 
 async function writeReplayBookFixture(options: FixtureOptions = {}) {
@@ -86,21 +82,14 @@ async function writeReplayBookFixture(options: FixtureOptions = {}) {
     path.join(shotsDir, 'shot-01.echo.yaml'),
     yaml.dump({
       schemaVersion: 1,
-      image: {
-        file: 'shot-01.png',
-        width: 200,
-        height: 160,
-        sha256: options.overrideSha256 ?? pngSha256,
-      },
-      targets: [
-        {
-          desc: '手机号输入框',
+      points: {
+        '80,40': {
           query: {
             bbox: { x: 30, y: 28, width: 120, height: 24 },
             control_type: 'input',
           },
         },
-      ],
+      },
     }),
     'utf8',
   );
@@ -110,13 +99,8 @@ async function writeReplayBookFixture(options: FixtureOptions = {}) {
       path.join(shotsDir, 'shot-02.echo.yaml'),
       yaml.dump({
         schemaVersion: 1,
-        image: {
-          file: 'shot-02.png',
-          width: 200,
-          height: 160,
-        },
-        targets: [
-          {
+        points: {
+          '48,110': {
             desc: '“用户协议”左侧的复选框',
             query: {
               bbox: { x: 40, y: 102, width: 16, height: 16 },
@@ -127,29 +111,27 @@ async function writeReplayBookFixture(options: FixtureOptions = {}) {
                 bbox: { x: 64, y: 98, width: 96, height: 24 },
                 control_type: 'text',
                 target_is: ['same_row', 'left_of'],
-                desc: '文本“用户协议”',
               },
             ],
           },
           ...(options.includeDragStep
-            ? [
-                {
+            ? {
+                '30,60': {
                   desc: '滑块起点',
                   query: {
                     bbox: { x: 20, y: 50, width: 20, height: 20 },
                     control_type: 'slider',
                   },
                 },
-                {
-                  desc: '滑块终点',
+                '150,60': {
                   query: {
                     bbox: { x: 140, y: 50, width: 20, height: 20 },
                     control_type: 'icon',
                   },
                 },
-              ]
-            : []),
-        ],
+              }
+            : {}),
+        },
       }),
       'utf8',
     );
@@ -158,6 +140,7 @@ async function writeReplayBookFixture(options: FixtureOptions = {}) {
   const steps: Record<string, unknown>[] = [
     {
       action: 'Input',
+      desc: 'human-only note',
       param: {
         locate: [80, 40],
         value: '13800138000',
@@ -352,12 +335,10 @@ steps:
 `),
     ).toThrow('updatedAt');
 
-    const { root, replayFilePath } = await writeReplayBookFixture({
-      overrideSha256: '0'.repeat(64),
-    });
-    await expect(loadReplayBook(replayFilePath)).rejects.toThrow(
-      'sha256 mismatch',
-    );
+    const { root, replayFilePath } = await writeReplayBookFixture();
+    const { book } = await loadReplayBook(replayFilePath);
+    expect(book.steps[0].desc).toBe('human-only note');
+    expect(book.steps[1].desc).toBeUndefined();
 
     const traversalFile = path.join(root, 'bad.replay.yaml');
     await writeFile(
@@ -381,62 +362,66 @@ steps:
     );
   });
 
-  it('parses BBox-only .echo.yaml targets, rejects legacy point fields, and resolves recorded points via tightest containing BBox', () => {
-    expect(() =>
-      parseEchoFrameTargetsYaml(`
+  it('uses exact coordinate keys even for overlapping boxes and fractional points', () => {
+    const sidecar = parseEchoSidecarYaml(`
 schemaVersion: 1
-image:
-  file: shot-01.png
-  width: 200
-  height: 160
-targets:
-  - point: [80, 40]
-    desc: 手机号输入框
-    query:
-      bbox: { x: 30, y: 28, width: 120, height: 24 }
-      control_type: input
-`),
-    ).toThrow('Invalid Echo targets file');
-
-    const frameTargets = parseEchoFrameTargetsYaml(`
-schemaVersion: 1
-image:
-  file: shot-02.png
-  width: 200
-  height: 160
-targets:
-  - desc: 注册表单外层卡片
-    query:
-      bbox: { x: 10, y: 10, width: 180, height: 140 }
-      control_type: image
-  - desc: 用户协议复选框
-    query:
-      bbox: { x: 40, y: 102, width: 16, height: 16 }
-      control_type: checkbox
-  - desc: 右侧按钮A
-    query:
-      bbox: { x: 100, y: 50, width: 40, height: 20 }
-      control_type: button
-  - desc: 右侧重叠同面积按钮B
-    query:
-      bbox: { x: 110, y: 50, width: 40, height: 20 }
-      control_type: button
+points:
+  "0,0":
+    query: { bbox: { x: 0, y: 0, width: 20, height: 20 }, control_type: icon }
+  "1.5,2":
+    query: { bbox: { x: 0, y: 0, width: 30, height: 30 }, control_type: button }
 `);
+    expect(sidecar.points[toEchoPointKey([1.5, 2])].query.control_type).toBe(
+      'button',
+    );
+    expect(sidecar.points[toEchoPointKey([0, 0])].query.control_type).toBe(
+      'icon',
+    );
+    expect(sidecar.points[toEchoPointKey([1, 2])]).toBeUndefined();
+  });
 
-    // Nested overlap: smaller inner checkbox wins over outer container card
-    expect(resolveEchoTargetForPoint(frameTargets, [48, 110])?.desc).toBe(
-      '用户协议复选框',
+  it('rejects duplicate and noncanonical keys and legacy metadata', () => {
+    const entry =
+      'query: { bbox: { x: 0, y: 0, width: 1, height: 1 }, control_type: icon }';
+    const header = 'schemaVersion: 1\npoints:\n';
+    const line = `  "0,0": { ${entry} }\n`;
+    expect(() => parseEchoSidecarYaml(header + line + line)).toThrow(
+      /duplicated mapping key/,
     );
-    // Clicking inside outer card but outside inner controls hits outer card
-    expect(resolveEchoTargetForPoint(frameTargets, [18, 18])?.desc).toBe(
-      '注册表单外层卡片',
-    );
-    // Equal-area overlap: [135, 60] is closer to center of B (130, 60) than A (120, 60)
-    expect(resolveEchoTargetForPoint(frameTargets, [135, 60])?.desc).toBe(
-      '右侧重叠同面积按钮B',
-    );
-    // Point outside all target BBoxes returns undefined
-    expect(resolveEchoTargetForPoint(frameTargets, [4, 4])).toBeUndefined();
+    for (const key of ['01,2', '1, 2', '-1,2', '1,2,3', 'NaN,0']) {
+      expect(() =>
+        parseEchoSidecarYaml(header + line.replace('0,0', key)),
+      ).toThrow(/coordinate key/);
+    }
+    expect(() =>
+      parseEchoSidecarYaml(`${header}${line}image: {}\ntargets: []`),
+    ).toThrow(/Invalid Echo sidecar/);
+  });
+
+  it('checks points and boxes against the actual screenshot dimensions', async () => {
+    const { root, replayFilePath } = await writeReplayBookFixture();
+    for (const [key, x] of [
+      ['200,0', 0],
+      ['0,0', 200],
+    ] as const) {
+      await writeFile(
+        path.join(root, 'screenshots/shot-01.echo.yaml'),
+        yaml.dump({
+          schemaVersion: 1,
+          points: {
+            [key]: {
+              query: {
+                bbox: { x, y: 0, width: 1, height: 1 },
+                control_type: 'icon',
+              },
+            },
+          },
+        }),
+      );
+      await expect(loadReplayBook(replayFilePath)).rejects.toThrow(
+        'outside image bounds',
+      );
+    }
   });
 });
 
@@ -642,6 +627,9 @@ describe('Agent.replay execution with @midscene/echo', () => {
     const planInstruction = rs.mocked(standardPlan).mock.calls[0][0].text;
     expect(planInstruction).toContain('注册一个测试账号并提交表单');
     expect(planInstruction).toContain('Remaining reference actions');
+    expect(planInstruction).toContain('input');
+    expect(planInstruction).not.toContain('human-only note');
+    expect(planInstruction).not.toContain('undefined');
     expect(executedCalls).toEqual([{ action: 'Sleep', param: { timeMs: 2 } }]);
   });
 
@@ -664,7 +652,7 @@ describe('Agent.replay execution with @midscene/echo', () => {
     expect(standardPlan).not.toHaveBeenCalled();
   });
 
-  it('fails fast before hitting Echo when .echo.yaml is missing, point misses all BBoxes, or modelFamily is wrong', async () => {
+  it('fails fast before hitting Echo when .echo.yaml is missing, point is absent despite falling inside a BBox, or modelFamily is wrong', async () => {
     const { root, replayFilePath } = await writeReplayBookFixture({
       omitSidecarForShot2: true,
     });
@@ -673,21 +661,21 @@ describe('Agent.replay execution with @midscene/echo', () => {
     rs.stubGlobal('fetch', fetchMock);
 
     await expect(agent.replay(replayFilePath)).rejects.toThrow(
-      'requires precompiled Echo targets file',
+      'requires precompiled Echo sidecar',
     );
     expect(fetchMock).not.toHaveBeenCalled();
 
-    const missReplayPath = path.join(root, 'miss-bbox.replay.yaml');
+    const missReplayPath = path.join(root, 'miss-point.replay.yaml');
     await writeFile(
       missReplayPath,
       yaml.dump({
         schemaVersion: 1,
         meta: { title: 'Miss', createdAt: '2026-12-29T14:00:00+08:00' },
-        task: { prompt: 'Click outside bbox' },
+        task: { prompt: 'Click uncompiled point' },
         steps: [
           {
             action: 'Tap',
-            param: { locate: [5, 5] },
+            param: { locate: [81, 40] },
             before: './screenshots/shot-01.png',
             after: './screenshots/shot-02.png',
           },
@@ -696,7 +684,7 @@ describe('Agent.replay execution with @midscene/echo', () => {
       'utf8',
     );
     await expect(agent.replay(missReplayPath)).rejects.toThrow(
-      'does not fall inside any target BBox',
+      'missing precompiled point "81,40"',
     );
     expect(fetchMock).not.toHaveBeenCalled();
 

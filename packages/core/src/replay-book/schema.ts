@@ -37,6 +37,8 @@ const plainRecordSchema = z
 export const replayBookStepSchema = z
   .object({
     action: nonBlankString,
+    // Human-readable note only. Replay and planning ignore it.
+    desc: z.string().optional(),
     param: plainRecordSchema.optional(),
     before: nonBlankString,
     after: nonBlankString,
@@ -109,7 +111,7 @@ export function getImageMimeType(filePath: string): string {
   return mime;
 }
 
-export function deriveEchoTargetsPath(imageFilePath: string): string {
+export function deriveEchoSidecarPath(imageFilePath: string): string {
   getImageMimeType(imageFilePath);
   const ext = path.extname(imageFilePath);
   return `${imageFilePath.slice(0, -ext.length)}.echo.yaml`;

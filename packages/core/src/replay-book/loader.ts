@@ -1,14 +1,10 @@
-import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { imageInfoOfBase64 } from '@midscene/shared/img';
-import {
-  type EchoFrameTargets,
-  parseEchoFrameTargetsYaml,
-} from './echo-targets';
+import { type EchoSidecar, parseEchoSidecarYaml } from './echo-sidecar';
 import {
   type ReplayBook,
-  deriveEchoTargetsPath,
+  deriveEchoSidecarPath,
   getImageMimeType,
   parseReplayBookYaml,
 } from './schema';
@@ -16,11 +12,11 @@ import {
 export interface LoadedReplayFrame {
   relativePath: string;
   filePath: string;
-  echoTargetsPath: string;
+  echoSidecarPath: string;
   width: number;
   height: number;
   dataUrl: string;
-  echoTargets?: EchoFrameTargets;
+  echoSidecar?: EchoSidecar;
 }
 
 export interface LoadedReplayBook {
@@ -72,12 +68,14 @@ async function assertFileExists(
   }
 }
 
-async function loadEchoTargetsIfPresent(
-  echoTargetsPath: string,
-): Promise<EchoFrameTargets | undefined> {
+async function loadEchoSidecarIfPresent(
+  echoSidecarPath: string,
+  width: number,
+  height: number,
+): Promise<EchoSidecar | undefined> {
   let content: string;
   try {
-    content = await readFile(echoTargetsPath, 'utf8');
+    content = await readFile(echoSidecarPath, 'utf8');
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
       return undefined;
@@ -85,10 +83,26 @@ async function loadEchoTargetsIfPresent(
     throw error;
   }
   try {
-    return parseEchoFrameTargetsYaml(content);
+    const sidecar = parseEchoSidecarYaml(content);
+    for (const [key, entry] of Object.entries(sidecar.points)) {
+      const [x, y] = key.split(',').map(Number);
+      if (x >= width || y >= height) {
+        throw new Error(
+          `Point "${key}" is outside image bounds (${width}x${height})`,
+        );
+      }
+      for (const { bbox } of [entry.query, ...(entry.references ?? [])]) {
+        if (bbox.x >= width || bbox.y >= height) {
+          throw new Error(
+            `BBox origin for "${key}" is outside image bounds (${width}x${height})`,
+          );
+        }
+      }
+    }
+    return sidecar;
   } catch (error) {
     throw new Error(
-      `Invalid Echo targets file "${echoTargetsPath}": ${error instanceof Error ? error.message : String(error)}`,
+      `Invalid Echo sidecar "${echoSidecarPath}": ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     );
   }
@@ -113,45 +127,21 @@ async function loadBeforeFrame(
   const mime = getImageMimeType(filePath);
   const dataUrl = `data:${mime};base64,${buffer.toString('base64')}`;
   const { width, height } = await imageInfoOfBase64(dataUrl);
-  const echoTargetsPath = deriveEchoTargetsPath(filePath);
-  const echoTargets = await loadEchoTargetsIfPresent(echoTargetsPath);
-
-  if (echoTargets) {
-    const expectedFileName = path.basename(filePath);
-    if (echoTargets.image.file !== expectedFileName) {
-      throw new Error(
-        `Echo targets file "${echoTargetsPath}" declares image.file "${echoTargets.image.file}", expected "${expectedFileName}"`,
-      );
-    }
-    if (
-      echoTargets.image.width !== width ||
-      echoTargets.image.height !== height
-    ) {
-      throw new Error(
-        `Echo targets file "${echoTargetsPath}" dimensions (${echoTargets.image.width}x${echoTargets.image.height}) do not match "${expectedFileName}" (${width}x${height})`,
-      );
-    }
-    if (echoTargets.image.sha256) {
-      const actualSha256 = createHash('sha256')
-        .update(buffer)
-        .digest('hex')
-        .toLowerCase();
-      if (actualSha256 !== echoTargets.image.sha256) {
-        throw new Error(
-          `Screenshot "${expectedFileName}" sha256 mismatch with "${echoTargetsPath}": recompile Echo targets after changing screenshots`,
-        );
-      }
-    }
-  }
+  const echoSidecarPath = deriveEchoSidecarPath(filePath);
+  const echoSidecar = await loadEchoSidecarIfPresent(
+    echoSidecarPath,
+    width,
+    height,
+  );
 
   return {
     relativePath,
     filePath,
-    echoTargetsPath,
+    echoSidecarPath,
     width,
     height,
     dataUrl,
-    echoTargets,
+    echoSidecar,
   };
 }
 

@@ -1,23 +1,20 @@
 export {
-  echoFrameReferenceSchema,
-  echoFrameTargetSchema,
-  echoFrameTargetsSchema,
-  parseEchoFrameTargetsObject,
-  parseEchoFrameTargetsYaml,
-  resolveEchoTargetForPoint,
-  toEchoReferenceAnchors,
-  type EchoFrameImageMeta,
-  type EchoFrameReference,
-  type EchoFrameTarget,
-  type EchoFrameTargets,
-} from './echo-targets';
+  echoSidecarEntrySchema,
+  echoSidecarSchema,
+  parseEchoSidecarObject,
+  parseEchoSidecarYaml,
+  toEchoPointKey,
+  type EchoPointKey,
+  type EchoSidecarEntry,
+  type EchoSidecar,
+} from './echo-sidecar';
 export {
   loadReplayBook,
   type LoadedReplayBook,
   type LoadedReplayFrame,
 } from './loader';
 export {
-  deriveEchoTargetsPath,
+  deriveEchoSidecarPath,
   getImageMimeType,
   parseReplayBookObject,
   parseReplayBookYaml,
