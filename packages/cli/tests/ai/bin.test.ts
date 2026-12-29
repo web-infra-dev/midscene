@@ -116,6 +116,8 @@ describe.skipIf(!shouldRunAITest)('bin', () => {
 
 web:
   url: ${siteUrl('shop.html')}
+  # Keep all six product rows visible for the screenshot-based price assertion.
+  viewportHeight: 1440
   output: ${output}
 
 tasks:

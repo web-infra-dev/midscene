@@ -25,9 +25,10 @@ describe(
       });
 
       await expect(async () => {
-        await ctx.agent!.aiAct(
-          'type "standard_user" in user name input, type "secret_sauce" in password',
-        );
+        // A planner can retry the action and paraphrase the hook error.
+        await ctx.agent!.aiInput('the username field', {
+          value: 'standard_user',
+        });
       }).rejects.toThrow('this is an error in beforeInvokeAction');
     });
 
