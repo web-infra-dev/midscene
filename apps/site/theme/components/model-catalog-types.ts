@@ -4,9 +4,17 @@ export type Locale = 'zh' | 'en';
 export type LocalizedString = string | Record<Locale, string>;
 export type ProviderBadgeTone = 'green' | 'brand';
 
+export interface ModelBenchmarkOverride {
+  accuracy: number;
+  performance?: number;
+  economy?: number;
+}
+
 export interface SeriesModelEntry {
   modelFamily: string;
   recommended?: boolean;
+  /** Optional local benchmark metrics for models not listed in public grounding-accuracy.json. */
+  benchmark?: ModelBenchmarkOverride;
 }
 
 export interface ModelCatalogEntry extends SeriesModelEntry {

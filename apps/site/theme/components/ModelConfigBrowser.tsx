@@ -129,17 +129,42 @@ function ModelBenchmarkSection({
     );
   }
 
+  const mergedRows = useMemo(() => {
+    const scored: Array<{
+      model: string;
+      accuracy?: number;
+      performance?: number;
+      economy?: number;
+    }> = [
+      ...models.map((row) => ({
+        model: row.model,
+        accuracy: row.accuracy,
+        performance: row.performance,
+        economy: row.economy,
+      })),
+    ];
+    const unscored: typeof scored = [];
+    for (const extra of extraModels) {
+      if (extra.benchmark) {
+        scored.push({
+          model: extra.model,
+          accuracy: extra.benchmark.accuracy,
+          performance: extra.benchmark.performance,
+          economy: extra.benchmark.economy,
+        });
+      } else {
+        unscored.push({ model: extra.model });
+      }
+    }
+    scored.sort((a, b) => (b.accuracy ?? -1) - (a.accuracy ?? -1));
+    return [...scored, ...unscored];
+  }, [models, extraModels]);
+
   const canExpand = totalCount > DEFAULT_VISIBLE_BENCHMARK_ROWS;
-  const visibleModels =
+  const visibleRows =
     canExpand && !expanded
-      ? models.slice(0, DEFAULT_VISIBLE_BENCHMARK_ROWS)
-      : models;
-  const remainingSlots = Math.max(
-    0,
-    DEFAULT_VISIBLE_BENCHMARK_ROWS - visibleModels.length,
-  );
-  const visibleExtra =
-    canExpand && !expanded ? extraModels.slice(0, remainingSlots) : extraModels;
+      ? mergedRows.slice(0, DEFAULT_VISIBLE_BENCHMARK_ROWS)
+      : mergedRows;
 
   return (
     <div className="model-benchmark-section is-top">
@@ -194,7 +219,7 @@ function ModelBenchmarkSection({
             </tr>
           </thead>
           <tbody>
-            {visibleModels.map((row) => {
+            {visibleRows.map((row) => {
               const isRec = isCatalogModelRecommended(
                 row.model,
                 recommendedLabel,
@@ -217,59 +242,32 @@ function ModelBenchmarkSection({
                       ) : null}
                     </span>
                   </td>
-                  <td className="model-benchmark-acc-cell">
-                    {row.accuracy.toFixed(1)}%
+                  <td
+                    className={
+                      row.accuracy !== undefined
+                        ? 'model-benchmark-acc-cell'
+                        : 'model-benchmark-num-cell'
+                    }
+                  >
+                    {row.accuracy !== undefined ? (
+                      `${row.accuracy.toFixed(1)}%`
+                    ) : (
+                      <span className="model-benchmark-empty">—</span>
+                    )}
                   </td>
                   <td className="model-benchmark-num-cell">
-                    {row.performance.toFixed(2)}s
+                    {row.performance !== undefined ? (
+                      `${row.performance.toFixed(2)}s`
+                    ) : (
+                      <span className="model-benchmark-empty">—</span>
+                    )}
                   </td>
                   <td className="model-benchmark-num-cell">
-                    {formatEconomy(row.economy, isZh)}
-                  </td>
-                  <td className="model-benchmark-action-col">
-                    <button
-                      type="button"
-                      aria-pressed={isSelected}
-                      className={`model-use-btn${isSelected ? ' is-selected' : ''}`}
-                      onClick={() => onSelectModel?.(row.model)}
-                    >
-                      {isZh ? '使用' : 'Use'}
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-            {visibleExtra.map((row) => {
-              const isRec = isCatalogModelRecommended(
-                row.model,
-                recommendedLabel,
-              );
-              const isSelected = row.model === selectedModel;
-              return (
-                <tr
-                  key={row.model}
-                  className={isSelected ? 'is-recommended' : undefined}
-                >
-                  <td className="model-benchmark-name-cell">
-                    <span className="model-benchmark-name-inner">
-                      <span className="model-benchmark-model-name">
-                        {row.model}
-                      </span>
-                      {isRec ? (
-                        <span className="model-benchmark-rec-badge">
-                          {isZh ? '推荐' : 'Recommended'}
-                        </span>
-                      ) : null}
-                    </span>
-                  </td>
-                  <td className="model-benchmark-num-cell">
-                    <span className="model-benchmark-empty">—</span>
-                  </td>
-                  <td className="model-benchmark-num-cell">
-                    <span className="model-benchmark-empty">—</span>
-                  </td>
-                  <td className="model-benchmark-num-cell">
-                    <span className="model-benchmark-empty">—</span>
+                    {row.economy !== undefined ? (
+                      formatEconomy(row.economy, isZh)
+                    ) : (
+                      <span className="model-benchmark-empty">—</span>
+                    )}
                   </td>
                   <td className="model-benchmark-action-col">
                     <button

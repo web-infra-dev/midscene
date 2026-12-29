@@ -8,6 +8,7 @@ import {
 import type {
   Locale,
   LocalizedString,
+  ModelBenchmarkOverride,
   ModelCatalogEntry,
   ProviderBadgeTone,
   ProviderCatalogEntry,
@@ -151,6 +152,7 @@ export function getFeaturedProvidersForSeries(
 
 export interface ExtraCatalogModel {
   model: string;
+  benchmark?: ModelBenchmarkOverride;
 }
 
 /** Models in the catalog for a series that are not present in the public grounding benchmark JSON. */
@@ -164,7 +166,7 @@ export function getSeriesExtraModels(
   const result: ExtraCatalogModel[] = [];
   for (const [modelId, entry] of Object.entries(modelCatalog)) {
     if (entry.series !== series || benchmarkSet.has(modelId)) continue;
-    result.push({ model: modelId });
+    result.push({ model: modelId, benchmark: entry.benchmark });
   }
   return result;
 }

@@ -33,15 +33,15 @@ export const modelManifest = {
   },
   gemini: {
     title: { zh: 'Google Gemini', en: 'Google Gemini' },
-    recommendedLabel: 'Gemini 4 Hydrogen',
+    recommendedLabel: 'Gemini Helium',
     series: 'Gemini',
-    defaultModel: 'gemini-4-hydrogen',
+    defaultModel: 'gemini-helium',
   },
   gpt: {
     title: { zh: 'OpenAI GPT', en: 'OpenAI GPT' },
-    recommendedLabel: 'GPT-6.2 Sol',
+    recommendedLabel: 'GPT-6.1 Terra',
     series: 'GPT',
-    defaultModel: 'gpt-6.2-sol',
+    defaultModel: 'gpt-6.1-terra',
   },
   kimi: {
     title: { zh: '月之暗面 Kimi', en: 'Moonshot Kimi' },
@@ -81,9 +81,9 @@ export const modelManifest = {
   },
   'tencent-hy': {
     title: { zh: '腾讯混元 HY', en: 'Tencent HY' },
-    recommendedLabel: 'Tencent HY4 Flash',
+    recommendedLabel: 'Tencent HY4',
     series: 'Hunyuan',
-    defaultModel: 'hy4-flash',
+    defaultModel: 'hy4',
   },
   jev: {
     title: { zh: 'Jev', en: 'Jev' },
