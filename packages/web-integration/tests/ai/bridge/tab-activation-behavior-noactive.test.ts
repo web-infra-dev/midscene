@@ -2,6 +2,9 @@ import path from 'node:path';
 import { AgentOverChromeBridge } from '@/bridge-mode/agent-cli-side';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import dotenv from 'dotenv';
+import { useDeviceSite } from '../../../../../scripts/e2e/use-site';
+
+const siteUrl = useDeviceSite();
 
 dotenv.config({
   path: path.resolve(__dirname, '../../../../../.env'),
@@ -68,7 +71,7 @@ function createExampleTarget(label: string): { token: string; url: string } {
     .slice(2, 8)}`;
   return {
     token,
-    url: `https://example.com/?${token}`,
+    url: `${siteUrl('example.html')}?${token}`,
   };
 }
 

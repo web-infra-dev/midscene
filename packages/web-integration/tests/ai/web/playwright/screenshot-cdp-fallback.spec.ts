@@ -35,10 +35,7 @@ test.describe('playwright screenshot CDP fallback', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('https://www.example.com', {
-      waitUntil: 'domcontentloaded',
-      timeout: 15_000,
-    });
+    await page.setContent('<h1>Example Domain</h1>');
 
     // Inject a @font-face pointing to the local slow server,
     // causing Playwright's screenshot to hang on "waiting for fonts to load"

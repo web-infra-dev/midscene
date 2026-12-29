@@ -1,6 +1,9 @@
 import { AgentOverChromeBridge } from '@/bridge-mode/agent-cli-side';
 import { sleep } from '@midscene/core/utils';
 import { describe, it, rs } from '@rstest/core';
+import { useDeviceSite } from '../../../../../scripts/e2e/use-site';
+
+const siteUrl = useDeviceSite();
 
 rs.setConfig({
   testTimeout: 300 * 1000,
@@ -16,7 +19,7 @@ describeIf('open new tab in bridge mode', () => {
     },
     async () => {
       const agent = new AgentOverChromeBridge();
-      await agent.connectNewTabWithUrl('https://www.baidu.com');
+      await agent.connectNewTabWithUrl(siteUrl('search.html'));
 
       await agent.aiAct('search "midscene github" and open the first result');
 

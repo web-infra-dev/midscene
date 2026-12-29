@@ -1,9 +1,8 @@
 import { expect } from 'playwright/test';
+import { registerSite } from '../../../../../../scripts/e2e/site-server';
 import { test } from './fixture';
 
-test.beforeEach(async ({ page }) => {
-  await page.goto('https://todomvc.com/examples/react/dist/');
-});
+const siteUrl = registerSite(test);
 
 const CACHE_TIME_OUT = process.env.MIDSCENE_CACHE;
 const VISIBLE_TODO_LIST_QUERY =
@@ -30,11 +29,7 @@ async function queryVisibleTodoListWithRetry(
 
 test.describe('ai todo describe', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('https://todomvc.com/examples/react/dist/');
-    // Clear localStorage to avoid stale todo items from previous test runs
-    await page.evaluate(() => localStorage.clear());
-    await page.reload();
-    await page.waitForLoadState('networkidle');
+    await page.goto(siteUrl('todo-mvc.html'));
   });
 
   test('ai todo', async ({ ai, aiQuery, page }) => {

@@ -1,5 +1,6 @@
+# For manual runs, start node scripts/e2e/site-server.js from the repo root and export the printed URL.
 web:
-  url: https://github.com/
+  url: ${MIDSCENE_FIXTURE_URL}repo.html
   output: ./output/demo.json
 
 tasks:
@@ -9,7 +10,7 @@ tasks:
           prompt: Please determine whether there is a specific on the page.
           images:
             - name: The specific logo
-              url: https://github.githubassets.com/assets/GitHub-Mark-ea2971cee799.png
+              url: ${MIDSCENE_FIXTURE_URL}github-logo.png
           convertHttpImage2Base64: true
 
       - aiHover:
@@ -17,7 +18,7 @@ tasks:
           prompt: the area contains the image.
           images:
             - name: target image
-              url: https://github.githubassets.com/assets/GitHub-Mark-ea2971cee799.png
+              url: ${MIDSCENE_FIXTURE_URL}github-logo.png
           convertHttpImage2Base64: true
 
       - aiTap:
@@ -25,5 +26,5 @@ tasks:
           prompt: the area contains the image.
           images:
             - name: target image
-              url: https://github.githubassets.com/assets/GitHub-Mark-ea2971cee799.png
+              url: ${MIDSCENE_FIXTURE_URL}github-logo.png
           convertHttpImage2Base64: true

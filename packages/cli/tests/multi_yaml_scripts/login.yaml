@@ -1,7 +1,8 @@
 # login to sauce demo, extract the items info into a json file, and assert the price of 'Sauce Labs Fleece Jacket'
 
 web:
-  url: https://www.saucedemo.com/
+  serve: ../../scripts/e2e/site
+  url: shop.html
 
 tasks:
   - name: login

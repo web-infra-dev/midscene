@@ -1,6 +1,9 @@
 import { sleep } from '@midscene/core/utils';
 import { beforeAll, describe, it, rs } from '@rstest/core';
+import { useSite } from '../../../../scripts/e2e/use-site';
 import { ComputerAgent, ComputerDevice } from '../../src';
+
+const siteUrl = useSite();
 
 rs.setConfig({
   testTimeout: 240 * 1000,
@@ -42,7 +45,7 @@ describe('chinese and non-ASCII input', () => {
       // Navigate to a search engine
       await agent.aiAct('click on address bar');
       await sleep(500);
-      await agent.aiAct('type "google.com" and press Enter');
+      await agent.aiAct(`type "${siteUrl('search.html')}" and press Enter`);
 
       await sleep(3000);
 

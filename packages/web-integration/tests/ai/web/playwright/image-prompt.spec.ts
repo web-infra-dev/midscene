@@ -1,8 +1,13 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { sleep } from '@midscene/core/utils';
 import { expect } from '@playwright/test';
+import {
+  registerSite,
+  siteRoot,
+} from '../../../../../../scripts/e2e/site-server';
 import { test } from './fixture';
+
+const siteUrl = registerSite(test);
 
 const CACHE_TIME_OUT = process.env.MIDSCENE_CACHE;
 
@@ -11,14 +16,14 @@ test('prompting with images', async ({ page, aiBoolean, aiAssert, aiTap }) => {
     test.setTimeout(200 * 1000);
   }
 
-  await page.goto('https://github.com/web-infra-dev/midscene');
+  await page.goto(siteUrl('repo.html'));
 
   const positiveCheck = await aiBoolean({
     prompt: 'Please determine whether there is logo1 on the page.',
     images: [
       {
         name: 'logo1',
-        url: 'https://github.githubassets.com/assets/GitHub-Mark-ea2971cee799.png',
+        url: siteUrl('github-logo.png'),
       },
     ],
     convertHttpImage2Base64: true,
@@ -31,7 +36,7 @@ test('prompting with images', async ({ page, aiBoolean, aiAssert, aiTap }) => {
     images: [
       {
         name: 'logo1',
-        url: 'https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_272x92dp.png',
+        url: siteUrl('apple.png'),
       },
     ],
     convertHttpImage2Base64: true,
@@ -44,7 +49,7 @@ test('prompting with images', async ({ page, aiBoolean, aiAssert, aiTap }) => {
     images: [
       {
         name: 'logo1',
-        url: path.resolve(__dirname, '../../fixtures/github-logo.png'),
+        url: path.resolve(siteRoot, 'github-logo.png'),
       },
     ],
   });
@@ -54,15 +59,13 @@ test('prompting with images', async ({ page, aiBoolean, aiAssert, aiTap }) => {
     images: [
       {
         name: 'logo1',
-        url: path.resolve(__dirname, '../../fixtures/github-logo.png'),
+        url: path.resolve(siteRoot, 'github-logo.png'),
       },
     ],
   });
 
-  await sleep(2000);
-
-  // After click the left top github logo, page will jump to github home
-  await aiAssert('The is no text "midscene" in current page.');
+  await expect(page).toHaveURL(siteUrl('home.html'));
+  await aiAssert('There is no text "midscene" on the current page.');
 });
 
 test('does not treat reference image content as current screenshot content', async ({
@@ -81,7 +84,7 @@ test('does not treat reference image content as current screenshot content', asy
     images: [
       {
         name: 'github-logo',
-        url: path.resolve(__dirname, '../../fixtures/github-logo.png'),
+        url: path.resolve(siteRoot, 'github-logo.png'),
       },
     ],
   });
@@ -93,7 +96,7 @@ test('does not treat reference image content as current screenshot content', asy
     images: [
       {
         name: 'github-logo',
-        url: path.resolve(__dirname, '../../fixtures/github-logo.png'),
+        url: path.resolve(siteRoot, 'github-logo.png'),
       },
     ],
   });

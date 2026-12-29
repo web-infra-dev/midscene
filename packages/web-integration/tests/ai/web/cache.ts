@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
 import os from 'node:os';
+import { join } from 'node:path';
 import { PuppeteerAgent } from '@midscene/web/puppeteer';
 import puppeteer from 'puppeteer';
+import { siteRoot } from '../../../../../scripts/e2e/site-server';
 import 'dotenv/config'; // read environment variables from .env file
 
 const sleep = (ms: number | undefined) => new Promise((r) => setTimeout(r, ms));
@@ -18,7 +21,7 @@ Promise.resolve(
       deviceScaleFactor: os.platform() === 'darwin' ? 2 : 1, // this is used to avoid flashing on UI Mode when doing screenshot on Mac
     });
 
-    await page.goto('https://example.com/');
+    await page.setContent(readFileSync(join(siteRoot, 'example.html'), 'utf8'));
     await sleep(5000);
 
     // 👀 init Midscene agent
@@ -26,7 +29,7 @@ Promise.resolve(
       cache: true,
     });
 
-    await agent.aiAssert('this is the example.com page');
+    await agent.aiAssert('the main heading is Example Domain');
 
     // Also perform an aiAct to generate planning cache
     try {

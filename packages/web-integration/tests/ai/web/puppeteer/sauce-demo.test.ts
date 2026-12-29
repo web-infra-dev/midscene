@@ -1,8 +1,10 @@
 import { PuppeteerAgent } from '@/puppeteer';
-import { sleep } from '@midscene/core/utils';
 import { describe, expect, it, rs } from '@rstest/core';
+import { useSite } from '../../../../../../scripts/e2e/use-site';
 import { DEFAULT_TEST_TIMEOUT, createTestContext } from './test-utils';
 import { launchPage } from './utils';
+
+const siteUrl = useSite();
 
 describe(
   'Sauce Demo Tests',
@@ -10,9 +12,7 @@ describe(
     const ctx = createTestContext();
 
     it.skipIf(!!process.env.CI)('Sauce Demo by Swag Lab', async () => {
-      const { originPage, reset } = await launchPage(
-        'https://www.saucedemo.com/',
-      );
+      const { originPage, reset } = await launchPage(siteUrl('shop.html'));
       ctx.resetFn = reset;
       const onTaskStartTip = rs.fn();
       const beforeInvokeAction = rs.fn();
@@ -50,7 +50,7 @@ describe(
         { domIncluded: true, screenshotIncluded: false },
       );
       console.log('item list', items);
-      expect(items[0].imageUrl).toContain('/static/media/');
+      expect(items[0].imageUrl).toContain('/assets/');
       expect(items.length).toBeGreaterThanOrEqual(2);
 
       await ctx.agent.aiAssert('The price of "Sauce Labs Backpack" is 29.99');
@@ -88,15 +88,11 @@ describe(
     });
 
     it('Sauce Demo by Swag Lab - aiQuery', async () => {
-      const { originPage, reset } = await launchPage(
-        'https://www.saucedemo.com/',
-      );
+      const { originPage, reset } = await launchPage(siteUrl('shop.html'));
       ctx.resetFn = reset;
       ctx.agent = new PuppeteerAgent(originPage, {
         cacheId: 'puppeteer(Sauce Demo by Swag Lab)',
       });
-
-      await sleep(10 * 1000);
 
       const title = await ctx.agent.aiQuery('the page title, string');
       const list = await ctx.agent.aiQuery(

@@ -1,8 +1,11 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, rs } from '@rstest/core';
+import { useSite } from '../../../../scripts/e2e/use-site';
 import { type ComputerAgent, agentFromComputer } from '../../src';
 import { openBrowserAndNavigate } from './test-utils';
+
+const siteUrl = useSite();
 
 rs.setConfig({
   testTimeout: 120 * 1000,
@@ -137,10 +140,7 @@ describe('computer todo app automation', () => {
         throw new Error('ComputerAgent was not initialized');
       }
 
-      await openBrowserAndNavigate(
-        agent,
-        'https://todomvc.com/examples/react/dist/',
-      );
+      await openBrowserAndNavigate(agent, siteUrl('todo-mvc.html'));
 
       await agent.aiAct(
         'Prepare the TodoMVC page for a clean test. Close any browser startup popup if present. If todo items already exist, delete every item with its × button. Stop when the task input is visible and the todo list is empty.',

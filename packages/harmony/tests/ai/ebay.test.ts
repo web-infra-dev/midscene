@@ -1,14 +1,15 @@
 import { sleep } from '@midscene/core/utils';
-import { beforeAll, describe, it, rs } from '@rstest/core';
+import { afterAll, beforeAll, describe, it, rs } from '@rstest/core';
 import { HarmonyAgent, HarmonyDevice, getConnectedDevices } from '../../src';
+import { useHarmonySite } from './fixture-site';
+
+const siteUrl = useHarmonySite();
 
 rs.setConfig({
   testTimeout: 240 * 1000,
 });
 
-const pageUrl = 'https://www.ebay.com';
-
-describe('Test eBay search', () => {
+describe('Headphone search', () => {
   let agent: HarmonyAgent;
 
   beforeAll(async () => {
@@ -18,7 +19,7 @@ describe('Test eBay search', () => {
       aiActionContext:
         'This is a HarmonyOS device. The system language is Chinese. If any popup appears, dismiss or agree to it.',
     });
-    await page.connect();
+    const pageUrl = await siteUrl(await page.connect(), 'search.html');
 
     // Go to home screen, find and open the browser, then navigate to URL
     await page.home();
@@ -29,6 +30,10 @@ describe('Test eBay search', () => {
       `click the search/URL bar, type "${pageUrl}" and press Enter to navigate`,
     );
     await sleep(5000);
+  });
+
+  afterAll(async () => {
+    await agent?.destroy();
   });
 
   it(

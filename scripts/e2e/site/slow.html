@@ -1,0 +1,10 @@
+<!doctype html><title>Slow request</title>
+<body>
+  <script>
+    fetch('/slow')
+      .then((r) => r.text())
+      .then((text) => {
+        document.body.textContent = text;
+      });
+  </script>
+</body>

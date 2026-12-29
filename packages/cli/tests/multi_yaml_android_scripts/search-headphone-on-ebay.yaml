@@ -1,7 +1,8 @@
+# For manual runs, start node scripts/e2e/site-server.js from the repo root and export the printed URL.
 # search headphone on ebay, extract the items info into a json file, and assert the shopping cart icon
 
 android:
-  launch: https://www.ebay.com
+  launch: ${MIDSCENE_FIXTURE_URL}search.html
   deviceId: s4ey59ytbitot4yp
 
 tasks:
@@ -14,8 +15,7 @@ tasks:
 
   - name: search headphones
     flow:
-      - aiAction: open browser and navigate to ebay.com
-      - aiAction: type 'Headphones' in ebay search box, click the search button
+      - aiAction: type 'Headphones' in the search box, click the search button
       - sleep: 5000
       - aiAction: scroll down the page for 800px
 

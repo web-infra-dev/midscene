@@ -1,6 +1,7 @@
 import { PuppeteerAgent } from '@/puppeteer';
 import { sleep } from '@midscene/core/utils';
 import { describe, expect, it } from '@rstest/core';
+import { useSite } from '../../../../../../scripts/e2e/use-site';
 import {
   DEFAULT_TEST_TIMEOUT,
   createTestContext,
@@ -8,13 +9,15 @@ import {
 } from './test-utils';
 import { launchPage } from './utils';
 
+const siteUrl = useSite();
+
 describe(
   'Pinch zoom gesture (Web)',
   () => {
     const ctx = createTestContext();
 
     it('Pinch action is always available in action space', async () => {
-      const { originPage, reset } = await launchPage('https://www.example.com');
+      const { originPage, reset } = await launchPage(siteUrl('example.html'));
       ctx.resetFn = reset;
       ctx.agent = new PuppeteerAgent(originPage);
 
@@ -25,7 +28,7 @@ describe(
     });
 
     it('Swipe action is NOT available without enableTouchEventsInActionSpace', async () => {
-      const { originPage, reset } = await launchPage('https://www.example.com');
+      const { originPage, reset } = await launchPage(siteUrl('example.html'));
       ctx.resetFn = reset;
       ctx.agent = new PuppeteerAgent(originPage);
 

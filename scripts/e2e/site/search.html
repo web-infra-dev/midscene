@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Search</title>
+<link rel="stylesheet" href="base.css" />
+<style>
+  nav {
+    float: right;
+  }
+  input {
+    width: 55%;
+  }
+  aside {
+    position: sticky;
+    top: 0;
+    background: white;
+    float: left;
+    width: 30%;
+  }
+  #items {
+    margin-left: 32%;
+  }
+</style>
+<nav>
+  <a href="search.html" target="_blank">文库</a> · <a href="shop.html">Login</a>
+</nav>
+<h1>Search</h1>
+<form>
+  <input type="search" name="q" placeholder="Search" required />
+  <button>Search</button>
+</form>
+<main></main>
+<script>
+  const query = new URLSearchParams(location.search).get('q');
+  const main = document.querySelector('main');
+  if (query) {
+    document.querySelector('input').value = query;
+    if (/headphones/i.test(query)) {
+      main.innerHTML =
+        '<aside>Category<br>Audio<br><button>Filter</button></aside><section id="items"></section>';
+      const items = document.querySelector('#items');
+      for (const [index, name] of [
+        'Studio',
+        'Travel',
+        'Classic',
+        'Pro',
+        'Air',
+        'Sport',
+        'Bass',
+        'Max',
+        'Mini',
+        'Plus',
+      ].entries()) {
+        items.insertAdjacentHTML(
+          'beforeend',
+          `<article>🎧 ${name} Headphones<h3>$${49 + index * 10}.99</h3><small>Wireless · In stock</small></article>`,
+        );
+      }
+      document.querySelector('aside button').onclick = () => {
+        for (const row of items.querySelectorAll('article:nth-child(even)'))
+          row.hidden = !row.hidden;
+      };
+    } else if (/weather|天气|气温/i.test(query)) {
+      main.innerHTML = /天气|气温/.test(query)
+        ? '<h2>天气预报</h2>北京 14°C · 杭州 20°C · 上海最高气温 23°C'
+        : '<h2>Weather forecast</h2>San Jose tomorrow: 19°C · Sunny';
+    } else {
+      main.innerHTML =
+        '<h2>Search results</h2><article><a href="repo.html" target="_blank">Midscene GitHub</a><p>web-infra-dev / midscene</p></article>';
+      for (let i = 1; i <= 12; i++) {
+        const result = document.createElement('article');
+        result.textContent = query + ' — Tutorial ' + i;
+        main.append(result);
+      }
+    }
+  } else {
+    main.innerHTML =
+      '<h3>百度热搜</h3><ol><li>摄影</li><li>园艺</li><li>音乐</li><li>绘画</li><li>春游</li></ol>';
+  }
+</script>

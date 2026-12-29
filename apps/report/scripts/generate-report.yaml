@@ -1,7 +1,8 @@
 # This YAML generates a real report for e2e testing.
 # Keep tasks simple and stable to avoid flaky failures.
 web:
-  url: https://www.saucedemo.com/
+  serve: ./scripts/e2e/site
+  url: shop.html
 
 tasks:
   - name: login to sauce demo
