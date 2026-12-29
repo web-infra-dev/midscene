@@ -11,10 +11,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { generateDumpScriptTag } from '../../src/dump';
+import {
+  extractTestRunReportDumpSync,
+  parseDumpScript,
+} from '../../src/dump/html-utils';
 import { ReportImageStore } from '../../src/dump/screenshot-store';
 import {
   TestRunReportAssembler,
   readReportDumpScripts,
+  readReportRunnerDump,
 } from '../../src/report';
 import { ReportGenerator } from '../../src/report-generator';
 import { ScreenshotItem } from '../../src/screenshot-item';
@@ -163,6 +168,15 @@ describe('TestRunReportAssembler', () => {
             fakeBase64(80),
           ]);
           if (outputFormat) {
+            const html = readFileSync(reportPath, 'utf8');
+            expect(html).toContain(
+              'type="midscene_report_artifact" data-loaded="true"',
+            );
+            expect(JSON.parse(parseDumpScript(html))).toEqual(dump);
+            expect(html).not.toContain(fakeBase64(80));
+            expect(extractTestRunReportDumpSync(reportPath)).toEqual(
+              readReportRunnerDump(reportPath),
+            );
             expect(refs[0].path).toBe(refs[1].path);
             expect(
               readdirSync(join(reportPath, '..', 'screenshots')),

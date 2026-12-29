@@ -10,6 +10,10 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
+  extractTestRunReportDumpSync,
+  parseDumpScript,
+} from '@/dump/html-utils';
+import {
   readReportArtifactManifest,
   readReportDumpScripts,
   readReportRunnerDump,
@@ -245,18 +249,31 @@ describe('portable report delivery', () => {
           ]);
           expect(readdirSync(join(moved, 'screenshots'))).toHaveLength(1);
           expect(readReportArtifactManifest(entry)?.kind).toBe('agent');
-          expect(readFileSync(entry, 'utf8')).not.toContain('failed search');
+          const html = readFileSync(entry, 'utf8');
+          expect(html).toContain(
+            'type="midscene_report_artifact" data-loaded="true"',
+          );
+          expect(JSON.parse(parseDumpScript(html))).toEqual(dump);
+          expect(html).not.toContain(fakeBase64(80));
         } else expect(readFileSync(entry, 'utf8')).toContain(fakeBase64(80));
       }
     },
   );
+
+  it('keeps standalone Agent directory reports manifest-only even after finalize', async () => {
+    const input = await source('directory');
+    const html = readFileSync(input, 'utf8');
+    expect(html).toContain('type="midscene_report_artifact">"report.json"');
+    expect(html).not.toContain('failed search');
+    expect(readReportDumpScripts(input)[0].content).toContain('failed search');
+  });
 
   it('preserves Test runner metadata through directory and single-file exports', async () => {
     const input = await source('inline');
     const runner = {
       schemaVersion: 1,
       kind: 'test-runner',
-      runId: 'test-export',
+      runId: 'test-export</script><script>',
       status: 'failed',
       startedAt: new Date(0).toISOString(),
       endedAt: new Date(1000).toISOString(),
@@ -295,12 +312,21 @@ describe('portable report delivery', () => {
     });
     expect(readReportArtifactManifest(directory)?.kind).toBe('test');
     expect(readReportRunnerDump(directory)).toEqual(runner);
+    expect(extractTestRunReportDumpSync(directory)).toEqual(runner);
+    expect(readFileSync(directory, 'utf8')).not.toContain(runner.runId);
+    // Tools must still read the external JSON when the snapshot is stale.
+    const updated = { ...runner, runId: 'edited' };
+    writeFileSync(
+      join(dirname(directory), 'data/runner.json'),
+      JSON.stringify(updated),
+    );
+    expect(extractTestRunReportDumpSync(directory)).toEqual(runner);
     const single = await exportReportArtifact({
       reportPath: directory,
       outputDir: join(root, 'exports'),
       reportFileName: 'single',
     });
-    expect(readReportRunnerDump(single)).toEqual(runner);
+    expect(readReportRunnerDump(single)).toEqual(updated);
     expect(readReportDumpScripts(single)).toHaveLength(1);
   });
 
