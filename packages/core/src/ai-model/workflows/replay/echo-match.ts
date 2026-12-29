@@ -28,6 +28,7 @@ export {
   type EchoQueryTarget,
   type EchoReferenceAnchor,
   type EchoSpatialRelation,
+  type EchoUsage,
   type MatchEchoOptions,
 } from '@midscene/echo';
 
@@ -71,7 +72,7 @@ export async function _matchEcho(
       options: transportOptions,
     }) => {
       const runtime = getModelRuntime(runtimeConfig);
-      const { content: rawResponse, usage } = await callGenerativeAI(
+      const { content: rawContent, rawUsage: usage } = await callGenerativeAI(
         [
           {
             role: 'user',
@@ -88,7 +89,7 @@ export async function _matchEcho(
           abortSignal: transportOptions?.signal,
         },
       );
-      return { rawResponse, usage };
+      return { rawContent, usage };
     },
     options?.signal ? { signal: options.signal } : undefined,
   );

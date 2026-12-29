@@ -56,6 +56,8 @@ export type AICallResult = {
   reasoning_content?: string;
   rawAssistantOutput?: RawAssistantOutput;
   usage?: AIUsageInfo;
+  /** Original provider usage, before Midscene timing and reporting metadata. */
+  rawUsage?: OpenAI.CompletionUsage;
   isStreamed: boolean;
 };
 

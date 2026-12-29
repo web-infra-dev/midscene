@@ -115,5 +115,6 @@ export {
   type EchoQueryTarget,
   type EchoReferenceAnchor,
   type EchoSpatialRelation,
+  type EchoUsage,
   type MatchEchoOptions,
 } from './workflows/replay/echo-match';

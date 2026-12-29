@@ -36,6 +36,7 @@ export {
   type EchoQueryTarget,
   type EchoReferenceAnchor,
   type EchoSpatialRelation,
+  type EchoUsage,
   type MatchEchoOptions,
 } from './ai-model/index';
 

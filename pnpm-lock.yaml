@@ -1230,10 +1230,6 @@ importers:
         version: 5.9.3
 
   packages/echo:
-    dependencies:
-      '@midscene/shared':
-        specifier: workspace:*
-        version: link:../shared
     devDependencies:
       '@rslib/core':
         specifier: ~0.19.6

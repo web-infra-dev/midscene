@@ -1,6 +1,19 @@
-import type { AIUsageInfo } from '@midscene/shared/types';
-
-export type { AIUsageInfo };
+/** Usage in the OpenAI Chat Completions format, without Midscene metadata. */
+export interface EchoUsage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  prompt_tokens_details?: {
+    audio_tokens?: number;
+    cached_tokens?: number;
+  };
+  completion_tokens_details?: {
+    accepted_prediction_tokens?: number;
+    audio_tokens?: number;
+    reasoning_tokens?: number;
+    rejected_prediction_tokens?: number;
+  };
+}
 
 export const DEFAULT_ECHO_TIMEOUT_MS = 20_000;
 export const DEFAULT_ECHO_MAX_CANDIDATES = 10;
@@ -119,8 +132,9 @@ export interface EchoMatchResponse {
 
 export interface EchoMatchResult extends EchoMatchResponse {
   request: EchoMatchPayload;
-  rawResponse: string;
-  usage?: AIUsageInfo;
+  /** Unparsed assistant message content, not the full HTTP response. */
+  rawContent: string;
+  usage?: EchoUsage;
   clientElapsedMs: number;
 }
 
@@ -147,8 +161,9 @@ export interface EchoMatchTransportRequest {
 }
 
 export interface EchoMatchTransportResponse {
-  rawResponse: string;
-  usage?: AIUsageInfo;
+  /** Unparsed assistant message content, not the full HTTP response. */
+  rawContent: string;
+  usage?: EchoUsage;
 }
 
 export type EchoMatchTransport = (

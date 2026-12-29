@@ -170,7 +170,7 @@ async function executeModelCall(
   if (usage && modelRuntime.onUsage) {
     modelRuntime.onUsage(usage);
   }
-  return { ...response, usage };
+  return { ...response, usage, rawUsage };
 }
 
 type PreparedModelInput =
