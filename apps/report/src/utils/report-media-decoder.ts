@@ -19,48 +19,6 @@ const DEFAULT_MAX_CACHED_CANVASES = 24;
 const DEFAULT_MAX_CACHED_URLS = 128;
 const PREFETCH_CONCURRENCY = 2;
 
-function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
-  const binary = atob(b64.trim());
-  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-/** Decompress a gzip-base64 payload using native DecompressionStream('gzip'). */
-export async function decompressGzipBase64(b64: string): Promise<string> {
-  if (typeof DecompressionStream !== 'function') {
-    throw new Error(
-      'DecompressionStream("gzip") is required to decompress Midscene reports.',
-    );
-  }
-  const bytes = base64ToBytes(b64);
-  const stream = new Blob([bytes])
-    .stream()
-    .pipeThrough(new DecompressionStream('gzip'));
-  return await new Response(stream).text();
-}
-
-/** Decompress any gzip-base64 dump scripts in place before synchronous dump parsing. */
-export async function hydrateCompressedDumpScripts(
-  doc: Document,
-): Promise<void> {
-  const compressedScripts = doc.querySelectorAll(
-    'script[type="midscene_web_dump"][data-encoding="gzip-base64"], script[type="midscene_test_run_dump"][data-encoding="gzip-base64"]',
-  );
-  if (compressedScripts.length === 0) return;
-
-  await Promise.all(
-    Array.from(compressedScripts).map(async (el) => {
-      const raw = el.textContent?.trim();
-      if (!raw) return;
-      el.textContent = await decompressGzipBase64(raw);
-      el.removeAttribute('data-encoding');
-    }),
-  );
-}
-
 async function decodeDataUriToDrawable(dataUri: string): Promise<{
   source: ImageBitmap | HTMLImageElement;
   width: number;
@@ -245,14 +203,16 @@ export class OnDemandDeltaImageStore implements DeferredImageResolver {
     }
     this.urlCache.delete(id);
     this.urlCache.set(id, url);
-    this.evictUrlsIfNeeded();
+    this.evictUrlsIfNeeded(id);
   }
 
-  private evictUrlsIfNeeded(): void {
+  private evictUrlsIfNeeded(protectedId?: string): void {
     if (this.urlCache.size <= this.maxCachedUrls) return;
     for (const [key, url] of this.urlCache) {
       if (this.urlCache.size <= this.maxCachedUrls) break;
-      if ((this.pinnedCounts.get(key) ?? 0) > 0) continue;
+      if (key === protectedId || (this.pinnedCounts.get(key) ?? 0) > 0) {
+        continue;
+      }
       this.urlCache.delete(key);
       revokeObjectUrlSafely(url);
     }
@@ -328,11 +288,25 @@ export class OnDemandDeltaImageStore implements DeferredImageResolver {
       }
 
       const payload = this.getParsedPayload(id, entry.el);
-      const [baseCanvas, decodedPatch] = await Promise.all([
+      const [baseResult, patchResult] = await Promise.allSettled([
         this.ensureCanvas(payload.b, nextVisiting),
         decodeDataUriToDrawable(payload.p),
       ]);
-      const { source: patchSource, width: patchWidth, cleanup } = decodedPatch;
+      if (baseResult.status === 'rejected') {
+        if (patchResult.status === 'fulfilled') {
+          patchResult.value.cleanup();
+        }
+        throw baseResult.reason;
+      }
+      if (patchResult.status === 'rejected') {
+        throw patchResult.reason;
+      }
+      const baseCanvas = baseResult.value;
+      const {
+        source: patchSource,
+        width: patchWidth,
+        cleanup,
+      } = patchResult.value;
 
       const canvas = this.doc.createElement('canvas');
       canvas.width = payload.w;
@@ -382,11 +356,12 @@ export class OnDemandDeltaImageStore implements DeferredImageResolver {
     })();
 
     this.inflightCanvases.set(id, promise);
-    promise.finally(() => {
+    const clearInflightCanvas = () => {
       if (this.inflightCanvases.get(id) === promise) {
         this.inflightCanvases.delete(id);
       }
-    });
+    };
+    promise.then(clearInflightCanvas, clearInflightCanvas);
     return promise;
   }
 
@@ -439,11 +414,12 @@ export class OnDemandDeltaImageStore implements DeferredImageResolver {
     })();
 
     this.inflightUrls.set(id, promise);
-    promise.finally(() => {
+    const clearInflightUrl = () => {
       if (this.inflightUrls.get(id) === promise) {
         this.inflightUrls.delete(id);
       }
-    });
+    };
+    promise.then(clearInflightUrl, clearInflightUrl);
     return promise;
   }
 
@@ -519,12 +495,13 @@ export class OnDemandDeltaImageStore implements DeferredImageResolver {
           // Prefetch failures are non-fatal
         }
       };
-      run().finally(() => {
+      const onPrefetchDone = () => {
         this.activePrefetchWorkers--;
         if (!this.disposed && this.prefetchQueue.length > 0) {
           this.pumpPrefetchQueue();
         }
-      });
+      };
+      run().then(onPrefetchDone, onPrefetchDone);
     }
   }
 
@@ -557,6 +534,70 @@ export class OnDemandDeltaImageStore implements DeferredImageResolver {
     this.prefetchQueue.length = 0;
     this.queuedPrefetchIds.clear();
   }
+}
+
+export interface DeltaImageStoreLifecycleHandle {
+  mount(): OnDemandDeltaImageStore;
+  dispose(): void;
+  cleanup(): void;
+}
+
+/**
+ * Manages the pagehide/pageshow lifecycle for `OnDemandDeltaImageStore` so Blob
+ * URLs are released when leaving the page and transparently recreated when
+ * returning via browser bfcache (`pageshow`).
+ */
+export function createDeltaImageStoreLifecycle(
+  win: Pick<Window, 'addEventListener' | 'removeEventListener'>,
+  doc: Document,
+  onStoreChange: (store: OnDemandDeltaImageStore | null) => void,
+): DeltaImageStoreLifecycleHandle {
+  let currentStore: OnDemandDeltaImageStore | null = null;
+  let disposedByPageHide = false;
+  let cleanedUp = false;
+
+  const mount = () => {
+    currentStore?.dispose();
+    const nextStore = new OnDemandDeltaImageStore(doc);
+    currentStore = nextStore;
+    disposedByPageHide = false;
+    onStoreChange(nextStore);
+    return nextStore;
+  };
+
+  const dispose = () => {
+    currentStore?.dispose();
+    currentStore = null;
+    onStoreChange(null);
+  };
+
+  const handlePageHide = () => {
+    disposedByPageHide = true;
+    dispose();
+  };
+
+  const handlePageShow = (event: Event) => {
+    if (cleanedUp || currentStore) return;
+    const persisted =
+      'persisted' in event && Boolean((event as PageTransitionEvent).persisted);
+    if (disposedByPageHide || persisted) {
+      mount();
+    }
+  };
+
+  win.addEventListener('pagehide', handlePageHide);
+  win.addEventListener('pageshow', handlePageShow);
+
+  return {
+    mount,
+    dispose,
+    cleanup() {
+      cleanedUp = true;
+      win.removeEventListener('pagehide', handlePageHide);
+      win.removeEventListener('pageshow', handlePageShow);
+      dispose();
+    },
+  };
 }
 
 /**

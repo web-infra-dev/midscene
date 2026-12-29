@@ -12,6 +12,8 @@ export interface DeferredImageResolver {
 }
 
 let activeResolver: DeferredImageResolver | null = null;
+let resolverVersion = 0;
+const resolverListeners = new Set<() => void>();
 
 export function isDeferredImageUrl(src: string | undefined): src is string {
   return typeof src === 'string' && src.startsWith(DEFERRED_DELTA_IMAGE_PREFIX);
@@ -20,7 +22,12 @@ export function isDeferredImageUrl(src: string | undefined): src is string {
 export function registerDeferredImageResolver(
   resolver: DeferredImageResolver | null,
 ): void {
+  if (activeResolver === resolver) return;
   activeResolver = resolver;
+  resolverVersion += 1;
+  for (const listener of resolverListeners) {
+    listener();
+  }
 }
 
 export function getCachedDeferredImageUrl(
@@ -40,6 +47,32 @@ export async function resolveDeferredImageUrl(
     throw new Error(`Deferred image resolver is not registered for "${src}"`);
   }
   return await activeResolver.resolveUrl(src, options);
+}
+
+/**
+ * Resolve a deferred image URL under a scoped pin lease so LRU cache eviction
+ * cannot revoke the underlying Blob URL while an async consumer (e.g., export
+ * or thumbnail rendering) is reading it.
+ */
+export async function withResolvedDeferredImageUrl<T>(
+  src: string,
+  use: (resolvedUrl: string) => Promise<T> | T,
+  options?: { signal?: AbortSignal },
+): Promise<T> {
+  if (!isDeferredImageUrl(src)) {
+    return await use(src);
+  }
+  const resolver = activeResolver;
+  if (!resolver) {
+    throw new Error(`Deferred image resolver is not registered for "${src}"`);
+  }
+  resolver.pin?.(src);
+  try {
+    const resolvedUrl = await resolver.resolveUrl(src, options);
+    return await use(resolvedUrl);
+  } finally {
+    resolver.unpin?.(src);
+  }
 }
 
 export function prefetchDeferredImageUrls(srcs: readonly string[]): void {
@@ -64,6 +97,23 @@ export function useResolvedImageSrc(
   const keepPrevious = options?.keepPreviousOnLoad ?? false;
   const enabled = options?.enabled ?? true;
 
+  const [currentResolverVersion, setCurrentResolverVersion] =
+    useState(resolverVersion);
+
+  useEffect(() => {
+    if (!src || !isDeferredImageUrl(src)) return;
+    const handleResolverChange = () => {
+      setCurrentResolverVersion(resolverVersion);
+    };
+    resolverListeners.add(handleResolverChange);
+    if (currentResolverVersion !== resolverVersion) {
+      setCurrentResolverVersion(resolverVersion);
+    }
+    return () => {
+      resolverListeners.delete(handleResolverChange);
+    };
+  }, [src, currentResolverVersion]);
+
   const syncUrl = !src
     ? undefined
     : !isDeferredImageUrl(src)
@@ -73,26 +123,43 @@ export function useResolvedImageSrc(
   const [asyncResolved, setAsyncResolved] = useState<{
     src: string;
     url: string;
+    version: number;
   } | null>(null);
 
-  const lastGoodUrlRef = useRef<string | undefined>(syncUrl);
+  const lastGoodRef = useRef<{ url: string | undefined; version: number }>({
+    url: syncUrl,
+    version: currentResolverVersion,
+  });
+  if (lastGoodRef.current.version !== currentResolverVersion) {
+    lastGoodRef.current = { url: undefined, version: currentResolverVersion };
+  }
   if (syncUrl) {
-    lastGoodUrlRef.current = syncUrl;
-  } else if (asyncResolved && asyncResolved.src === src) {
-    lastGoodUrlRef.current = asyncResolved.url;
+    lastGoodRef.current = { url: syncUrl, version: currentResolverVersion };
+  } else if (
+    asyncResolved &&
+    asyncResolved.src === src &&
+    asyncResolved.version === currentResolverVersion
+  ) {
+    lastGoodRef.current = {
+      url: asyncResolved.url,
+      version: currentResolverVersion,
+    };
   }
 
   useEffect(() => {
     if (!src || !isDeferredImageUrl(src) || !enabled) return;
 
     const resolver = activeResolver;
+    const version = currentResolverVersion;
     if (!resolver) return;
 
     resolver.pin?.(src);
     const cached = resolver.getCachedUrl(src);
     if (cached) {
       setAsyncResolved((prev) =>
-        prev?.src === src && prev.url === cached ? prev : { src, url: cached },
+        prev?.src === src && prev.url === cached && prev.version === version
+          ? prev
+          : { src, url: cached, version },
       );
       return () => {
         resolver.unpin?.(src);
@@ -105,8 +172,8 @@ export function useResolvedImageSrc(
       .resolveUrl(src, { signal: controller.signal })
       .then((url) => {
         if (!active) return;
-        lastGoodUrlRef.current = url;
-        setAsyncResolved({ src, url });
+        lastGoodRef.current = { url, version };
+        setAsyncResolved({ src, url, version });
       })
       .catch(() => {
         // Ignore aborts and per-frame decode errors so the rest of the report remains usable
@@ -117,12 +184,18 @@ export function useResolvedImageSrc(
       controller.abort();
       resolver.unpin?.(src);
     };
-  }, [src, enabled]);
+  }, [src, enabled, currentResolverVersion]);
 
   if (!src) return undefined;
   if (syncUrl) return syncUrl;
-  if (asyncResolved && asyncResolved.src === src) return asyncResolved.url;
-  return keepPrevious ? lastGoodUrlRef.current : undefined;
+  if (
+    asyncResolved &&
+    asyncResolved.src === src &&
+    asyncResolved.version === currentResolverVersion
+  ) {
+    return asyncResolved.url;
+  }
+  return keepPrevious ? lastGoodRef.current.url : undefined;
 }
 
 export type DeferredImageProps = React.ImgHTMLAttributes<HTMLImageElement> & {

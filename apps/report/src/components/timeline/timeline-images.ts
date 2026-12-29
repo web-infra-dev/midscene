@@ -1,6 +1,6 @@
 import {
   isDeferredImageUrl,
-  resolveDeferredImageUrl,
+  withResolvedDeferredImageUrl,
 } from '@midscene/visualizer';
 
 const FULL_PRELOAD_IMAGE_LIMIT = 120;
@@ -158,7 +158,9 @@ export function loadTimelineThumbnail(
   if (!isDeferredImageUrl(src)) {
     return loadResolvedTimelineThumbnail(src, height, signal);
   }
-  return resolveDeferredImageUrl(src, { signal }).then((resolvedSrc) =>
-    loadResolvedTimelineThumbnail(resolvedSrc, height, signal),
+  return withResolvedDeferredImageUrl(
+    src,
+    (resolvedSrc) => loadResolvedTimelineThumbnail(resolvedSrc, height, signal),
+    { signal },
   );
 }

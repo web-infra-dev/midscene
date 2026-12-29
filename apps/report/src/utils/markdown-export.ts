@@ -1,8 +1,5 @@
 import type { MarkdownAttachment } from '@midscene/core';
-import {
-  isDeferredImageUrl,
-  resolveDeferredImageUrl,
-} from '@midscene/visualizer';
+import { withResolvedDeferredImageUrl } from '@midscene/visualizer';
 
 const defaultScreenshotBaseDir = './screenshots';
 const dataUrlBase64Pattern = /^data:image\/(?:png|jpeg|jpg|webp|avif);base64,/i;
@@ -179,14 +176,16 @@ async function fetchAttachmentBytes(
   }
 
   try {
-    const resolvedSource = isDeferredImageUrl(source)
-      ? await resolveDeferredImageUrl(source)
-      : source;
-    const response = await fetch(resolvedSource);
-    if (!response.ok) {
-      return undefined;
-    }
-    return new Uint8Array(await response.arrayBuffer());
+    return await withResolvedDeferredImageUrl(
+      source,
+      async (resolvedSource) => {
+        const response = await fetch(resolvedSource);
+        if (!response.ok) {
+          return undefined;
+        }
+        return new Uint8Array(await response.arrayBuffer());
+      },
+    );
   } catch {
     return undefined;
   }

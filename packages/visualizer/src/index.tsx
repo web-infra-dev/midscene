@@ -16,6 +16,7 @@ export {
   registerDeferredImageResolver,
   resolveDeferredImageUrl,
   useResolvedImageSrc,
+  withResolvedDeferredImageUrl,
 } from './utils/deferred-image';
 export type {
   DeferredImageProps,

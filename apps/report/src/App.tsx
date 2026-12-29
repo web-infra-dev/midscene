@@ -61,8 +61,8 @@ import {
   parseDumpAttributes,
 } from './utils/report-dump';
 import {
-  OnDemandDeltaImageStore,
-  hydrateCompressedDumpScripts,
+  type OnDemandDeltaImageStore,
+  createDeltaImageStoreLifecycle,
 } from './utils/report-media-decoder';
 import { parseTestRunReportDump } from './utils/test-run-report';
 
@@ -864,15 +864,24 @@ export function App() {
 
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const deltaLifecycle = createDeltaImageStoreLifecycle(
+      window,
+      document,
+      (store) => {
+        activeDeltaStore = store;
+        registerDeferredImageResolver(store);
+      },
+    );
+
     const loadDumps = async () => {
       console.time('loading_dump');
       try {
         await hydrateDirectoryReport(document, fetch, controller.signal);
-        await hydrateCompressedDumpScripts(document);
-        activeDeltaStore?.dispose();
-        const deltaStore = new OnDemandDeltaImageStore(document);
-        activeDeltaStore = deltaStore;
-        registerDeferredImageResolver(deltaStore);
+        if (controller.signal.aborted) {
+          console.timeEnd('loading_dump');
+          return;
+        }
+        deltaLifecycle.mount();
       } catch (error) {
         if (!controller.signal.aborted)
           setError(error instanceof Error ? error.message : String(error));
@@ -900,19 +909,11 @@ export function App() {
       document.addEventListener('DOMContentLoaded', loadDumps);
     }
 
-    const handlePageHide = () => {
-      activeDeltaStore?.dispose();
-      activeDeltaStore = null;
-      registerDeferredImageResolver(null);
-    };
-    window.addEventListener('pagehide', handlePageHide);
-
     return () => {
       controller.abort();
       clearTimeout(timer);
       document.removeEventListener('DOMContentLoaded', loadDumps);
-      window.removeEventListener('pagehide', handlePageHide);
-      handlePageHide();
+      deltaLifecycle.cleanup();
     };
   }, []);
 
