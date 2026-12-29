@@ -1,5 +1,3 @@
-import type { IModelConfig } from '@midscene/shared/env';
-
 export const DEFAULT_ECHO_TIMEOUT_MS = 20_000;
 export const DEFAULT_ECHO_MAX_CANDIDATES = 10;
 
@@ -123,7 +121,6 @@ export interface EchoMatchResult<TUsage = unknown> extends EchoMatchResponse {
 }
 
 export interface EchoMatchTransportRequest {
-  config: IModelConfig;
   reference_image: string;
   current_image: string;
   payload: EchoMatchPayload;

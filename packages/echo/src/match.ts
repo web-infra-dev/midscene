@@ -1,7 +1,5 @@
-import type { IModelConfig } from '@midscene/shared/env';
 import {
   DEFAULT_ECHO_MAX_CANDIDATES,
-  DEFAULT_ECHO_TIMEOUT_MS,
   ECHO_CONTROL_TYPES,
   ECHO_SPATIAL_RELATIONS,
   type EchoBbox,
@@ -274,43 +272,15 @@ export function parseEchoMatchResponse(rawResponse: string): EchoMatchResponse {
   };
 }
 
-export function buildEchoRuntimeConfig(config: IModelConfig): IModelConfig {
-  if (config.authMode && config.authMode !== 'api-key') {
-    throw new Error('Echo only supports API key authentication');
-  }
-  // Keep the two images and the query payload intact, even with extra body fields.
-  const { model, messages, ...extraBody } = config.extraBody ?? {};
-  return {
-    ...config,
-    protocol: 'openai-chat',
-    timeout: config.timeout ?? DEFAULT_ECHO_TIMEOUT_MS,
-    extraBody,
-    // The OpenAI SDK otherwise falls back to OPENAI_API_KEY on keyless endpoints.
-    openaiApiKey: config.openaiApiKey ?? '',
-    openaiExtraConfig: {
-      ...config.openaiExtraConfig,
-      defaultHeaders: {
-        ...(!config.openaiApiKey && { Authorization: null }),
-        ...(config.openaiExtraConfig?.defaultHeaders as
-          | Record<string, string>
-          | undefined),
-      },
-    },
-  };
-}
-
 export async function matchEcho<TUsage = unknown>(
-  config: IModelConfig,
   request: EchoMatchRequest,
   transport: EchoMatchTransport<TUsage>,
   options?: MatchEchoOptions,
 ): Promise<EchoMatchResult<TUsage>> {
-  const runtimeConfig = buildEchoRuntimeConfig(config);
   const payload = validateEchoMatchRequest(request);
   const startedAt = performance.now();
 
   const { rawResponse, usage } = await transport({
-    config: runtimeConfig,
     reference_image: request.reference_image,
     current_image: request.current_image,
     payload,

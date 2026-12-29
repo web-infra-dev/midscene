@@ -1,23 +1,11 @@
-import type { IModelConfig } from '@midscene/shared/env';
 import { expect, it, rs } from '@rstest/core';
 import {
   DEFAULT_ECHO_MAX_CANDIDATES,
-  DEFAULT_ECHO_TIMEOUT_MS,
   type EchoMatchRequest,
-  buildEchoRuntimeConfig,
   matchEcho,
   parseEchoMatchResponse,
   validateEchoMatchRequest,
 } from '../src';
-
-const baseConfig: IModelConfig = {
-  intent: 'replay-locate',
-  slot: 'replay-locate',
-  modelFamily: 'midscene-echo',
-  modelDescription: 'midscene-echo mode',
-  openaiBaseURL: 'https://echo.invalid/v1',
-  modelName: 'midscene-echo-v26.3.ds2.clean',
-};
 
 const baseRequest: EchoMatchRequest = {
   reference_image: 'data:image/png;base64,cmVm',
@@ -120,26 +108,6 @@ it('rejects invalid request fields', () => {
   ).toThrow('references[0].target_is');
 });
 
-it('normalizes runtime config and rejects unsupported authMode', () => {
-  const runtime = buildEchoRuntimeConfig({
-    ...baseConfig,
-    extraBody: { model: 'override', messages: [], custom: 1 },
-  });
-
-  expect(runtime.protocol).toBe('openai-chat');
-  expect(runtime.timeout).toBe(DEFAULT_ECHO_TIMEOUT_MS);
-  expect(runtime.extraBody).toEqual({ custom: 1 });
-  expect(runtime.openaiApiKey).toBe('');
-  expect(
-    (runtime.openaiExtraConfig?.defaultHeaders as Record<string, unknown>)
-      ?.Authorization,
-  ).toBeNull();
-
-  expect(() =>
-    buildEchoRuntimeConfig({ ...baseConfig, authMode: 'siwc' }),
-  ).toThrow('Echo only supports API key authentication');
-});
-
 it('parses MATCH and NOT_FOUND responses and validates bounds', () => {
   const matched = parseEchoMatchResponse(JSON.stringify(sampleResponse));
   expect(matched.status).toBe('MATCH');
@@ -167,7 +135,7 @@ it('invokes transport and returns EchoMatchResult', async () => {
     usage: { total_tokens: 42 },
   }));
 
-  const result = await matchEcho(baseConfig, baseRequest, transport, {
+  const result = await matchEcho(baseRequest, transport, {
     signal: controller.signal,
   });
 

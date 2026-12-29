@@ -2,6 +2,7 @@ import { getModelRuntime } from '@/ai-model/models';
 import { callGenerativeAI } from '@/ai-model/service-caller';
 import type { AIUsageInfo } from '@/types';
 import {
+  DEFAULT_ECHO_TIMEOUT_MS,
   type EchoMatchRequest,
   type EchoMatchResult,
   type MatchEchoOptions,
@@ -31,16 +32,40 @@ export {
   type MatchEchoOptions,
 } from '@midscene/echo';
 
+function buildEchoRuntimeConfig(config: IModelConfig): IModelConfig {
+  if (config.authMode && config.authMode !== 'api-key') {
+    throw new Error('Echo only supports API key authentication');
+  }
+  // Keep the two images and the query payload intact, even with extra body fields.
+  const { model, messages, ...extraBody } = config.extraBody ?? {};
+  return {
+    ...config,
+    protocol: 'openai-chat',
+    timeout: config.timeout ?? DEFAULT_ECHO_TIMEOUT_MS,
+    extraBody,
+    // The OpenAI SDK otherwise falls back to OPENAI_API_KEY on keyless endpoints.
+    openaiApiKey: config.openaiApiKey ?? '',
+    openaiExtraConfig: {
+      ...config.openaiExtraConfig,
+      defaultHeaders: {
+        ...(!config.openaiApiKey && { Authorization: null }),
+        ...(config.openaiExtraConfig?.defaultHeaders as
+          | Record<string, string>
+          | undefined),
+      },
+    },
+  };
+}
+
 export async function _matchEcho(
   config: IModelConfig,
   request: EchoMatchRequest,
   options?: MatchEchoOptions & { executionId?: string },
 ): Promise<EchoMatchResult<AIUsageInfo>> {
+  const runtimeConfig = buildEchoRuntimeConfig(config);
   return matchEcho<AIUsageInfo>(
-    config,
     request,
     async ({
-      config: runtimeConfig,
       reference_image,
       current_image,
       payload,

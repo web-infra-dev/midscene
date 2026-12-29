@@ -1,5 +1,4 @@
 export {
-  buildEchoRuntimeConfig,
   matchEcho,
   parseEchoMatchResponse,
   validateEchoMatchRequest,
