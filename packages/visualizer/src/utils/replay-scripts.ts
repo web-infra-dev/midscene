@@ -386,7 +386,7 @@ export const generateAnimationScripts = (
       if (
         i > startIndex &&
         execution.tasks[i].type === 'Planning' &&
-        execution.tasks[i].subType === 'Plan'
+        ['Plan', 'Step'].includes(execution.tasks[i].subType ?? '')
       ) {
         break;
       }
@@ -462,7 +462,7 @@ export const generateAnimationScripts = (
 
     if (task.type === 'Planning') {
       let locateElements: LocateResultElement[] = [];
-      if (task.subType === 'Plan') {
+      if (task.subType === 'Plan' || task.subType === 'Step') {
         const planTask = task as ExecutionTaskPlanning;
         const actions = planTask.output?.actions || [];
         if (actions.length > 0) {

@@ -4,6 +4,7 @@ import {
   CopyOutlined,
   DownloadOutlined,
   FileMarkdownOutlined,
+  ThunderboltFilled,
 } from '@ant-design/icons';
 import { type ExecutionTask, deriveTaskStatus } from '@midscene/core';
 import { typeStr } from '@midscene/core/agent';
@@ -33,14 +34,27 @@ import {
 import { anchorIdForTask } from '../../utils/task-anchor';
 import ReportOverview from '../report-overview';
 import MarkdownSource from './markdown-source';
+import {
+  getReplaySummary,
+  isFallbackPlan,
+  isReplayHit,
+} from './replay-summary';
+import { ReplaySummaryTags } from './replay-summary-tags';
+import { summarizeTaskUsage } from './task-usage';
 
-// Table row data type
-type TableRowData = {
-  key: string;
-  isGroupHeader?: boolean;
-  groupName?: string;
-  task?: ExecutionTask;
-};
+type TableRowData =
+  | {
+      key: string;
+      isGroupHeader: true;
+      groupName: string;
+      replay: ReturnType<typeof getReplaySummary>;
+    }
+  | {
+      key: string;
+      isGroupHeader: false;
+      task: ExecutionTask;
+      usage: ReturnType<typeof summarizeTaskUsage>;
+    };
 
 interface SidebarProps {
   dumps?: PlaywrightTasks[];
@@ -101,18 +115,22 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
 
     const rows: TableRowData[] = [];
     groupedDump.executions.forEach((execution, executionIndex) => {
+      const replay = getReplaySummary(execution.tasks);
       // Add group header row
       rows.push({
         key: `group-${executionIndex}`,
         isGroupHeader: true,
         groupName: execution.name,
+        replay,
       });
 
       // Add task rows with taskId that matches the animation script format
       execution.tasks.forEach((task, taskIndex) => {
         rows.push({
           key: `task-${executionIndex}-${taskIndex}`,
+          isGroupHeader: false,
           task,
+          usage: summarizeTaskUsage(task),
         });
       });
     });
@@ -137,17 +155,9 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
   // Get the currently playing task
   const playingTask = playingTaskId ? taskIdToTaskMap.get(playingTaskId) : null;
 
-  const hasCachedInput = useMemo(() => {
-    if (!groupedDump) return false;
-
-    return groupedDump.executions.some((execution) =>
-      execution.tasks.some((task) => {
-        const mainCached = task.usage?.cached_input || 0;
-        const searchAreaCached = task.searchAreaUsage?.cached_input || 0;
-        return mainCached + searchAreaCached > 0;
-      }),
-    );
-  }, [groupedDump]);
+  const hasCachedInput = tableData.some(
+    (row) => !row.isGroupHeader && row.usage.cached > 0,
+  );
 
   // Helper functions for rendering
   const getStatusIcon = (task: ExecutionTask) => {
@@ -294,26 +304,11 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
     return task.status;
   };
 
-  const getTokens = (task: ExecutionTask, type: 'prompt' | 'completion') => {
-    const key = type === 'prompt' ? 'prompt_tokens' : 'completion_tokens';
-    const mainUsage = task.usage?.[key] || 0;
-    const searchAreaUsage = task.searchAreaUsage?.[key] || 0;
-    const total = mainUsage + searchAreaUsage;
-    return total > 0 ? total : '-';
-  };
-
-  const getCachedTokens = (task: ExecutionTask) => {
-    const mainCached = task.usage?.cached_input || 0;
-    const searchAreaCached = task.searchAreaUsage?.cached_input || 0;
-    const total = mainCached + searchAreaCached;
-    return total > 0 ? total : '-';
-  };
-
   const typeColumnMinWidth = 160;
 
   // Calculate dynamic column widths based on content
   const dynamicWidths = useMemo(() => {
-    if (!groupedDump) {
+    if (!tableData.length) {
       return {
         time: 80,
         intent: 70,
@@ -331,51 +326,31 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
     let maxCachedLength = 0;
     let maxCompletionLength = 0;
 
-    groupedDump.executions.forEach((execution) => {
-      execution.tasks.forEach((task) => {
-        // Time cost length (e.g., "1.23s", "123ms") or status text
-        if (typeof task.timing?.cost === 'number') {
-          const timeStr =
-            task.timing.cost < 1000
-              ? `${task.timing.cost}ms`
-              : `${(task.timing.cost / 1000).toFixed(2)}s`;
-          maxTimeLength = Math.max(maxTimeLength, timeStr.length);
-        } else {
-          // Measure status text length when no timing cost
-          const statusText = task.status || '';
-          maxTimeLength = Math.max(maxTimeLength, statusText.length);
-        }
+    for (const row of tableData) {
+      if (row.isGroupHeader) continue;
+      const { task, usage } = row;
+      // Time cost length (e.g., "1.23s", "123ms") or status text
+      if (typeof task.timing?.cost === 'number') {
+        const timeStr =
+          task.timing.cost < 1000
+            ? `${task.timing.cost}ms`
+            : `${(task.timing.cost / 1000).toFixed(2)}s`;
+        maxTimeLength = Math.max(maxTimeLength, timeStr.length);
+      } else {
+        // Measure status text length when no timing cost
+        const statusText = task.status || '';
+        maxTimeLength = Math.max(maxTimeLength, statusText.length);
+      }
 
-        // Intent length
-        const intent = task.usage?.intent || '';
-        maxIntentLength = Math.max(maxIntentLength, String(intent).length);
-
-        // Model name length
-        const modelName = task.usage?.model_name || '';
-        maxModelLength = Math.max(maxModelLength, modelName.length);
-
-        // Token numbers length
-        const promptTokens = String(
-          (task.usage?.prompt_tokens || 0) +
-            (task.searchAreaUsage?.prompt_tokens || 0),
-        );
-        const cachedTokens = String(
-          (task.usage?.cached_input || 0) +
-            (task.searchAreaUsage?.cached_input || 0),
-        );
-        const completionTokens = String(
-          (task.usage?.completion_tokens || 0) +
-            (task.searchAreaUsage?.completion_tokens || 0),
-        );
-
-        maxPromptLength = Math.max(maxPromptLength, promptTokens.length);
-        maxCachedLength = Math.max(maxCachedLength, cachedTokens.length);
-        maxCompletionLength = Math.max(
-          maxCompletionLength,
-          completionTokens.length,
-        );
-      });
-    });
+      maxIntentLength = Math.max(maxIntentLength, usage.intent.length);
+      maxModelLength = Math.max(maxModelLength, usage.model.length);
+      maxPromptLength = Math.max(maxPromptLength, String(usage.prompt).length);
+      maxCachedLength = Math.max(maxCachedLength, String(usage.cached).length);
+      maxCompletionLength = Math.max(
+        maxCompletionLength,
+        String(usage.completion).length,
+      );
+    }
 
     // Calculate widths: monospace char width ~7-8px + padding
     // Use 9px per char to account for padding and ensure no overflow
@@ -416,7 +391,7 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
         Math.max(minWidths.completion, maxCompletionLength * charWidth + 20),
       ),
     };
-  }, [groupedDump]);
+  }, [tableData]);
 
   // Define column configuration
   const columnConfig = useMemo(() => {
@@ -557,7 +532,11 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
     reportViewMode === 'human' || (dumps?.length ?? 0) > 1;
 
   // Render cell content based on column key
-  const renderCellContent = (columnKey: string, task: ExecutionTask) => {
+  const renderCellContent = (
+    columnKey: string,
+    task: ExecutionTask,
+    usage: ReturnType<typeof summarizeTaskUsage>,
+  ) => {
     switch (columnKey) {
       case 'type': {
         const taskName =
@@ -569,6 +548,26 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
             <span className="status-icon">{getStatusIcon(task)}</span>
             <span>{taskName}</span>
             {getTitleIcon(task)}
+            {isReplayHit(task) && (
+              <Tooltip title="ReplayBook step matched">
+                <Tag
+                  className="replay-tag replay-hit"
+                  color="green"
+                  bordered={false}
+                >
+                  <ThunderboltFilled aria-label="ReplayBook step matched" />
+                </Tag>
+              </Tooltip>
+            )}
+            {isFallbackPlan(task) && (
+              <Tooltip
+                title={`AI took over at Step ${task.param.replayFallback.stepId} (${task.param.replayFallback.reason})`}
+              >
+                <Tag className="replay-tag" color="orange" bordered={false}>
+                  Fallback
+                </Tag>
+              </Tooltip>
+            )}
             {getCacheTag(task)}
             {getDomIncludedTag(task)}
             {getDeepLocateTag(task)}
@@ -580,20 +579,13 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
       }
       case 'time':
         return getStatusText(task);
-      case 'intent': {
-        const intent = task.usage?.intent || '-';
-        return <span title={intent}>{intent}</span>;
-      }
-      case 'model': {
-        const modelName = task.usage?.model_name || '-';
-        return <span title={modelName}>{modelName}</span>;
-      }
+      case 'intent':
+      case 'model':
+        return <span title={usage[columnKey]}>{usage[columnKey] || '-'}</span>;
       case 'prompt':
-        return getTokens(task, 'prompt');
       case 'cached':
-        return getCachedTokens(task);
       case 'completion':
-        return getTokens(task, 'completion');
+        return usage[columnKey] || '-';
       default:
         return null;
     }
@@ -651,12 +643,23 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
                     id={record.key}
                     className="group-header-row"
                   >
-                    <div className="side-sub-title">{record.groupName}</div>
+                    <div
+                      className={
+                        record.replay
+                          ? 'side-sub-title replay-heading'
+                          : 'side-sub-title'
+                      }
+                    >
+                      <span>{record.groupName}</span>
+                      {record.replay && (
+                        <ReplaySummaryTags summary={record.replay} />
+                      )}
+                    </div>
                   </div>
                 );
               }
 
-              const task = record.task!;
+              const task = record.task;
               const isSelected = task === activeTask;
               const isPlaying = task === playingTask;
               const taskId = task.taskId;
@@ -706,7 +709,7 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
                         flex: col.flex ? 1 : undefined,
                       }}
                     >
-                      {renderCellContent(col.key, task)}
+                      {renderCellContent(col.key, task, record.usage)}
                     </div>
                   ))}
                 </div>

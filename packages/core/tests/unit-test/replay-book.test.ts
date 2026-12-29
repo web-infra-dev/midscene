@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { Agent } from '@/agent';
+import { Agent, typeStr } from '@/agent';
 import { getMidsceneLocationSchema } from '@/ai-model';
 import { standardPlan } from '@/ai-model/workflows/planning';
 import * as planningActual from '@/ai-model/workflows/planning' with {
@@ -465,6 +465,15 @@ describe('Agent._replay execution with @midscene/echo', () => {
     // 4 Echo calls * 15 tokens each = 60 tokens recorded in Agent metrics.
     expect(agent.metrics.totalTokens).toBe(60);
     expect(agent.metrics.byIntent['replay-locate']?.calls).toBe(4);
+    const stepTasks = agent.dump.executions[0].tasks.filter(
+      (task) => task.type === 'Planning' && task.subType === 'Step',
+    );
+    expect(stepTasks.map(typeStr)).toEqual([
+      'Step 1',
+      'Step 2',
+      'Step 3',
+      'Step 4',
+    ]);
   });
 
   it('treats multiple Echo matches (matches.length > 1) as AMBIGUOUS_MATCH and recovers current step in recover-step mode', async () => {

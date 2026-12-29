@@ -345,3 +345,40 @@
     color: #f5f9fd;
   }
 }
+
+.step-comparison {
+  color: @main-text;
+  padding: 4px;
+  .step-images {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 16px;
+    figure {
+      margin: 0;
+    }
+    figcaption {
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+  }
+  .step-image {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid @heavy-border-color;
+    border-radius: 6px;
+    img {
+      display: block;
+      width: 100%;
+    }
+    span {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ff453a42;
+      border: 2px solid #f03d32;
+      box-shadow: 0 0 0 2px white;
+    }
+  }
+}
