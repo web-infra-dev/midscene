@@ -34,10 +34,12 @@ env:
 jobs:
   changes:
     uses: ./.github/workflows/ci-changes.yml
+    with:
+      coalesce-ai: true
 
   e2e-web:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.ai != 'false'
     runs-on: ${{ fromJSON(vars.LINUX_SELF_HOSTED_RUNNER_LABELS || '"ubuntu-22.04"') }}
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -146,7 +148,7 @@ jobs:
 
   e2e-report:
     needs: changes
-    if: always() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true')
+    if: always() && (needs.changes.result != 'success' || needs.changes.outputs.ai != 'false')
     runs-on: ${{ fromJSON(vars.LINUX_SELF_HOSTED_RUNNER_LABELS || '"ubuntu-22.04"') }}
     steps:
     - name: Check change detection

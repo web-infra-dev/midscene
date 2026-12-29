@@ -22,10 +22,12 @@ concurrency:
 jobs:
   changes:
     uses: ./.github/workflows/ci-changes.yml
+    with:
+      coalesce-ai: true
 
   ai-tests:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.ai != 'false'
     runs-on: ${{ fromJSON(vars.LINUX_SELF_HOSTED_RUNNER_LABELS || '"ubuntu-22.04"') }}
     env:
       MIDSCENE_MODEL_API_KEY: ${{ secrets.MIDSCENE_MODEL_API_KEY }}
@@ -117,7 +119,7 @@ jobs:
 
   main:
     needs: [changes, ai-tests]
-    if: always() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true')
+    if: always() && (needs.changes.result != 'success' || needs.changes.outputs.ai != 'false')
     runs-on: ubuntu-latest
     strategy:
       matrix:
