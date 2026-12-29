@@ -4,7 +4,7 @@ import {
   INSIGHT_MODEL_CONFIG_KEYS,
   LOCATE_MODEL_CONFIG_KEYS,
   PLANNING_MODEL_CONFIG_KEYS,
-  REPLAY_MODEL_CONFIG_KEYS,
+  REPLAY_LOCATE_MODEL_CONFIG_KEYS,
 } from './constants';
 import {
   type IModelConfig,
@@ -47,7 +47,7 @@ const getInvalidModelFamilyMessage = (modelFamily: TModelFamily): string =>
   `Invalid MIDSCENE_MODEL_FAMILY value: ${modelFamily}. Current version v${getCurrentVersion()} accepts the following model families: ${MODEL_FAMILY_VALUES.join(', ')}. You can also visit ${MODEL_CONFIG_DOC_URL} for the latest configuration information.`;
 
 type TModelConfigKeys =
-  | typeof REPLAY_MODEL_CONFIG_KEYS
+  | typeof REPLAY_LOCATE_MODEL_CONFIG_KEYS
   | typeof LOCATE_MODEL_CONFIG_KEYS
   | typeof INSIGHT_MODEL_CONFIG_KEYS
   | typeof PLANNING_MODEL_CONFIG_KEYS
@@ -55,7 +55,7 @@ type TModelConfigKeys =
   | typeof DEFAULT_MODEL_CONFIG_KEYS_LEGACY;
 
 const KEYS_MAP: Record<TIntent, TModelConfigKeys> = {
-  replay: REPLAY_MODEL_CONFIG_KEYS,
+  'replay-locate': REPLAY_LOCATE_MODEL_CONFIG_KEYS,
   locate: LOCATE_MODEL_CONFIG_KEYS,
   insight: INSIGHT_MODEL_CONFIG_KEYS,
   planning: PLANNING_MODEL_CONFIG_KEYS,

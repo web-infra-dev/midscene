@@ -11,8 +11,8 @@ import {
 } from '../src';
 
 const baseConfig: IModelConfig = {
-  intent: 'replay',
-  slot: 'replay',
+  intent: 'replay-locate',
+  slot: 'replay-locate',
   modelFamily: 'echo',
   modelDescription: 'echo mode',
   openaiBaseURL: 'https://echo.invalid/v1',

@@ -165,9 +165,9 @@ describe('model command', () => {
     const io = createIO();
     const loadDotenv = rs.fn();
     const configs: Record<TIntent, IModelConfig> = {
-      replay: createModelConfig({
-        intent: 'replay',
-        slot: 'replay',
+      'replay-locate': createModelConfig({
+        intent: 'replay-locate',
+        slot: 'replay-locate',
         modelFamily: 'echo',
       }),
       default: createModelConfig({ intent: 'default', slot: 'default' }),
@@ -225,9 +225,9 @@ describe('model command', () => {
     const getModelConfig = rs.mocked(globalModelConfigManager.getModelConfig);
     getModelConfig.mockImplementation((intent: TIntent) => {
       const configs: Record<TIntent, IModelConfig> = {
-        replay: createModelConfig({
-          intent: 'replay',
-          slot: 'replay',
+        'replay-locate': createModelConfig({
+          intent: 'replay-locate',
+          slot: 'replay-locate',
           modelFamily: 'echo',
         }),
         default: defaultConfig,
@@ -259,9 +259,9 @@ describe('model command', () => {
   it('prints failure details and generated curl commands when model verify fails', async () => {
     const io = createIO();
     const configs: Record<TIntent, IModelConfig> = {
-      replay: createModelConfig({
-        intent: 'replay',
-        slot: 'replay',
+      'replay-locate': createModelConfig({
+        intent: 'replay-locate',
+        slot: 'replay-locate',
         modelFamily: 'echo',
       }),
       default: createModelConfig({
@@ -334,9 +334,9 @@ describe('model command', () => {
   it('explains when a generated curl command uses the default base URL', async () => {
     const io = createIO();
     const configs: Record<TIntent, IModelConfig> = {
-      replay: createModelConfig({
-        intent: 'replay',
-        slot: 'replay',
+      'replay-locate': createModelConfig({
+        intent: 'replay-locate',
+        slot: 'replay-locate',
         modelFamily: 'echo',
       }),
       default: createModelConfig({

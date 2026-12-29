@@ -7,8 +7,8 @@ import { type IModelConfig, ModelConfigManager } from '@midscene/shared/env';
 import { afterEach, expect, it, rs } from '@rstest/core';
 
 const config: IModelConfig = {
-  intent: 'replay',
-  slot: 'replay',
+  intent: 'replay-locate',
+  slot: 'replay-locate',
   modelFamily: 'echo',
   modelDescription: 'echo mode',
   openaiBaseURL: 'https://echo.invalid/v1',

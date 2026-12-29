@@ -3,7 +3,7 @@ import type { ModelAdapterDefinition } from '../model-adapter/types';
 
 export const echoAdapters = {
   echo: {
-    allowedTaskTypes: ['replay'],
+    allowedTaskTypes: ['replay-locate'],
     chatCompletion: {
       // Echo accepts a fixed matching prompt without generation controls.
       buildChatCompletionParams: () => ({ config: {} }),

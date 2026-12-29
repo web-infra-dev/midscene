@@ -305,7 +305,7 @@ export type LocateDefinition =
   | CustomLocateDefinition;
 
 export type ModelTaskType =
-  | 'replay'
+  | 'replay-locate'
   | 'locate'
   | 'boolean'
   | 'extract'

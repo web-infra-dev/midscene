@@ -8,8 +8,11 @@ import type {
   TModelConfig,
 } from './types';
 
-type ModelConfigMap = Record<Exclude<TIntent, 'replay'>, IModelConfig> & {
-  replay?: IModelConfig;
+type ModelConfigMap = Record<
+  Exclude<TIntent, 'replay-locate'>,
+  IModelConfig
+> & {
+  'replay-locate'?: IModelConfig;
 };
 
 export class ModelConfigManager {
@@ -69,7 +72,10 @@ export class ModelConfigManager {
 
     const locateConfig = decideModelConfigFromIntentConfig('locate', configMap);
 
-    const replayConfig = decideModelConfigFromIntentConfig('replay', configMap);
+    const replayLocateConfig = decideModelConfigFromIntentConfig(
+      'replay-locate',
+      configMap,
+    );
 
     // Each intent uses its own timeout from parsed config (MIDSCENE_MODEL_TIMEOUT,
     // MIDSCENE_INSIGHT_MODEL_TIMEOUT, MIDSCENE_PLANNING_MODEL_TIMEOUT, MIDSCENE_LOCATE_MODEL_TIMEOUT).
@@ -80,8 +86,8 @@ export class ModelConfigManager {
         slot: 'default',
         createOpenAIClient: this.createOpenAIClientFn,
       },
-      replay: replayConfig && {
-        ...replayConfig,
+      'replay-locate': replayLocateConfig && {
+        ...replayLocateConfig,
         createOpenAIClient: this.createOpenAIClientFn,
       },
       locate: {
@@ -148,12 +154,14 @@ export class ModelConfigManager {
         'modelConfigMap is not initialized, which should not happen',
       );
     }
-    if (intent === 'replay') {
-      const replay = this.modelConfigMap.replay;
-      if (!replay) {
-        throw new Error('Replay requires MIDSCENE_REPLAY_MODEL_NAME');
+    if (intent === 'replay-locate') {
+      const replayLocate = this.modelConfigMap['replay-locate'];
+      if (!replayLocate) {
+        throw new Error(
+          'Replay locate requires MIDSCENE_REPLAY_LOCATE_MODEL_NAME',
+        );
       }
-      return replay;
+      return replayLocate;
     }
     return this.modelConfigMap[intent];
   }
