@@ -9,7 +9,6 @@ import {
   type StoredImageRef,
   imageFileExtensionForMimeType,
   imageRefFileExtension,
-  normalizeImageUrlRef,
   normalizeScreenshotRef,
   normalizeStoredImageRef,
 } from './image-reference';
@@ -168,19 +167,6 @@ export function resolveImageSource(
   throw new Error(
     `ReportImageStore: cannot resolve image "${id}" from ${options.reportPath}`,
   );
-}
-
-export function resolveScreenshotSource(
-  refInput: unknown,
-  options: {
-    reportPath: string;
-    imageDirectory?: string;
-    fallbackId?: string;
-    fallbackMimeType?: ScreenshotRef['mimeType'];
-  },
-): ResolvedImageSource {
-  const ref = normalizeScreenshotRef(refInput);
-  return resolveImageSource(ref, options);
 }
 
 /** Persists and restores every image asset referenced by a report. */

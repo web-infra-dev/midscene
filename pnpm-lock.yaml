@@ -117,6 +117,9 @@ importers:
       less:
         specifier: ^4.2.0
         version: 4.9.1
+      rsbuild-plugin-workspace-dev:
+        specifier: 1.0.0
+        version: 1.0.0(@rsbuild/core@1.7.6)
       typescript:
         specifier: ^5.8.3
         version: 5.9.3
@@ -299,6 +302,9 @@ importers:
       less:
         specifier: ^4.2.0
         version: 4.9.1
+      rsbuild-plugin-workspace-dev:
+        specifier: 1.0.0
+        version: 1.0.0(@rsbuild/core@1.7.6)
       typescript:
         specifier: ^5.8.3
         version: 5.9.3
@@ -375,9 +381,6 @@ importers:
       antd:
         specifier: ^5.21.6
         version: 5.29.3(date-fns@2.30.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      dayjs:
-        specifier: ^1.11.11
-        version: 1.11.23
       react:
         specifier: 18.3.1
         version: 18.3.1
@@ -385,9 +388,6 @@ importers:
         specifier: 18.3.1
         version: 18.3.1(react@18.3.1)
     devDependencies:
-      '@midscene/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@rsbuild/core':
         specifier: ^1.7.6
         version: 1.7.6
@@ -515,9 +515,6 @@ importers:
       lucide-react:
         specifier: 0.553.0
         version: 0.553.0(react@18.3.1)
-      querystring:
-        specifier: 0.2.1
-        version: 0.2.1
       react:
         specifier: 18.3.1
         version: 18.3.1
@@ -540,9 +537,6 @@ importers:
       '@types/node':
         specifier: ^18.0.0
         version: 18.19.130
-      autoprefixer:
-        specifier: 10.4.22
-        version: 10.4.22(postcss@8.5.32)
       postcss:
         specifier: 8.5.32
         version: 8.5.32
@@ -710,15 +704,9 @@ importers:
       '@yume-chan/scrcpy':
         specifier: 2.3.0
         version: 2.3.0
-      '@yume-chan/stream-extra':
-        specifier: 2.6.1
-        version: 2.6.1
       appium-adb:
         specifier: 15.0.9
-        version: 15.0.9(@types/node@18.19.130)(bare-buffer@3.7.1)
-      sharp:
-        specifier: ^0.35.5
-        version: 0.35.5(@types/node@18.19.130)
+        version: 15.0.9(@types/node@18.19.130)
       zod:
         specifier: ^3.25.1
         version: 3.25.76
@@ -754,15 +742,9 @@ importers:
 
   packages/android-playground:
     dependencies:
-      '@inquirer/prompts':
-        specifier: ^7.8.6
-        version: 7.10.1(@types/node@18.19.130)
       '@midscene/android':
         specifier: workspace:*
         version: link:../android
-      '@midscene/core':
-        specifier: workspace:*
-        version: link:../core
       '@midscene/playground':
         specifier: workspace:*
         version: link:../playground
@@ -781,9 +763,6 @@ importers:
       '@yume-chan/scrcpy':
         specifier: 2.3.0
         version: 2.3.0
-      '@yume-chan/stream-extra':
-        specifier: 2.6.1
-        version: 2.6.1
       cors:
         specifier: ^2.8.5
         version: 2.8.6
@@ -920,9 +899,6 @@ importers:
       '@types/lodash.merge':
         specifier: 4.6.9
         version: 4.6.9
-      '@types/minimist':
-        specifier: 1.2.5
-        version: 1.2.5
       '@types/node':
         specifier: ^18.0.0
         version: 18.19.130
@@ -941,9 +917,6 @@ importers:
       chalk:
         specifier: 4.1.2
         version: 4.1.2
-      cli-spinners:
-        specifier: 3.2.0
-        version: 3.2.0
       execa:
         specifier: 9.3.0
         version: 9.3.0
@@ -1065,21 +1038,12 @@ importers:
       '@midscene/computer':
         specifier: workspace:*
         version: link:../computer
-      '@midscene/core':
-        specifier: workspace:*
-        version: link:../core
       '@midscene/playground':
         specifier: workspace:*
         version: link:../playground
       '@midscene/shared':
         specifier: workspace:*
         version: link:../shared
-      cors:
-        specifier: ^2.8.5
-        version: 2.8.6
-      express:
-        specifier: ^4.22.3
-        version: 4.22.3
       puppeteer:
         specifier: 24.43.1
         version: 24.43.1(bare-buffer@3.7.1)(typescript@5.9.3)
@@ -1090,12 +1054,6 @@ importers:
       '@rstest/core':
         specifier: 0.12.0
         version: 0.12.0(core-js@3.51.0)(jsdom@29.0.2(@noble/hashes@1.8.0))
-      '@types/cors':
-        specifier: ^2.8.17
-        version: 2.8.19
-      '@types/express':
-        specifier: ^4.17.21
-        version: 4.17.25
       '@types/node':
         specifier: ^18.0.0
         version: 18.19.130
@@ -1299,9 +1257,6 @@ importers:
 
   packages/ios:
     dependencies:
-      '@inquirer/prompts':
-        specifier: ^7.8.6
-        version: 7.10.1(@types/node@18.19.130)
       '@midscene/core':
         specifier: workspace:*
         version: link:../core
@@ -1373,12 +1328,6 @@ importers:
       express:
         specifier: ^4.22.3
         version: 4.22.3
-      open:
-        specifier: 10.1.0
-        version: 10.1.0
-      uuid:
-        specifier: 11.1.1
-        version: 11.1.1
     devDependencies:
       '@rslib/core':
         specifier: ~0.19.6
@@ -1395,9 +1344,6 @@ importers:
       '@types/node':
         specifier: ^18.0.0
         version: 18.19.130
-      '@types/uuid':
-        specifier: 10.0.0
-        version: 10.0.0
       typescript:
         specifier: ^5.8.3
         version: 5.9.3
@@ -1480,9 +1426,6 @@ importers:
       antd:
         specifier: ^5.21.6
         version: 5.29.3(date-fns@2.30.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      dayjs:
-        specifier: ^1.11.11
-        version: 1.11.23
       react-dom:
         specifier: 18.3.1
         version: 18.3.1(react@18.3.1)
@@ -1539,9 +1482,6 @@ importers:
       '@types/node':
         specifier: ^18.0.0
         version: 18.19.130
-      '@ui-tars/shared':
-        specifier: 1.2.0
-        version: 1.2.0
       openai:
         specifier: 6.3.0
         version: 6.3.0(ws@8.22.1)(zod@3.25.76)
@@ -1578,9 +1518,6 @@ importers:
       js-yaml:
         specifier: 4.3.2
         version: 4.3.2
-      lodash.merge:
-        specifier: 4.6.2
-        version: 4.6.2
       string-width:
         specifier: 4.2.3
         version: 4.2.3
@@ -1621,9 +1558,6 @@ importers:
       '@types/js-yaml':
         specifier: 4.0.9
         version: 4.0.9
-      '@types/lodash.merge':
-        specifier: 4.6.9
-        version: 4.6.9
       '@types/node':
         specifier: ^18.0.0
         version: 18.19.130
@@ -1660,9 +1594,6 @@ importers:
       antd:
         specifier: ^5.21.6
         version: 5.29.3(date-fns@2.30.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      buffer:
-        specifier: 6.0.3
-        version: 6.0.3
       dayjs:
         specifier: ^1.11.11
         version: 1.11.23
@@ -1697,9 +1628,6 @@ importers:
       '@types/react-dom':
         specifier: ^18.3.1
         version: 18.3.7(@types/react@18.3.31)
-      execa:
-        specifier: 9.3.0
-        version: 9.3.0
       http-server:
         specifier: 14.1.1
         version: 14.1.1
@@ -1709,12 +1637,6 @@ importers:
       react-dom:
         specifier: 18.3.1
         version: 18.3.1(react@18.3.1)
-      react-resizable-panels:
-        specifier: 2.0.22
-        version: 2.0.22(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
       typescript:
         specifier: ^5.8.3
         version: 5.9.3
@@ -1733,12 +1655,6 @@ importers:
       '@midscene/shared':
         specifier: workspace:*
         version: link:../shared
-      cors:
-        specifier: ^2.8.5
-        version: 2.8.6
-      dayjs:
-        specifier: ^1.11.11
-        version: 1.11.23
       dotenv:
         specifier: ^16.4.5
         version: 16.6.1
@@ -1779,9 +1695,6 @@ importers:
       '@types/chrome':
         specifier: 0.0.279
         version: 0.0.279
-      '@types/cors':
-        specifier: ^2.8.17
-        version: 2.8.19
       '@types/http-server':
         specifier: ^0.12.4
         version: 0.12.4
@@ -1821,9 +1734,6 @@ importers:
       '@midscene/shared':
         specifier: workspace:*
         version: link:../shared
-      node-fetch:
-        specifier: ^3.3.2
-        version: 3.3.2
     devDependencies:
       '@rslib/core':
         specifier: ~0.19.6
@@ -4877,9 +4787,6 @@ packages:
   '@types/minimatch@3.0.5':
     resolution: {integrity: sha512-Klz949h02Gz2uZCMGwDUSDS1YBlTdDDgbWHi+81l29tQALUtvz4rAYi5uoVhE5Lagoq6DeqAUlbrHvW/mXDgdQ==}
 
-  '@types/minimist@1.2.5':
-    resolution: {integrity: sha512-hov8bUuiLiyFPGyFPE1lwWhmzYbirOXQNNo40+y3zow8aFVTeyn3VWL0VFFfdNddA8S4Vf0Tc062rzyNr7Paag==}
-
   '@types/ms@2.1.0':
     resolution: {integrity: sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA==}
 
@@ -4960,9 +4867,6 @@ packages:
   '@types/use-sync-external-store@0.0.6':
     resolution: {integrity: sha512-zFDAD+tlpf2r4asuHEj0XH6pY6i0g5NeAHPn+15wk3BV6JA69eERFXC1gyGThDkVa1zCyKr5jox1+2LbV/AMLg==}
 
-  '@types/uuid@10.0.0':
-    resolution: {integrity: sha512-7gqG38EyHgyP1S+7+xomFtL+ZNHcKv6DwNaCZmJmo1vgMugyF3TCnXVg4t1uk89mLNwnLtnY3TpOpCOyp1/xHQ==}
-
   '@types/ws@8.18.1':
     resolution: {integrity: sha512-ThVF6DCVhA8kUGy+aazFQ4kXQ7E1Ty7A3ypFOe0IcJV8O/M511G99AW24irKrW56Wt44yG9+ij8FaqoBGkuBXg==}
 
@@ -4977,9 +4881,6 @@ packages:
 
   '@ui-tars/action-parser@1.2.3':
     resolution: {integrity: sha512-S58yb7mDeiFcvbnRpxQdILAvJ4NR+0emtpMdMD6lwlBz122ZOqd5p+lKrX5e5Nl/HGl8d2jKOnUW2RbqBpr3sQ==}
-
-  '@ui-tars/shared@1.2.0':
-    resolution: {integrity: sha512-WUpKl0UKr38ryj3cklyGDJ8YaXtil+s5bxhy+H05oONtIsdO+Y/MTlypoXbcgy7iwigol3CbSQXDEa8D5IHaLA==}
 
   '@ui-tars/shared@1.2.3':
     resolution: {integrity: sha512-6FgmBq21M8zB1OemH24+YbMX/H8l/2e2FlBcrVmvc2UqRPBy69UCzZ4dQCe8JIwA4FstHDCmv6a6CrZ/NeNa3g==}
@@ -5298,13 +5199,6 @@ packages:
   author-regex@1.0.0:
     resolution: {integrity: sha512-KbWgR8wOYRAPekEmMXrYYdc7BRyhn2Ftk7KWfMUnQ43hFdojWEFRxhhRUm3/OFEdPa1r0KAvTTg9YQK57xTe0g==}
     engines: {node: '>=0.8'}
-
-  autoprefixer@10.4.22:
-    resolution: {integrity: sha512-ARe0v/t9gO28Bznv6GgqARmVqcWOV3mfgUPn9becPHMiD3o9BwlRgaeccZnwTpZ7Zwqrm+c1sUSsMxIzQzc8Xg==}
-    engines: {node: ^10 || ^12 || >=14}
-    hasBin: true
-    peerDependencies:
-      postcss: ^8.1.0
 
   available-typed-arrays@1.0.7:
     resolution: {integrity: sha512-wvUjBtSGN7+7SjNpq/9M2Tg350UZD3q62IFZLbRAR1bSMlCo1ZaeW+BJ+D090e4hIIZLBcTDWe4Mh4jvUDajzQ==}
@@ -5708,10 +5602,6 @@ packages:
     resolution: {integrity: sha512-x/5fWmGMnbKQAaNwN+UZlV79qBLM9JFnJuJ03gIi5whrob0xV0ofNVHy9DhwGdsMJQc2OKv0oGmLzvaqvAVv+g==}
     engines: {node: '>=6'}
 
-  cli-spinners@3.2.0:
-    resolution: {integrity: sha512-pXftdQloMZzjCr3pCTIRniDcys6dDzgpgVhAHHk6TKBDbRuP1MkuetTF5KSv4YUutbOPa7+7ZrAJ2kVtbMqyXA==}
-    engines: {node: '>=18.20'}
-
   cli-width@4.1.0:
     resolution: {integrity: sha512-ouuZd4/dm2Sw5Gmqy6bGyNNNe1qt9RpmxveLSO7KcgsTnU7RXfsw+/bukWGo1abgBiMAic068rclZsO4IWmmxQ==}
     engines: {node: '>= 12'}
@@ -6028,10 +5918,6 @@ packages:
   d3-timer@3.0.2:
     resolution: {integrity: sha512-1Il1aliroVSErrv5aulRBxAY+7+DnaoLIWGd1C6SsBTWDeobWiP/V69vwb8vT6abR1kKwaNe1196pmaQ1fK90A==}
     engines: {node: '>=12'}
-
-  data-uri-to-buffer@4.0.1:
-    resolution: {integrity: sha512-0R9ikRb668HB7QDxT1vkpuUBtqc53YyAwMwGeUFKRojY/NWKvdZ+9UYtRfGmhqNbRkTSVpMbmyhXipFFv2cb/A==}
-    engines: {node: '>= 12'}
 
   data-uri-to-buffer@6.0.2:
     resolution: {integrity: sha512-7hvf7/GW8e86rW0ptuwS3OcBGDjIi6SZva7hCyWC0yYry2cOPmLIjXAUHI6DK2HsnwJd9ifmt57i8eV2n4YNpw==}
@@ -6651,10 +6537,6 @@ packages:
       picomatch:
         optional: true
 
-  fetch-blob@3.2.0:
-    resolution: {integrity: sha512-7yAQpD2UMJzLi1Dqv7qFYnPbaPx7ZfFK6PiIxQ4PfkGPyNyl2Ugx+a/umUonmKqjhM4DnfbMvdX6otXq83soQQ==}
-    engines: {node: ^12.20 || >= 14.13}
-
   fetch-socks@1.3.3:
     resolution: {integrity: sha512-jI22jzTf7x3GAcUoZARwuxKBPotb3PFkemVWqxlF2qV55FhRytRJrn95HeLoUMq2vkIbY3aQqNYytvZKqUoMaQ==}
 
@@ -6768,16 +6650,9 @@ packages:
     resolution: {integrity: sha512-vKatAh4SlVfgbv+YtmhiRjhEMJsYpsG1Y2rMQtR+SVSbytsSD1YGzDIcrAJmdFec88u/+VoGmxnl+80gL1tRCQ==}
     engines: {node: '>= 6'}
 
-  formdata-polyfill@4.0.10:
-    resolution: {integrity: sha512-buewHzMvYL29jdeQTVILecSaZKnt/RJWjoZCF5OW60Z67/GmSLBkOFM7qh1PI3zFNtJbaZL5eQu1vLfazOwj4g==}
-    engines: {node: '>=12.20.0'}
-
   forwarded@0.2.0:
     resolution: {integrity: sha512-buRG0fpBtRHSTCOASe6hD258tEubFoRLb4ZNA6NxMVHNw2gOcwHo9wyablzMzOA5z9xA9L1KNjk/Nt6MT9aYow==}
     engines: {node: '>= 0.6'}
-
-  fraction.js@5.3.4:
-    resolution: {integrity: sha512-1X1NTtiJphryn/uLQz3whtY6jK3fTqoE3ohKs0tT+Ujr1W59oopxmoEh7Lu5p6vBaPbgoM0bzveAW4Qi5RyWDQ==}
 
   fresh@0.5.2:
     resolution: {integrity: sha512-zJ2mQYM18rEFOudeV4GShTGIQ7RbzA7ozbU9I/XBpm7kqgMywgmylMwXHxZJmkVoYkna9d2pVXVXPdYTP9ej8Q==}
@@ -8438,11 +8313,6 @@ packages:
   node-api-version@0.2.1:
     resolution: {integrity: sha512-2xP/IGGMmmSQpI1+O/k72jF/ykvZ89JeuKX3TLJAYPDVLUalrshrLHkeVcCCZqG/eEa635cr8IBYzgnDvM2O8Q==}
 
-  node-domexception@1.0.0:
-    resolution: {integrity: sha512-/jKZoMpw0F8GRwl4/eLROPA3cfcXtLApP0QzLmUT/HuPCZWyB7IY9ZrMeKw2O/nFIqPQB3PVM9aYm0F312AXDQ==}
-    engines: {node: '>=10.5.0'}
-    deprecated: Use your platform's native DOMException instead
-
   node-fetch@2.7.0:
     resolution: {integrity: sha512-c4FRfUm/dbcWZ7U+1Wq0AwCyFL+3nt2bEw05wfxSz+DWpWsitgmSgYmy2dQdWyKC1694ELPqMs/YzUSNozLt8A==}
     engines: {node: 4.x || >=6.0.0}
@@ -8451,10 +8321,6 @@ packages:
     peerDependenciesMeta:
       encoding:
         optional: true
-
-  node-fetch@3.3.2:
-    resolution: {integrity: sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==}
-    engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
   node-forge@1.4.3:
     resolution: {integrity: sha512-P6wzfh6t70avmV8FrVEAd/36sOPJQ+hkaJVX1Laap9J/77m7M0eyozDvc8SwnDf4P7MP94gwbAAo0rg3YVXT+g==}
@@ -8490,10 +8356,6 @@ packages:
 
   normalize-path@3.0.0:
     resolution: {integrity: sha512-6eZs5Ls3WtCisHWp9S2GUy8dqkpGi4BVSz3GaqiE6ezub0512ESztXUwUB6C6IKbQkY2Pnb/mD4WYojCRwcwLA==}
-    engines: {node: '>=0.10.0'}
-
-  normalize-range@0.1.2:
-    resolution: {integrity: sha512-bdok/XvKII3nUpklnV6P2hxtMNrCboOjAcyBuQnWEhO665FwrSNRxU+AqpsyvO6LgGYPspN+lu5CLtw4jPRKNA==}
     engines: {node: '>=0.10.0'}
 
   normalize-url@6.1.0:
@@ -8979,9 +8841,6 @@ packages:
     resolution: {integrity: sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg==}
     engines: {node: '>= 0.4'}
 
-  postcss-value-parser@4.2.0:
-    resolution: {integrity: sha512-1NNCs6uurfkVbeXG4S8JFT9t19m45ICnif8zWLd5oPSZ50QnwMfK+H3jv408d4jw/7Bttv5axS5IiHoLaVNHeQ==}
-
   postcss@8.5.32:
     resolution: {integrity: sha512-LJlKCCAUFKOuZxipUdYw1NzIITEsPcgyOG9LkvRJvuKj/bRzbuRY0ARXvL0pWGpsZvn8jku+LMep2eU0seHp8g==}
     engines: {node: ^10 || ^12 || >=14}
@@ -9118,11 +8977,6 @@ packages:
   querystring-es3@0.2.1:
     resolution: {integrity: sha512-773xhDQnZBMFobEiztv8LIl70ch5MSF/jUQVlhwFyBILqq96anmoctVIYz+ZRp0qbCKATTn6ev02M3r7Ga5vqA==}
     engines: {node: '>=0.4.x'}
-
-  querystring@0.2.1:
-    resolution: {integrity: sha512-wkvS7mL/JMugcup3/rMitHmd9ecIGd2lhFhK9N3UUQ450h66d1r3Y9nvXzQAW1Lq+wyx61k/1pfKS5KuKiyEbg==}
-    engines: {node: '>=0.4.x'}
-    deprecated: The querystring API is considered Legacy. new code should use the URLSearchParams API instead.
 
   queue-microtask@1.2.3:
     resolution: {integrity: sha512-NuaNSa6flKT5JaSYQzJok04JzTL1CA6aGhv5rfLW3PgqA+M2ChpZQnAC8h8i4ZFkBS8X5RqkDBHA7r4hej3K9A==}
@@ -10737,10 +10591,6 @@ packages:
   web-namespaces@2.0.1:
     resolution: {integrity: sha512-bKr1DkiNa2krS7qxNtdrtHAmzuYGFQLiQ13TsorsdT6ULTkPLKuu5+GsFpDlg6JFjUTwX2DyhMPG2be8uPrqsQ==}
 
-  web-streams-polyfill@3.3.3:
-    resolution: {integrity: sha512-d2JWLCivmZYTSIoge9MsgFCZrt571BikcWGYkjC1khllbTeDlGqZ2D8vD8E/lJa8WGWbb7Plm8/XJYV7IJHZZw==}
-    engines: {node: '>= 8'}
-
   webcrypto-core@1.9.2:
     resolution: {integrity: sha512-gsXecm82UQNlTBURJGuqOWy1Ww08S3kZUcr3aOJS02Pk0xLtkfeUAVC0u0xhgdonFme80edSJUIJyuvL/7250Q==}
 
@@ -11113,11 +10963,11 @@ snapshots:
     dependencies:
       json-schema: 0.4.0
 
-  '@appium/support@7.2.9(@types/node@18.19.130)(bare-buffer@3.7.1)':
+  '@appium/support@7.2.9(@types/node@18.19.130)':
     dependencies:
       '@appium/logger': 2.0.12
       '@appium/types': 1.7.2(@appium/logger@2.0.12)
-      archiver: 8.0.0(bare-buffer@3.7.1)
+      archiver: 8.0.0
       asyncbox: 6.5.0
       axios: 1.20.0
       bluebird: 3.7.2
@@ -14460,8 +14310,6 @@ snapshots:
 
   '@types/minimatch@3.0.5': {}
 
-  '@types/minimist@1.2.5': {}
-
   '@types/ms@2.1.0': {}
 
   '@types/node-fetch@2.6.11':
@@ -14558,8 +14406,6 @@ snapshots:
 
   '@types/use-sync-external-store@0.0.6': {}
 
-  '@types/uuid@10.0.0': {}
-
   '@types/ws@8.18.1':
     dependencies:
       '@types/node': 18.19.130
@@ -14579,8 +14425,6 @@ snapshots:
     dependencies:
       '@ui-tars/shared': 1.2.3
       lodash.isnumber: 3.0.3
-
-  '@ui-tars/shared@1.2.0': {}
 
   '@ui-tars/shared@1.2.3': {}
 
@@ -14922,9 +14766,9 @@ snapshots:
       repeat-string: 1.6.1
     optional: true
 
-  appium-adb@15.0.9(@types/node@18.19.130)(bare-buffer@3.7.1):
+  appium-adb@15.0.9(@types/node@18.19.130):
     dependencies:
-      '@appium/support': 7.2.9(@types/node@18.19.130)(bare-buffer@3.7.1)
+      '@appium/support': 7.2.9(@types/node@18.19.130)
       async-lock: 1.4.1
       asyncbox: 6.6.0
       ini: 6.0.0
@@ -14964,7 +14808,7 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  archiver@8.0.0(bare-buffer@3.7.1):
+  archiver@8.0.0:
     dependencies:
       async: 3.2.6
       buffer-crc32: 1.0.0
@@ -15065,16 +14909,6 @@ snapshots:
       when-exit: 2.1.5
 
   author-regex@1.0.0: {}
-
-  autoprefixer@10.4.22(postcss@8.5.32):
-    dependencies:
-      browserslist: 4.29.5
-      caniuse-lite: 1.0.30001823
-      fraction.js: 5.3.4
-      normalize-range: 0.1.2
-      picocolors: 1.1.1
-      postcss: 8.5.32
-      postcss-value-parser: 4.2.0
 
   available-typed-arrays@1.0.7:
     dependencies:
@@ -15545,8 +15379,6 @@ snapshots:
 
   cli-spinners@2.6.1: {}
 
-  cli-spinners@3.2.0: {}
-
   cli-width@4.1.0: {}
 
   clipboardy@2.3.0:
@@ -15876,8 +15708,6 @@ snapshots:
       d3-array: 3.2.5
 
   d3-timer@3.0.2: {}
-
-  data-uri-to-buffer@4.0.1: {}
 
   data-uri-to-buffer@6.0.2: {}
 
@@ -16653,11 +16483,6 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
-  fetch-blob@3.2.0:
-    dependencies:
-      node-domexception: 1.0.0
-      web-streams-polyfill: 3.3.3
-
   fetch-socks@1.3.3:
     dependencies:
       socks: 2.8.10
@@ -16775,13 +16600,7 @@ snapshots:
       hasown: 2.0.4
       mime-types: 2.1.35
 
-  formdata-polyfill@4.0.10:
-    dependencies:
-      fetch-blob: 3.2.0
-
   forwarded@0.2.0: {}
-
-  fraction.js@5.3.4: {}
 
   fresh@0.5.2: {}
 
@@ -18833,17 +18652,9 @@ snapshots:
     dependencies:
       semver: 7.8.6
 
-  node-domexception@1.0.0: {}
-
   node-fetch@2.7.0:
     dependencies:
       whatwg-url: 5.0.0
-
-  node-fetch@3.3.2:
-    dependencies:
-      data-uri-to-buffer: 4.0.1
-      fetch-blob: 3.2.0
-      formdata-polyfill: 4.0.10
 
   node-forge@1.4.3: {}
 
@@ -18888,8 +18699,6 @@ snapshots:
       validate-npm-package-license: 3.0.4
 
   normalize-path@3.0.0: {}
-
-  normalize-range@0.1.2: {}
 
   normalize-url@6.1.0: {}
 
@@ -19510,8 +19319,6 @@ snapshots:
 
   possible-typed-array-names@1.1.0: {}
 
-  postcss-value-parser@4.2.0: {}
-
   postcss@8.5.32:
     dependencies:
       nanoid: 3.3.20
@@ -19677,8 +19484,6 @@ snapshots:
   quansync@1.0.0: {}
 
   querystring-es3@0.2.1: {}
-
-  querystring@0.2.1: {}
 
   queue-microtask@1.2.3: {}
 
@@ -21566,8 +21371,6 @@ snapshots:
       - supports-color
 
   web-namespaces@2.0.1: {}
-
-  web-streams-polyfill@3.3.3: {}
 
   webcrypto-core@1.9.2:
     dependencies:

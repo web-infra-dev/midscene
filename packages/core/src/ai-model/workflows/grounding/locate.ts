@@ -24,8 +24,6 @@ import { formatLocateModelContext, prepareLocateModelInput } from './utils';
 
 const debugGrounding = getDebug('ai:grounding');
 
-export { userPromptToString as extraTextFromUserPrompt } from '../../../common';
-
 export async function AiLocateElement(
   options: LocateOptions & {
     targetElementDescription: TUserPrompt;
