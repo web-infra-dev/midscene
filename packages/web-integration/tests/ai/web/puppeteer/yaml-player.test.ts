@@ -3,7 +3,10 @@ import type { MidsceneYamlScriptWebEnv } from '@midscene/core';
 import { ScriptPlayer, parseYamlScript } from '@midscene/core/yaml';
 import { assert } from '@midscene/shared/utils';
 import { describe, expect, rs, test } from '@rstest/core';
+import { useSite } from '../../../../../../scripts/e2e/use-site';
 import { DEFAULT_TEST_TIMEOUT } from './test-utils';
+
+const siteUrl = useSite();
 
 const runYaml = async (yamlString: string, ignoreStatusAssertion = false) => {
   const script = parseYamlScript(yamlString);
@@ -32,14 +35,28 @@ const runYaml = async (yamlString: string, ignoreStatusAssertion = false) => {
   };
 };
 
+// YAML serializes both assertion mismatches and provider failures as errors.
+function expectFoodAssertionFailure(
+  player: ScriptPlayer<MidsceneYamlScriptWebEnv>,
+) {
+  const task = player.taskStatusList[0];
+  expect(task.status).toBe('error');
+  expect(task.error?.message).toContain(
+    'Assertion failed: this is a food delivery service app',
+  );
+  expect(task.error?.message).not.toMatch(
+    /AI model request failed|failed to call .*model service/i,
+  );
+}
+
 describe(
   'YAML player - AI e2e',
   () => {
     test('cookie', async () => {
       const yamlString = `
       target:
-        url: http://httpbin.dev/cookies
-        cookie: ./tests/ai/fixtures/cookie/httpbin.dev_cookies.json
+        url: ${siteUrl('cookies')}
+        cookie: ./tests/ai/fixtures/cookie/local.json
       tasks:
         - name: check cookie
           flow:
@@ -48,12 +65,13 @@ describe(
       await runYaml(yamlString);
     });
 
-    test('online server - lazy response', async () => {
+    test('local server - lazy response', async () => {
       const yamlString = `
       target:
-        url: https://httpbin.org/delay/60000
+        url: ${siteUrl('slow.html')}
         waitForNetworkIdle:
-          timeout: 10
+          # Longer than Puppeteer’s 500 ms idle period, shorter than /slow.
+          timeout: 1000
           continueOnNetworkIdleError: false
       tasks:
         - name: check content
@@ -69,10 +87,11 @@ describe(
     test('stop on task error', async () => {
       const yamlString = `
       target:
-        url: https://bing.com/
+        url: ${siteUrl('search.html')}
       tasks:
         - name: assert1
           flow:
+            - aiAssert: the page has a search box
             - aiAssert: this is a food delivery service app
         - name: assert2
           flow:
@@ -81,18 +100,19 @@ describe(
 
       const { player } = await runYaml(yamlString, true);
       expect(player.status).toBe('error');
-      expect(player.taskStatusList[0].status).toBe('error');
+      expectFoodAssertionFailure(player);
       expect(player.taskStatusList[1].status).toBe('init');
     });
 
     test('allow continue on task error', async () => {
       const yamlString = `
       target:
-        url: https://bing.com/
+        url: ${siteUrl('search.html')}
       tasks:
         - name: assert1
           continueOnError: true
           flow:
+            - aiAssert: the page has a search box
             - aiAssert: this is a food delivery service app
         - name: assert2
           flow:
@@ -100,7 +120,7 @@ describe(
       `;
       const { player } = await runYaml(yamlString, true);
       expect(player.status).toBe('done');
-      expect(player.taskStatusList[0].status).toBe('error');
+      expectFoodAssertionFailure(player);
       expect(player.taskStatusList[1].status).toBe('done');
     });
   },

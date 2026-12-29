@@ -5,15 +5,15 @@ import { afterAll, beforeAll, describe, expect, it, rs } from '@rstest/core';
 import type ADB from 'appium-adb';
 import { AndroidAgent, AndroidDevice, getConnectedDevices } from '../../src';
 import { dumpUiHierarchyWithRetry } from '../android-emulator-ui-dump';
+import { useAndroidSite } from './fixture-site';
+
+const siteUrl = useAndroidSite();
 
 rs.setConfig({
   testTimeout: 240 * 1000,
   hookTimeout: 60 * 1000,
 });
 
-const pageUrl =
-  process.env.MIDSCENE_ANDROID_TODO_URL ??
-  'https://todomvc.com/examples/react/dist/';
 const diagnosticsDir = process.env.MIDSCENE_ANDROID_DIAGNOSTICS_DIR;
 const CHROME_FIRST_RUN_DUMP_PATH =
   '/sdcard/midscene_chrome_first_run_window_dump.xml';
@@ -170,6 +170,9 @@ describe('Test todo list', () => {
         'If any browser, permission, or user agreement popup appears, close or accept it. Operate only the visible TodoMVC page.',
     });
     const adb = await page.connect();
+    const pageUrl =
+      process.env.MIDSCENE_ANDROID_TODO_URL ??
+      (await siteUrl(adb, 'todo-mvc.html'));
     await page.launch(pageUrl);
     await sleep(3000);
     const chromeFirstRun = await dismissChromeFirstRunIfPresent(adb);

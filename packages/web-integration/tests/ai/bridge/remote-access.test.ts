@@ -4,6 +4,9 @@ import {
   getBridgePageInCliSide,
 } from '@/bridge-mode/agent-cli-side';
 import { describe, expect, it, rs } from '@rstest/core';
+import { useDeviceSite } from '../../../../../scripts/e2e/use-site';
+
+const siteUrl = useDeviceSite();
 
 rs.setConfig({
   testTimeout: 60 * 1000,
@@ -42,7 +45,7 @@ describe.skipIf(!process.env.BRIDGE_MODE)(
         '  - Chrome extension should connect to: ws://localhost:3766',
       );
 
-      await agent.connectNewTabWithUrl('https://www.example.com');
+      await agent.connectNewTabWithUrl(siteUrl('example.html'));
       await sleep(2000);
 
       expect(true).toBe(true);
@@ -68,7 +71,7 @@ describe.skipIf(!process.env.BRIDGE_MODE)(
       console.log('   3. Enable Bridge Mode');
       console.log('   4. The connection should succeed!');
 
-      await agent.connectNewTabWithUrl('https://www.example.com');
+      await agent.connectNewTabWithUrl(siteUrl('example.html'));
       await sleep(2000);
 
       expect(true).toBe(true);
@@ -89,7 +92,7 @@ describe.skipIf(!process.env.BRIDGE_MODE)(
         `  - Chrome extension should connect to: ws://${localIP}:3766`,
       );
 
-      await agent.connectNewTabWithUrl('https://www.example.com');
+      await agent.connectNewTabWithUrl(siteUrl('example.html'));
       await sleep(2000);
 
       expect(true).toBe(true);
@@ -109,7 +112,7 @@ describe.skipIf(!process.env.BRIDGE_MODE)(
         `  - Chrome extension should connect to: ws://localhost:${customPort}`,
       );
 
-      await agent.connectNewTabWithUrl('https://www.example.com');
+      await agent.connectNewTabWithUrl(siteUrl('example.html'));
       await sleep(2000);
 
       expect(true).toBe(true);
