@@ -10,6 +10,7 @@ import { autoGlmAdapters } from './auto-glm/adapter';
 import { deepSeekAdapters } from './deepseek/adapter';
 import { defaultOpenAICompatibleAdapterConfig } from './default';
 import { doubaoAdapters } from './doubao/adapter';
+import { echoAdapters } from './echo';
 import { geminiAdapters } from './gemini';
 import { glmAdapters } from './glm';
 import { gptAdapters } from './gpt';
@@ -26,6 +27,7 @@ export const MODEL_ADAPTER_CONFIGS = {
   ...antLingAdapters,
   ...stepFunAdapters,
   ...jevAdapters,
+  ...echoAdapters,
   ...qwenAdapters,
   ...deepSeekAdapters,
   ...doubaoAdapters,

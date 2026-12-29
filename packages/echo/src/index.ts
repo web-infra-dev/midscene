@@ -1,0 +1,32 @@
+export {
+  matchEcho,
+  parseEchoMatchResponse,
+  validateEchoMatchRequest,
+} from './match';
+export { createOpenAICompatibleEchoTransport } from './transport';
+export {
+  DEFAULT_ECHO_MAX_CANDIDATES,
+  DEFAULT_ECHO_TIMEOUT_MS,
+  ECHO_CONTROL_TYPES,
+  ECHO_SPATIAL_RELATIONS,
+  type EchoBbox,
+  type EchoControlType,
+  type EchoEndpointConfig,
+  type EchoImageSize,
+  type EchoMatchImageSizes,
+  type EchoMatchItem,
+  type EchoMatchPayload,
+  type EchoMatchRequest,
+  type EchoMatchResponse,
+  type EchoMatchResult,
+  type EchoMatchStatus,
+  type EchoMatchTransport,
+  type EchoMatchTransportRequest,
+  type EchoMatchTransportResponse,
+  type EchoPoint,
+  type EchoQueryTarget,
+  type EchoReferenceAnchor,
+  type EchoSpatialRelation,
+  type EchoUsage,
+  type MatchEchoOptions,
+} from './types';
