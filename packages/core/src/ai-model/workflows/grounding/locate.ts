@@ -1,4 +1,5 @@
 import { buildLocatePromptWithUserContext } from '@/agent/prompt-context';
+import { ScreenshotItem } from '@/screenshot-item';
 import { getDebug } from '@midscene/shared/logger';
 import { assert } from '@midscene/shared/utils';
 import type { TUserPrompt } from '../../../common';
@@ -39,7 +40,7 @@ export async function AiLocateElement(
 
   const { uiContext } = locateOptions;
   const locateImage = locateOptions.searchConfig?.image ?? {
-    imageBase64: uiContext.screenshot.base64,
+    imageBase64: await ScreenshotItem.loadBase64Async(uiContext.screenshot),
     width: uiContext.shotSize.width,
     height: uiContext.shotSize.height,
   };

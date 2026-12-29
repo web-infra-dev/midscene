@@ -129,6 +129,19 @@ Set either Web timeout to `0` to skip its check. When a timeout is reached, Mids
   - `'single-html'` (default): Generates a self-contained HTML file. Open it directly in a browser, view it offline, or share the file alone.
   - `'html-and-external-assets'`: Generates HTML with external assets and reuses repeated images. Upload the entire report directory when sharing. To preview it, run `pnpm dlx serve` in that directory and open the printed URL.
 
+:::info Inline report image compression
+
+In `'single-html'` mode, to control the size of long-running reports, Midscene applies content-hash deduplication, lossy encoding, and inter-frame tile-delta storage to inline screenshots by default. As a result, screenshots stored in the report are not guaranteed to be pixel-identical to the images sent to the model.
+
+You can adjust report image encoding with two environment variables:
+
+- `MIDSCENE_REPORT_IMAGE_FORMAT`: `'webp'` (default) or `'avif'`.
+- `MIDSCENE_REPORT_IMAGE_QUALITY`: integer from `1` to `100` (defaults to `75` for WebP and `40` for AVIF). Lower values produce smaller reports at the cost of higher lossy compression.
+
+These settings apply only to report storage and do not change images sent to the model. To capture the exact requests and images sent to the model for diagnosis, set `MIDSCENE_RECORD_MODEL_CALL=true`.
+
+:::
+
 ### Callbacks {#callback-options}
 
 - `onTaskStartTip?: (tip: string) => void | Promise<void>` — Optional hook invoked before each subtask starts, receiving a human-readable task summary. Default: `undefined`.

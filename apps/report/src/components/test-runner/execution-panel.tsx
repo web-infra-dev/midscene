@@ -3,6 +3,7 @@ import type {
   TestRunReportDocumentPlan,
   TestRunReportStep,
 } from '@midscene/core';
+import { DeferredImage } from '@midscene/visualizer';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { RunnerStepGroup } from './case-workspace-model';
 import { revealExecutionStep } from './execution-panel-scroll';
@@ -363,10 +364,11 @@ export function RunnerExecutionPanel({
                               </span>
                               <span className="runner-step-shot">
                                 {shot ? (
-                                  <img
+                                  <DeferredImage
                                     src={shot}
                                     alt={`Screenshot for ${step.node}`}
                                     loading="lazy"
+                                    lazyDecode
                                   />
                                 ) : null}
                               </span>
