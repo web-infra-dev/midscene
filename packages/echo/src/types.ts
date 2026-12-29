@@ -1,0 +1,141 @@
+import type { IModelConfig } from '@midscene/shared/env';
+
+export const DEFAULT_ECHO_TIMEOUT_MS = 20_000;
+export const DEFAULT_ECHO_MAX_CANDIDATES = 10;
+
+export interface EchoPoint {
+  x: number;
+  y: number;
+}
+
+export interface EchoBbox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface EchoImageSize {
+  width: number;
+  height: number;
+}
+
+export const ECHO_CONTROL_TYPES = [
+  'button',
+  'text',
+  'icon',
+  'tab',
+  'image',
+  'input',
+  'textarea',
+  'search_bar',
+  'select',
+  'checkbox',
+  'radio',
+  'switch',
+  'slider',
+] as const;
+
+export type EchoControlType = (typeof ECHO_CONTROL_TYPES)[number];
+
+export const ECHO_SPATIAL_RELATIONS = [
+  'same_row',
+  'same_col',
+  'left_of',
+  'right_of',
+  'above',
+  'below',
+] as const;
+
+export type EchoSpatialRelation = (typeof ECHO_SPATIAL_RELATIONS)[number];
+
+export interface EchoQueryTarget {
+  bbox: EchoBbox;
+  control_type: EchoControlType;
+}
+
+export interface EchoReferenceAnchor {
+  bbox: EchoBbox;
+  control_type: EchoControlType;
+  target_is: EchoSpatialRelation[];
+}
+
+export interface EchoMatchRequest {
+  reference_image: string;
+  current_image: string;
+  query: EchoQueryTarget;
+  references?: EchoReferenceAnchor[];
+  cache?: boolean;
+  max_candidates?: number;
+  include_trace?: boolean;
+}
+
+export interface EchoMatchPayload {
+  query: EchoQueryTarget;
+  references: EchoReferenceAnchor[];
+  cache: boolean;
+  max_candidates: number;
+  include_trace: boolean;
+}
+
+export interface MatchEchoOptions {
+  executionId?: string;
+  signal?: AbortSignal;
+}
+
+export type EchoMatchStatus = 'MATCH' | 'NOT_FOUND';
+
+export interface EchoMatchItem {
+  bbox: EchoBbox;
+  point: EchoPoint;
+  state_changed: boolean;
+  id_score: number;
+  state_score: number;
+}
+
+export interface EchoMatchImageSizes {
+  reference: EchoImageSize;
+  current: EchoImageSize;
+}
+
+export interface EchoMatchResponse {
+  request_id?: string;
+  model?: string;
+  status: EchoMatchStatus;
+  point: EchoPoint | null;
+  bbox: EchoBbox | null;
+  state_changed?: boolean;
+  confidence?: number;
+  score_margin?: number;
+  control_type?: EchoControlType;
+  matches: EchoMatchItem[];
+  reference_matches?: EchoMatchItem[][];
+  image_sizes?: EchoMatchImageSizes;
+  cache_hit?: boolean;
+  latency_ms?: number;
+  trace?: unknown;
+}
+
+export interface EchoMatchResult<TUsage = unknown> extends EchoMatchResponse {
+  request: EchoMatchPayload;
+  rawResponse: string;
+  usage?: TUsage;
+  clientElapsedMs: number;
+}
+
+export interface EchoMatchTransportRequest {
+  config: IModelConfig;
+  reference_image: string;
+  current_image: string;
+  payload: EchoMatchPayload;
+  options?: MatchEchoOptions;
+}
+
+export interface EchoMatchTransportResponse<TUsage = unknown> {
+  rawResponse: string;
+  usage?: TUsage;
+}
+
+export type EchoMatchTransport<TUsage = unknown> = (
+  request: EchoMatchTransportRequest,
+) => Promise<EchoMatchTransportResponse<TUsage>>;

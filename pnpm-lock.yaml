@@ -1152,6 +1152,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@midscene/echo':
+        specifier: workspace:*
+        version: link:../echo
       '@midscene/shared':
         specifier: workspace:*
         version: link:../shared
@@ -1222,6 +1225,25 @@ importers:
       sharp:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@18.19.130)
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
+
+  packages/echo:
+    dependencies:
+      '@midscene/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      '@rslib/core':
+        specifier: ~0.19.6
+        version: 0.19.6(@microsoft/api-extractor@7.60.1(@types/node@18.19.130))(typescript@5.9.3)
+      '@rstest/core':
+        specifier: 0.12.0
+        version: 0.12.0(core-js@3.51.0)(jsdom@29.0.2(@noble/hashes@1.8.0))
+      '@types/node':
+        specifier: ^18.0.0
+        version: 18.19.130
       typescript:
         specifier: ^5.8.3
         version: 5.9.3
