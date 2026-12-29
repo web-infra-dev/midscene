@@ -1,3 +1,9 @@
 # @midscene/echo
 
-Standalone package for the Midscene Echo visual localization protocol, request/response schemas, matching utilities, and future Echo skills.
+Visual localization protocol, schemas, matching utilities, and skills for Midscene Echo.
+
+See https://www.midscenejs.com/ for details.
+
+## License
+
+Midscene is MIT licensed.
