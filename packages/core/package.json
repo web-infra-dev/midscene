@@ -137,10 +137,11 @@
     "build:watch": "USE_DEV_REPORT=1 rslib build --watch --no-clean",
     "sync-report-template": "node ../../scripts/sync-core-report-template.mjs",
     "test:integration": "cross-env MIDSCENE_TEST_SCOPE=integration rstest run",
-    "test": "rstest",
-    "test:u": "rstest -u",
-    "test:ai": "AITEST=true rstest",
-    "test:parse-action": "rstest tests/unit-test/ai-model/models/ui-tars/parser.test.ts"
+    "test": "cross-env MIDSCENE_TEST_SCOPE=all-local rstest run",
+    "test:unit": "cross-env MIDSCENE_TEST_SCOPE=unit rstest run",
+    "test:u": "cross-env MIDSCENE_TEST_SCOPE=unit rstest run -u",
+    "test:ai": "cross-env MIDSCENE_TEST_SCOPE=ai rstest run",
+    "test:parse-action": "cross-env MIDSCENE_TEST_SCOPE=unit rstest run tests/unit-test/ai-model/models/ui-tars/parser.test.ts"
   },
   "nx": {
     "targets": {

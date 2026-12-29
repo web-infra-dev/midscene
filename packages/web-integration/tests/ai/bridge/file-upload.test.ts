@@ -12,8 +12,6 @@ rs.setConfig({
   testTimeout: 3 * 60 * 1000,
 });
 
-const describeIf = process.env.BRIDGE_MODE ? describe : describe.skip;
-
 const fixturePath = (filename: string) =>
   join(__dirname, '../fixtures', filename);
 
@@ -55,7 +53,7 @@ async function evaluateJson<T>(
   return JSON.parse(response.result.value) as T;
 }
 
-describeIf('file upload in bridge mode', () => {
+describe('file upload in bridge mode', () => {
   let agent: AgentOverChromeBridge | undefined;
   let closeServer: (() => Promise<void>) | undefined;
 

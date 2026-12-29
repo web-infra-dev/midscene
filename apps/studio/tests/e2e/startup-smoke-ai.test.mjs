@@ -3,8 +3,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 
-const shouldRunAiSmokeTest =
-  process.env.MIDSCENE_STUDIO_RUN_STARTUP_SMOKE_AI === '1';
 const __filename = fileURLToPath(import.meta.url);
 const studioRootDir = path.resolve(path.dirname(__filename), '../..');
 const reportReadyMarker = 'STUDIO_STARTUP_AI_REPORT_READY';
@@ -70,9 +68,7 @@ function runNodeScript(scriptRelativePath, { env, timeoutMs }) {
   });
 }
 
-const describeAiStartupSmoke = shouldRunAiSmokeTest ? describe : describe.skip;
-
-describeAiStartupSmoke('apps/studio Midscene startup smoke', () => {
+describe('apps/studio Midscene startup smoke', () => {
   it('generates a Midscene report while validating the packaged Studio shell', async () => {
     const result = await runNodeScript('scripts/startup-smoke-ai.mjs', {
       env: {

@@ -114,7 +114,7 @@ it('keeps device smoke tests independent of the AI runner', () => {
     const tests = join(root, 'packages', project, 'tests', 'e2e');
     for (const file of testFiles(tests)) {
       expect(readFileSync(file, 'utf8'), relative(root, file)).not.toMatch(
-        /process\.env\.(?:AI_TEST_TYPE|AITEST)\b/,
+        /process\.env\.(?:MIDSCENE_TEST_SCOPE|AI_TEST_TYPE|AITEST|CLI_E2E)\b/,
       );
     }
   }

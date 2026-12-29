@@ -4,8 +4,10 @@ import dotenv from 'dotenv';
 import { createCoverageConfig } from '../../scripts/rstest-coverage';
 import {
   defineVersion,
-  localTestFiles,
+  integration,
   photonExternal,
+  selectTests,
+  unit,
 } from '../../scripts/rstest-shared';
 
 /**
@@ -16,30 +18,24 @@ dotenv.config({
   path: path.join(__dirname, '../../.env'),
 });
 
-const localScope = process.env.MIDSCENE_TEST_SCOPE;
-const aiTestType = localScope ? undefined : process.env.AI_TEST_TYPE;
-const aiWebTests = [
-  'tests/ai/web/**/*.test.ts',
-  'tests/ai/bridge/**/*.test.ts',
-];
-
-const testFiles =
-  localScope === 'bridge'
-    ? ['tests/e2e/bridge/**/*.test.ts']
-    : aiTestType === 'web'
-      ? aiWebTests
-      : localTestFiles();
+const suite = selectTests({
+  unit,
+  integration,
+  ai: 'tests/ai/web/**/*.test.ts',
+  'ai:bridge': 'tests/ai/bridge/**/*.test.ts',
+  bridge: 'tests/e2e/bridge/**/*.test.ts',
+});
 
 export default defineConfig({
   name: '@midscene/web',
   coverage: createCoverageConfig(__dirname),
-  include: testFiles,
+  ...suite.rstest,
   testTimeout: 3 * 60 * 1000, // Global timeout set to 3 minutes
   retry: process.env.CI ? 1 : 0, // Retry failed tests once in CI to handle AI flakiness
   // Browser workers can exhaust the cleanup deadline when every CPU starts Chrome.
-  ...(localScope === 'integration' || localScope === 'all-local'
+  ...(suite.scope === 'integration' || suite.scope === 'all-local'
     ? { pool: { maxWorkers: 3 } }
-    : aiTestType === 'web' && process.env.CI
+    : suite.isAI && process.env.CI
       ? { pool: { maxWorkers: 2 } }
       : {}),
   reporters: process.env.CI

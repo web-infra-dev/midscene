@@ -12,7 +12,6 @@ import {
 import { describe, expect, it } from '@rstest/core';
 import { ComputerAgent, RDPDevice } from '../../../src';
 
-const RUN_XRDP_CI_E2E = process.env.MIDSCENE_XRDP_CI_E2E === '1';
 const REPORT_FILE_NAME = 'rdp-xrdp-ci-e2e';
 const PNG_DATA_URL_PREFIX = 'data:image/png;base64,';
 const DESKTOP_WIDTH = 1280;
@@ -137,7 +136,7 @@ async function recordChangedFrame(
   return current.rgba;
 }
 
-describe.skipIf(!RUN_XRDP_CI_E2E)('RDP against a local xrdp desktop', () => {
+describe('RDP against a local xrdp desktop', () => {
   it('surfaces rejected xrdp credentials', async () => {
     const device = createDevice('intentionally-wrong-password');
     try {

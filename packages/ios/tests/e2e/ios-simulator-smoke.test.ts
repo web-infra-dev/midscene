@@ -18,9 +18,6 @@ import {
   readIOSSimulatorInputValue,
 } from '../ios-simulator-input-retry';
 
-const RUN_LIVE_SMOKE =
-  process.env.MIDSCENE_TEST_SCOPE === 'device' &&
-  process.env.MIDSCENE_IOS_SIMULATOR_SMOKE === '1';
 const REPORT_FILE_NAME = 'ios-simulator-smoke';
 const REPORT_HTML_FILE_NAME = `${REPORT_FILE_NAME}.html`;
 const INPUT_ACCESSIBILITY_ID = 'Midscene Smoke Input';
@@ -337,7 +334,7 @@ async function isSoftwareKeyboardVisible(agent: IOSAgent): Promise<boolean> {
   return response.value.length > 0;
 }
 
-describe.skipIf(!RUN_LIVE_SMOKE)('iOS Simulator live smoke', () => {
+describe('iOS Simulator live smoke', () => {
   it('connects through a path-prefixed WDA gateway', async () => {
     const prefix = '/device/ios/wda';
     const seenPaths: string[] = [];

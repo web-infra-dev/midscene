@@ -1,11 +1,17 @@
 import path from 'node:path';
 import { defineConfig } from '@rstest/core';
 import { createCoverageConfig } from '../../scripts/rstest-coverage';
-import { photonExternal } from '../../scripts/rstest-shared';
+import { photonExternal, selectTests } from '../../scripts/rstest-shared';
 import { stubStyleRules } from '../../scripts/rstest-style-stub';
 
-import { studioTestFiles, unitPattern } from './test-files';
-const include = studioTestFiles();
+const suite = selectTests({
+  unit: 'tests/*.test.{mjs,ts,tsx}',
+  integration: 'tests/integration/**/*.test.mjs',
+  smoke: 'tests/e2e/startup-smoke.test.mjs',
+  'ai:smoke': 'tests/e2e/startup-smoke-ai.test.mjs',
+  'smoke:web-preview': 'tests/e2e/web-preview-e2e.test.mjs',
+});
+
 const sharedConfig = defineConfig({
   output: { externals: photonExternal },
   tools: {
@@ -37,7 +43,7 @@ const sharedConfig = defineConfig({
       : [],
   },
   testEnvironment: 'node',
-  include,
+  ...suite.rstest,
 });
 
 // CI installs dependencies with --ignore-scripts, so Electron has no binary.
@@ -58,7 +64,7 @@ export default defineConfig({
       name: 'studio',
       exclude: electronMockTests,
     },
-    ...(!include.includes(unitPattern)
+    ...(!suite.hasUnit
       ? []
       : [
           {

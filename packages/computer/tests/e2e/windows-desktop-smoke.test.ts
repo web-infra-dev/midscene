@@ -25,10 +25,6 @@ import {
   waitForWindowsFixtureState,
 } from '../ai/windows-desktop-fixture';
 
-const RUN_LIVE_SMOKE =
-  process.platform === 'win32' &&
-  process.env.MIDSCENE_WINDOWS_DESKTOP_SMOKE === '1';
-
 const REPORT_FILE_NAME = 'windows-desktop-smoke';
 const REPORT_HTML_FILE_NAME = `${REPORT_FILE_NAME}.html`;
 
@@ -283,7 +279,8 @@ function latestExecutions(dumps: ReportDump[]): ReportExecution[] {
   return Array.from(byKey.values());
 }
 
-describe.skipIf(!RUN_LIVE_SMOKE)('Windows desktop live smoke', () => {
+if (process.platform !== 'win32') throw new Error('This test requires win32.');
+describe('Windows desktop live smoke', () => {
   it('drives a visible WinForms app without calling a model and emits evidence', async () => {
     const diagnosticsEnv = process.env.MIDSCENE_WINDOWS_DIAGNOSTICS_DIR;
     if (!diagnosticsEnv) {

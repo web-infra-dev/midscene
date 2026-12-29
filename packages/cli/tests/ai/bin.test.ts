@@ -16,9 +16,6 @@ const siteUrl = useSite();
 
 const cliBin = require.resolve('../../bin/midscene');
 
-const shouldRunAITest =
-  process.platform !== 'linux' || process.env.AITEST === 'true';
-
 const serverRoot = join(__dirname, '../server_root');
 
 const saveYaml = async (yamlString: string) => {
@@ -28,7 +25,7 @@ const saveYaml = async (yamlString: string) => {
   return yamlPath;
 };
 
-describe.skipIf(!shouldRunAITest)('bin', () => {
+describe('bin', () => {
   test('local server', async () => {
     const yamlString = `
     target:

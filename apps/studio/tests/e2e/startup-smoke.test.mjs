@@ -3,8 +3,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 
-const shouldRunSmokeTest =
-  process.env.MIDSCENE_STUDIO_RUN_STARTUP_SMOKE === '1';
 const __filename = fileURLToPath(import.meta.url);
 const studioRootDir = path.resolve(path.dirname(__filename), '../..');
 const smokeReadyMarker = 'MIDSCENE_STUDIO_SMOKE_READY';
@@ -70,9 +68,7 @@ function runNodeScript(scriptRelativePath, { env, timeoutMs }) {
   });
 }
 
-const describeStartupSmoke = shouldRunSmokeTest ? describe : describe.skip;
-
-describeStartupSmoke('apps/studio startup smoke', () => {
+describe('apps/studio startup smoke', () => {
   it('build artifacts can boot the Studio Electron shell and exit cleanly', async () => {
     const baseEnv = {
       ...process.env,

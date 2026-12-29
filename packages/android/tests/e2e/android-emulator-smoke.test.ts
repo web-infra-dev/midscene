@@ -15,9 +15,6 @@ import type ADB from 'appium-adb';
 import { AndroidAgent, AndroidDevice, getConnectedDevices } from '../../src';
 import { dumpUiHierarchyWithRetry } from '../android-emulator-ui-dump';
 
-const RUN_LIVE_SMOKE =
-  process.env.MIDSCENE_TEST_SCOPE === 'device' &&
-  process.env.MIDSCENE_ANDROID_EMULATOR_SMOKE === '1';
 const REPORT_FILE_NAME = 'android-emulator-smoke';
 const REPORT_HTML_FILE_NAME = `${REPORT_FILE_NAME}.html`;
 const UI_DUMP_PATH = '/sdcard/midscene_emulator_smoke_window_dump.xml';
@@ -332,7 +329,7 @@ function latestExecutions(dumps: ReportDump[]): ReportExecution[] {
   return Array.from(byKey.values());
 }
 
-describe.skipIf(!RUN_LIVE_SMOKE)('Android Emulator live smoke', () => {
+describe('Android Emulator live smoke', () => {
   it('drives AOSP Settings without calling a model and emits evidence', async () => {
     const diagnosticsEnv = process.env.MIDSCENE_ANDROID_DIAGNOSTICS_DIR;
     if (!diagnosticsEnv) {

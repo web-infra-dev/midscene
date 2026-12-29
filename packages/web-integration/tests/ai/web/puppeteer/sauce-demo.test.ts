@@ -11,7 +11,7 @@ describe(
   () => {
     const ctx = createTestContext();
 
-    it.skipIf(!!process.env.CI)('Sauce Demo by Swag Lab', async () => {
+    it('Sauce Demo by Swag Lab', async () => {
       const { originPage, reset } = await launchPage(siteUrl('shop.html'));
       ctx.resetFn = reset;
       const onTaskStartTip = rs.fn();

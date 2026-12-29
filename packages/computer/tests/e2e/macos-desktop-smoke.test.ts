@@ -27,9 +27,6 @@ import {
   checkComputerEnvironment,
 } from '../../src';
 
-const RUN_LIVE_SMOKE =
-  process.platform === 'darwin' &&
-  process.env.MIDSCENE_MACOS_DESKTOP_SMOKE === '1';
 const FIXTURE_SOURCE = path.join(
   __dirname,
   'fixtures',
@@ -425,7 +422,9 @@ async function stopFixture(
   }
 }
 
-describe.skipIf(!RUN_LIVE_SMOKE)('macOS desktop live smoke', () => {
+if (process.platform !== 'darwin')
+  throw new Error('This test requires darwin.');
+describe('macOS desktop live smoke', () => {
   it('drives a visible AppKit app without calling a model and emits evidence', async () => {
     const diagnosticsEnv = process.env.MIDSCENE_MACOS_DIAGNOSTICS_DIR;
     if (!diagnosticsEnv) {

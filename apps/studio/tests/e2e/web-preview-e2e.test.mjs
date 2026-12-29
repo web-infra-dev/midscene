@@ -3,8 +3,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from '@rstest/core';
 
-const shouldRunWebPreviewE2E =
-  process.env.MIDSCENE_STUDIO_RUN_WEB_PREVIEW_E2E === '1';
 const __filename = fileURLToPath(import.meta.url);
 const studioRootDir = path.resolve(path.dirname(__filename), '../..');
 const webPreviewReadyMarker = 'STUDIO_WEB_PREVIEW_E2E_READY';
@@ -70,9 +68,7 @@ function runNodeScript(scriptRelativePath, { env, timeoutMs }) {
   });
 }
 
-const describeWebPreviewE2E = shouldRunWebPreviewE2E ? describe : describe.skip;
-
-describeWebPreviewE2E('apps/studio Web preview e2e', () => {
+describe('apps/studio Web preview e2e', () => {
   it('creates a Web agent, streams its preview, and exposes Action in the API menu', async () => {
     const result = await runNodeScript('scripts/web-preview-e2e.mjs', {
       env: {

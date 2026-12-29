@@ -29,9 +29,15 @@
     "prepublishOnly": "node ./scripts/prepublish-native.mjs",
     "dev": "rslib build --watch",
     "test:integration": "cross-env MIDSCENE_TEST_SCOPE=integration rstest run",
-    "test": "rstest",
-    "test:ai": "AI_TEST_TYPE=computer rstest",
-    "test:ai:rdp": "AI_TEST_TYPE=computer-rdp rstest"
+    "test": "cross-env MIDSCENE_TEST_SCOPE=all-local rstest run",
+    "test:device:macos": "cross-env MIDSCENE_TEST_SCOPE=device:macos rstest run",
+    "test:device:windows": "cross-env MIDSCENE_TEST_SCOPE=device:windows rstest run",
+    "test:device:linux": "cross-env MIDSCENE_TEST_SCOPE=device:linux rstest run",
+    "test:device:xrdp": "cross-env MIDSCENE_TEST_SCOPE=device:xrdp rstest run",
+    "test:ai:rdp:live": "cross-env MIDSCENE_TEST_SCOPE=ai:rdp:live rstest run",
+    "test:unit": "cross-env MIDSCENE_TEST_SCOPE=unit rstest run",
+    "test:ai": "cross-env MIDSCENE_TEST_SCOPE=ai rstest run",
+    "test:ai:rdp": "cross-env MIDSCENE_TEST_SCOPE=ai:rdp rstest run"
   },
   "dependencies": {
     "@computer-use/libnut": "^4.2.0",

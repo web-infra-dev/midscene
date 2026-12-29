@@ -9,9 +9,7 @@ rs.setConfig({
   testTimeout: 300 * 1000,
 });
 
-const describeIf = process.env.BRIDGE_MODE ? describe : describe.skip;
-
-describeIf('drag event', () => {
+describe('drag event', () => {
   it('agent in cli side, current tab', async () => {
     const agent = new AgentOverChromeBridge({
       cacheId: 'finish-form-and-submit',

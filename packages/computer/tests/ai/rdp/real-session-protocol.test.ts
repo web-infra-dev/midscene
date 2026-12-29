@@ -1,21 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { ComputerAgent, RDPDevice } from '../../../src';
 
-const realRdpEnv = {
-  enabled: process.env.MIDSCENE_RDP_REAL_TEST === '1',
-  host: process.env.MIDSCENE_RDP_REAL_HOST,
-  port: Number(process.env.MIDSCENE_RDP_REAL_PORT || '3389'),
-  username: process.env.MIDSCENE_RDP_REAL_USERNAME,
-  password: process.env.MIDSCENE_RDP_REAL_PASSWORD,
-  ignoreCertificate: process.env.MIDSCENE_RDP_REAL_IGNORE_CERTIFICATE !== '0',
-};
-
-const shouldRunRealRdpTest = Boolean(
-  realRdpEnv.enabled &&
-    realRdpEnv.host &&
-    realRdpEnv.username &&
-    realRdpEnv.password,
-);
+import { realRdpEnv } from './real-rdp-env';
 const TRANSIENT_REAL_RDP_FAILURE_PATTERN =
   /ERRCONNECT_CONNECT_FAILED|ERRINFO_RPC_INITIATED_DISCONNECT|administrative tool on the server in another session/u;
 const MAX_REAL_RDP_ATTEMPTS = 3;
@@ -32,10 +18,10 @@ function makeRealReportFileName(attempt: number) {
 
 function createRealRdpDevice() {
   return new RDPDevice({
-    host: realRdpEnv.host!,
+    host: realRdpEnv.host,
     port: realRdpEnv.port,
-    username: realRdpEnv.username!,
-    password: realRdpEnv.password!,
+    username: realRdpEnv.username,
+    password: realRdpEnv.password,
     adminSession: false,
     ignoreCertificate: realRdpEnv.ignoreCertificate,
   });
@@ -50,7 +36,7 @@ async function delay(ms: number) {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-describe.skipIf(!shouldRunRealRdpTest)(
+describe(
   '@midscene/computer real RDP protocol session',
   {
     timeout: 8 * 60 * 1000,

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { ComputerDevice } from '../../src';
-import { findLinuxBrowser, isHeadlessLinux } from '../ai/test-utils';
+import { findLinuxBrowser } from '../ai/test-utils';
 
 const FIXTURE_PATH = path.join(__dirname, 'fixtures/linux-drag-and-drop.html');
 
@@ -36,7 +36,10 @@ async function waitFor(
   }
 }
 
-describe.runIf(isHeadlessLinux())('Linux drag and drop', () => {
+if (process.platform !== 'linux') throw new Error('This test requires linux.');
+if (!process.env.DISPLAY)
+  throw new Error('Linux desktop tests require DISPLAY (start Xvfb first).');
+describe('Linux drag and drop', () => {
   let browser: ChildProcess | undefined;
   let device: ComputerDevice | undefined;
   let server: Server | undefined;

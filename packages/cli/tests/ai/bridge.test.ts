@@ -5,9 +5,7 @@ import { useDeviceSite } from '../../../../scripts/e2e/use-site';
 const siteUrl = useDeviceSite();
 const cliBin = require.resolve('../../bin/midscene');
 
-const describeIf = process.env.BRIDGE_MODE ? describe : describe.skip;
-
-describeIf(
+describe(
   'bridge',
   {
     timeout: 1000 * 60 * 3,

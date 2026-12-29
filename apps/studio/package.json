@@ -10,11 +10,12 @@
     "package:release": "node scripts/package-electron.mjs",
     "preview": "rsbuild preview --environment renderer",
     "start": "node scripts/sync-static-assets.mjs && node scripts/launch-electron-prod.mjs",
-    "test": "rstest run",
+    "test": "cross-env MIDSCENE_TEST_SCOPE=all-local rstest run",
+    "test:unit": "cross-env MIDSCENE_TEST_SCOPE=unit rstest run",
     "test:integration": "cross-env MIDSCENE_TEST_SCOPE=integration rstest run",
-    "test:smoke": "rstest run tests/e2e/startup-smoke.test.mjs",
-    "test:smoke:ai": "rstest run tests/e2e/startup-smoke-ai.test.mjs",
-    "test:smoke:web-preview": "rstest run tests/e2e/web-preview-e2e.test.mjs"
+    "test:smoke": "cross-env MIDSCENE_TEST_SCOPE=smoke rstest run",
+    "test:ai:smoke": "cross-env MIDSCENE_TEST_SCOPE=ai:smoke rstest run",
+    "test:smoke:web-preview": "cross-env MIDSCENE_TEST_SCOPE=smoke:web-preview rstest run"
   },
   "dependencies": {
     "@midscene/android": "workspace:*",

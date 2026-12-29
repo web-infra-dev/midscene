@@ -1,32 +1,39 @@
-import { afterEach, expect, it, rs } from '@rstest/core';
-import { deviceTestFiles } from '../rstest-shared';
+import { expect, it } from '@rstest/core';
+import { ai, integration, selectTests, unit } from '../rstest-shared';
 
-afterEach(() => {
-  rs.unstubAllEnvs();
+const groups = {
+  unit,
+  integration,
+  ai,
+  device: 'tests/e2e/**/*.test.ts',
+  'ai:bridge': 'tests/ai/bridge/*.test.ts',
+};
+it('combines only local groups and allows unit-only packages', () => {
+  expect(selectTests(groups, 'all-local').rstest).toEqual({
+    include: [unit, integration],
+  });
+  expect(selectTests({ unit }, 'all-local').rstest).toEqual({
+    include: [unit],
+  });
 });
-
-it('keeps live devices and AI out of the combined local run', () => {
-  rs.stubEnv('AI_TEST_TYPE', 'android');
-  rs.stubEnv('MIDSCENE_TEST_SCOPE', 'all-local');
-  const suites = { android: 'tests/ai/**/*.test.ts' };
-  expect(deviceTestFiles(suites)).toEqual([
-    'tests/unit-test/**/*.test.ts',
-    'tests/integration/**/*.test.ts',
-  ]);
-  rs.stubEnv('MIDSCENE_TEST_SCOPE', 'device');
-  expect(deviceTestFiles(suites)).toEqual(['tests/e2e/**/*.test.ts']);
-  rs.stubEnv('MIDSCENE_TEST_SCOPE', undefined);
-  expect(deviceTestFiles(suites)).toEqual([suites.android]);
+it('selects exactly one named group and checks models only for live suites', () => {
+  for (const [name, pattern] of Object.entries(groups)) {
+    const suite = selectTests(groups, name);
+    expect(suite.rstest.include).toEqual([pattern]);
+    expect(suite.hasUnit).toBe(name === 'unit');
+    expect(Boolean(suite.rstest.setupFiles)).toBe(
+      ['ai', 'ai:bridge'].includes(name),
+    );
+  }
 });
-
-it('keeps Studio unit and integration tests when a smoke flag is inherited', async () => {
-  rs.stubEnv('MIDSCENE_STUDIO_RUN_STARTUP_SMOKE_AI', '1');
-  rs.stubEnv('MIDSCENE_TEST_SCOPE', 'all-local');
-  const { studioTestFiles } = await import('../../apps/studio/test-files');
-  expect(studioTestFiles()).toEqual([
-    'tests/*.test.{mjs,ts,tsx}',
-    'tests/integration/**/*.test.mjs',
-  ]);
-  rs.stubEnv('MIDSCENE_TEST_SCOPE', undefined);
-  expect(studioTestFiles()).toContain('tests/e2e/startup-smoke-ai.test.mjs');
+it('rejects typos and groups that a package does not provide', () => {
+  for (const name of [
+    '',
+    'constructor',
+    'integration',
+    'device',
+    'ai:unknown',
+  ]) {
+    expect(() => selectTests({ unit }, name)).toThrow('Unknown test scope');
+  }
 });

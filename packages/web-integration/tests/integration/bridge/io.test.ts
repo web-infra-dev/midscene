@@ -5,6 +5,14 @@ import { BridgeServer, killRunningServer } from '@/bridge-mode/io-server';
 import { describe, expect, it, rs } from '@rstest/core';
 import { io } from 'socket.io-client';
 
+function trackCallArrival() {
+  let notifyArrival!: () => void;
+  const arrived = new Promise<void>((resolve) => {
+    notifyArrival = resolve;
+  });
+  return { arrived, notifyArrival };
+}
+
 const DEFAULT_HOST = '127.0.0.1';
 let testPort = 1234;
 describe('bridge-io', () => {
@@ -284,9 +292,11 @@ describe('bridge-io', () => {
     let confirmationPromise: Promise<boolean> | null = null;
     let resolveConfirmation!: (allowed: boolean) => void;
 
+    const { arrived, notifyArrival } = trackCallArrival();
     const client = new BridgeClient(
       `ws://127.0.0.1:${port}`,
-      async (method, args) => {
+      async (method) => {
+        notifyArrival();
         // Same check as page-browser-side.ts
         if (confirmationPromise) {
           const allowed = await confirmationPromise;
@@ -304,13 +314,12 @@ describe('bridge-io', () => {
 
     // OLD: connect first, THEN set gate — too late!
     await client.connect();
+    await arrived;
 
     // Gate set after connect — queued call already arrived and bypassed the check
     confirmationPromise = new Promise<boolean>((resolve) => {
       resolveConfirmation = resolve;
     });
-
-    await new Promise((resolve) => setTimeout(resolve, 200));
 
     // BUG: call was processed without waiting for confirmation!
     expect(callOrder).toEqual(['processed:connectNewTabWithUrl']);
@@ -345,9 +354,11 @@ describe('bridge-io', () => {
       resolveConfirmation = resolve;
     });
 
+    const { arrived, notifyArrival } = trackCallArrival();
     const client = new BridgeClient(
       `ws://127.0.0.1:${port}`,
-      async (method, args) => {
+      async (method) => {
+        notifyArrival();
         // Block on confirmation before processing, just like page-browser-side.ts
         const allowed = await confirmationPromise;
         if (!allowed) {
@@ -366,9 +377,7 @@ describe('bridge-io', () => {
 
     // Client connects - server will immediately send the queued call
     await client.connect();
-
-    // Give time for the queued call to arrive at the client
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await arrived;
 
     // The call should NOT have been processed yet (blocked by confirmation)
     expect(callOrder).toEqual([]);
@@ -395,9 +404,11 @@ describe('bridge-io', () => {
       resolveConfirmation = resolve;
     });
 
+    const { arrived, notifyArrival } = trackCallArrival();
     const client = new BridgeClient(
       `ws://127.0.0.1:${port}`,
-      async (method, args) => {
+      async (method) => {
+        notifyArrival();
         const allowed = await confirmationPromise;
         if (!allowed) {
           throw new Error('Connection denied by user');
@@ -411,7 +422,7 @@ describe('bridge-io', () => {
     ]);
 
     await client.connect();
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await arrived;
 
     // User clicks "Deny"
     resolveConfirmation(false);

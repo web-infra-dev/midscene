@@ -9,7 +9,7 @@ rs.setConfig({
 });
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-describe.skipIf(!!process.env.CI)(
+describe(
   'fully functional agent in server(cli) side',
   {
     timeout: 3 * 60 * 1000,

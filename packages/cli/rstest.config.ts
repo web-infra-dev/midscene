@@ -3,46 +3,46 @@ import { pathToFileURL } from 'node:url';
 import { defineConfig } from '@rstest/core';
 import dotenv from 'dotenv';
 import { createCoverageConfig } from '../../scripts/rstest-coverage';
-import { localTestFiles, photonExternal } from '../../scripts/rstest-shared';
+import {
+  integration,
+  photonExternal,
+  selectTests,
+  unit,
+} from '../../scripts/rstest-shared';
 
 dotenv.config({
   path: path.join(__dirname, '../../.env'),
 });
 
-const enableAiTest =
-  !process.env.MIDSCENE_TEST_SCOPE && Boolean(process.env.AITEST);
-const enableCliE2eTest =
-  !process.env.MIDSCENE_TEST_SCOPE && Boolean(process.env.CLI_E2E);
-const basicTest = localTestFiles();
-const include = enableAiTest
-  ? ['tests/ai/**/*.test.ts']
-  : enableCliE2eTest
-    ? ['tests/e2e/**/*.test.ts']
-    : basicTest;
+const suite = selectTests({
+  unit,
+  integration,
+  ai: 'tests/ai/bin.test.ts',
+  'ai:bridge': 'tests/ai/bridge.test.ts',
+  e2e: 'tests/e2e/**/*.test.ts',
+});
 
 export default defineConfig({
   coverage: createCoverageConfig(__dirname),
-  ...(enableCliE2eTest
+  ...(suite.scope === 'e2e'
     ? { pool: { maxWorkers: 1 } }
-    : enableAiTest && process.env.CI
+    : suite.isAI && process.env.CI
       ? { pool: { maxWorkers: 2 } }
       : {}),
   projects: [
     {
       name: '@midscene/cli',
       root: __dirname,
-      include,
+      ...suite.rstest,
       exclude: ['tests/unit-test/benchmark-grounding/**'],
       testTimeout: 3 * 60 * 1000,
-      retry: enableCliE2eTest ? 0 : process.env.CI ? 1 : 0,
+      retry: suite.scope === 'e2e' ? 0 : process.env.CI ? 1 : 0,
       resolve: {
         alias: { '@': path.resolve(__dirname, 'src') },
       },
       output: { externals: photonExternal },
     },
-    ...(!enableAiTest &&
-    !enableCliE2eTest &&
-    process.env.MIDSCENE_TEST_SCOPE !== 'integration'
+    ...(suite.hasUnit
       ? [
           {
             name: '@midscene/cli/benchmark-grounding',

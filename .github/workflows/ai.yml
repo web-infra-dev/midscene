@@ -92,7 +92,7 @@ jobs:
         MIDSCENE_CREATE_E2E_ARTIFACT_DIR: ${{ runner.temp }}/midscene-create-web-artifacts
       with:
         shell: bash
-        command: pnpm --filter @midscene/test run e2e:create:web
+        command: pnpm --filter @midscene/test run test:ai:create-web
 
     - name: Upload generated Web starter reports and logs
       if: always()

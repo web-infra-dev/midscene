@@ -170,23 +170,15 @@ node scripts/mobile-scroll-regression.mjs ios 2>&1 |
   tee "$diagnostics_dir/default-scroll.log"
 scroll_exit=${PIPESTATUS[0]}
 
-MIDSCENE_TEST_SCOPE=device \
-MIDSCENE_IOS_SIMULATOR_SMOKE=1 \
-pnpm exec nx test @midscene/ios --skip-nx-cache -- \
-  tests/e2e/ios-simulator-smoke.test.ts --retry=0 2>&1 |
+pnpm --filter @midscene/ios run test:device --retry=0 2>&1 |
   tee "$diagnostics_dir/simulator-smoke.log"
 smoke_exit=${PIPESTATUS[0]}
 
-AI_TEST_TYPE=iOS \
-MIDSCENE_IOS_APP_SWITCHER_AI_E2E=1 \
-pnpm exec nx test @midscene/ios --skip-nx-cache -- \
-  tests/ai/ios-app-switcher.test.ts --retry=1 2>&1 |
+pnpm --filter @midscene/ios run test:ai tests/ai/ios-app-switcher.test.ts --retry=1 2>&1 |
   tee "$diagnostics_dir/app-switcher-ai-e2e.log"
 app_switcher_ai_exit=${PIPESTATUS[0]}
 
-AI_TEST_TYPE=iOS \
-pnpm exec nx test @midscene/ios --skip-nx-cache -- \
-  tests/ai/todo.test.ts --retry=0 2>&1 |
+pnpm --filter @midscene/ios run test:ai tests/ai/todo.test.ts --retry=0 2>&1 |
   tee "$diagnostics_dir/todo-mvc.log"
 todo_exit=${PIPESTATUS[0]}
 set -e
