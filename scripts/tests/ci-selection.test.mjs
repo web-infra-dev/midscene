@@ -1,7 +1,32 @@
 import { describe, expect, it } from '@rstest/core';
-import { needsRuntimeChecks } from '../ci-changes.mjs';
+import { needsAiChecks, needsRuntimeChecks } from '../ci-changes.mjs';
 
 describe('CI selection', () => {
+  it('keeps runtime checks for device and Studio changes while skipping unrelated AI jobs', () => {
+    const files = [
+      'apps/studio/src/main.ts',
+      'packages/android/src/scrcpy.ts',
+      'packages/ios/tests/wda.test.ts',
+      'packages/harmony/src/index.ts',
+      'packages/android-playground/src/server.ts',
+      'README.md',
+    ];
+    expect(needsRuntimeChecks(files)).toBe(true);
+    expect(needsAiChecks(files)).toBe(false);
+    for (const file of [
+      'packages/android/package.json',
+      'packages/shared/src/index.ts',
+      'packages/core/src/index.ts',
+      'packages/web-integration/src/index.ts',
+      'apps/report/e2e/report-single.yaml',
+      '.github/actions/ai-ci/action.yml',
+      'pnpm-lock.yaml',
+      'unknown',
+    ]) {
+      expect(needsAiChecks([...files, file])).toBe(true);
+    }
+  });
+
   it('skips documentation while preserving executable examples and configuration', () => {
     expect(
       needsRuntimeChecks([
@@ -59,7 +84,7 @@ it('detects runtime deletions hidden by a rename into documentation', async () =
         },
       },
     );
-    expect(readFileSync(output, 'utf8')).toBe('code=true\n');
+    expect(readFileSync(output, 'utf8')).toBe('code=true\nai=true\n');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -2,6 +2,9 @@ name: CI change detection
 on:
   workflow_call:
     outputs:
+      ai:
+        description: Whether the Web, Report and AI unit suites are needed
+        value: ${{ jobs.changes.outputs.ai }}
       code:
         description: Whether this change needs runtime checks
         value: ${{ jobs.changes.outputs.code }}
@@ -12,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.changes.outputs.code }}
+      ai: ${{ steps.changes.outputs.ai }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:

@@ -25,7 +25,12 @@ jobs:
 
   ai-tests:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    # Only eligible main pushes share a queue. Keep running jobs and
+    # replace pending work independently for each suite.
+    concurrency:
+      group: ${{ github.workflow }}-ai-tests-${{ github.event_name == 'push' && github.run_attempt == 1 && github.ref || github.run_id }}
+      cancel-in-progress: false
+    if: needs.changes.outputs.ai == 'true'
     runs-on: ${{ fromJSON(vars.LINUX_SELF_HOSTED_RUNNER_LABELS || '"ubuntu-22.04"') }}
     env:
       MIDSCENE_MODEL_API_KEY: ${{ secrets.MIDSCENE_MODEL_API_KEY }}
@@ -117,7 +122,7 @@ jobs:
 
   main:
     needs: [changes, ai-tests]
-    if: always() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true')
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ai == 'true') }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
