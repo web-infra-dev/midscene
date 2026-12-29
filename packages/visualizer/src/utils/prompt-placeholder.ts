@@ -1,49 +1,27 @@
+const PLACEHOLDER_BY_TYPE: Record<string, string> = {
+  aiQuery: 'What do you want to query?',
+  aiAssert: 'What do you want to assert?',
+  aiTap: 'What element do you want to tap?',
+  aiDoubleClick: 'What element do you want to double-click?',
+  aiHover: 'What element do you want to hover over?',
+  aiInput: 'Format: <value> | <element>\nExample: hello world | search box',
+  aiRightClick: 'What element do you want to right-click?',
+  aiKeyboardPress:
+    'Format: <key> | <element (optional)>\nExample: Enter | text field',
+  aiScroll:
+    'Format: <direction> <amount> | <element (optional)>\nExample: down 500 | main content',
+  aiLocate: 'What element do you want to locate?',
+  aiBoolean: 'What do you want to check (returns true/false)?',
+  aiNumber: 'What number do you want to extract?',
+  aiString: 'What text do you want to extract?',
+  aiAsk: 'What do you want to ask?',
+  aiWaitFor: 'What condition do you want to wait for?',
+};
+
 // Get placeholder text based on run type
 export const getPlaceholderForType = (type: string): string => {
-  if (type === 'aiQuery') {
-    return 'What do you want to query?';
-  }
-  if (type === 'aiAssert') {
-    return 'What do you want to assert?';
-  }
-  if (type === 'aiTap') {
-    return 'What element do you want to tap?';
-  }
-  if (type === 'aiDoubleClick') {
-    return 'What element do you want to double-click?';
-  }
-  if (type === 'aiHover') {
-    return 'What element do you want to hover over?';
-  }
-  if (type === 'aiInput') {
-    return 'Format: <value> | <element>\nExample: hello world | search box';
-  }
-  if (type === 'aiRightClick') {
-    return 'What element do you want to right-click?';
-  }
-  if (type === 'aiKeyboardPress') {
-    return 'Format: <key> | <element (optional)>\nExample: Enter | text field';
-  }
-  if (type === 'aiScroll') {
-    return 'Format: <direction> <amount> | <element (optional)>\nExample: down 500 | main content';
-  }
-  if (type === 'aiLocate') {
-    return 'What element do you want to locate?';
-  }
-  if (type === 'aiBoolean') {
-    return 'What do you want to check (returns true/false)?';
-  }
-  if (type === 'aiNumber') {
-    return 'What number do you want to extract?';
-  }
-  if (type === 'aiString') {
-    return 'What text do you want to extract?';
-  }
-  if (type === 'aiAsk') {
-    return 'What do you want to ask?';
-  }
-  if (type === 'aiWaitFor') {
-    return 'What condition do you want to wait for?';
+  if (Object.hasOwn(PLACEHOLDER_BY_TYPE, type)) {
+    return PLACEHOLDER_BY_TYPE[type];
   }
   return 'What do you want to do?';
 };

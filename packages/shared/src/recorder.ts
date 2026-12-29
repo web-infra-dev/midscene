@@ -178,30 +178,61 @@ function getRecorderDragActionVerb(actionType?: string) {
   }
 }
 
+function buildRecorderNavigationReplayInstruction(
+  event: MidsceneRecorderSemanticAction,
+  elementDescription: string,
+) {
+  switch (event.actionType) {
+    case 'Stop':
+      return 'Stop loading the current page.';
+    case 'GoBack':
+      return 'Go back in the browser.';
+    case 'GoForward':
+      return 'Go forward in the browser.';
+    case 'Reload':
+      return 'Reload the current page.';
+  }
+  if (event.actionType === 'NavigationChanged' && event.url) {
+    return `Wait for navigation to complete at \`${event.url}\`.`;
+  }
+  if (event.url) {
+    return `Navigate to \`${event.url}\`.`;
+  }
+  return `Navigate using ${elementDescription}.`;
+}
+
+function buildRecorderNavigationActionSummary(
+  event: MidsceneRecorderSemanticAction,
+) {
+  switch (event.actionType) {
+    case 'Stop':
+      return 'Stop page loading';
+    case 'GoBack':
+      return 'Go back';
+    case 'GoForward':
+      return 'Go forward';
+    case 'Reload':
+      return 'Reload page';
+  }
+  if (event.actionType === 'NavigationChanged' && event.url) {
+    return `Wait for navigation to complete at ${event.url}`;
+  }
+  if (event.url) {
+    return `Navigate to ${event.url}`;
+  }
+  return 'Navigate';
+}
+
 export function buildMidsceneRecorderReplayInstruction(
   event: MidsceneRecorderSemanticAction,
   elementDescription: string,
 ) {
   switch (event.type) {
     case 'navigation':
-      if (event.actionType === 'Stop') {
-        return 'Stop loading the current page.';
-      }
-      if (event.actionType === 'GoBack') {
-        return 'Go back in the browser.';
-      }
-      if (event.actionType === 'GoForward') {
-        return 'Go forward in the browser.';
-      }
-      if (event.actionType === 'Reload') {
-        return 'Reload the current page.';
-      }
-      if (event.actionType === 'NavigationChanged' && event.url) {
-        return `Wait for navigation to complete at \`${event.url}\`.`;
-      }
-      return event.url
-        ? `Navigate to \`${event.url}\`.`
-        : `Navigate using ${elementDescription}.`;
+      return buildRecorderNavigationReplayInstruction(
+        event,
+        elementDescription,
+      );
     case 'scroll':
       return event.scrollDestinationDescription
         ? `Scroll the page/region with description "${elementDescription}" by value "${event.value || 'down'}" until "${event.scrollDestinationDescription}" is visible.`
@@ -230,22 +261,7 @@ export function buildMidsceneRecorderActionSummary(
 ) {
   switch (event.type) {
     case 'navigation':
-      if (event.actionType === 'Stop') {
-        return 'Stop page loading';
-      }
-      if (event.actionType === 'GoBack') {
-        return 'Go back';
-      }
-      if (event.actionType === 'GoForward') {
-        return 'Go forward';
-      }
-      if (event.actionType === 'Reload') {
-        return 'Reload page';
-      }
-      if (event.actionType === 'NavigationChanged' && event.url) {
-        return `Wait for navigation to complete at ${event.url}`;
-      }
-      return event.url ? `Navigate to ${event.url}` : 'Navigate';
+      return buildRecorderNavigationActionSummary(event);
     case 'scroll':
       return event.scrollDestinationDescription
         ? `Scroll ${elementDescription} toward ${event.scrollDestinationDescription}`
