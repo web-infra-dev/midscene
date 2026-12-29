@@ -131,7 +131,7 @@ Set either Web timeout to `0` to skip its check. When a timeout is reached, Mids
 
 :::info Inline report image compression
 
-In `'single-html'` mode, Midscene compresses inline screenshots with content-hash deduplication and inter-frame tile-delta encoding.
+In `'single-html'` mode, to control the size of long-running reports, Midscene applies content-hash deduplication, lossy encoding, and inter-frame tile-delta storage to inline screenshots by default. As a result, screenshots stored in the report are not guaranteed to be pixel-identical to the images sent to the model.
 
 You can adjust report image encoding with two environment variables:
 
