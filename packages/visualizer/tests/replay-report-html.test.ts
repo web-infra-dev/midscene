@@ -1,9 +1,8 @@
-import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from '@rstest/core';
 import { parseReportHtmlForReplayAsync } from '../src/utils/replay-report-html';
 
 describe('parseReportHtmlForReplayAsync', () => {
-  it('restores gzip-base64 dump scripts and deduplicated assetId inline screenshots', async () => {
+  it('restores dump scripts and deduplicated assetId inline screenshots', async () => {
     const dump = {
       sdkVersion: '1.0.0-test',
       groupName: 'playground-replay',
@@ -36,13 +35,10 @@ describe('parseReportHtmlForReplayAsync', () => {
       ],
     };
 
-    const gzipDumpB64 = gzipSync(
-      Buffer.from(JSON.stringify(dump), 'utf-8'),
-    ).toString('base64');
     const html = [
       '<html><body>',
       '<script type="midscene-image" data-id="canonical-frame-1">data:image/webp;base64,QUFBQQ==</script>',
-      `<script type="midscene_web_dump" data-group-id="g1" data-encoding="gzip-base64">${gzipDumpB64}</script>`,
+      `<script type="midscene_web_dump" data-group-id="g1">${JSON.stringify(dump)}</script>`,
       '</body></html>',
     ].join('\n');
 

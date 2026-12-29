@@ -7,9 +7,8 @@ import {
 } from '@midscene/shared/report-artifact';
 import { uuid } from '@midscene/shared/utils';
 import type { TestRunReportDump } from '../test-run-report';
-import { getReportTpl } from '../utils';
+import { getReportTpl, reportHTMLContent } from '../utils';
 import {
-  generateDumpScriptTag,
   generateReportArtifactScriptTag,
   generateTestRunReportScriptTag,
   getBaseUrlFixScript,
@@ -63,11 +62,10 @@ export class ReportArtifactWriter {
     if (this.manifest.groups.some((group) => group.id === id))
       throw new Error(`Duplicate report group: ${id}`);
     const path = `data/group-${this.manifest.groups.length + 1}/1.json`;
-    const { 'data-encoding': _encoding, ...cleanAttributes } = attributes;
     this.manifest.groups.push({
       id,
       status: 'complete',
-      attributes: { ...cleanAttributes, 'data-screenshot-mode': 'directory' },
+      attributes: { ...attributes, 'data-screenshot-mode': 'directory' },
       dumps: [path],
     });
     return join(dirname(this.entry), path);
@@ -78,16 +76,20 @@ export class ReportArtifactWriter {
     attributes: ReportGroupAttributes,
     serialized: string,
   ): string {
-    return `${generateDumpScriptTag(
-      serialized,
+    return reportHTMLContent(
       {
-        ...attributes,
-        'data-group-id': id,
-        'data-screenshot-mode': 'inline',
-        'data-report-kind': this.manifest.kind,
+        dumpString: serialized,
+        attributes: {
+          ...attributes,
+          'data-group-id': id,
+          'data-screenshot-mode': 'inline',
+          'data-report-kind': this.manifest.kind,
+        },
       },
-      { compress: true },
-    )}\n`;
+      undefined,
+      undefined,
+      false,
+    );
   }
 
   async addGroup(

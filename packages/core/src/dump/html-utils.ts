@@ -7,8 +7,6 @@ import {
 } from 'node:fs';
 import { open as openAsync } from 'node:fs/promises';
 import { StringDecoder } from 'node:string_decoder';
-import { promisify } from 'node:util';
-import { gunzipSync, gzip, gzipSync } from 'node:zlib';
 import {
   REPORT_ARTIFACT_SCRIPT_TYPE,
   assertReportArtifactPath,
@@ -26,46 +24,7 @@ import {
   decodeInlineImageEntryAsync,
 } from './report-image-codec';
 
-const gzipAsync = typeof gzip === 'function' ? promisify(gzip) : undefined;
-const canGzipSync = typeof gzipSync === 'function';
-
-export const DUMP_ENCODING_GZIP_BASE64 = 'gzip-base64';
 export const IMAGE_ENCODING_DELTA = 'delta';
-export const DUMP_COMPRESS_MIN_BYTES = 16 * 1024;
-
-export function encodeGzipBase64Sync(text: string): string {
-  if (!canGzipSync) {
-    throw new Error('encodeGzipBase64Sync is only available in Node.js');
-  }
-  return gzipSync(Buffer.from(text, 'utf8'), { level: 6 }).toString('base64');
-}
-
-export async function encodeGzipBase64Async(text: string): Promise<string> {
-  if (!gzipAsync) {
-    throw new Error('encodeGzipBase64Async is only available in Node.js');
-  }
-  const compressed = await gzipAsync(Buffer.from(text, 'utf8'), { level: 6 });
-  return compressed.toString('base64');
-}
-
-export function isGzipEncodedOpenTag(openTag: string): boolean {
-  return /(?:^|\s)data-encoding\s*=\s*["']gzip-base64["']/i.test(openTag);
-}
-
-/** Decode dump script content whether stored as plain escaped JSON or gzip-base64. */
-export function decodeDumpTagContent(openTag: string, content: string): string {
-  if (isGzipEncodedOpenTag(openTag)) {
-    const trimmed = content.trim();
-    if (!trimmed) return '';
-    if (typeof gunzipSync !== 'function') {
-      throw new Error(
-        'Cannot decode gzip-base64 dump synchronously outside Node.js',
-      );
-    }
-    return gunzipSync(Buffer.from(trimmed, 'base64')).toString('utf8');
-  }
-  return antiEscapeScriptTag(content);
-}
 
 export const escapeContent = escapeScriptTag;
 export const unescapeContent = antiEscapeScriptTag;
@@ -240,14 +199,13 @@ export async function streamDumpScriptsAsync(
     htmlScriptCloseTag(),
     (content) => {
       const tagEnd = content.indexOf('>');
-      const openTag = `${String.fromCharCode(60)}script${content.slice(0, tagEnd + 1)}`;
       const type = content
         .slice(0, tagEnd)
         .match(/(?:^|\s)type\s*=\s*["']([^"']+)["']/i)?.[1];
       return type === 'midscene_web_dump'
         ? visitor({
-            openTag,
-            content: decodeDumpTagContent(openTag, content.slice(tagEnd + 1)),
+            openTag: `${String.fromCharCode(60)}script${content.slice(0, tagEnd + 1)}`,
+            content: content.slice(tagEnd + 1),
           })
         : false;
     },
@@ -257,32 +215,13 @@ export async function streamDumpScriptsAsync(
 /** Avoid raw close tokens: this writer itself is bundled into report HTML. */
 export function generateTestRunReportScriptTag(
   dump: TestRunReportDump,
-  options?: { compress?: boolean },
 ): string {
-  const json = JSON.stringify(dump);
-  const compress =
-    canGzipSync &&
-    options?.compress !== false &&
-    json.length >= DUMP_COMPRESS_MIN_BYTES;
-  if (compress) {
-    return [
-      String.fromCharCode(60),
-      'script type="',
-      TEST_RUN_REPORT_SCRIPT_TYPE,
-      '" data-encoding="',
-      DUMP_ENCODING_GZIP_BASE64,
-      '">',
-      encodeGzipBase64Sync(json),
-      htmlScriptCloseTag(),
-      '\n',
-    ].join('');
-  }
   return [
     String.fromCharCode(60),
     'script type="',
     TEST_RUN_REPORT_SCRIPT_TYPE,
     '">\n',
-    escapeScriptTag(json),
+    escapeScriptTag(JSON.stringify(dump)),
     '\n',
     htmlScriptCloseTag(),
     '\n',
@@ -305,10 +244,7 @@ export function extractTestRunReportDumpSync(
       throw new Error(
         `Report contains multiple Midscene Test dumps: ${filePath}`,
       );
-    const fullOpenTag = `${openTag}${attributes}>`;
-    const parsed = JSON.parse(
-      decodeDumpTagContent(fullOpenTag, content.slice(tagEnd + 1)),
-    );
+    const parsed = JSON.parse(unescapeContent(content.slice(tagEnd + 1)));
     if (
       parsed?.schemaVersion !== 1 ||
       parsed?.kind !== 'test-runner' ||
@@ -639,14 +575,13 @@ export function streamDumpScriptsSync(
     htmlScriptCloseTag(),
     (content) => {
       const end = content.indexOf('>');
-      const openTag = `${String.fromCharCode(60)}script${content.slice(0, end + 1)}`;
       const type = content
         .slice(0, end)
         .match(/(?:^|\s)type\s*=\s*["']([^"']+)["']/i)?.[1];
       return type === 'midscene_web_dump'
         ? visitor({
-            openTag,
-            content: decodeDumpTagContent(openTag, content.slice(end + 1)),
+            openTag: `${String.fromCharCode(60)}script${content.slice(0, end + 1)}`,
+            content: content.slice(end + 1),
           })
         : false;
     },
@@ -753,10 +688,9 @@ export function parseDumpScript(html: string): string {
     throw new Error('No dump script found in HTML');
   }
 
-  const openTag = html.substring(lastOpenIndex, tagEndIndex + 1);
   // Extract content between opening and closing tags
   const content = html.substring(tagEndIndex + 1, closeIndex);
-  return decodeDumpTagContent(openTag, content);
+  return unescapeContent(content);
 }
 
 export function parseDumpScriptAttributes(
@@ -775,7 +709,7 @@ export function parseDumpScriptAttributes(
 
   for (const attrMatch of attrString.matchAll(attrRegex)) {
     const [, key, value] = attrMatch;
-    if (key !== 'type' && key !== 'data-encoding') {
+    if (key !== 'type') {
       attributes[key] = decodeURIComponent(value);
     }
   }
@@ -851,44 +785,27 @@ export const DATA_SCREENSHOT_MODE_ATTR = 'data-screenshot-mode';
 export function generateDumpScriptTag(
   json: string,
   attributes?: Record<string, string | number | boolean>,
-  options?: { compress?: boolean },
 ): string {
   const closeTag = htmlScriptCloseTag();
-  const shouldCompress =
-    canGzipSync &&
-    options?.compress === true &&
-    json.length >= DUMP_COMPRESS_MIN_BYTES;
-  const sanitizedAttributes: Record<string, string | number | boolean> = {};
-  if (attributes) {
-    for (const [k, v] of Object.entries(attributes)) {
-      if (k !== 'data-encoding') {
-        sanitizedAttributes[k] = v;
-      }
-    }
-  }
-  const mergedAttributes: Record<string, string | number | boolean> = {
-    ...sanitizedAttributes,
-    ...(shouldCompress ? { 'data-encoding': DUMP_ENCODING_GZIP_BASE64 } : {}),
-  };
   let attrString = '';
-  if (Object.keys(mergedAttributes).length > 0) {
+  if (attributes && Object.keys(attributes).length > 0) {
     // Do not use template string here, will cause bundle error with <script
     attrString =
       // biome-ignore lint/style/useTemplate: <explanation>
       ' ' +
-      Object.entries(mergedAttributes)
+      Object.entries(attributes)
         // biome-ignore lint/style/useTemplate: <explanation>
         .map(([k, v]) => k + '="' + encodeURIComponent(v) + '"')
         .join(' ');
   }
 
-  const body = shouldCompress
-    ? encodeGzipBase64Sync(json)
-    : escapeContent(json);
-
   // Do not use template string here, will cause bundle error with <script
   return (
     // biome-ignore lint/style/useTemplate: <explanation>
-    '<script type="midscene_web_dump"' + attrString + '>' + body + closeTag
+    '<script type="midscene_web_dump"' +
+    attrString +
+    '>' +
+    escapeContent(json) +
+    closeTag
   );
 }

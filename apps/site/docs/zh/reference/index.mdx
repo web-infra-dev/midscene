@@ -129,7 +129,7 @@ await agent.act('登录');
 
 :::info 单文件报告图片压缩
 
-在 `'single-html'` 模式下，Midscene 默认对内联截图做内容哈希去重与帧间瓦片差分（tile-delta）压缩，并对较大的 dump 数据做 gzip 压缩，以控制长流程报告的体积。
+在 `'single-html'` 模式下，Midscene 默认对内联截图做内容哈希去重与帧间瓦片差分（tile-delta）压缩，以控制长流程报告的体积。
 
 可以通过以下两个环境变量调整报告图片编码：
 

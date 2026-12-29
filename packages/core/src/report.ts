@@ -13,7 +13,7 @@ import {
 import * as fsAsync from 'node:fs/promises';
 import * as path from 'node:path';
 import { getMidsceneRunSubDir } from '@midscene/shared/common';
-import { logMsg, uuid } from '@midscene/shared/utils';
+import { antiEscapeScriptTag, logMsg, uuid } from '@midscene/shared/utils';
 import { getReportFileName } from './agent/report-file-name';
 import {
   DATA_SCREENSHOT_MODE_ATTR,
@@ -117,12 +117,14 @@ export async function exportReportArtifact(
   for (const source of readReportDumpScripts(input)) {
     const attributes = Object.fromEntries(
       [...source.openTag.matchAll(/([^\s=]+)="([^"]*)"/g)]
-        .filter(([, key]) => key !== 'type' && key !== 'data-encoding')
+        .filter(([, key]) => key !== 'type')
         .map(([, key, value]) => [key, decodeURIComponent(value)]),
     );
     const id = attributes['data-group-id'];
     if (!id) throw new Error('Report execution group is missing its ID.');
-    const dump = ReportActionDump.fromSerializedString(source.content);
+    const dump = ReportActionDump.fromSerializedString(
+      manifest ? source.content : antiEscapeScriptTag(source.content),
+    );
     const previous = groups.get(id);
     dump.executions = dedupeExecutionsKeepLatest([
       ...(previous?.dump.executions ?? []),
@@ -385,18 +387,20 @@ export class ReportMergingTool {
    * If there's only one dump, return it as-is. If multiple, merge
    * all executions into the first dump's group structure.
    */
-  private mergeDumpScripts(contents: string[]): string {
-    const cleaned = contents.filter((c) => c.length > 0);
-    if (cleaned.length === 0) return '';
-    if (cleaned.length === 1) return cleaned[0];
+  private mergeDumpScripts(contents: string[], external: boolean): string {
+    const unescaped = contents
+      .map((c) => (external ? c : antiEscapeScriptTag(c)))
+      .filter((c) => c.length > 0);
+    if (unescaped.length === 0) return '';
+    if (unescaped.length === 1) return unescaped[0];
 
     // Parse all dumps and collect executions, deduplicating by id (keep last).
     // Only executions with a stable id are deduped; old-format entries without
     // id are always kept (they may be distinct despite sharing the same name).
-    const base = ReportActionDump.fromSerializedString(cleaned[0]);
+    const base = ReportActionDump.fromSerializedString(unescaped[0]);
     const allExecutions = [...base.executions];
-    for (let i = 1; i < cleaned.length; i++) {
-      const other = ReportActionDump.fromSerializedString(cleaned[i]);
+    for (let i = 1; i < unescaped.length; i++) {
+      const other = ReportActionDump.fromSerializedString(unescaped[i]);
       allExecutions.push(...other.executions);
     }
     base.executions = dedupeExecutionsKeepLatest(allExecutions);
@@ -491,7 +495,10 @@ export class ReportMergingTool {
           )
             groupId = decodeURIComponent(originalId);
           serialized = dumps.length
-            ? this.mergeDumpScripts(dumps.map((dump) => dump.content))
+            ? this.mergeDumpScripts(
+                dumps.map((dump) => dump.content),
+                Boolean(readReportArtifactManifest(info.reportFilePath)),
+              )
             : (extractLastDumpScriptSync(info.reportFilePath) ?? serialized);
         }
         if (groupIds.has(groupId)) groupId = `merged-group-${uuid()}`;
@@ -659,7 +666,10 @@ export class ReportMergingTool {
           )
             groupId = decodeURIComponent(originalId);
           serialized = dumps.length
-            ? this.mergeDumpScripts(dumps.map((dump) => dump.content))
+            ? this.mergeDumpScripts(
+                dumps.map((dump) => dump.content),
+                Boolean(readReportArtifactManifest(info.reportFilePath)),
+              )
             : (extractLastDumpScriptSync(info.reportFilePath) ?? serialized);
         }
         if (groupIds.has(groupId)) groupId = `merged-group-${uuid()}`;
@@ -1247,7 +1257,7 @@ export function collectDedupedExecutions(
       return false;
     }
     const groupedDump = ReportActionDump.fromSerializedString(
-      dumpScript.content,
+      antiEscapeScriptTag(dumpScript.content),
     );
     for (const execution of groupedDump.executions) {
       executionSerial += 1;
@@ -1266,7 +1276,7 @@ export function collectDedupedExecutions(
     }
 
     const groupedDump = ReportActionDump.fromSerializedString(
-      dumpScript.content,
+      antiEscapeScriptTag(dumpScript.content),
     );
     if (!baseDump) {
       baseDump = groupedDump;

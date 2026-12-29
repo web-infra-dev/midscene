@@ -458,7 +458,7 @@ export class ReportGenerator implements IReportGenerator {
             })
           : sourceDump.serialized;
       const contents = `${getReportTpl()}${this.screenshotMode === 'directory' ? getBaseUrlFixScript() : ''}
-${generateDumpScriptTag(renderedDump, this.getDumpScriptAttributes(), { compress: true })}
+${generateDumpScriptTag(renderedDump, this.getDumpScriptAttributes())}
 ${images.join('\n')}
 ${generateTestRunReportScriptTag(dump)}
 ${generateAgentReportComment(agentDump)}`;

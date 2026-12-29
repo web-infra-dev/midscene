@@ -11,11 +11,9 @@ import getSharp from '@midscene/shared/img/get-sharp';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { prepareRawScreenshot } from '../../src/agent/screenshot-preparation';
 import {
-  DUMP_ENCODING_GZIP_BASE64,
   IMAGE_ENCODING_DELTA,
   TileDeltaImageEncoder,
   createInlineImageResolver,
-  decodeDumpTagContent,
   decodeInlineImageEntryAsync,
   extractImageByIdAsync,
   extractImageByIdSync,
@@ -26,13 +24,8 @@ import {
   streamInlineReportImagesAsync,
 } from '../../src/dump';
 
-import {
-  readReportActionDump,
-  readReportArtifactManifest,
-  readReportDumpScripts,
-} from '../../src/dump/report-artifact-reader';
+import { readReportArtifactManifest } from '../../src/dump/report-artifact-reader';
 import { ReportArtifactWriter } from '../../src/dump/report-artifact-writer';
-import { compactReportDumps } from '../../src/dump/report-dump-compactor';
 import { ReportSession } from '../../src/dump/report-session';
 import {
   applyDeltaToRgb,
@@ -136,85 +129,6 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     stored.set(delta.id, delta);
     const decoded = await decodeInlineImageEntryAsync(delta.id, stored);
     expect(decoded).toMatch(/^data:image\/jpeg/);
-  });
-
-  it('compresses dump scripts with gzip-base64 and round-trips through readers and compactor', async () => {
-    const htmlPath = join(tmpDir, 'gzip-dump.html');
-    const largePayload = JSON.stringify({
-      sdkVersion: '1.0.0-test',
-      groupName: 'gzip-test',
-      modelBriefs: [],
-      executions: [
-        {
-          id: 'exec-1',
-          logTime: 1000,
-          name: 'repeated-data',
-          tasks: Array.from({ length: 120 }, (_, idx) => ({
-            taskId: `task-${idx}`,
-            type: 'Insight',
-            subType: 'Locate',
-            status: 'finished',
-            param: {
-              prompt: `locate element number ${idx} with repeated context text for compression threshold verification`,
-            },
-            recorder: [],
-          })),
-        },
-      ],
-    });
-
-    const compressedTag = generateDumpScriptTag(
-      largePayload,
-      { 'data-group-id': 'group-gzip', 'data-screenshot-mode': 'inline' },
-      { compress: true },
-    );
-    expect(compressedTag).toContain(
-      `data-encoding="${DUMP_ENCODING_GZIP_BASE64}"`,
-    );
-    expect(compressedTag.length).toBeLessThan(largePayload.length / 3);
-
-    writeFileSync(
-      htmlPath,
-      `<!doctype html><html><body><div id="root"></div>${compressedTag}</body></html>`,
-      'utf-8',
-    );
-
-    const dump = await readReportActionDump(htmlPath);
-    expect(dump.groupName).toBe('gzip-test');
-    expect(dump.executions).toHaveLength(1);
-    expect(dump.executions[0].tasks).toHaveLength(120);
-
-    const scripts = readReportDumpScripts(htmlPath);
-    expect(scripts).toHaveLength(1);
-    expect(JSON.parse(scripts[0].content).groupName).toBe('gzip-test');
-
-    // Test decodeDumpTagContent on both compressed and plain tags
-    const openEnd = compressedTag.indexOf('>') + 1;
-    const decoded = decodeDumpTagContent(
-      compressedTag.slice(0, openEnd),
-      compressedTag.slice(openEnd, compressedTag.lastIndexOf('</script>')),
-    );
-    expect(decoded).toBe(largePayload);
-
-    // Compacting an uncompressed report compresses its dump
-    const uncompressedPath = join(tmpDir, 'uncompressed-dump.html');
-    const plainTag = generateDumpScriptTag(largePayload, {
-      'data-group-id': 'group-plain',
-      'data-screenshot-mode': 'inline',
-    });
-    writeFileSync(
-      uncompressedPath,
-      `<!doctype html><html><body><div id="root"></div>${plainTag}</body></html>`,
-      'utf-8',
-    );
-    const result = await compactReportDumps(uncompressedPath);
-    expect(result.afterBytes).toBeLessThan(result.beforeBytes);
-    const compactedHtml = readFileSync(uncompressedPath, 'utf-8');
-    expect(compactedHtml).toContain(
-      `data-encoding="${DUMP_ENCODING_GZIP_BASE64}"`,
-    );
-    const compactedDump = await readReportActionDump(uncompressedPath);
-    expect(compactedDump.executions[0].tasks).toHaveLength(120);
   });
 
   it('supports ReportGenerator, exportReportArtifact, splitReportHtmlByExecutionAsync, and reportFileToMarkdown on delta-compressed reports', async () => {
@@ -722,13 +636,10 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     });
     const prep0 = await prepareRawScreenshot(frame0);
     const shot0 = ScreenshotItem.create(prep0.base64, 1000);
-    // Make dump > 16 KB so generateDumpScriptTag writes data-encoding="gzip-base64"
-    const paddingText = 'x'.repeat(24 * 1024);
     const exec = new ExecutionDump({
       id: 'exec-export-1',
-      name: 'gzip-and-delta',
+      name: 'delta-export',
       logTime: 1000,
-      userContext: paddingText,
       tasks: [
         {
           taskId: 't0',
@@ -776,10 +687,7 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     });
     await generator.finalize();
 
-    const srcHtml = readFileSync(srcHtmlPath, 'utf-8');
-    expect(srcHtml).toContain(`data-encoding="${DUMP_ENCODING_GZIP_BASE64}"`);
-
-    // 1. Directory export must NOT leak data-encoding="gzip-base64" into report.json manifest
+    // 1. Directory export produces a valid manifest and readable JSON dump
     const dirExportIndex = await exportReportArtifact({
       reportPath: srcHtmlPath,
       outputDir: join(tmpDir, 'dir-export'),
@@ -789,9 +697,6 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     const manifest = readReportArtifactManifest(dirExportIndex);
     expect(manifest).toBeDefined();
     expect(manifest!.groups.length).toBeGreaterThan(0);
-    for (const group of manifest!.groups) {
-      expect(group.attributes['data-encoding']).toBeUndefined();
-    }
     const exportedDumpFile = join(
       join(tmpDir, 'dir-export', 'as-dir'),
       manifest!.groups[0].dumps[0],
@@ -820,18 +725,7 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
       expect(dstImages.get(id)).toEqual(entry);
     }
 
-    // 3. generateDumpScriptTag strips incoming data-encoding when below compression threshold
-    const tinyTag = generateDumpScriptTag(
-      '{"small":true}',
-      {
-        'data-group-id': 'g1',
-        'data-encoding': DUMP_ENCODING_GZIP_BASE64,
-      },
-      { compress: true },
-    );
-    expect(tinyTag).not.toContain('data-encoding');
-
-    // 4. mergeReportFilesAsync supports merging delta inline reports into directory format
+    // 3. mergeReportFilesAsync supports merging delta inline reports into directory format
     const mergedDir = await mergeReportFilesAsync({
       htmlPaths: [srcHtmlPath],
       outputDir: join(tmpDir, 'merged-dir'),
@@ -842,9 +736,7 @@ describe('TileDeltaImageEncoder and compressed report pipeline', () => {
     const mergedManifest = readReportArtifactManifest(
       mergedDir.mergedReportPath,
     );
-    expect(
-      mergedManifest!.groups[0].attributes['data-encoding'],
-    ).toBeUndefined();
+    expect(mergedManifest!.groups.length).toBeGreaterThan(0);
 
     // 5. splitReportFileAsync works on delta-compressed reports
     const splitRes = await splitReportFileAsync({

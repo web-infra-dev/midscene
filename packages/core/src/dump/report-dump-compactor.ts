@@ -1,16 +1,12 @@
 import { createReadStream } from 'node:fs';
 import { type FileHandle, open, rename, stat, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { uuid } from '@midscene/shared/utils';
-import { type ExecutionDump, ReportActionDump } from '../types';
 import {
-  DUMP_COMPRESS_MIN_BYTES,
-  DUMP_ENCODING_GZIP_BASE64,
-  decodeDumpTagContent,
-  encodeGzipBase64Async,
-  escapeContent,
-  isGzipEncodedOpenTag,
-} from './html-utils';
+  antiEscapeScriptTag,
+  escapeScriptTag,
+  uuid,
+} from '@midscene/shared/utils';
+import { type ExecutionDump, ReportActionDump } from '../types';
 
 const SCRIPT_OPEN = Buffer.from('<script');
 const SCRIPT_CLOSE = Buffer.from('</script>');
@@ -34,7 +30,6 @@ interface DumpGroup {
 interface DumpAnalysis {
   groups: Map<string, DumpGroup>;
   tagCount: number;
-  hasCompressibleUncompressedTag: boolean;
 }
 
 export interface ReportDumpCompactionResult {
@@ -102,21 +97,13 @@ async function scanScriptTags(
 async function analyzeDumpGroups(reportPath: string): Promise<DumpAnalysis> {
   const groups = new Map<string, DumpGroup>();
   let tagCount = 0;
-  let hasCompressibleUncompressedTag = false;
 
   await scanScriptTags(reportPath, ({ openTag, content }) => {
     const groupId = decodeGroupId(openTag);
     if (!groupId) return;
 
-    if (
-      !isGzipEncodedOpenTag(openTag) &&
-      content.length >= DUMP_COMPRESS_MIN_BYTES
-    ) {
-      hasCompressibleUncompressedTag = true;
-    }
-
     const dump = ReportActionDump.fromSerializedString(
-      decodeDumpTagContent(openTag, content.toString('utf-8')).trim(),
+      antiEscapeScriptTag(content.toString('utf-8').trim()),
     );
     let group = groups.get(groupId);
     if (!group) {
@@ -140,30 +127,14 @@ async function analyzeDumpGroups(reportPath: string): Promise<DumpAnalysis> {
     }
   });
 
-  return { groups, tagCount, hasCompressibleUncompressedTag };
+  return { groups, tagCount };
 }
 
-function stripDataEncodingAttr(openTag: string): string {
-  return openTag.replace(/\s+data-encoding\s*=\s*["'][^"']*["']/gi, '');
-}
-
-async function compactedDumpTag(group: DumpGroup): Promise<Buffer> {
+function compactedDumpTag(group: DumpGroup): Buffer {
   group.baseDump.executions = Array.from(group.executionsByKey.values());
-  const rawSerialized = group.baseDump.serialize();
-  const cleanOpenTag = stripDataEncodingAttr(group.firstOpenTag);
-  if (rawSerialized.length >= DUMP_COMPRESS_MIN_BYTES) {
-    const compressed = await encodeGzipBase64Async(rawSerialized);
-    const encodedOpenTag = cleanOpenTag.replace(
-      />$/,
-      ` data-encoding="${DUMP_ENCODING_GZIP_BASE64}">`,
-    );
-    return Buffer.from(
-      `${encodedOpenTag}${compressed}${SCRIPT_CLOSE.toString('utf-8')}`,
-    );
-  }
-  const serialized = escapeContent(rawSerialized);
+  const serialized = escapeScriptTag(group.baseDump.serialize());
   return Buffer.from(
-    `${cleanOpenTag}${serialized}${SCRIPT_CLOSE.toString('utf-8')}`,
+    `${group.firstOpenTag}${serialized}${SCRIPT_CLOSE.toString('utf-8')}`,
   );
 }
 
@@ -188,14 +159,11 @@ async function rewriteReport(
   targetPath: string,
   analysis: DumpAnalysis,
 ): Promise<void> {
-  const compactedTags = new Map<string, Buffer>(
-    await Promise.all(
-      Array.from(
-        analysis.groups,
-        async ([groupId, group]) =>
-          [groupId, await compactedDumpTag(group)] as const,
-      ),
-    ),
+  const compactedTags = new Map(
+    Array.from(analysis.groups, ([groupId, group]) => [
+      groupId,
+      compactedDumpTag(group),
+    ]),
   );
   const seenTagsByGroup = new Map<string, number>();
   const emittedGroups = new Set<string>();
@@ -317,10 +285,7 @@ export async function compactReportDumps(
   const analysis = await analyzeDumpGroups(reportPath);
   const afterDumpCount = analysis.groups.size;
 
-  if (
-    analysis.tagCount <= afterDumpCount &&
-    !analysis.hasCompressibleUncompressedTag
-  ) {
+  if (analysis.tagCount <= afterDumpCount) {
     return {
       beforeBytes: before.size,
       afterBytes: before.size,

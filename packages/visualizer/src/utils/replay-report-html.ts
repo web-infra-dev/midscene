@@ -15,28 +15,6 @@ interface DeltaImagePayload {
   p: string;
 }
 
-function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
-  const binary = atob(b64.trim());
-  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-async function decompressGzipBase64Browser(b64: string): Promise<string> {
-  if (typeof DecompressionStream !== 'function') {
-    throw new Error(
-      'DecompressionStream("gzip") is required to replay compressed Midscene report HTML.',
-    );
-  }
-  const bytes = base64ToBytes(b64);
-  const stream = new Blob([bytes])
-    .stream()
-    .pipeThrough(new DecompressionStream('gzip'));
-  return await new Response(stream).text();
-}
-
 async function decodeDataUriToDrawable(dataUri: string): Promise<{
   source: ImageBitmap | HTMLImageElement;
   width: number;
@@ -85,10 +63,7 @@ async function canvasToImageUrl(canvas: HTMLCanvasElement): Promise<string> {
   return canvas.toDataURL('image/jpeg', 0.9);
 }
 
-function extractLastDumpScriptParts(html: string): {
-  openTag: string;
-  content: string;
-} {
+function extractLastDumpScriptContent(html: string): string {
   const scriptOpenTag = '<script type="midscene_web_dump"';
   const closeTag = '</script>';
   const lastOpenIndex = html.lastIndexOf(scriptOpenTag);
@@ -103,27 +78,18 @@ function extractLastDumpScriptParts(html: string): {
   if (closeIndex === -1) {
     throw new Error('No dump script found in HTML');
   }
-  return {
-    openTag: html.substring(lastOpenIndex, tagEndIndex + 1),
-    content: html.substring(tagEndIndex + 1, closeIndex),
-  };
+  return html.substring(tagEndIndex + 1, closeIndex);
 }
 
 /**
  * Parse a Playground report HTML string in the browser into a restored
- * `IReportActionDump`, transparently decoding gzip-base64 dumps, delta-encoded
- * inline images, and deduplicated `assetId` references.
+ * `IReportActionDump`, transparently decoding delta-encoded inline images
+ * and deduplicated `assetId` references.
  */
 export async function parseReportHtmlForReplayAsync(
   reportHTML: string,
 ): Promise<IReportActionDump> {
-  const { openTag, content } = extractLastDumpScriptParts(reportHTML);
-  const isGzip = /(?:^|\s)data-encoding\s*=\s*["']gzip-base64["']/i.test(
-    openTag,
-  );
-  const dumpJson = isGzip
-    ? await decompressGzipBase64Browser(content)
-    : unescapeContent(content);
+  const dumpJson = unescapeContent(extractLastDumpScriptContent(reportHTML));
 
   const rawImages = new Map<string, { content: string; isDelta: boolean }>();
   const imageRegex =
