@@ -501,10 +501,6 @@ const Sidebar = (props: SidebarProps = {}): JSX.Element => {
         <span className="total-time-tooltip-description">
           Total duration of all recorded model calls.
         </span>
-        <span className="total-time-tooltip-label">Calls</span>
-        <span className="total-time-tooltip-value">
-          {timing.modelCallCount}
-        </span>
       </div>
     );
   }, [reportSummary]);
