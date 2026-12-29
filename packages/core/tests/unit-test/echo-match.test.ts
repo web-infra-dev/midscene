@@ -6,7 +6,7 @@ import {
 import { type IModelConfig, ModelConfigManager } from '@midscene/shared/env';
 import { afterEach, expect, it, rs } from '@rstest/core';
 
-const config: IModelConfig = {
+const config = {
   intent: 'replay-locate',
   slot: 'replay-locate',
   modelFamily: 'midscene-echo',
@@ -14,7 +14,7 @@ const config: IModelConfig = {
   openaiBaseURL: 'https://echo.invalid/v1',
   modelName: 'midscene-echo-v26.3.ds2.clean',
   retryInterval: 1,
-};
+} satisfies IModelConfig;
 
 const baseRequest: EchoMatchRequest = {
   reference_image: 'data:image/png;base64,cmVm',

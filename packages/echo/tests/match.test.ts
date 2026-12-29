@@ -2,6 +2,8 @@ import { expect, it, rs } from '@rstest/core';
 import {
   DEFAULT_ECHO_MAX_CANDIDATES,
   type EchoMatchRequest,
+  type EchoMatchTransport,
+  type EchoSpatialRelation,
   createOpenAICompatibleEchoTransport,
   matchEcho,
   parseEchoMatchResponse,
@@ -100,9 +102,7 @@ it('rejects invalid request fields', () => {
         {
           bbox: { x: 10, y: 10, width: 20, height: 20 },
           control_type: 'text',
-          target_is: [
-            'invalid_rel' as EchoMatchRequest['references'][number]['target_is'][number],
-          ],
+          target_is: ['invalid_rel' as EchoSpatialRelation],
         },
       ],
     }),
@@ -138,7 +138,7 @@ it('invokes transport and returns EchoMatchResult', async () => {
     prompt_tokens_details: { cached_tokens: 5, audio_tokens: 1 },
     completion_tokens_details: { reasoning_tokens: 8 },
   };
-  const transport = rs.fn(async () => ({
+  const transport = rs.fn<EchoMatchTransport>(async () => ({
     rawContent: JSON.stringify(sampleResponse),
     usage,
   }));
@@ -148,7 +148,7 @@ it('invokes transport and returns EchoMatchResult', async () => {
   });
 
   expect(transport).toHaveBeenCalledOnce();
-  expect(transport.mock.calls[0][0].options?.signal).toBe(controller.signal);
+  expect(transport.mock.calls[0]?.[0].options?.signal).toBe(controller.signal);
   expect(result.status).toBe('MATCH');
   expect(result.usage?.total_tokens).toBe(42);
   expect(result.rawContent).toBe(JSON.stringify(sampleResponse));

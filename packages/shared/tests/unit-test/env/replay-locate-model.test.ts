@@ -14,7 +14,9 @@ const replayLocate = {
   MIDSCENE_REPLAY_LOCATE_MODEL_BASE_URL: 'https://echo.invalid/v1',
 };
 
-afterEach(() => rs.unstubAllEnvs());
+afterEach(() => {
+  rs.unstubAllEnvs();
+});
 
 it('resolves replay-locate from the environment and global overrides', () => {
   const env = new GlobalConfigManager();
