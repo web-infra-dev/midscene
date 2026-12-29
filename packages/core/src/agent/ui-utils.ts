@@ -137,6 +137,7 @@ export type TaskTitleType =
   | 'KeyboardPress'
   | 'Scroll'
   | 'Act'
+  | 'Replay'
   | 'Query'
   | 'Assert'
   | 'WaitFor'

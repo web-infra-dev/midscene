@@ -162,7 +162,7 @@ export class TaskRunner {
     | ((runner: TaskRunner, error?: TaskExecutionError) => Promise<void> | void)
     | undefined;
 
-  private readonly onTaskEvent?: TaskRunnerEventListener | undefined;
+  private readonly taskEventListeners = new Set<TaskRunnerEventListener>();
 
   private readonly executionLogTime: number;
 
@@ -184,9 +184,15 @@ export class TaskRunner {
     this.uiContextBuilder = uiContextBuilder;
     this.abortSignal = options?.abortSignal;
     this.onSnapshotChange = options?.onSnapshotChange;
-    this.onTaskEvent = options?.onTaskEvent;
+    if (options?.onTaskEvent) {
+      this.taskEventListeners.add(options.onTaskEvent);
+    }
     this.executionLogTime = Date.now();
-    for (const image of options?.referenceImages ?? []) {
+    this.addReferenceImages(options?.referenceImages ?? []);
+  }
+
+  addReferenceImages(images: readonly ExecutionReferenceImage[]): void {
+    for (const image of images) {
       this.referenceImageUrls.add(image.url);
     }
   }
@@ -198,17 +204,23 @@ export class TaskRunner {
     await this.onSnapshotChange(this, error);
   }
 
+  addTaskEventListener(listener: TaskRunnerEventListener): () => void {
+    this.taskEventListeners.add(listener);
+    return () => {
+      this.taskEventListeners.delete(listener);
+    };
+  }
+
   private async emitTaskEvent(
     kind: TaskRunnerEventKind,
     task: ExecutionTask,
   ): Promise<void> {
-    if (!this.onTaskEvent) {
-      return;
-    }
-    try {
-      await this.onTaskEvent({ kind, task, runner: this });
-    } catch (error) {
-      console.error('Error in onTaskEvent listener', error);
+    for (const listener of this.taskEventListeners) {
+      try {
+        await listener({ kind, task, runner: this });
+      } catch (error) {
+        console.error('Error in onTaskEvent listener', error);
+      }
     }
   }
 
@@ -590,7 +602,8 @@ export class TaskRunner {
         throw new Error(errorMsg || 'error without thought');
       },
     };
-    await this.appendAndFlush(errorTask);
+    // Record the stop reason even when the preceding task failed.
+    await this.appendAndFlush(errorTask, { allowWhenError: true });
 
     return {
       output: undefined,

@@ -85,6 +85,7 @@ export {
   type AgentOpt,
   type ActOptions,
   type AiActOptions,
+  type ReplayOptions,
   type GherkinStepKeyword,
   type MidsceneUsageMetrics,
   type RunGherkinScenarioOptions,
@@ -103,6 +104,28 @@ export {
   type ElementDescriberRuntime,
   type VerifyElementDescriptionAtPointOptions,
 } from './element-describer';
+export {
+  deriveEchoTargetsPath,
+  loadReplayBook,
+  parseEchoFrameTargetsObject,
+  parseEchoFrameTargetsYaml,
+  parseReplayBookObject,
+  parseReplayBookYaml,
+  replayBookSchema,
+  replayBookStepSchema,
+  resolveEchoTargetForPoint,
+  toEchoReferenceAnchors,
+  type EchoFrameImageMeta,
+  type EchoFrameReference,
+  type EchoFrameTarget,
+  type EchoFrameTargets,
+  type LoadedReplayBook,
+  type LoadedReplayFrame,
+  type ReplayBook,
+  type ReplayBookMeta,
+  type ReplayBookStep,
+  type ReplayBookTask,
+} from './replay-book';
 
 // Dump utilities
 export {

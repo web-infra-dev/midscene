@@ -112,6 +112,7 @@ interface LocateCacheLookup {
 }
 
 interface BuildOptions {
+  resolvedLocators?: boolean;
   distanceUnit?: DistanceUnit;
   cacheable?: boolean;
   multimodalPrompt?: TMultimodalPrompt;
@@ -122,6 +123,7 @@ interface BuildOptions {
 export type ModelRuntimeSource = ModelRuntime | (() => ModelRuntime);
 
 interface PlanBuildContext {
+  resolvedLocators?: boolean;
   distanceUnit?: DistanceUnit;
   tasks: ExecutionTaskApply[];
   planningModel: ModelRuntimeSource;
@@ -176,6 +178,7 @@ export class TaskBuilder {
     const cacheable = options?.cacheable;
 
     const context: PlanBuildContext = {
+      resolvedLocators: options?.resolvedLocators,
       distanceUnit: options?.distanceUnit,
       tasks,
       planningModel,
@@ -251,6 +254,14 @@ export class TaskBuilder {
 
     locateFields.forEach((field) => {
       if (param?.[field]) {
+        // Skip the Locate task when the caller supplies resolved coordinates.
+        if (context.resolvedLocators) {
+          assert(
+            Array.isArray(param[field].center),
+            `Cannot skip Locate for ${planType}: "${field}.center" must be a coordinate array when resolvedLocators is true.`,
+          );
+          return;
+        }
         // Always use createLocateTask for all locate params.
         // This ensures cache writing happens even when locatedPixelResult is available
         const locatePlan = locatePlanForLocate(param[field]);

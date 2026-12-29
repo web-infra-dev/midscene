@@ -104,6 +104,7 @@ import { MetricsCollector, type MidsceneUsageMetrics } from './metrics';
 import { AgentProgressBus } from './progress';
 import { buildPlanningCacheKey } from './prompt-context';
 import { normalizeRecordToReportScreenshot } from './record-to-report';
+import { runReplayBook } from './replay-book-runner';
 import {
   type RunGherkinScenarioOptions,
   runGherkinScenario,
@@ -170,6 +171,14 @@ export type ActOptions = {
    * disables inherited user context for this call.
    */
   context?: string;
+};
+
+/** Options for executing a ReplayBook (.replay.yaml) from the current UI. */
+export type ReplayOptions = Pick<AiActOptions, 'abortSignal' | 'context'> & {
+  /** Recover just the current step (default), or finish the task with AI. */
+  fallbackStrategy?: 'path-first' | 'goal-first';
+  /** Maximum AI handoffs across this replay. Omit for unlimited, use 0 for strict replay. */
+  maxFallbacks?: number;
 };
 
 type AiActInternalOptions = AiActOptions & {
@@ -1332,6 +1341,61 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     opt?: ActOptions,
   ): Promise<string | undefined> {
     return this.withReportOperation(() => this.executeAiAct(taskPrompt, opt));
+  }
+
+  /** Replay a ReplayBook (.replay.yaml) from the current UI. Relative paths resolve from process.cwd(). */
+  async replay(
+    replayBookPath: string,
+    options: ReplayOptions = {},
+  ): Promise<void> {
+    const { fallbackStrategy = 'path-first', maxFallbacks } = options;
+    if (
+      fallbackStrategy !== 'path-first' &&
+      fallbackStrategy !== 'goal-first'
+    ) {
+      throw new Error(
+        'Invalid fallbackStrategy: expected path-first or goal-first',
+      );
+    }
+    if (
+      maxFallbacks !== undefined &&
+      (!Number.isSafeInteger(maxFallbacks) || maxFallbacks < 0)
+    ) {
+      throw new Error('maxFallbacks must be a non-negative integer');
+    }
+    const replayLocateModel =
+      this.modelConfigManager.getModelConfig('replay-locate');
+    if (replayLocateModel.modelFamily !== 'midscene-echo') {
+      throw new Error(
+        'Replay requires MIDSCENE_REPLAY_LOCATE_MODEL_FAMILY=midscene-echo',
+      );
+    }
+    if (
+      replayLocateModel.authMode &&
+      replayLocateModel.authMode !== 'api-key'
+    ) {
+      throw new Error('Echo only supports API key authentication');
+    }
+    await this.withReportOperation(() =>
+      runReplayBook(replayBookPath, options, {
+        actionSpace: this.fullActionSpace,
+        taskExecutor: this.taskExecutor,
+        replayLocateModel,
+        onReplayUsage: (usage) => {
+          this.usageCallCounter += 1;
+          this.consumeUsage(
+            usage,
+            `callai:${usage.request_id ?? this.usageCallCounter}`,
+          );
+        },
+        getPlanningModel: () =>
+          this.resolveModelRuntime('planning', 'planning'),
+        getLocateModel: () => this.resolveModelRuntime('locate', 'locate'),
+        getUserContext: () => this.resolveUserContext('aiAct', options.context),
+        getReplanningCycleLimit: (planning) =>
+          this.resolveReplanningCycleLimit(planning),
+      }),
+    );
   }
 
   private async executeAiAct(
