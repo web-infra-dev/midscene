@@ -1,13 +1,5 @@
-import type {
-  AgentOpt,
-  DeviceAction,
-  Rect,
-  WebElementInfo,
-} from '@midscene/core';
+import type { AgentOpt, DeviceAction, WebElementInfo } from '@midscene/core';
 import type { InputStrategy } from '@midscene/core/device';
-import { _keyDefinitions } from '@midscene/shared/us-keyboard-layout';
-
-import type { NodeType } from '@midscene/shared/constants';
 export type { WebElementInfo };
 
 export type WebPageAgentOpt = AgentOpt & WebPageOpt;
@@ -53,60 +45,6 @@ export type WebPageOpt = {
   afterInvokeAction?: (actionName: string, param: any) => Promise<void>;
   customActions?: DeviceAction<any>[];
 };
-
-export class WebElementInfoImpl implements WebElementInfo {
-  content: string;
-
-  rect: Rect;
-
-  center: [number, number];
-
-  id: string;
-
-  indexId: number;
-
-  attributes: {
-    nodeType: NodeType;
-    [key: string]: string;
-  };
-
-  xpaths?: string[];
-
-  isVisible: boolean;
-
-  constructor({
-    content,
-    rect,
-    id,
-    attributes,
-    indexId,
-    xpaths,
-    isVisible,
-  }: {
-    content: string;
-    rect: Rect;
-    id: string;
-    attributes: {
-      nodeType: NodeType;
-      [key: string]: string;
-    };
-    indexId: number;
-    xpaths?: string[];
-    isVisible: boolean;
-  }) {
-    this.content = content;
-    this.rect = rect;
-    this.center = [
-      Math.floor(rect.left + rect.width / 2),
-      Math.floor(rect.top + rect.height / 2),
-    ];
-    this.id = id;
-    this.attributes = attributes;
-    this.indexId = indexId;
-    this.xpaths = xpaths;
-    this.isVisible = isVisible;
-  }
-}
 
 export const limitOpenNewTabScript = `
 if (!window.__MIDSCENE_NEW_TAB_INTERCEPTOR_INITIALIZED__) {

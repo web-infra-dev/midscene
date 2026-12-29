@@ -47,8 +47,6 @@ const DETACHED_CHROME_LAUNCH_TIMEOUT_MS = 30_000;
 const DETACHED_CHROME_ENDPOINT_POLL_INTERVAL_MS = 25;
 const debug = getDebug('agent-tools:puppeteer');
 
-export const PUPPETEER_ENDPOINT_FILE = ENDPOINT_FILE;
-
 export interface PuppeteerPersistenceOptions {
   endpointFile?: string;
   userDataDir?: string;
