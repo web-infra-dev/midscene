@@ -120,6 +120,21 @@ export interface EchoMatchResult<TUsage = unknown> extends EchoMatchResponse {
   clientElapsedMs: number;
 }
 
+export interface EchoEndpointConfig {
+  /** OpenAI-compatible base URL (e.g. `https://echo.example.com/v1`). `/chat/completions` is appended unless already present. */
+  baseURL: string;
+  /** Echo model / deployment name. */
+  model: string;
+  /** Optional API key sent as `Authorization: Bearer <apiKey>`. */
+  apiKey?: string;
+  /** Per-request timeout in milliseconds. Defaults to 20000; set to 0 to disable. */
+  timeout?: number;
+  /** Optional extra HTTP headers merged into the request. */
+  headers?: Record<string, string>;
+  /** Optional custom `fetch` implementation. Defaults to `globalThis.fetch`. */
+  fetch?: typeof fetch;
+}
+
 export interface EchoMatchTransportRequest {
   reference_image: string;
   current_image: string;

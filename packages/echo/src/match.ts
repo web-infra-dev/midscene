@@ -1,9 +1,11 @@
+import { createOpenAICompatibleEchoTransport } from './transport';
 import {
   DEFAULT_ECHO_MAX_CANDIDATES,
   ECHO_CONTROL_TYPES,
   ECHO_SPATIAL_RELATIONS,
   type EchoBbox,
   type EchoControlType,
+  type EchoEndpointConfig,
   type EchoImageSize,
   type EchoMatchItem,
   type EchoMatchPayload,
@@ -274,9 +276,15 @@ export function parseEchoMatchResponse(rawResponse: string): EchoMatchResponse {
 
 export async function matchEcho<TUsage = unknown>(
   request: EchoMatchRequest,
-  transport: EchoMatchTransport<TUsage>,
+  target: EchoEndpointConfig | EchoMatchTransport<TUsage>,
   options?: MatchEchoOptions,
 ): Promise<EchoMatchResult<TUsage>> {
+  const transport: EchoMatchTransport<TUsage> =
+    typeof target === 'function'
+      ? target
+      : (createOpenAICompatibleEchoTransport(
+          target,
+        ) as EchoMatchTransport<TUsage>);
   const payload = validateEchoMatchRequest(request);
   const startedAt = performance.now();
 

@@ -2,6 +2,7 @@ import { expect, it, rs } from '@rstest/core';
 import {
   DEFAULT_ECHO_MAX_CANDIDATES,
   type EchoMatchRequest,
+  createOpenAICompatibleEchoTransport,
   matchEcho,
   parseEchoMatchResponse,
   validateEchoMatchRequest,
@@ -145,4 +146,80 @@ it('invokes transport and returns EchoMatchResult', async () => {
   expect(result.usage).toEqual({ total_tokens: 42 });
   expect(result.request.references).toEqual(baseRequest.references);
   expect(result.clientElapsedMs).toBeGreaterThanOrEqual(0);
+});
+
+it('uses the built-in OpenAI-compatible HTTP transport when given endpoint config', async () => {
+  const fetchMock = rs.fn(
+    async (url: string | URL | Request, init?: RequestInit) => {
+      expect(url).toBe('https://echo.invalid/v1/chat/completions');
+      expect(init?.method).toBe('POST');
+      const headers = init?.headers as Record<string, string>;
+      expect(headers['Content-Type']).toBe('application/json');
+      expect(headers.Authorization).toBe('Bearer echo-secret');
+      const body = JSON.parse(init?.body as string);
+      expect(body.model).toBe('midscene-echo-v26.3.ds2.clean');
+      expect(body.stream).toBe(false);
+      expect(body.messages[0].content).toHaveLength(3);
+      expect(body.messages[0].content[0]).toEqual({
+        type: 'image_url',
+        image_url: { url: baseRequest.reference_image },
+      });
+      expect(body.messages[0].content[1]).toEqual({
+        type: 'image_url',
+        image_url: { url: baseRequest.current_image },
+      });
+      expect(JSON.parse(body.messages[0].content[2].text)).toEqual({
+        query: baseRequest.query,
+        references: baseRequest.references,
+        cache: true,
+        max_candidates: 10,
+        include_trace: false,
+      });
+
+      return Response.json({
+        choices: [{ message: { content: JSON.stringify(sampleResponse) } }],
+        usage: { total_tokens: 18 },
+      });
+    },
+  );
+
+  const result = await matchEcho(baseRequest, {
+    baseURL: 'https://echo.invalid/v1/',
+    model: 'midscene-echo-v26.3.ds2.clean',
+    apiKey: 'echo-secret',
+    fetch: fetchMock as unknown as typeof fetch,
+  });
+
+  expect(fetchMock).toHaveBeenCalledOnce();
+  expect(result.status).toBe('MATCH');
+  expect(result.point).toEqual({ x: 48, y: 318 });
+  expect(result.usage).toEqual({ total_tokens: 18 });
+});
+
+it('reports HTTP and config errors clearly in the built-in transport', async () => {
+  expect(() =>
+    createOpenAICompatibleEchoTransport({
+      baseURL: '  ',
+      model: 'midscene-echo-v26.3.ds2.clean',
+    }),
+  ).toThrow('baseURL');
+
+  expect(() =>
+    createOpenAICompatibleEchoTransport({
+      baseURL: 'https://echo.invalid/v1',
+      model: '',
+    }),
+  ).toThrow('model');
+
+  await expect(
+    matchEcho(baseRequest, {
+      baseURL: 'https://echo.invalid/v1',
+      model: 'midscene-echo-v26.3.ds2.clean',
+      fetch: (async () =>
+        new Response('upstream error', {
+          status: 502,
+          statusText: 'Bad Gateway',
+        })) as unknown as typeof fetch,
+    }),
+  ).rejects.toThrow('HTTP 502 Bad Gateway: upstream error');
 });
