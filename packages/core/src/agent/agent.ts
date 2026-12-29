@@ -1378,12 +1378,6 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
         'Replay requires MIDSCENE_REPLAY_LOCATE_MODEL_FAMILY=midscene-echo',
       );
     }
-    if (
-      replayLocateModel.authMode &&
-      replayLocateModel.authMode !== 'api-key'
-    ) {
-      throw new Error('Echo only supports API key authentication');
-    }
     await this.withReportOperation(() =>
       runReplayBook(replayBookPath, options, {
         actionSpace: this.fullActionSpace,
