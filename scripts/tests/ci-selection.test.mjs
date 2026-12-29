@@ -47,7 +47,7 @@ describe('CI selection', () => {
   });
 });
 
-it('detects runtime deletions hidden by a rename into documentation', async () => {
+it('coalesces only superseded AI pushes and preserves explicit runs', async () => {
   const { mkdtempSync, writeFileSync, readFileSync, rmSync } = await import(
     'node:fs'
   );
@@ -69,22 +69,63 @@ it('detects runtime deletions hidden by a rename into documentation', async () =
     git('commit', '-qm', 'rename runtime');
     const event = join(root, 'event.json');
     const output = join(root, 'output');
-    writeFileSync(event, JSON.stringify({ before }));
-    execFileSync(
-      process.execPath,
-      [new URL('../ci-changes.mjs', import.meta.url).pathname],
-      {
-        cwd: root,
-        env: {
-          ...process.env,
-          GITHUB_EVENT_NAME: 'push',
-          GITHUB_EVENT_PATH: event,
-          GITHUB_OUTPUT: output,
-          GITHUB_SHA: git('rev-parse', 'HEAD'),
+    const head = git('rev-parse', 'HEAD');
+    const select = (overrides = {}, payload = { before }) => {
+      writeFileSync(event, JSON.stringify(payload));
+      writeFileSync(output, '');
+      execFileSync(
+        process.execPath,
+        [new URL('../ci-changes.mjs', import.meta.url).pathname],
+        {
+          cwd: root,
+          env: {
+            ...process.env,
+            GITHUB_EVENT_NAME: 'push',
+            GITHUB_EVENT_PATH: event,
+            GITHUB_OUTPUT: output,
+            GITHUB_SHA: head,
+            GITHUB_REF: 'refs/heads/main',
+            GITHUB_RUN_ATTEMPT: '1',
+            COALESCE_AI: 'true',
+            ...overrides,
+          },
         },
-      },
+      );
+      return readFileSync(output, 'utf8');
+    };
+    git('remote', 'add', 'origin', root);
+    git('branch', '-M', 'main');
+    const full = 'code=true\nai=true\n';
+    // The rename into docs still deletes executable code.
+    expect(select()).toBe(full);
+    const commit = (file, message) => {
+      writeFileSync(join(root, file), message);
+      git('add', file);
+      git('commit', '-qm', message);
+      return git('rev-parse', 'HEAD');
+    };
+    const docs = commit('README.md', 'docs only');
+    expect(select()).toBe(full);
+    expect(select({ GITHUB_SHA: docs }, { before: head })).toBe(
+      'code=false\nai=false\n',
     );
-    expect(readFileSync(output, 'utf8')).toBe('code=true\nai=true\n');
+    const newer = commit('next.ts', 'new code');
+    expect(select({ GITHUB_SHA: newer }, { before: docs })).toBe(full);
+    // Earlier change detection finishing last cannot cancel the newer job.
+    expect(select()).toBe('code=true\nai=false\n');
+    expect(select({ COALESCE_AI: 'false' })).toBe(full);
+    expect(select({ GITHUB_RUN_ATTEMPT: '2' })).toBe(full);
+    expect(select({ GITHUB_EVENT_NAME: 'workflow_dispatch' })).toBe(full);
+    expect(
+      select(
+        { GITHUB_EVENT_NAME: 'pull_request' },
+        {
+          pull_request: { base: { sha: before }, head: { sha: head } },
+        },
+      ),
+    ).toBe(full);
+    commit('other.ts', 'manual [skip ci]');
+    expect(select()).toBe(full);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

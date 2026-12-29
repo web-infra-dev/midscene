@@ -1,6 +1,10 @@
 name: CI change detection
 on:
   workflow_call:
+    inputs:
+      coalesce-ai:
+        type: boolean
+        default: false
     outputs:
       ai:
         description: Whether the Web, Report and AI unit suites are needed
@@ -21,4 +25,6 @@ jobs:
         with:
           fetch-depth: 0
       - id: changes
+        env:
+          COALESCE_AI: ${{ inputs.coalesce-ai }}
         run: node scripts/ci-changes.mjs

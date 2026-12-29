@@ -24,6 +24,49 @@ export function needsAiChecks(files) {
   );
 }
 
+const git = (...args) =>
+  execFileSync('git', args, { encoding: 'utf8' }).trimEnd();
+
+function changedFiles(range) {
+  return git('diff', '--no-renames', '--name-only', '-z', range)
+    .split('\0')
+    .filter(Boolean);
+}
+
+// Change detection jobs can finish out of order. Only drop an older check
+// if main has advanced through another AI-relevant change. Never replace
+// pending jobs by arrival order or change the SHA tested by a running job.
+function supersededOnMain(head) {
+  if (
+    process.env.COALESCE_AI !== 'true' ||
+    process.env.GITHUB_EVENT_NAME !== 'push' ||
+    process.env.GITHUB_REF !== 'refs/heads/main' ||
+    process.env.GITHUB_RUN_ATTEMPT !== '1'
+  )
+    return false;
+
+  try {
+    // checkout may pin origin/main to the event SHA even with full history.
+    git('fetch', '--quiet', '--no-tags', 'origin', 'refs/heads/main');
+    const tip = git('rev-parse', 'FETCH_HEAD');
+    if (tip === head || git('merge-base', head, tip) !== head) return false;
+    const range = `${head}..${tip}`;
+    const messages = git('log', '--format=%B', range);
+    if (
+      /\[(?:skip ci|ci skip|no ci|skip actions|actions skip)\]|skip-checks:\s*true/i.test(
+        messages,
+      )
+    )
+      return false;
+    if (!needsAiChecks(changedFiles(range))) return false;
+    console.log(`Newer AI changes on main at ${tip} supersede ${head}.`);
+    return true;
+  } catch (error) {
+    console.warn('Unable to compare main. Keeping AI checks.', error.message);
+    return false;
+  }
+}
+
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
@@ -38,17 +81,9 @@ if (
       const range = event.pull_request
         ? `${base}...${head}`
         : `${base}..${head}`;
-      const files = execFileSync(
-        'git',
-        ['diff', '--no-renames', '--name-only', '-z', range],
-        {
-          encoding: 'utf8',
-        },
-      )
-        .split('\0')
-        .filter(Boolean);
+      const files = changedFiles(range);
       code = needsRuntimeChecks(files);
-      ai = needsAiChecks(files);
+      ai = needsAiChecks(files) && !supersededOnMain(head);
     }
   }
   appendFileSync(process.env.GITHUB_OUTPUT, `code=${code}\nai=${ai}\n`);
