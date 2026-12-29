@@ -6,6 +6,7 @@ import {
   type ModelConfigCardProps,
   type ModelProtocol,
   type ModelPurpose,
+  PUBLIC_SITE_ORIGIN,
   buildCombinedModelConfigCode,
   buildModelConfigCode,
   getModelProviders,
@@ -53,14 +54,16 @@ const copy = {
 };
 
 export type ModelConfigCardInput =
-  | ModelConfigCardProps
+  | (ModelConfigCardProps & { embed?: boolean })
   | {
       preset: ModelManifestId;
       purposes?: ModelPurpose[];
+      embed?: boolean;
     };
 
 export function ModelConfigCard(input: ModelConfigCardInput) {
   const lang = useLang();
+  const embed = Boolean(input.embed);
   const presetProps =
     'preset' in input ? getModelCardConfig(input.preset, lang) : undefined;
   const props: ModelConfigCardProps = presetProps
@@ -71,6 +74,10 @@ export function ModelConfigCard(input: ModelConfigCardInput) {
     : (input as ModelConfigCardProps);
   const text = lang === 'zh' ? copy.zh : copy.en;
   const docPrefix = lang === 'zh' ? '/zh' : '';
+  const docBase = `${embed ? PUBLIC_SITE_ORIGIN : ''}${docPrefix}`;
+  const helpLinkProps = embed
+    ? { target: '_blank' as const, rel: 'noreferrer' }
+    : {};
   const purposeSelectId = useId();
 
   const providers = getModelProviders(props);
@@ -192,9 +199,10 @@ export function ModelConfigCard(input: ModelConfigCardInput) {
               </fieldset>
               <a
                 className="model-config-help"
-                href={`${docPrefix}/model-config#model-api-type`}
+                href={`${docBase}/model-config#model-api-type`}
                 aria-label={text.protocolHelp}
                 title={text.protocolHelp}
+                {...helpLinkProps}
               >
                 <CircleHelp size={14} aria-hidden="true" />
               </a>
@@ -220,9 +228,10 @@ export function ModelConfigCard(input: ModelConfigCardInput) {
               </select>
               <a
                 className="model-config-help"
-                href={`${docPrefix}/model-config#dedicated-models`}
+                href={`${docBase}/model-config#dedicated-models`}
                 aria-label={text.purposeHelp}
                 title={text.purposeHelp}
+                {...helpLinkProps}
               >
                 <CircleHelp size={14} aria-hidden="true" />
               </a>

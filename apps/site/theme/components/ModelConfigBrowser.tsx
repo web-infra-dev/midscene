@@ -1,4 +1,4 @@
-import { useLang } from '@rspress/core/runtime';
+import { useLang, useNavigate } from '@rspress/core/runtime';
 import { Callout, getCustomMDXComponent } from '@rspress/core/theme';
 import {
   Children,
@@ -30,7 +30,7 @@ import {
   getSeriesProvidersForModel,
   isCatalogModelRecommended,
 } from './model-catalog';
-import type { ModelProvider } from './model-config-code';
+import { type ModelProvider, PUBLIC_SITE_ORIGIN } from './model-config-code';
 import {
   type ModelManifestId,
   getModelCardConfig,
@@ -71,7 +71,10 @@ function formatEconomy(value: number, isZh: boolean): string {
   return isZh ? `${formatted} 次 / $1` : `${formatted} / $1`;
 }
 
-const PUBLIC_SITE_ORIGIN = 'https://www.midscenejs.com';
+// Preserves scroll position across client-side route transitions triggered by
+// clicking a model card in place, while direct/external landings still scroll
+// to the Supported Models section.
+let pendingInPageScrollY: number | null = null;
 
 function ModelBenchmarkSection({
   models,
@@ -397,11 +400,12 @@ function ModelConfigBody({
     return (
       <ModelConfigCard
         {...baseConfig}
+        embed={embed}
         modelFamily={resolvedFamily}
         providers={providers as [ModelProvider, ...ModelProvider[]]}
       />
     );
-  }, [item.id, item.family, lang, manifestEntry, selectedModel]);
+  }, [embed, item.id, item.family, lang, manifestEntry, selectedModel]);
 
   return (
     <>
@@ -494,6 +498,7 @@ export function ModelConfigBrowser({
   children: ReactNode;
 }) {
   const lang = useLang();
+  const navigate = useNavigate();
   const isZh = lang === 'zh';
   const comparisonPath = isZh ? '/zh/model-comparison' : '/model-comparison';
   const comparisonHref = embed
@@ -535,20 +540,31 @@ export function ModelConfigBrowser({
     () => activeModel ?? items[0]?.props.id ?? '',
   );
 
-  // When landing on a dedicated model route (/model-api-setup/<id>), sync selection
-  // and scroll straight to the Supported Models section (like a #hash anchor).
+  // In normal mode, keep selection synced with the active route (`activeModel`).
+  // Preserve scroll position for in-page card clicks; scroll to the Supported
+  // Models section when landing directly on a dedicated model route.
   useEffect(() => {
-    if (!activeModel) return;
-    setSelectedId(activeModel);
-    if (embed || typeof window === 'undefined' || window.location.hash) return;
+    if (embed) return;
+    setSelectedId(activeModel ?? items[0]?.props.id ?? '');
+    if (typeof window === 'undefined') return;
+    if (pendingInPageScrollY !== null) {
+      const targetY = pendingInPageScrollY;
+      pendingInPageScrollY = null;
+      const frameId = window.requestAnimationFrame(() => {
+        window.scrollTo({ top: targetY, behavior: 'auto' });
+      });
+      return () => window.cancelAnimationFrame(frameId);
+    }
+    if (!activeModel || window.location.hash) return;
     const frameId = window.requestAnimationFrame(() => {
       scrollToModelsSection();
     });
     return () => window.cancelAnimationFrame(frameId);
-  }, [activeModel, embed, scrollToModelsSection]);
+  }, [activeModel, embed, items, scrollToModelsSection]);
 
-  // Sync selection from #hash links (in normal mode, redirect in place to the dedicated model route;
-  // in embed mode, keep selection synced with #hash without mutating pathname).
+  // Sync selection from #hash links (in normal mode, navigate via Rspress router
+  // so useLocation/page data/language switcher stay in sync; in embed mode, keep
+  // selection synced with #hash without mutating pathname).
   useEffect(() => {
     const syncFromHash = () => {
       if (typeof window === 'undefined') return;
@@ -563,7 +579,7 @@ export function ModelConfigBrowser({
         matched.props.id as ModelManifestId,
       );
       if (window.location.pathname !== target || window.location.hash) {
-        window.history.replaceState(window.history.state, '', target);
+        navigate(target, { replace: true });
       }
       window.requestAnimationFrame(() => {
         scrollToModelsSection();
@@ -573,7 +589,7 @@ export function ModelConfigBrowser({
     syncFromHash();
     window.addEventListener('hashchange', syncFromHash);
     return () => window.removeEventListener('hashchange', syncFromHash);
-  }, [embed, items, lang, scrollToModelsSection]);
+  }, [embed, items, lang, navigate, scrollToModelsSection]);
 
   const activeEntry =
     items.find((item) => item.props.id === selectedId) ?? items[0];
@@ -657,7 +673,8 @@ export function ModelConfigBrowser({
                   window.location.pathname !== href ||
                   window.location.hash
                 ) {
-                  window.history.replaceState(window.history.state, '', href);
+                  pendingInPageScrollY = window.scrollY;
+                  navigate(href, { replace: true });
                 }
               }}
             >

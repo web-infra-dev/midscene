@@ -45,6 +45,7 @@ export interface ModelConfigCardProps
 }
 
 export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
+export const PUBLIC_SITE_ORIGIN = 'https://www.midscenejs.com';
 
 export function getModelProviders(card: ModelConfigCardProps): ModelProvider[] {
   if (!card.openRouterModel) return card.providers;
