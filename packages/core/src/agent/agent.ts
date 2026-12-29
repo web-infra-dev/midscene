@@ -173,11 +173,18 @@ export type ActOptions = {
   context?: string;
 };
 
+export type ReplayFallbackStrategy = 'recover-step' | 'handoff-task' | 'none';
+
 /** Options for executing a ReplayBook (.replay.yaml) from the current UI. */
 export type ReplayOptions = Pick<AiActOptions, 'abortSignal' | 'context'> & {
-  /** Recover just the current step (default), or finish the task with AI. */
-  fallbackStrategy?: 'path-first' | 'goal-first';
-  /** Maximum AI handoffs across this replay. Omit for unlimited, use 0 for strict replay. */
+  /**
+   * How to handle a step when Echo localization misses or an action fails:
+   * - `'recover-step'` (default): let AI recover only the current step, then resume replay.
+   * - `'handoff-task'`: hand off the entire remaining task to AI and exit replay.
+   * - `'none'`: disable AI fallback and fail immediately.
+   */
+  fallbackStrategy?: ReplayFallbackStrategy;
+  /** Maximum AI fallbacks across this replay. Omit for unlimited, use 0 to disallow fallbacks. */
   maxFallbacks?: number;
 };
 
@@ -1348,13 +1355,14 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     replayBookPath: string,
     options: ReplayOptions = {},
   ): Promise<void> {
-    const { fallbackStrategy = 'path-first', maxFallbacks } = options;
+    const { fallbackStrategy = 'recover-step', maxFallbacks } = options;
     if (
-      fallbackStrategy !== 'path-first' &&
-      fallbackStrategy !== 'goal-first'
+      fallbackStrategy !== 'recover-step' &&
+      fallbackStrategy !== 'handoff-task' &&
+      fallbackStrategy !== 'none'
     ) {
       throw new Error(
-        'Invalid fallbackStrategy: expected path-first or goal-first',
+        'Invalid fallbackStrategy: expected recover-step, handoff-task, or none',
       );
     }
     if (

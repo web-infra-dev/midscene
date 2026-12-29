@@ -1,11 +1,9 @@
 import yaml from 'js-yaml';
-import { z } from 'zod';
-import {
-  ECHO_CONTROL_TYPES,
-  ECHO_SPATIAL_RELATIONS,
-  type EchoImageSize,
-  type EchoQueryTarget,
-  type EchoReferenceAnchor,
+import { assertValidPoint, validateEchoTargets } from './match';
+import type {
+  EchoImageSize,
+  EchoQueryTarget,
+  EchoReferenceAnchor,
 } from './types';
 
 export type EchoPointKey = `${number},${number}`;
@@ -16,34 +14,6 @@ export function toEchoPointKey([x, y]: readonly [
 ]): EchoPointKey {
   return `${x},${y}`;
 }
-
-// Only accept keys that the recorded numeric coordinates can reproduce exactly.
-const pointKeySchema = z.string().refine((key) => {
-  const [x, y] = key.split(',').map(Number);
-  return (
-    Number.isFinite(x) &&
-    Number.isFinite(y) &&
-    x >= 0 &&
-    y >= 0 &&
-    key === toEchoPointKey([x, y])
-  );
-}, 'Expected a canonical non-negative coordinate key "x,y"');
-
-const bboxSchema = z
-  .object({
-    x: z.number().finite().nonnegative(),
-    y: z.number().finite().nonnegative(),
-    width: z.number().finite().positive(),
-    height: z.number().finite().positive(),
-  })
-  .strict();
-
-const querySchema = z
-  .object({
-    bbox: bboxSchema,
-    control_type: z.enum(ECHO_CONTROL_TYPES),
-  })
-  .strict();
 
 export interface EchoSidecarEntry {
   desc?: string;
@@ -56,27 +26,6 @@ export interface EchoSidecar {
   points: Record<EchoPointKey, EchoSidecarEntry>;
 }
 
-export const echoSidecarEntrySchema = z
-  .object({
-    desc: z.string().trim().min(1).optional(),
-    query: querySchema,
-    references: z
-      .array(
-        querySchema.extend({
-          target_is: z.array(z.enum(ECHO_SPATIAL_RELATIONS)).min(1),
-        }),
-      )
-      .optional(),
-  })
-  .strict();
-
-export const echoSidecarSchema = z
-  .object({
-    schemaVersion: z.literal(1),
-    points: z.record(pointKeySchema, echoSidecarEntrySchema),
-  })
-  .strict();
-
 export function findEchoSidecarEntry(
   sidecar: EchoSidecar,
   point: readonly [number, number],
@@ -84,37 +33,83 @@ export function findEchoSidecarEntry(
   return sidecar.points[toEchoPointKey(point)];
 }
 
+function assertObject(
+  value: unknown,
+  label: string,
+  fields?: string[],
+): asserts value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(`Invalid Echo sidecar: expected an object at ${label}`);
+  }
+  if (fields) {
+    const extra = Object.keys(value).find((key) => !fields.includes(key));
+    if (extra) {
+      throw new Error(`Invalid Echo sidecar: unknown field ${label}.${extra}`);
+    }
+  }
+}
+
+function parseEntry(
+  entry: unknown,
+  key: string,
+  imageSize?: EchoImageSize,
+): EchoSidecarEntry {
+  assertObject(entry, key, ['desc', 'query', 'references']);
+  const { desc, query, references } = entry;
+  if (desc !== undefined && (typeof desc !== 'string' || !desc.trim())) {
+    throw new Error(
+      `Invalid Echo sidecar: expected a non-empty description at ${key}.desc`,
+    );
+  }
+  assertObject(query, `${key}.query`, ['bbox', 'control_type']);
+  if (Array.isArray(references)) {
+    for (const ref of references) {
+      assertObject(ref, `${key}.references`, [
+        'bbox',
+        'control_type',
+        'target_is',
+      ]);
+    }
+  }
+  const targets = validateEchoTargets(query, references);
+  for (const { bbox } of [targets.query, ...targets.references]) {
+    assertObject(bbox, `${key}.bbox`, ['x', 'y', 'width', 'height']);
+    if (imageSize)
+      assertValidPoint(bbox, `BBox origin for "${key}"`, imageSize);
+  }
+  return {
+    query: targets.query,
+    ...(references !== undefined && { references: targets.references }),
+    ...(desc !== undefined && { desc: desc.trim() }),
+  };
+}
+
 export function parseEchoSidecarObject(
   input: unknown,
   imageSize?: EchoImageSize,
 ): EchoSidecar {
-  const parsed = echoSidecarSchema.safeParse(input);
-  if (!parsed.success) {
-    const detail = parsed.error.issues
-      .map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`)
-      .join('; ');
-    throw new Error(`Invalid Echo sidecar: ${detail}`);
+  assertObject(input, 'root', ['schemaVersion', 'points']);
+  if (input.schemaVersion !== 1) {
+    throw new Error('Invalid Echo sidecar: expected schemaVersion 1');
   }
-  const sidecar = parsed.data;
-  if (imageSize) {
-    const { width, height } = imageSize;
-    for (const [key, entry] of Object.entries(sidecar.points)) {
-      const [x, y] = key.split(',').map(Number);
-      if (x >= width || y >= height) {
-        throw new Error(
-          `Point "${key}" is outside image bounds (${width}x${height})`,
-        );
-      }
-      for (const { bbox } of [entry.query, ...(entry.references ?? [])]) {
-        if (bbox.x >= width || bbox.y >= height) {
-          throw new Error(
-            `BBox origin for "${key}" is outside image bounds (${width}x${height})`,
-          );
-        }
-      }
+  assertObject(input.points, 'points');
+  const points: EchoSidecar['points'] = {};
+  for (const [key, entry] of Object.entries(input.points)) {
+    const [x, y] = key.split(',').map(Number);
+    const pointKey = toEchoPointKey([x, y]);
+    assertValidPoint(
+      { x, y },
+      `Echo sidecar coordinate key "${key}"`,
+      imageSize,
+    );
+    if (key !== pointKey) {
+      throw new Error(
+        `Invalid Echo sidecar coordinate key "${key}": expected "x,y"`,
+      );
     }
+    points[pointKey] = parseEntry(entry, key, imageSize);
   }
-  return sidecar;
+  return { schemaVersion: 1, points };
 }
 
 export function parseEchoSidecarYaml(

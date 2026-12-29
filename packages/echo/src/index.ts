@@ -31,8 +31,6 @@ export {
   type MatchEchoOptions,
 } from './types';
 export {
-  echoSidecarEntrySchema,
-  echoSidecarSchema,
   parseEchoSidecarObject,
   parseEchoSidecarYaml,
   toEchoPointKey,

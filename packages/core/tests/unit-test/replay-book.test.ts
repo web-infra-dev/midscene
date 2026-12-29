@@ -430,7 +430,7 @@ describe('Agent.replay execution with @midscene/echo', () => {
     });
     rs.stubGlobal('fetch', fetchMock);
 
-    await agent.replay(replayFilePath, { maxFallbacks: 0 });
+    await agent.replay(replayFilePath, { fallbackStrategy: 'none' });
 
     expect(standardPlan).not.toHaveBeenCalled();
     // 1 target (Input) + 1 target (Tap) + 2 targets (DragAndDrop) = 4 Echo requests; 0 for Sleep.
@@ -467,7 +467,7 @@ describe('Agent.replay execution with @midscene/echo', () => {
     expect(agent.metrics.byIntent['replay-locate']?.calls).toBe(4);
   });
 
-  it('treats multiple Echo matches (matches.length > 1) as AMBIGUOUS_MATCH and recovers current step in path-first mode', async () => {
+  it('treats multiple Echo matches (matches.length > 1) as AMBIGUOUS_MATCH and recovers current step in recover-step mode', async () => {
     const { replayFilePath } = await writeReplayBookFixture();
     const { agent, executedCalls } = createFakeAgent();
 
@@ -528,7 +528,7 @@ describe('Agent.replay execution with @midscene/echo', () => {
     });
 
     await agent.replay(replayFilePath, {
-      fallbackStrategy: 'path-first',
+      fallbackStrategy: 'recover-step',
       maxFallbacks: 1,
     });
 
@@ -550,7 +550,7 @@ describe('Agent.replay execution with @midscene/echo', () => {
     ]);
   });
 
-  it('hands off the entire remaining goal in goal-first mode when NOT_FOUND occurs', async () => {
+  it('hands off the entire remaining task in handoff-task mode when NOT_FOUND occurs', async () => {
     const { replayFilePath } = await writeReplayBookFixture();
     const { agent, executedCalls } = createFakeAgent();
 
@@ -577,10 +577,10 @@ describe('Agent.replay execution with @midscene/echo', () => {
     });
 
     await agent.replay(replayFilePath, {
-      fallbackStrategy: 'goal-first',
+      fallbackStrategy: 'handoff-task',
     });
 
-    // Step 1 missed and goal-first took over, so Step 2 never called Echo.
+    // Step 1 missed and handoff-task took over, so Step 2 never called Echo.
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(standardPlan).toHaveBeenCalledOnce();
     const planInstruction = rs.mocked(standardPlan).mock.calls[0][0].text;
@@ -592,11 +592,11 @@ describe('Agent.replay execution with @midscene/echo', () => {
     expect(executedCalls).toEqual([{ action: 'Sleep', param: { timeMs: 2 } }]);
   });
 
-  it('fails immediately without invoking planner when maxFallbacks is exceeded', async () => {
+  it('fails immediately without invoking planner when fallbackStrategy is none or maxFallbacks is exceeded', async () => {
     const { replayFilePath } = await writeReplayBookFixture();
     const { agent } = createFakeAgent();
 
-    rs.stubGlobal('fetch', async () =>
+    const fetchMock = rs.fn(async () =>
       echoChatCompletionResponse({
         status: 'NOT_FOUND',
         point: null,
@@ -604,11 +604,26 @@ describe('Agent.replay execution with @midscene/echo', () => {
         matches: [],
       }),
     );
+    rs.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      agent.replay(replayFilePath, { fallbackStrategy: 'none' }),
+    ).rejects.toThrow('Replay step 1: Echo returned NOT_FOUND for locate');
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(standardPlan).not.toHaveBeenCalled();
 
     await expect(
       agent.replay(replayFilePath, { maxFallbacks: 0 }),
     ).rejects.toThrow('Replay fallback limit reached (0/0)');
     expect(standardPlan).not.toHaveBeenCalled();
+
+    await expect(
+      agent.replay(replayFilePath, {
+        fallbackStrategy: 'path-first' as never,
+      }),
+    ).rejects.toThrow(
+      'Invalid fallbackStrategy: expected recover-step, handoff-task, or none',
+    );
   });
 
   it('fails fast before hitting Echo when .echo.yaml is missing, point is absent despite falling inside a BBox, or modelFamily is wrong', async () => {

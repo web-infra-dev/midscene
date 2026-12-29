@@ -27,8 +27,7 @@
     "test": "rstest"
   },
   "dependencies": {
-    "js-yaml": "4.3.2",
-    "zod": "^3.25.1"
+    "js-yaml": "4.3.2"
   },
   "devDependencies": {
     "@rslib/core": "~0.19.6",

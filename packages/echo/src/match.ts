@@ -48,7 +48,7 @@ function assertValidBbox(
   }
 }
 
-function assertValidPoint(
+export function assertValidPoint(
   point: unknown,
   label: string,
   bounds?: EchoImageSize,
@@ -87,33 +87,22 @@ function assertValidControlType(
   }
 }
 
-export function validateEchoMatchRequest(
-  request: EchoMatchRequest,
-): EchoMatchPayload {
-  if (
-    typeof request.reference_image !== 'string' ||
-    !request.reference_image.trim()
-  ) {
-    throw new Error('Echo match requires a non-empty reference_image');
-  }
-  if (
-    typeof request.current_image !== 'string' ||
-    !request.current_image.trim()
-  ) {
-    throw new Error('Echo match requires a non-empty current_image');
-  }
-  if (!request.query || typeof request.query !== 'object') {
+export function validateEchoTargets(
+  query: unknown,
+  references: unknown = [],
+): Pick<EchoMatchPayload, 'query' | 'references'> {
+  if (!query || typeof query !== 'object' || Array.isArray(query)) {
     throw new Error('Echo match requires a query object');
   }
-  assertValidBbox(request.query.bbox, 'query.bbox');
-  assertValidControlType(request.query.control_type, 'query.control_type');
+  const { bbox, control_type } = query as Record<string, unknown>;
+  assertValidBbox(bbox, 'query.bbox');
+  assertValidControlType(control_type, 'query.control_type');
 
-  const references = request.references ?? [];
   if (!Array.isArray(references)) {
     throw new Error('Echo match references must be an array');
   }
-  references.forEach((ref, index) => {
-    if (!ref || typeof ref !== 'object') {
+  const anchors = references.map((ref, index) => {
+    if (!ref || typeof ref !== 'object' || Array.isArray(ref)) {
       throw new Error(`Invalid references[${index}]: expected an object`);
     }
     assertValidBbox(ref.bbox, `references[${index}].bbox`);
@@ -133,23 +122,38 @@ export function validateEchoMatchRequest(
         );
       }
     }
+    return {
+      bbox: { ...ref.bbox },
+      control_type: ref.control_type,
+      target_is: [...ref.target_is],
+    };
   });
+  return { query: { bbox: { ...bbox }, control_type }, references: anchors };
+}
 
+export function validateEchoMatchRequest(
+  request: EchoMatchRequest,
+): EchoMatchPayload {
+  if (
+    typeof request.reference_image !== 'string' ||
+    !request.reference_image.trim()
+  ) {
+    throw new Error('Echo match requires a non-empty reference_image');
+  }
+  if (
+    typeof request.current_image !== 'string' ||
+    !request.current_image.trim()
+  ) {
+    throw new Error('Echo match requires a non-empty current_image');
+  }
+  const targets = validateEchoTargets(request.query, request.references ?? []);
   const maxCandidates = request.max_candidates ?? DEFAULT_ECHO_MAX_CANDIDATES;
   if (!Number.isSafeInteger(maxCandidates) || maxCandidates <= 0) {
     throw new Error('Echo match max_candidates must be a positive integer');
   }
 
   return {
-    query: {
-      bbox: { ...request.query.bbox },
-      control_type: request.query.control_type,
-    },
-    references: references.map((ref) => ({
-      bbox: { ...ref.bbox },
-      control_type: ref.control_type,
-      target_is: [...ref.target_is],
-    })),
+    ...targets,
     cache: request.cache ?? true,
     max_candidates: maxCandidates,
     include_trace: request.include_trace ?? false,

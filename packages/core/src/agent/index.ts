@@ -1,4 +1,9 @@
-export { Agent, createAgent, type ReplayOptions } from './agent';
+export {
+  Agent,
+  createAgent,
+  type ReplayFallbackStrategy,
+  type ReplayOptions,
+} from './agent';
 export {
   actionInputSchema,
   aiActInputSchema,

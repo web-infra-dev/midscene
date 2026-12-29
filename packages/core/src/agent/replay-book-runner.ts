@@ -13,7 +13,7 @@ import type {
 import { findEchoSidecarEntry, toEchoPointKey } from '@midscene/echo';
 import type { IModelConfig } from '@midscene/shared/env';
 import { assert } from '@midscene/shared/utils';
-import type { ReplayOptions } from './agent';
+import type { ReplayFallbackStrategy, ReplayOptions } from './agent';
 import type { ExecutionSession } from './execution-session';
 import {
   type PreparedReplayStep,
@@ -171,7 +171,7 @@ async function executeReplaySteps(
   loaded: LoadedReplayBook,
   {
     abortSignal,
-    fallbackStrategy = 'path-first',
+    fallbackStrategy = 'recover-step',
     maxFallbacks = Number.POSITIVE_INFINITY,
   }: ReplayOptions,
   {
@@ -194,7 +194,7 @@ async function executeReplaySteps(
     'Replay',
   );
   const tasks = session.getRunner().tasks;
-  const pathFirst = fallbackStrategy === 'path-first';
+  const recoverStepOnly = fallbackStrategy === 'recover-step';
   let fallbacks = 0;
 
   for (const [index, prepared] of steps.entries()) {
@@ -256,6 +256,9 @@ async function executeReplaySteps(
       } else {
         throw error;
       }
+      if (fallbackStrategy === 'none') {
+        throw error;
+      }
       if (fallbacks >= maxFallbacks) {
         const message = `Replay fallback limit reached (${fallbacks}/${maxFallbacks}). Step ${prepared.stepId} requires another fallback (${fallback.reason}).`;
         await session.appendErrorPlan(message);
@@ -270,7 +273,7 @@ async function executeReplaySteps(
       tasks,
       actionSpace,
       fallback,
-      pathFirst,
+      recoverStepOnly,
     });
     const planning = getPlanningModel();
     const locate = getLocateModel();
@@ -279,7 +282,7 @@ async function executeReplaySteps(
     abortSignal?.throwIfAborted();
     fallbacks++;
     await taskExecutor.action(
-      pathFirst ? prepared.description : taskPrompt,
+      recoverStepOnly ? prepared.description : taskPrompt,
       planning,
       locate,
       userContext,
@@ -296,7 +299,7 @@ async function executeReplaySteps(
         session.latestErrorTask()?.errorMessage ?? 'AI handoff failed',
       );
     }
-    if (!pathFirst) return;
+    if (!recoverStepOnly) return;
   }
 }
 
@@ -306,7 +309,7 @@ async function prepareReplayStep(
   totalSteps: number,
   prepared: PreparedReplayStep,
   replayLocateModel: IModelConfig,
-  fallbackStrategy: 'path-first' | 'goal-first',
+  fallbackStrategy: ReplayFallbackStrategy,
   onReplayUsage?: (usage: AIUsageInfo) => void,
   signal?: AbortSignal,
 ) {
