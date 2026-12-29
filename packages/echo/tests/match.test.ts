@@ -13,8 +13,8 @@ import {
 const baseConfig: IModelConfig = {
   intent: 'replay-locate',
   slot: 'replay-locate',
-  modelFamily: 'echo',
-  modelDescription: 'echo mode',
+  modelFamily: 'midscene-echo',
+  modelDescription: 'midscene-echo mode',
   openaiBaseURL: 'https://echo.invalid/v1',
   modelName: 'midscene-echo-v26.3.ds2.clean',
 };

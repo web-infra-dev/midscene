@@ -168,7 +168,7 @@ describe('model command', () => {
       'replay-locate': createModelConfig({
         intent: 'replay-locate',
         slot: 'replay-locate',
-        modelFamily: 'echo',
+        modelFamily: 'midscene-echo',
       }),
       default: createModelConfig({ intent: 'default', slot: 'default' }),
       locate: createModelConfig({ intent: 'locate', slot: 'default' }),
@@ -228,7 +228,7 @@ describe('model command', () => {
         'replay-locate': createModelConfig({
           intent: 'replay-locate',
           slot: 'replay-locate',
-          modelFamily: 'echo',
+          modelFamily: 'midscene-echo',
         }),
         default: defaultConfig,
         locate: { ...defaultConfig, intent: 'locate' },
@@ -262,7 +262,7 @@ describe('model command', () => {
       'replay-locate': createModelConfig({
         intent: 'replay-locate',
         slot: 'replay-locate',
-        modelFamily: 'echo',
+        modelFamily: 'midscene-echo',
       }),
       default: createModelConfig({
         intent: 'default',
@@ -337,7 +337,7 @@ describe('model command', () => {
       'replay-locate': createModelConfig({
         intent: 'replay-locate',
         slot: 'replay-locate',
-        modelFamily: 'echo',
+        modelFamily: 'midscene-echo',
       }),
       default: createModelConfig({
         intent: 'default',

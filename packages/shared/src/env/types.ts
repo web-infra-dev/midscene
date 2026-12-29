@@ -454,7 +454,7 @@ export type TGlobalConfig = Record<TEnvKeys, string | undefined>;
  * valid Model family types
  */
 export type TModelFamily =
-  | 'echo'
+  | 'midscene-echo'
   | 'jev'
   | 'ant-ling'
   | 'step'
@@ -483,7 +483,7 @@ export type TModelFamily =
   | 'xiaomi-mimo';
 
 export const MODEL_FAMILY_VALUES: TModelFamily[] = [
-  'echo',
+  'midscene-echo',
   'jev',
   'ant-ling',
   'step',

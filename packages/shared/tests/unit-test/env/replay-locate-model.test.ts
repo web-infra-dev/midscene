@@ -9,7 +9,7 @@ const chat = {
 };
 
 const replayLocate = {
-  MIDSCENE_REPLAY_LOCATE_MODEL_FAMILY: 'echo',
+  MIDSCENE_REPLAY_LOCATE_MODEL_FAMILY: 'midscene-echo',
   MIDSCENE_REPLAY_LOCATE_MODEL_NAME: 'midscene-echo-v26.3.ds2.clean',
   MIDSCENE_REPLAY_LOCATE_MODEL_BASE_URL: 'https://echo.invalid/v1',
 };
@@ -27,7 +27,7 @@ it('resolves replay-locate from the environment and global overrides', () => {
   expect(models.getModelConfig('replay-locate')).toMatchObject({
     intent: 'replay-locate',
     slot: 'replay-locate',
-    modelFamily: 'echo',
+    modelFamily: 'midscene-echo',
     modelName: replayLocate.MIDSCENE_REPLAY_LOCATE_MODEL_NAME,
     openaiBaseURL: replayLocate.MIDSCENE_REPLAY_LOCATE_MODEL_BASE_URL,
     openaiApiKey: 'global-key',
@@ -51,7 +51,7 @@ it('isolates agent replay-locate settings and preserves zero limits', () => {
     MIDSCENE_REPLAY_LOCATE_MODEL_RETRY_INTERVAL: 0,
   });
   expect(models.getModelConfig('replay-locate')).toMatchObject({
-    modelFamily: 'echo',
+    modelFamily: 'midscene-echo',
     timeout: 0,
     retryCount: 0,
     retryInterval: 0,
@@ -122,12 +122,12 @@ it('parses standard settings for replay-locate and validates even unused options
   expect(models.getModelConfig('replay-locate')).toMatchObject({
     intent: 'replay-locate',
     slot: 'replay-locate',
-    modelFamily: 'echo',
+    modelFamily: 'midscene-echo',
     temperature: 0.7,
     reasoningEnabled: false,
     extraBody: { custom: true },
     protocol: 'openai-chat',
-    modelDescription: 'echo mode',
+    modelDescription: 'midscene-echo mode',
   });
   const invalid = new ModelConfigManager({
     ...chat,
