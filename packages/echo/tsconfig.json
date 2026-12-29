@@ -8,5 +8,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "tests"]
+  "include": ["src", "tests"],
+  "references": [{ "path": "../shared" }]
 }

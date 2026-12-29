@@ -1,4 +1,5 @@
 import {
+  type AIUsageInfo,
   DEFAULT_ECHO_TIMEOUT_MS,
   type EchoEndpointConfig,
   type EchoMatchTransport,
@@ -59,6 +60,7 @@ export function createOpenAICompatibleEchoTransport(
       ...config.headers,
     };
 
+    const startedAt = performance.now();
     const response = await fetchImpl(url, {
       method: 'POST',
       headers,
@@ -90,8 +92,15 @@ export function createOpenAICompatibleEchoTransport(
     }
 
     const data = (await response.json()) as {
+      id?: string;
+      model?: string;
       choices?: Array<{ message?: { content?: unknown } }>;
-      usage?: unknown;
+      usage?: {
+        prompt_tokens?: number;
+        completion_tokens?: number;
+        total_tokens?: number;
+        prompt_tokens_details?: { cached_tokens?: number };
+      };
     };
     const content = data?.choices?.[0]?.message?.content;
     if (typeof content !== 'string' || !content.trim()) {
@@ -100,9 +109,27 @@ export function createOpenAICompatibleEchoTransport(
       );
     }
 
+    const usage: AIUsageInfo | undefined = data.usage
+      ? {
+          prompt_tokens: data.usage.prompt_tokens,
+          completion_tokens: data.usage.completion_tokens,
+          total_tokens: data.usage.total_tokens,
+          cached_input: data.usage.prompt_tokens_details?.cached_tokens,
+          time_cost: Math.round(performance.now() - startedAt),
+          request_kind: 'chat-completion',
+          stream: false,
+          model_name: model,
+          model_description: 'midscene-echo mode',
+          response_model_name: data.model,
+          intent: 'replay-locate',
+          slot: 'replay-locate',
+          request_id: data.id,
+        }
+      : undefined;
+
     return {
       rawResponse: content,
-      usage: data.usage,
+      usage,
     };
   };
 }

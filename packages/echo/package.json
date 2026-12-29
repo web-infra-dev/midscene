@@ -26,6 +26,9 @@
     "build:watch": "rslib build --watch --no-clean",
     "test": "rstest"
   },
+  "dependencies": {
+    "@midscene/shared": "workspace:*"
+  },
   "devDependencies": {
     "@rslib/core": "~0.19.6",
     "@rstest/core": "0.12.0",

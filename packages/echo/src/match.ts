@@ -274,17 +274,15 @@ export function parseEchoMatchResponse(rawResponse: string): EchoMatchResponse {
   };
 }
 
-export async function matchEcho<TUsage = unknown>(
+export async function matchEcho(
   request: EchoMatchRequest,
-  target: EchoEndpointConfig | EchoMatchTransport<TUsage>,
+  target: EchoEndpointConfig | EchoMatchTransport,
   options?: MatchEchoOptions,
-): Promise<EchoMatchResult<TUsage>> {
-  const transport: EchoMatchTransport<TUsage> =
+): Promise<EchoMatchResult> {
+  const transport: EchoMatchTransport =
     typeof target === 'function'
       ? target
-      : (createOpenAICompatibleEchoTransport(
-          target,
-        ) as EchoMatchTransport<TUsage>);
+      : createOpenAICompatibleEchoTransport(target);
   const payload = validateEchoMatchRequest(request);
   const startedAt = performance.now();
 

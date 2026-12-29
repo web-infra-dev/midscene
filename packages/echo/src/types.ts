@@ -1,3 +1,7 @@
+import type { AIUsageInfo } from '@midscene/shared/types';
+
+export type { AIUsageInfo };
+
 export const DEFAULT_ECHO_TIMEOUT_MS = 20_000;
 export const DEFAULT_ECHO_MAX_CANDIDATES = 10;
 
@@ -113,10 +117,10 @@ export interface EchoMatchResponse {
   trace?: unknown;
 }
 
-export interface EchoMatchResult<TUsage = unknown> extends EchoMatchResponse {
+export interface EchoMatchResult extends EchoMatchResponse {
   request: EchoMatchPayload;
   rawResponse: string;
-  usage?: TUsage;
+  usage?: AIUsageInfo;
   clientElapsedMs: number;
 }
 
@@ -142,11 +146,11 @@ export interface EchoMatchTransportRequest {
   options?: MatchEchoOptions;
 }
 
-export interface EchoMatchTransportResponse<TUsage = unknown> {
+export interface EchoMatchTransportResponse {
   rawResponse: string;
-  usage?: TUsage;
+  usage?: AIUsageInfo;
 }
 
-export type EchoMatchTransport<TUsage = unknown> = (
+export type EchoMatchTransport = (
   request: EchoMatchTransportRequest,
-) => Promise<EchoMatchTransportResponse<TUsage>>;
+) => Promise<EchoMatchTransportResponse>;

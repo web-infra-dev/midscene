@@ -1,6 +1,5 @@
 import { getModelRuntime } from '@/ai-model/models';
 import { callGenerativeAI } from '@/ai-model/service-caller';
-import type { AIUsageInfo } from '@/types';
 import {
   DEFAULT_ECHO_TIMEOUT_MS,
   type EchoMatchRequest,
@@ -61,9 +60,9 @@ export async function _matchEcho(
   config: IModelConfig,
   request: EchoMatchRequest,
   options?: MatchEchoOptions & { executionId?: string },
-): Promise<EchoMatchResult<AIUsageInfo>> {
+): Promise<EchoMatchResult> {
   const runtimeConfig = buildEchoRuntimeConfig(config);
-  return matchEcho<AIUsageInfo>(
+  return matchEcho(
     request,
     async ({
       reference_image,
