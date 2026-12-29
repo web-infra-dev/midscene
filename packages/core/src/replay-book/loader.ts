@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { type EchoSidecar, parseEchoSidecarYaml } from '@midscene/echo';
 import { imageInfoOfBase64 } from '@midscene/shared/img';
-import { type EchoSidecar, parseEchoSidecarYaml } from './echo-sidecar';
 import {
   type ReplayBook,
   deriveEchoSidecarPath,
@@ -83,23 +83,7 @@ async function loadEchoSidecarIfPresent(
     throw error;
   }
   try {
-    const sidecar = parseEchoSidecarYaml(content);
-    for (const [key, entry] of Object.entries(sidecar.points)) {
-      const [x, y] = key.split(',').map(Number);
-      if (x >= width || y >= height) {
-        throw new Error(
-          `Point "${key}" is outside image bounds (${width}x${height})`,
-        );
-      }
-      for (const { bbox } of [entry.query, ...(entry.references ?? [])]) {
-        if (bbox.x >= width || bbox.y >= height) {
-          throw new Error(
-            `BBox origin for "${key}" is outside image bounds (${width}x${height})`,
-          );
-        }
-      }
-    }
-    return sidecar;
+    return parseEchoSidecarYaml(content, { width, height });
   } catch (error) {
     throw new Error(
       `Invalid Echo sidecar "${echoSidecarPath}": ${error instanceof Error ? error.message : String(error)}`,

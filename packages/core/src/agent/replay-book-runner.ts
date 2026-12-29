@@ -2,11 +2,7 @@ import path from 'node:path';
 import type { ModelRuntime } from '@/ai-model/models';
 import { _matchEcho } from '@/ai-model/workflows/replay/echo-match';
 import { findAllMidsceneLocatorField } from '@/common';
-import {
-  type LoadedReplayBook,
-  loadReplayBook,
-  toEchoPointKey,
-} from '@/replay-book';
+import { type LoadedReplayBook, loadReplayBook } from '@/replay-book';
 import { setTimingFieldOnce } from '@/task-timing';
 import type {
   AIUsageInfo,
@@ -14,6 +10,7 @@ import type {
   LocateResultElement,
   ReplayFallback,
 } from '@/types';
+import { findEchoSidecarEntry, toEchoPointKey } from '@midscene/echo';
 import type { IModelConfig } from '@midscene/shared/env';
 import { assert } from '@midscene/shared/utils';
 import type { ReplayOptions } from './agent';
@@ -102,11 +99,10 @@ function prepareValidatedSteps(
           `Replay step ${stepId} (${step.action}.${field}) requires precompiled Echo sidecar "${frame.echoSidecarPath}"`,
         );
       }
-      const key = toEchoPointKey(recordedPoint);
-      const entry = frame.echoSidecar.points[key];
+      const entry = findEchoSidecarEntry(frame.echoSidecar, recordedPoint);
       if (!entry) {
         throw new Error(
-          `Replay step ${stepId} (${step.action}.${field}): missing precompiled point "${key}" in "${frame.echoSidecarPath}"`,
+          `Replay step ${stepId} (${step.action}.${field}): missing precompiled point "${toEchoPointKey(recordedPoint)}" in "${frame.echoSidecarPath}"`,
         );
       }
       const desc = entry.desc ?? entry.query.control_type;

@@ -30,3 +30,14 @@ export {
   type EchoUsage,
   type MatchEchoOptions,
 } from './types';
+export {
+  echoSidecarEntrySchema,
+  echoSidecarSchema,
+  parseEchoSidecarObject,
+  parseEchoSidecarYaml,
+  toEchoPointKey,
+  findEchoSidecarEntry,
+  type EchoPointKey,
+  type EchoSidecarEntry,
+  type EchoSidecar,
+} from './sidecar';

@@ -1,11 +1,11 @@
 import { type TUserPrompt, findAllMidsceneLocatorField } from '@/common';
 import type {
-  EchoSidecarEntry,
   LoadedReplayFrame,
   ReplayBook,
   ReplayBookStep,
 } from '@/replay-book';
 import type { DeviceAction, ExecutionTask, ReplayFallback } from '@/types';
+import type { EchoSidecarEntry } from '@midscene/echo';
 import { compositeElementInfoImg } from '@midscene/shared/img';
 import { locateParamStr } from './ui-utils';
 

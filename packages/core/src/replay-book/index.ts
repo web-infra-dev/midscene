@@ -1,14 +1,4 @@
 export {
-  echoSidecarEntrySchema,
-  echoSidecarSchema,
-  parseEchoSidecarObject,
-  parseEchoSidecarYaml,
-  toEchoPointKey,
-  type EchoPointKey,
-  type EchoSidecarEntry,
-  type EchoSidecar,
-} from './echo-sidecar';
-export {
   loadReplayBook,
   type LoadedReplayBook,
   type LoadedReplayFrame,

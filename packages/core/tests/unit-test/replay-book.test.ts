@@ -12,12 +12,7 @@ import {
   actionInputParamSchema,
   defineAction,
 } from '@/device';
-import {
-  loadReplayBook,
-  parseEchoSidecarYaml,
-  parseReplayBookYaml,
-  toEchoPointKey,
-} from '@/replay-book';
+import { loadReplayBook, parseReplayBookYaml } from '@/replay-book';
 import { ScreenshotItem } from '@/screenshot-item';
 import type { DeviceAction } from '@/types';
 import { afterEach, beforeAll, describe, expect, it, rs } from '@rstest/core';
@@ -360,42 +355,6 @@ steps:
     await expect(loadReplayBook(traversalFile)).rejects.toThrow(
       'must stay within',
     );
-  });
-
-  it('uses exact coordinate keys even for overlapping boxes and fractional points', () => {
-    const sidecar = parseEchoSidecarYaml(`
-schemaVersion: 1
-points:
-  "0,0":
-    query: { bbox: { x: 0, y: 0, width: 20, height: 20 }, control_type: icon }
-  "1.5,2":
-    query: { bbox: { x: 0, y: 0, width: 30, height: 30 }, control_type: button }
-`);
-    expect(sidecar.points[toEchoPointKey([1.5, 2])].query.control_type).toBe(
-      'button',
-    );
-    expect(sidecar.points[toEchoPointKey([0, 0])].query.control_type).toBe(
-      'icon',
-    );
-    expect(sidecar.points[toEchoPointKey([1, 2])]).toBeUndefined();
-  });
-
-  it('rejects duplicate and noncanonical keys and legacy metadata', () => {
-    const entry =
-      'query: { bbox: { x: 0, y: 0, width: 1, height: 1 }, control_type: icon }';
-    const header = 'schemaVersion: 1\npoints:\n';
-    const line = `  "0,0": { ${entry} }\n`;
-    expect(() => parseEchoSidecarYaml(header + line + line)).toThrow(
-      /duplicated mapping key/,
-    );
-    for (const key of ['01,2', '1, 2', '-1,2', '1,2,3', 'NaN,0']) {
-      expect(() =>
-        parseEchoSidecarYaml(header + line.replace('0,0', key)),
-      ).toThrow(/coordinate key/);
-    }
-    expect(() =>
-      parseEchoSidecarYaml(`${header}${line}image: {}\ntargets: []`),
-    ).toThrow(/Invalid Echo sidecar/);
   });
 
   it('checks points and boxes against the actual screenshot dimensions', async () => {

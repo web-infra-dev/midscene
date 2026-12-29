@@ -1,11 +1,12 @@
+import yaml from 'js-yaml';
+import { z } from 'zod';
 import {
   ECHO_CONTROL_TYPES,
   ECHO_SPATIAL_RELATIONS,
+  type EchoImageSize,
   type EchoQueryTarget,
   type EchoReferenceAnchor,
-} from '@midscene/echo';
-import yaml from 'js-yaml';
-import { z } from 'zod';
+} from './types';
 
 export type EchoPointKey = `${number},${number}`;
 
@@ -76,7 +77,17 @@ export const echoSidecarSchema = z
   })
   .strict();
 
-export function parseEchoSidecarObject(input: unknown): EchoSidecar {
+export function findEchoSidecarEntry(
+  sidecar: EchoSidecar,
+  point: readonly [number, number],
+): EchoSidecarEntry | undefined {
+  return sidecar.points[toEchoPointKey(point)];
+}
+
+export function parseEchoSidecarObject(
+  input: unknown,
+  imageSize?: EchoImageSize,
+): EchoSidecar {
   const parsed = echoSidecarSchema.safeParse(input);
   if (!parsed.success) {
     const detail = parsed.error.issues
@@ -84,10 +95,32 @@ export function parseEchoSidecarObject(input: unknown): EchoSidecar {
       .join('; ');
     throw new Error(`Invalid Echo sidecar: ${detail}`);
   }
-  return parsed.data;
+  const sidecar = parsed.data;
+  if (imageSize) {
+    const { width, height } = imageSize;
+    for (const [key, entry] of Object.entries(sidecar.points)) {
+      const [x, y] = key.split(',').map(Number);
+      if (x >= width || y >= height) {
+        throw new Error(
+          `Point "${key}" is outside image bounds (${width}x${height})`,
+        );
+      }
+      for (const { bbox } of [entry.query, ...(entry.references ?? [])]) {
+        if (bbox.x >= width || bbox.y >= height) {
+          throw new Error(
+            `BBox origin for "${key}" is outside image bounds (${width}x${height})`,
+          );
+        }
+      }
+    }
+  }
+  return sidecar;
 }
 
-export function parseEchoSidecarYaml(content: string): EchoSidecar {
+export function parseEchoSidecarYaml(
+  content: string,
+  imageSize?: EchoImageSize,
+): EchoSidecar {
   let doc: unknown;
   try {
     doc = yaml.load(content, { schema: yaml.JSON_SCHEMA });
@@ -97,5 +130,5 @@ export function parseEchoSidecarYaml(content: string): EchoSidecar {
       { cause: error },
     );
   }
-  return parseEchoSidecarObject(doc);
+  return parseEchoSidecarObject(doc, imageSize);
 }
