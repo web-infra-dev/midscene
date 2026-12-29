@@ -85,7 +85,7 @@ jobs:
         exit 1
     - name: Test Midscene RDP end to end against xrdp
       env:
-        AI_TEST_TYPE: computer-rdp
+        MIDSCENE_TEST_SCOPE: device
         MIDSCENE_XRDP_CI_E2E: '1'
         MIDSCENE_XRDP_USERNAME: midscene-rdp-ci
         MIDSCENE_XRDP_PASSWORD: midscene-rdp-ci-password
@@ -93,7 +93,7 @@ jobs:
         MIDSCENE_RUN_DIR: ${{ github.workspace }}/midscene_run
       run: >-
         pnpm exec nx test @midscene/computer --skip-nx-cache --
-        tests/ai/rdp/xrdp-ci-e2e.test.ts --retry=0
+        tests/e2e/rdp/xrdp-ci-e2e.test.ts --retry=0
     - name: Print xrdp diagnostics
       if: failure()
       run: sudo journalctl -u xrdp -u xrdp-sesman --no-pager

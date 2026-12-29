@@ -79,7 +79,7 @@ jobs:
       # libnut keeps a process-wide X11 connection. Retrying after the test
       # tears down Xvfb would terminate the worker before it can report the
       # original assertion, so this live-display regression runs once.
-      run: AI_TEST_TYPE=computer npx nx test @midscene/computer -- tests/ai/linux-drag-and-drop.test.ts --retry 0
+      run: MIDSCENE_TEST_SCOPE=device pnpm exec nx test @midscene/computer -- tests/e2e/linux-drag-and-drop.test.ts --retry 0
       timeout-minutes: 10
 
   headless-linux-ai-todo:

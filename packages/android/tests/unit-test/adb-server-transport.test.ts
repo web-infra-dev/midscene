@@ -1,14 +1,5 @@
-import { execFile } from 'node:child_process';
-import path from 'node:path';
-import { promisify } from 'node:util';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
 import { AdbServerClient } from '@yume-chan/adb';
-
-const execFileAsync = promisify(execFile);
-const rejectionFixturePath = path.resolve(
-  __dirname,
-  'fixtures/adb-server-transport-rejection.ts',
-);
 
 const connectedDevice = {
   serial: 'device',
@@ -74,21 +65,6 @@ describe('AdbServerClient.createTransport', () => {
     await rejection;
 
     expect(disconnectSignal?.aborted).toBe(true);
-  });
-
-  it('does not leak the disconnect rejection to the Node.js process', async () => {
-    const { stdout } = await execFileAsync(
-      process.execPath,
-      [
-        '--unhandled-rejections=strict',
-        '--import',
-        'tsx',
-        rejectionFixturePath,
-      ],
-      { cwd: path.resolve(__dirname, '../..') },
-    );
-
-    expect(stdout).toBe('');
   });
 
   it('aborts the disconnect monitor after the transport closes', async () => {

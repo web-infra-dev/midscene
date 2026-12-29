@@ -18,7 +18,6 @@ dotenv.config({
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
-  // testDir: './tests/ai/e2e',
   timeout: 900 * 1000,
   /* Run tests in files in parallel */
   fullyParallel: false,
@@ -42,6 +41,15 @@ export default defineConfig({
 
   /* Configure projects for major browsers */
   projects: [
+    ...(!MIDSCENE_REPORT
+      ? [
+          {
+            name: 'integration',
+            testDir: './integration/playwright',
+            use: { ...devices['Desktop Chrome'] },
+          },
+        ]
+      : []),
     MIDSCENE_REPORT
       ? {
           name: 'report',

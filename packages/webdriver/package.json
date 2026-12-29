@@ -14,6 +14,7 @@
     "dev": "npm run build:watch",
     "build": "rslib build",
     "build:watch": "rslib build --watch --no-clean",
+    "test:integration": "cross-env MIDSCENE_TEST_SCOPE=integration rstest run",
     "test": "rstest",
     "lint": "biome check .",
     "lint:fix": "biome check . --write"

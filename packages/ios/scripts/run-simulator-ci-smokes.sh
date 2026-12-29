@@ -170,10 +170,10 @@ node scripts/mobile-scroll-regression.mjs ios 2>&1 |
   tee "$diagnostics_dir/default-scroll.log"
 scroll_exit=${PIPESTATUS[0]}
 
-AI_TEST_TYPE=iOS \
+MIDSCENE_TEST_SCOPE=device \
 MIDSCENE_IOS_SIMULATOR_SMOKE=1 \
 pnpm exec nx test @midscene/ios --skip-nx-cache -- \
-  tests/ai/ios-simulator-smoke.test.ts --retry=0 2>&1 |
+  tests/e2e/ios-simulator-smoke.test.ts --retry=0 2>&1 |
   tee "$diagnostics_dir/simulator-smoke.log"
 smoke_exit=${PIPESTATUS[0]}
 

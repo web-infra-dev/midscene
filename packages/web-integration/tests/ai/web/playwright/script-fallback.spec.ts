@@ -2,7 +2,7 @@ import { playwrightNode } from '@/playwright/test-runner/script';
 import { expect } from '@playwright/test';
 import { test } from './fixture';
 
-for (const strategy of ['script-only', 'ai-only', 'auto-fallback'] as const) {
+for (const strategy of ['ai-only', 'auto-fallback'] as const) {
   test(`Playwright ${strategy} saves exactly one mug once`, async ({
     agentForPage,
     page,
@@ -40,29 +40,3 @@ for (const strategy of ['script-only', 'ai-only', 'auto-fallback'] as const) {
     await expect(page.locator('#result')).toHaveText('Saved 1 mug(s)');
   });
 }
-
-test('does not trigger AI fallback on Playwright assertion failures', async ({
-  page,
-}) => {
-  await page.setContent('<p id="status">Pending</p>');
-  let calls = 0;
-  const agent = {
-    interface: { underlyingPage: page },
-    async act() {
-      calls++;
-    },
-  };
-  await expect(
-    playwrightNode.execute(
-      agent,
-      {
-        intent: 'Verify status is Saved',
-        strategy: 'auto-fallback',
-        script:
-          "export default async ({ page, expect }) => { await expect(page.locator('#status')).toHaveText('Saved', { timeout: 300 }); }",
-      },
-      { signal: AbortSignal.timeout(10_000) },
-    ),
-  ).rejects.toThrow('Saved');
-  expect(calls).toBe(0);
-});

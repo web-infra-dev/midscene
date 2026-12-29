@@ -283,25 +283,39 @@ See the Report e2e guidelines in
 
 If you've fixed a bug or added code that should be tested, then add some tests.
 
-You can add unit test cases in the `<PACKAGE_DIR>/tests` folder. The test runner is based on [Rstest](https://rstest.rs/).
+Place each unit test in the package that implements the behavior. Mirror the
+source module when practical, using a suffix for specific scenarios such as
+`agent/tasks.wait-for.test.ts`. Exercise the production entry point and mock
+only its collaborators. Consumer tests belong with the consumer when they
+exercise real wiring, such as an adapter or a published package entry point.
 
-### Run Unit Tests
+Use the existing unit directory in each project. The [Rstest](https://rstest.rs/) groups are selected by the package scripts.
 
-Before submitting a pull request, it's important to make sure that the changes haven't introduced any regressions or bugs. You can run the unit tests for the project by executing the following command:
+| Group | Location | Example command |
+| --- | --- | --- |
+| Unit | `tests/unit-test/` in Core and Web, `tests/*.test.ts` in Midscene Test | `pnpm exec nx test @midscene/web` |
+| Integration without model calls | `tests/integration/` | `pnpm --filter @midscene/web run test:integration` |
+| Device or desktop smoke without model calls | `tests/e2e/` | `MIDSCENE_TEST_SCOPE=device MIDSCENE_ANDROID_EMULATOR_SMOKE=1 pnpm exec nx test @midscene/android -- tests/e2e/android-emulator-smoke.test.ts` |
+| Live model | `tests/ai/` in Core and Web | `pnpm --filter @midscene/web run test:ai` |
 
-```sh
-pnpm run test
-# Test with AI-related features, it will need to create a .env file
-pnpm run test:ai
-```
+Use integration tests for real browsers, listening sockets, and subprocesses.
+Build dependencies first, including the CLI for Midscene Test's legacy command
+checks. For Web profiling, set `MIDSCENE_PROFILE_URL` to a page you control.
+A mocked model can stay in a unit test. A live model requires model configuration
+and an AI-enabled job, including for E2E scenarios.
 
-You can also run the unit tests of a single package:
+Playwright specs use their own runner. Run model-free specs with
+`pnpm --filter @midscene/web run e2e --project=integration`. The manual
+`pnpm --filter @midscene/web run test:bridge` suite requires the companion
+extension. Studio's `test:smoke` scripts use their existing opt-in flags.
+The layout check in `pnpm run test:scripts` detects direct browser launches,
+listeners, child processes, and imports of another project's private source.
 
-```sh
-npx nx test @midscene/web
-# Test with AI-related features, it will need to create a .env file
-npx nx test:ai @midscene/web
-```
+### Run Unit and Integration Tests
+
+At the repository root, `pnpm run test` and `pnpm run test:coverage` collect
+both local groups. Run `pnpm run test:ai` separately with model settings in
+`.env`. For a focused run, use the package commands above.
 
 ### Run E2E Tests
 

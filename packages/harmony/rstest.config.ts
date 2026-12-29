@@ -9,7 +9,9 @@ dotenv.config({
   path: path.join(__dirname, '../../.env'),
 });
 
-const aiTestType = process.env.AI_TEST_TYPE;
+const aiTestType = process.env.MIDSCENE_TEST_SCOPE
+  ? undefined
+  : process.env.AI_TEST_TYPE;
 const unitTests = ['tests/unit-test/**/*.test.ts'];
 const aiHarmonyTests = ['tests/ai/**/*.test.ts'];
 

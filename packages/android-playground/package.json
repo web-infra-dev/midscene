@@ -26,6 +26,7 @@
   "scripts": {
     "dev": "npm run build:watch",
     "dev:server": "npm run build && ./bin/android-playground",
+    "test:integration": "cross-env MIDSCENE_TEST_SCOPE=integration rstest run",
     "test": "rstest",
     "prebuild": "node ../android/scripts/download-scrcpy-server.mjs --target=bin/scrcpy-server",
     "build": "rslib build",

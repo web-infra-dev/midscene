@@ -27,6 +27,7 @@
     "dev": "npm run build:watch",
     "build": "rsbuild build && rslib build",
     "build:watch": "rsbuild build && rslib build --watch --no-clean",
+    "test:integration": "cross-env MIDSCENE_TEST_SCOPE=integration rstest run",
     "test": "rstest",
     "test:e2e:shared-browser": "CLI_E2E=true rstest",
     "test:ai": "AITEST=true rstest",

@@ -312,115 +312,128 @@ describe('PlaygroundServer manual interaction APIs', () => {
     expect(reportResponse.headers['Cache-Control']).toBe('no-store');
   });
 
-  test('POST /cancel aborts the running execute action', async () => {
-    const dump = {
-      sdkVersion: 'test',
-      groupName: 'Midscene Report',
-      modelBriefs: [],
-      executions: [],
-    };
-    let capturedSignal: AbortSignal | undefined;
-    let resolveExecuteStarted: (() => void) | undefined;
-    const executeStarted = new Promise<void>((resolve) => {
-      resolveExecuteStarted = resolve;
-    });
-    const agent = {
-      reportFile: `${process.cwd()}/package.json`,
-      interface: {
-        actionSpace: () => [],
-      },
-      resetDump: rs.fn(async () => {}),
-      finalizeReport: rs.fn(async () => `${process.cwd()}/package.json`),
-      aiAct: rs.fn(async (_prompt: string, options: any) => {
-        capturedSignal = options.abortSignal;
-        (agent as any).onDumpUpdate?.('', {
+  test.each([undefined, { quality: 90, scale: 1 }])(
+    'POST /cancel aborts the running action with initial options %j',
+    async (options) => {
+      const dump = {
+        sdkVersion: 'test',
+        groupName: 'Midscene Report',
+        modelBriefs: [],
+        executions: [],
+      };
+      let capturedSignal: AbortSignal | undefined;
+      let resolveExecuteStarted: (() => void) | undefined;
+      const executeStarted = new Promise<void>((resolve) => {
+        resolveExecuteStarted = resolve;
+      });
+      const agent = {
+        destroy: rs.fn(),
+        reportFile: `${process.cwd()}/package.json`,
+        interface: {
+          ...(options ? { options } : {}),
+          actionSpace: () => [],
+        },
+        resetDump: rs.fn(async () => {}),
+        finalizeReport: rs.fn(async () => `${process.cwd()}/package.json`),
+        aiAct: rs.fn(async (_prompt: string, options: any) => {
+          capturedSignal = options.abortSignal;
+          (agent as any).onDumpUpdate?.('', {
+            id: 'partial-execution',
+            tasks: [],
+          });
+          resolveExecuteStarted?.();
+
+          return await new Promise((resolve) => {
+            capturedSignal?.addEventListener(
+              'abort',
+              () => {
+                resolve('aborted');
+              },
+              { once: true },
+            );
+          });
+        }),
+        dumpDataString: rs.fn(() => JSON.stringify(dump)),
+        reportHTMLString: rs.fn(() => '<html></html>'),
+        writeOutActionDumps: rs.fn(),
+      };
+      const server = new PlaygroundServer(agent as any);
+
+      try {
+        await server.launch(6140);
+        const factory = rs.fn(async () => ({ interface: {} }));
+        (server as any)._activeConnection.agentFactory = factory;
+        const executeHandler = getRouteHandler(server, 'post', '/execute');
+        const cancelHandler = getRouteHandler(
+          server,
+          'post',
+          '/cancel/:requestId',
+        );
+        expect(executeHandler).toBeTypeOf('function');
+        expect(cancelHandler).toBeTypeOf('function');
+
+        const executeResponse = createMockResponse();
+        const executePromise = executeHandler(
+          {
+            body: {
+              type: 'aiAct',
+              deviceOptions: { scale: 2 },
+              prompt: 'keep running until cancelled',
+              requestId: 'abort-request-1',
+            },
+          },
+          executeResponse,
+        );
+
+        await executeStarted;
+        expect(agent.interface).toMatchObject({
+          options: { ...options, scale: 2 },
+        });
+        expect(capturedSignal).toBeDefined();
+        expect(capturedSignal?.aborted).toBe(false);
+
+        const cancelResponse = createMockResponse();
+        await cancelHandler(
+          { params: { requestId: 'abort-request-1' } },
+          cancelResponse,
+        );
+
+        expect(agent.destroy).toHaveBeenCalledTimes(1);
+        expect(factory).toHaveBeenCalledTimes(1);
+        expect(server.getSessionInfo().connected).toBe(true);
+        expect(cancelResponse.statusCode).toBe(200);
+        expect((cancelResponse.body as { status: string }).status).toBe(
+          'cancelled',
+        );
+        expect(cancelResponse.body).toMatchObject({
+          dump: null,
+          reportHTML: null,
+          report: {
+            id: expect.any(String),
+            url: expect.stringMatching(/^\/reports\//),
+            replayUrl: expect.stringMatching(/^\/reports\/.*\/replay$/),
+            bytes: expect.any(Number),
+            format: 'single-html',
+          },
+        });
+        expect(capturedSignal?.aborted).toBe(true);
+        expect(agent.writeOutActionDumps).toHaveBeenCalledWith({
           id: 'partial-execution',
           tasks: [],
         });
-        resolveExecuteStarted?.();
 
-        return await new Promise((resolve) => {
-          capturedSignal?.addEventListener(
-            'abort',
-            () => {
-              resolve('aborted');
-            },
-            { once: true },
-          );
-        });
-      }),
-      dumpDataString: rs.fn(() => JSON.stringify(dump)),
-      reportHTMLString: rs.fn(() => '<html></html>'),
-      writeOutActionDumps: rs.fn(),
-    };
-    const server = new PlaygroundServer(agent as any);
-
-    try {
-      await server.launch(6140);
-      rs.spyOn(server as any, 'recreateAgent').mockResolvedValue(undefined);
-      const executeHandler = getRouteHandler(server, 'post', '/execute');
-      const cancelHandler = getRouteHandler(
-        server,
-        'post',
-        '/cancel/:requestId',
-      );
-      expect(executeHandler).toBeTypeOf('function');
-      expect(cancelHandler).toBeTypeOf('function');
-
-      const executeResponse = createMockResponse();
-      const executePromise = executeHandler(
-        {
-          body: {
-            type: 'aiAct',
-            prompt: 'keep running until cancelled',
-            requestId: 'abort-request-1',
-          },
-        },
-        executeResponse,
-      );
-
-      await executeStarted;
-      expect(capturedSignal).toBeDefined();
-      expect(capturedSignal?.aborted).toBe(false);
-
-      const cancelResponse = createMockResponse();
-      await cancelHandler(
-        { params: { requestId: 'abort-request-1' } },
-        cancelResponse,
-      );
-
-      expect(cancelResponse.statusCode).toBe(200);
-      expect((cancelResponse.body as { status: string }).status).toBe(
-        'cancelled',
-      );
-      expect(cancelResponse.body).toMatchObject({
-        dump: null,
-        reportHTML: null,
-        report: {
-          id: expect.any(String),
-          url: expect.stringMatching(/^\/reports\//),
-          replayUrl: expect.stringMatching(/^\/reports\/.*\/replay$/),
-          bytes: expect.any(Number),
-          format: 'single-html',
-        },
-      });
-      expect(capturedSignal?.aborted).toBe(true);
-      expect(agent.writeOutActionDumps).toHaveBeenCalledWith({
-        id: 'partial-execution',
-        tasks: [],
-      });
-
-      await executePromise;
-      expect(executeResponse.statusCode).toBe(200);
-      expect((executeResponse.body as { result: unknown }).result).toBe(
-        'aborted',
-      );
-      expect(agent.dumpDataString).not.toHaveBeenCalled();
-      expect(agent.reportHTMLString).not.toHaveBeenCalled();
-    } finally {
-      await server.close();
-    }
-  });
+        await executePromise;
+        expect(executeResponse.statusCode).toBe(200);
+        expect((executeResponse.body as { result: unknown }).result).toBe(
+          'aborted',
+        );
+        expect(agent.dumpDataString).not.toHaveBeenCalled();
+        expect(agent.reportHTMLString).not.toHaveBeenCalled();
+      } finally {
+        await server.close();
+      }
+    },
+  );
 
   test('report replay and screenshot routes stream compact persisted data', async () => {
     const directory = await mkdtemp(

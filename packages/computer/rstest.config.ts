@@ -2,7 +2,11 @@ import path from 'node:path';
 import { defineConfig } from '@rstest/core';
 import dotenv from 'dotenv';
 import { createCoverageConfig } from '../../scripts/rstest-coverage';
-import { defineVersion, photonExternal } from '../../scripts/rstest-shared';
+import {
+  defineVersion,
+  deviceTestFiles,
+  photonExternal,
+} from '../../scripts/rstest-shared';
 import { version } from './package.json';
 
 /**
@@ -13,22 +17,6 @@ dotenv.config({
   path: path.join(__dirname, '../../.env'),
 });
 
-const aiTestType = process.env.AI_TEST_TYPE;
-const unitTests = ['tests/unit-test/**/*.test.ts'];
-const aiComputerTests = ['tests/ai/*.test.ts'];
-const aiComputerRdpTests = ['tests/ai/rdp/**/*.test.ts'];
-
-const testFiles = (() => {
-  switch (aiTestType) {
-    case 'computer':
-      return [...aiComputerTests];
-    case 'computer-rdp':
-      return [...aiComputerRdpTests];
-    default:
-      return unitTests;
-  }
-})();
-
 export default defineConfig({
   name: '@midscene/computer',
   resolve: {
@@ -37,7 +25,10 @@ export default defineConfig({
     },
   },
   coverage: createCoverageConfig(__dirname),
-  include: testFiles,
+  include: deviceTestFiles({
+    computer: 'tests/ai/*.test.ts',
+    'computer-rdp': 'tests/ai/rdp/**/*.test.ts',
+  }),
   testTimeout: 3 * 60 * 1000, // Global timeout set to 3 minutes
   hookTimeout: 3 * 60 * 1000,
   retry: process.env.CI ? 1 : 0,

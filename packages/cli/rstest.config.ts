@@ -3,15 +3,17 @@ import { pathToFileURL } from 'node:url';
 import { defineConfig } from '@rstest/core';
 import dotenv from 'dotenv';
 import { createCoverageConfig } from '../../scripts/rstest-coverage';
-import { photonExternal } from '../../scripts/rstest-shared';
+import { localTestFiles, photonExternal } from '../../scripts/rstest-shared';
 
 dotenv.config({
   path: path.join(__dirname, '../../.env'),
 });
 
-const enableAiTest = Boolean(process.env.AITEST);
-const enableCliE2eTest = Boolean(process.env.CLI_E2E);
-const basicTest = ['tests/unit-test/**/*.test.ts'];
+const enableAiTest =
+  !process.env.MIDSCENE_TEST_SCOPE && Boolean(process.env.AITEST);
+const enableCliE2eTest =
+  !process.env.MIDSCENE_TEST_SCOPE && Boolean(process.env.CLI_E2E);
+const basicTest = localTestFiles();
 const include = enableAiTest
   ? ['tests/ai/**/*.test.ts']
   : enableCliE2eTest
@@ -38,7 +40,9 @@ export default defineConfig({
       },
       output: { externals: photonExternal },
     },
-    ...(!enableAiTest && !enableCliE2eTest
+    ...(!enableAiTest &&
+    !enableCliE2eTest &&
+    process.env.MIDSCENE_TEST_SCOPE !== 'integration'
       ? [
           {
             name: '@midscene/cli/benchmark-grounding',

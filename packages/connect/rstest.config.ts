@@ -1,6 +1,10 @@
 import path from 'node:path';
 import { defineConfig } from '@rstest/core';
-import { defineVersion, photonExternal } from '../../scripts/rstest-shared';
+import {
+  defineVersion,
+  localTestFiles,
+  photonExternal,
+} from '../../scripts/rstest-shared';
 import { version } from './package.json';
 
 export default defineConfig({
@@ -8,7 +12,7 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(__dirname, 'src') },
   },
-  include: ['tests/unit/**/*.test.ts'],
+  include: localTestFiles('tests/unit/**/*.test.ts'),
   testTimeout: 30 * 1000,
   source: {
     define: defineVersion(version),

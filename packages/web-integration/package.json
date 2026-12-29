@@ -88,6 +88,8 @@
     "build:watch": "rslib build --watch --no-clean",
     "playground": "DEBUG=midscene:* tsx demo/playground.ts",
     "test": "rstest",
+    "test:bridge": "cross-env MIDSCENE_TEST_SCOPE=bridge rstest run",
+    "test:integration": "cross-env MIDSCENE_TEST_SCOPE=integration rstest run",
     "test:u": "rstest -u",
     "test:ai": "AI_TEST_TYPE=web rstest",
     "test:ai:cache": "MIDSCENE_CACHE=true AI_TEST_TYPE=web rstest",

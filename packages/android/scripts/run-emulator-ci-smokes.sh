@@ -90,10 +90,10 @@ node scripts/mobile-scroll-regression.mjs android 2>&1 |
   tee "$diagnostics_dir/default-scroll.log"
 scroll_exit=${PIPESTATUS[0]}
 
-AI_TEST_TYPE=android \
+MIDSCENE_TEST_SCOPE=device \
 MIDSCENE_ANDROID_EMULATOR_SMOKE=1 \
 pnpm exec nx test @midscene/android --skip-nx-cache -- \
-  tests/ai/android-emulator-smoke.test.ts --retry=0 2>&1 |
+  tests/e2e/android-emulator-smoke.test.ts --retry=0 2>&1 |
   tee "$diagnostics_dir/emulator-smoke.log"
 smoke_exit=${PIPESTATUS[0]}
 

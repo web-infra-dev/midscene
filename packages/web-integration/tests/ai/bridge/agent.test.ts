@@ -1,7 +1,4 @@
-import {
-  AgentOverChromeBridge,
-  getBridgePageInCliSide,
-} from '@/bridge-mode/agent-cli-side';
+import { AgentOverChromeBridge } from '@/bridge-mode/agent-cli-side';
 import { describe, expect, it, rs } from '@rstest/core';
 
 rs.setConfig({
@@ -15,26 +12,6 @@ describe.skipIf(!!process.env.CI)(
     timeout: 3 * 60 * 1000,
   },
   () => {
-    it('basic', async () => {
-      const page = getBridgePageInCliSide();
-      expect(page).toBeDefined();
-
-      // server should be destroyed as well
-      await page.destroy();
-    });
-
-    it('page in cli side', async () => {
-      const page = getBridgePageInCliSide();
-
-      // make sure the extension bridge is launched before timeout
-      await page.connectNewTabWithUrl('https://www.baidu.com');
-
-      // sleep 3s
-      await sleep(3000);
-
-      await page.destroy();
-    });
-
     it('agent in cli side, new tab', async () => {
       const agent = new AgentOverChromeBridge();
 

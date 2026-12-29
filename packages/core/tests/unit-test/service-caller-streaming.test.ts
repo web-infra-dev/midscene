@@ -228,12 +228,12 @@ describe('streaming retry boundaries', () => {
   beforeEach(() => {
     mockCreate.mockReset();
   });
-  const runtime = () =>
+  const runtime = (timeout?: number) =>
     getModelRuntime({
       ...modelConfig,
       retryCount: 2,
       retryInterval: 0,
-      timeout: 30,
+      timeout,
     });
   const httpError = () =>
     Object.assign(new Error('unavailable'), { status: 503 });
@@ -314,7 +314,7 @@ describe('streaming retry boundaries', () => {
       );
     });
     await expect(
-      callGenerativeAI(messages, runtime(), {
+      callGenerativeAI(messages, runtime(30), {
         stream: true,
         onChunk: rs.fn(),
       }),

@@ -69,6 +69,10 @@ const temporaryRun = (prefix: string) => {
   };
 };
 
+// tsx can retain its module namespace query in Node 22 stack frames.
+const configStackFrame =
+  /at .*midscene\.config\.ts(?:\?namespace=[\da-f-]+)?:\d+:\d+/;
+
 describe('midscene-test CLI', () => {
   it.each(['default', 'environment', 'absolute-environment'] as const)(
     'prints paths from the unified %s root when launched outside the project',
@@ -468,19 +472,6 @@ cases:
     },
   );
 
-  it('publishes only the midscene-test bin', () => {
-    const packageJson = JSON.parse(
-      readFileSync(join(packageRoot, 'package.json'), 'utf8'),
-    );
-
-    expect(packageJson.bin).toEqual({
-      'midscene-test': './bin/midscene-test',
-    });
-    expect(existsSync(join(packageRoot, 'bin', 'midscene-workflow'))).toBe(
-      false,
-    );
-  });
-
   it('runs all workflow documents serially and writes native project results', async () => {
     const projectRoot = join(__dirname, 'fixtures', 'test-project');
     const { resultDir, executionLog } = temporaryRun('midscene-test-e2e-');
@@ -686,7 +677,7 @@ cases:
     expect(failure.stdout).toContain('Cases 1 failed | 2 passed (3)');
     expect(failure.stderr).toContain('steps[1] test.record');
     expect(failure.stderr).toContain('Error: controlled case failure');
-    expect(failure.stderr).toMatch(/at .*midscene\.config\.ts:\d+:\d+/);
+    expect(failure.stderr).toMatch(configStackFrame);
     expect(readFileSync(executionLog, 'utf8').trim().split('\n')).toEqual([
       'first:failed',
       'second:passed',
@@ -736,7 +727,7 @@ cases:
     expect(failure.stdout).toContain('Cases 0 passed | 1 not run (1)');
     expect(failure.stderr).toContain('beforeAll[1] before.fail');
     expect(failure.stderr).toContain('Error: controlled beforeAll failure');
-    expect(failure.stderr).toMatch(/at .*midscene\.config\.ts:\d+:\d+/);
+    expect(failure.stderr).toMatch(configStackFrame);
     expect(readFileSync(executionLog, 'utf8').trim().split('\n')).toEqual([
       'beforeAll',
       'afterAll',

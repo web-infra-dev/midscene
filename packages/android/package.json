@@ -41,6 +41,7 @@
     "build:watch": "rslib build --watch --no-clean",
     "prepack": "node scripts/download-scrcpy-server.mjs && node scripts/download-yadb.mjs",
     "playground": "DEBUG=midscene:* tsx demo/playground.ts",
+    "test:integration": "cross-env MIDSCENE_TEST_SCOPE=integration rstest run",
     "test": "rstest",
     "test:u": "rstest -u",
     "test:ai": "AI_TEST_TYPE=android rstest",

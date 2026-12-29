@@ -19,3 +19,27 @@ export const photonExternal = {
 export function defineVersion(version: string): { __VERSION__: string } {
   return { __VERSION__: JSON.stringify(version) };
 }
+
+/** Keep the package test target lightweight and collect both groups in coverage runs. */
+export function localTestFiles(
+  unitPattern = 'tests/unit-test/**/*.test.ts',
+  integration = 'tests/integration/**/*.test.ts',
+) {
+  switch (process.env.MIDSCENE_TEST_SCOPE) {
+    case 'integration':
+      return [integration];
+    case 'all-local':
+      return [unitPattern, integration];
+    default:
+      return [unitPattern];
+  }
+}
+
+/** A local run must never inherit an opt-in AI or live device selection. */
+export function deviceTestFiles(aiSuites: Record<string, string>) {
+  const scope = process.env.MIDSCENE_TEST_SCOPE;
+  if (scope === 'device') return ['tests/e2e/**/*.test.ts'];
+  const type = process.env.AI_TEST_TYPE;
+  if (!scope && type && Object.hasOwn(aiSuites, type)) return [aiSuites[type]];
+  return localTestFiles();
+}
