@@ -94,7 +94,51 @@ function ModelBenchmarkSection({
 }) {
   const [expanded, setExpanded] = useState(false);
 
-  const totalCount = models.length + extraModels.length;
+  const mergedRows = useMemo(() => {
+    const rows: Array<{
+      model: string;
+      recommended: boolean;
+      accuracy?: number;
+      performance?: number;
+      economy?: number;
+    }> = [
+      ...models.map((row) => ({
+        model: row.model,
+        recommended: isCatalogModelRecommended(row.model, recommendedLabel),
+        accuracy: row.accuracy,
+        performance: row.performance,
+        economy: row.economy,
+      })),
+      ...extraModels.map((extra) => ({
+        model: extra.model,
+        recommended: isCatalogModelRecommended(extra.model, recommendedLabel),
+        accuracy: extra.benchmark?.accuracy,
+        performance: extra.benchmark?.performance,
+        economy: extra.benchmark?.economy,
+      })),
+    ];
+
+    rows.sort((a, b) => {
+      if (a.recommended !== b.recommended) {
+        return a.recommended ? -1 : 1;
+      }
+      const accA = a.accuracy ?? Number.NEGATIVE_INFINITY;
+      const accB = b.accuracy ?? Number.NEGATIVE_INFINITY;
+      if (accA !== accB) {
+        return accB - accA;
+      }
+      const perfA = a.performance ?? Number.POSITIVE_INFINITY;
+      const perfB = b.performance ?? Number.POSITIVE_INFINITY;
+      if (perfA !== perfB) {
+        return perfA - perfB;
+      }
+      return 0;
+    });
+
+    return rows;
+  }, [models, extraModels, recommendedLabel]);
+
+  const totalCount = mergedRows.length;
   if (totalCount === 0) return null;
 
   if (import.meta.env.SSG_MD) {
@@ -109,56 +153,33 @@ function ModelBenchmarkSection({
           </tr>
         </thead>
         <tbody>
-          {models.map((row) => (
+          {mergedRows.map((row) => (
             <tr key={row.model}>
               <td>
                 {row.model}
-                {isCatalogModelRecommended(row.model, recommendedLabel)
-                  ? isZh
-                    ? '（推荐）'
-                    : ' (Recommended)'
-                  : ''}
+                {row.recommended ? (isZh ? '（推荐）' : ' (Recommended)') : ''}
               </td>
-              <td>{row.accuracy.toFixed(1)}%</td>
-              <td>{row.performance.toFixed(2)}s</td>
-              <td>{formatEconomy(row.economy, isZh)}</td>
+              <td>
+                {row.accuracy !== undefined
+                  ? `${row.accuracy.toFixed(1)}%`
+                  : '—'}
+              </td>
+              <td>
+                {row.performance !== undefined
+                  ? `${row.performance.toFixed(2)}s`
+                  : '—'}
+              </td>
+              <td>
+                {row.economy !== undefined
+                  ? formatEconomy(row.economy, isZh)
+                  : '—'}
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
     );
   }
-
-  const mergedRows = useMemo(() => {
-    const scored: Array<{
-      model: string;
-      accuracy?: number;
-      performance?: number;
-      economy?: number;
-    }> = [
-      ...models.map((row) => ({
-        model: row.model,
-        accuracy: row.accuracy,
-        performance: row.performance,
-        economy: row.economy,
-      })),
-    ];
-    const unscored: typeof scored = [];
-    for (const extra of extraModels) {
-      if (extra.benchmark) {
-        scored.push({
-          model: extra.model,
-          accuracy: extra.benchmark.accuracy,
-          performance: extra.benchmark.performance,
-          economy: extra.benchmark.economy,
-        });
-      } else {
-        unscored.push({ model: extra.model });
-      }
-    }
-    scored.sort((a, b) => (b.accuracy ?? -1) - (a.accuracy ?? -1));
-    return [...scored, ...unscored];
-  }, [models, extraModels]);
 
   const canExpand = totalCount > DEFAULT_VISIBLE_BENCHMARK_ROWS;
   const visibleRows =
@@ -220,10 +241,6 @@ function ModelBenchmarkSection({
           </thead>
           <tbody>
             {visibleRows.map((row) => {
-              const isRec = isCatalogModelRecommended(
-                row.model,
-                recommendedLabel,
-              );
               const isSelected = row.model === selectedModel;
               return (
                 <tr
@@ -235,7 +252,7 @@ function ModelBenchmarkSection({
                       <span className="model-benchmark-model-name">
                         {row.model}
                       </span>
-                      {isRec ? (
+                      {row.recommended ? (
                         <span className="model-benchmark-rec-badge">
                           {isZh ? '推荐' : 'Recommended'}
                         </span>

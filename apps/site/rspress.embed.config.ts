@@ -18,6 +18,10 @@ export default defineConfig({
     },
   },
   builderConfig: {
+    html: {
+      inject: 'body',
+      scriptLoading: 'blocking',
+    },
     output: {
       inlineScripts: true,
       inlineStyles: true,
