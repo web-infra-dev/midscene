@@ -1,0 +1,320 @@
+/* ============================================================================
+   Midscene Roadbook — 3 Finalist Palettes
+   1. base-report      (基准版 · Report 官方蓝)
+   2. console-report   (单色控制台 · Report 钴蓝)
+   3. console-graphite (单色控制台 · 蓝调石墨)
+   Strictly scoped under .pb-shell[data-skin='...'], full Light & Dark support
+   ============================================================================ */
+
+/* 1. base-report: Midscene Report Official Palette (#4f78ff / #f4f5f7 / #24a148) */
+.pb-shell[data-skin="base-report"] {
+  --pb-bg: #f4f5f7;
+  --pb-surface: #ffffff;
+  --pb-subtle-bg: #eceef2;
+  --pb-code-bg: #f6f7f9;
+  --pb-hover: rgba(29, 29, 31, 0.035);
+  --pb-active: #eef0f5;
+
+  --pb-ink: #1d1d1f;
+  --pb-text: #2c2d30;
+  --pb-secondary: #4b4b4f;
+  --pb-muted: #76767c;
+
+  --pb-line: #e8eaed;
+  --pb-line-strong: #d4d7de;
+  --pb-accent: #4f78ff;
+  --pb-accent-soft: #edf3ff;
+  --pb-end: #24a148;
+  --pb-end-soft: #e4f6e9;
+  --pb-tint-bg: #f3f6ff;
+  --pb-tint-hue: #4f78ff;
+}
+
+.pb-shell[data-skin="base-report"][data-theme="dark"] {
+  --pb-bg: #101113;
+  --pb-surface: #191a1c;
+  --pb-subtle-bg: #23252a;
+  --pb-code-bg: #1d2024;
+  --pb-hover: rgba(255, 255, 255, 0.045);
+  --pb-active: #26282e;
+
+  --pb-ink: #ececee;
+  --pb-text: #dadce0;
+  --pb-secondary: #b4b4ba;
+  --pb-muted: #7c7c84;
+
+  --pb-line: #2f3036;
+  --pb-line-strong: #41434c;
+  --pb-accent: #79a5ff;
+  --pb-accent-soft: rgba(73, 122, 235, 0.18);
+  --pb-end: #3dd68c;
+  --pb-end-soft: rgba(61, 214, 140, 0.12);
+  --pb-tint-bg: #151924;
+  --pb-tint-hue: #79a5ff;
+}
+
+.pb-shell[data-skin="base-report"] .pb-md-section.is-synced .pb-md-h2-num,
+.pb-shell[data-skin="base-report"] .pb-split-card.is-synced .pb-num,
+.pb-shell[data-skin="base-report"] .pb-g3a-item:hover .pb-num {
+  color: var(--pb-accent);
+}
+
+.pb-shell[data-skin="base-report"] .pb-g3a-item:hover .pb-fused-mid,
+.pb-shell[data-skin="base-report"] .pb-split-card.is-synced .pb-fused-mid,
+.pb-shell[data-skin="base-report"] .pb-split-card:hover .pb-fused-mid {
+  background: var(--pb-accent);
+  border-color: var(--pb-accent);
+  color: #ffffff;
+}
+
+/* Shared Precision Geometry for Console Architecture (console-report & console-graphite) */
+.pb-shell[data-skin^="console-"] {
+  --pb-shadow-lift: none;
+  --pb-shadow-thumb: none;
+}
+
+.pb-shell[data-skin^="console-"] .pb-header-row {
+  height: 50px;
+}
+
+.pb-shell[data-skin^="console-"] .pb-meta-url {
+  background: var(--pb-subtle-bg);
+  border: 1px solid var(--pb-line);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.pb-shell[data-skin^="console-"] .pb-cmd-btn {
+  border-radius: 6px;
+  background: var(--pb-bg);
+  border: 1px solid var(--pb-line);
+}
+
+.pb-shell[data-skin^="console-"] .pb-cmd-btn:hover {
+  background: var(--pb-surface);
+  border-color: var(--pb-accent);
+}
+
+.pb-shell[data-skin^="console-"] .pb-cmd-prompt {
+  color: var(--pb-accent);
+  font-weight: 600;
+}
+
+.pb-shell[data-skin^="console-"] .pb-seg {
+  border-radius: 6px;
+  padding: 2px;
+}
+
+.pb-shell[data-skin^="console-"] .pb-seg button {
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.pb-shell[data-skin^="console-"] .pb-seg button.is-on {
+  background: var(--pb-pill-active-bg);
+  color: var(--pb-pill-active-ink);
+  box-shadow: none;
+}
+
+.pb-shell[data-skin^="console-"] .pb-icon-btn {
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+
+.pb-shell[data-skin^="console-"] .pb-icon-btn:hover {
+  background: var(--pb-subtle-bg);
+  border-color: var(--pb-line);
+}
+
+.pb-shell[data-skin^="console-"] .pb-md-section {
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+
+.pb-shell[data-skin^="console-"] .pb-md-section.is-synced {
+  background: var(--pb-active);
+  border-color: var(--pb-active-line);
+}
+
+.pb-shell[data-skin^="console-"] .pb-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+}
+
+.pb-shell[data-skin^="console-"] .pb-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--pb-line);
+  background: var(--pb-surface);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--pb-secondary);
+  transition: background-color 0.16s var(--pb-ease), border-color 0.16s
+    var(--pb-ease), color 0.16s var(--pb-ease);
+}
+
+.pb-shell[data-skin^="console-"] .pb-split-card.is-synced .pb-num,
+.pb-shell[data-skin^="console-"] .pb-split-card:hover .pb-num,
+.pb-shell[data-skin^="console-"] .pb-g3a-item:hover .pb-num,
+.pb-shell[data-skin^="console-"] .pb-modal-head .pb-num {
+  background: var(--pb-pill-active-bg);
+  border-color: var(--pb-pill-active-bg);
+  color: var(--pb-pill-active-ink);
+}
+
+.pb-shell[data-skin^="console-"] .pb-md-section.is-synced .pb-md-h2-num {
+  color: var(--pb-accent);
+}
+
+.pb-shell[data-skin^="console-"] .pb-fused {
+  border-radius: 6px;
+}
+
+.pb-shell[data-skin^="console-"] .pb-g3a-item:hover .pb-fused,
+.pb-shell[data-skin^="console-"] .pb-split-card.is-synced .pb-fused,
+.pb-shell[data-skin^="console-"] .pb-split-card:hover .pb-fused {
+  border-color: var(--pb-line-strong);
+  box-shadow: none;
+}
+
+.pb-shell[data-skin^="console-"] .pb-fused-mid {
+  border-radius: 5px;
+  box-shadow: none;
+}
+
+.pb-shell[data-skin^="console-"] .pb-g3a-item:hover .pb-fused-mid,
+.pb-shell[data-skin^="console-"] .pb-split-card.is-synced .pb-fused-mid,
+.pb-shell[data-skin^="console-"] .pb-split-card:hover .pb-fused-mid {
+  background: var(--pb-pill-active-bg);
+  border-color: var(--pb-pill-active-bg);
+  color: var(--pb-pill-active-ink);
+}
+
+.pb-shell[data-skin^="console-"] .pb-check-box {
+  border-radius: 3px;
+  border-width: 1px;
+}
+
+.pb-shell[data-skin^="console-"] .pb-md-check.is-checked .pb-check-box {
+  background: var(--pb-pill-active-bg);
+  border-color: var(--pb-pill-active-bg);
+  color: var(--pb-pill-active-ink);
+}
+
+.pb-shell[data-skin^="console-"] .pb-tok-code {
+  background: var(--pb-end-soft);
+  padding: 0 3px;
+  border-radius: 3px;
+}
+
+/* 2. console-report: Console Structure + Midscene Report Cobalt Blue (#4f78ff) */
+.pb-shell[data-skin="console-report"] {
+  --pb-bg: #f4f5f8;
+  --pb-surface: #ffffff;
+  --pb-subtle-bg: #eceff5;
+  --pb-code-bg: #f4f5f8;
+  --pb-hover: #eff2f8;
+  --pb-active: #edf3ff;
+  --pb-active-line: #d4e1ff;
+
+  --pb-ink: #161b26;
+  --pb-text: #252c3b;
+  --pb-secondary: #515b70;
+  --pb-muted: #768096;
+
+  --pb-line: #e4e7ef;
+  --pb-line-strong: #c6cde0;
+  --pb-accent: #4f78ff;
+  --pb-accent-soft: rgba(79, 120, 255, 0.12);
+  --pb-pill-active-bg: #4f78ff;
+  --pb-pill-active-ink: #ffffff;
+  --pb-end: #24a148;
+  --pb-end-soft: rgba(36, 161, 72, 0.1);
+  --pb-tint-bg: #f2f5ff;
+  --pb-tint-hue: #4f78ff;
+}
+
+.pb-shell[data-skin="console-report"][data-theme="dark"] {
+  --pb-bg: #0f1218;
+  --pb-surface: #161a22;
+  --pb-subtle-bg: #1e232e;
+  --pb-code-bg: #12151c;
+  --pb-hover: #1e232e;
+  --pb-active: rgba(79, 120, 255, 0.14);
+  --pb-active-line: rgba(121, 165, 255, 0.3);
+
+  --pb-ink: #f0f3fa;
+  --pb-text: #d7deec;
+  --pb-secondary: #98a4bc;
+  --pb-muted: #6f7c96;
+
+  --pb-line: #252b38;
+  --pb-line-strong: #394256;
+  --pb-accent: #79a5ff;
+  --pb-accent-soft: rgba(121, 165, 255, 0.18);
+  --pb-pill-active-bg: #5c88ff;
+  --pb-pill-active-ink: #ffffff;
+  --pb-end: #3dd68c;
+  --pb-end-soft: rgba(61, 214, 140, 0.14);
+  --pb-tint-bg: #141a28;
+  --pb-tint-hue: #79a5ff;
+}
+
+/* 3. console-graphite: Console Structure + Cool Blue-Tinted Graphite (#182032 / #3b6cf5) */
+.pb-shell[data-skin="console-graphite"] {
+  --pb-bg: #f6f7fa;
+  --pb-surface: #ffffff;
+  --pb-subtle-bg: #eef0f5;
+  --pb-code-bg: #f6f7fa;
+  --pb-hover: #eef1f6;
+  --pb-active: #eef1f7;
+  --pb-active-line: #d6dce8;
+
+  --pb-ink: #121622;
+  --pb-text: #222838;
+  --pb-secondary: #50586c;
+  --pb-muted: #727b90;
+
+  --pb-line: #e2e6ef;
+  --pb-line-strong: #c4ccdc;
+  --pb-accent: #3b6cf5;
+  --pb-accent-soft: rgba(59, 108, 245, 0.11);
+  --pb-pill-active-bg: #182032;
+  --pb-pill-active-ink: #ffffff;
+  --pb-end: #1e9454;
+  --pb-end-soft: rgba(30, 148, 84, 0.1);
+  --pb-tint-bg: #f3f6fc;
+  --pb-tint-hue: #3b6cf5;
+}
+
+.pb-shell[data-skin="console-graphite"][data-theme="dark"] {
+  --pb-bg: #0c0e14;
+  --pb-surface: #131620;
+  --pb-subtle-bg: #1c202e;
+  --pb-code-bg: #0f121a;
+  --pb-hover: #1b202d;
+  --pb-active: #1d2332;
+  --pb-active-line: #323c52;
+
+  --pb-ink: #f1f4fa;
+  --pb-text: #dae0ec;
+  --pb-secondary: #9aa4ba;
+  --pb-muted: #6f7a92;
+
+  --pb-line: #232838;
+  --pb-line-strong: #374056;
+  --pb-accent: #7aa4ff;
+  --pb-accent-soft: rgba(122, 164, 255, 0.16);
+  --pb-pill-active-bg: #eef2fa;
+  --pb-pill-active-ink: #121622;
+  --pb-end: #3dd68c;
+  --pb-end-soft: rgba(61, 214, 140, 0.14);
+  --pb-tint-bg: #131826;
+  --pb-tint-hue: #7aa4ff;
+}
