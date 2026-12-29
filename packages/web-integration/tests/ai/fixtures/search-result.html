@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Search result</title>
+<h1></h1>
+<script>
+  const title = new URLSearchParams(location.search).get('title');
+  document.title = title;
+  document.querySelector('h1').textContent = title;
+  if (/weather/i.test(title)) {
+    const forecast = document.createElement('p');
+    forecast.textContent = 'Weather forecast: partly cloudy, 19°C';
+    document.body.append(forecast);
+  }
+</script>

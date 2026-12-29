@@ -10,7 +10,7 @@ After configuring `.env`, run `{{VERIFY_MODEL_COMMAND}}` from the project direct
 
 Install Chromium before the first test: `{{CHROMIUM_INSTALL_COMMAND}}`.
 
-`cases/todo.yaml` visits the public React TodoMVC page. `beforeEach` runs `todo.setup` to open All view, clear page storage, reload, and verify an empty list through the DOM, then creates three Todos through `todo.seed`. The first case checks the seed with `todo.expectState`; the second deletes and completes Todos with AI, then checks the exact remaining state. `afterEach` records the page state through `todo.captureState`. The site must be reachable when tests run.
+`cases/todo.yaml` visits the public React TodoMVC page. `beforeEach` runs `todo.setup` to open All view, clear page storage, reload, and verify an empty list through the DOM, then creates three Todos through `todo.seed`. The first case checks the seed with `todo.expectState`; the second deletes and completes Todos with AI, then checks the exact remaining state. `afterEach` records the page state through `todo.captureState`. By default the public site must be reachable. For an offline page, set `MIDSCENE_TODO_MVC_URL` to the HTTP URL of a local TodoMVC fixture with the same input and list selectors. The AI case still requires a configured model.
 
 Run tests with `{{TEST_COMMAND}}`. Read `midscene-node-spec.web.md` for the available Nodes and their inputs.
 

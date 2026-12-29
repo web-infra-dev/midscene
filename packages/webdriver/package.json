@@ -20,8 +20,7 @@
     "lint:fix": "biome check . --write"
   },
   "dependencies": {
-    "@midscene/shared": "workspace:*",
-    "node-fetch": "^3.3.2"
+    "@midscene/shared": "workspace:*"
   },
   "devDependencies": {
     "@rslib/core": "~0.19.6",

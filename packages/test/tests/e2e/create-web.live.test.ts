@@ -16,6 +16,9 @@ import { promisify } from 'node:util';
 import { expect, it } from '@rstest/core';
 import { config as loadEnv } from 'dotenv';
 import { load as loadYaml } from 'js-yaml';
+import { useSite } from '../../../../scripts/e2e/use-site';
+
+const siteUrl = useSite();
 
 const execFileAsync = promisify(execFile);
 const packageRoot = resolve(__dirname, '../..');
@@ -78,6 +81,7 @@ it('creates, installs, and runs the packaged Web starter with a real browser and
     ...process.env,
     HEADLESS: 'true',
     NODE_PATH: undefined,
+    MIDSCENE_TODO_MVC_URL: siteUrl('todo-mvc.html'),
   };
 
   const run = async (

@@ -1,5 +1,8 @@
 import { AgentOverChromeBridge } from '@/bridge-mode/agent-cli-side';
 import { describe, expect, it, rs } from '@rstest/core';
+import { useDeviceSite } from '../../../../../scripts/e2e/use-site';
+
+const siteUrl = useDeviceSite();
 
 rs.setConfig({
   testTimeout: 60 * 1000,
@@ -12,10 +15,19 @@ describe.skipIf(!!process.env.CI)(
     timeout: 3 * 60 * 1000,
   },
   () => {
+    async function openSearchTab() {
+      const opener = new AgentOverChromeBridge();
+      try {
+        await opener.connectNewTabWithUrl(siteUrl('search.html'));
+      } finally {
+        await opener.destroy(false);
+      }
+    }
+
     it('agent in cli side, new tab', async () => {
       const agent = new AgentOverChromeBridge();
 
-      await agent.connectNewTabWithUrl('https://www.bing.com');
+      await agent.connectNewTabWithUrl(siteUrl('search.html'));
       await sleep(3000);
 
       await agent.ai('type "AI 101" and hit Enter and scroll down');
@@ -26,6 +38,7 @@ describe.skipIf(!!process.env.CI)(
     });
 
     it('agent in cli side, current tab', async () => {
+      await openSearchTab();
       const agent = new AgentOverChromeBridge();
       await agent.connectCurrentTab();
       await sleep(3000);
@@ -39,14 +52,17 @@ describe.skipIf(!!process.env.CI)(
     });
 
     it('agent in cli side, aiAct, current tab', async () => {
+      await openSearchTab();
       const agent = new AgentOverChromeBridge();
       await agent.connectCurrentTab();
       await sleep(3000);
       await agent.aiAct('click "Login"');
       await sleep(3000);
+      await agent.destroy();
     });
 
     it('agent in cli side, current tab, limit popup to current page', async () => {
+      await openSearchTab();
       const agent = new AgentOverChromeBridge();
       await agent.connectCurrentTab({ forceSameTabNavigation: true });
 

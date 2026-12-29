@@ -6,13 +6,11 @@ import type {
   ToolDefinition,
 } from '@midscene/shared/agent-tools/types';
 import { describe, expect, it } from '@rstest/core';
+import { siteRoot } from '../../../../../../scripts/e2e/site-server';
 import { createTestContext } from './test-utils';
 import { launchPage } from './utils';
 
-const GITHUB_LOGO_FIXTURE = path.resolve(
-  __dirname,
-  '../../fixtures/github-logo.png',
-);
+const GITHUB_LOGO_FIXTURE = path.resolve(siteRoot, 'github-logo.png');
 
 /**
  * Exercise the CLI `assert` tool exposed by `generateCommonTools`

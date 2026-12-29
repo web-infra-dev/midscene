@@ -1,5 +1,6 @@
 target:
-  url: https://example.com/
+  serve: ../../scripts/e2e/site
+  url: example.html
   viewportWidth: 800
   viewportHeight: 600
 

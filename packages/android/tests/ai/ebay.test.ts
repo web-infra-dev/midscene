@@ -1,14 +1,15 @@
 import { sleep } from '@midscene/core/utils';
-import { beforeAll, describe, it, rs } from '@rstest/core';
+import { afterAll, beforeAll, describe, it, rs } from '@rstest/core';
 import { AndroidAgent, AndroidDevice, getConnectedDevices } from '../../src';
+import { useAndroidSite } from './fixture-site';
+
+const siteUrl = useAndroidSite();
 
 rs.setConfig({
   testTimeout: 240 * 1000,
 });
 
-const pageUrl = 'https://www.ebay.com';
-
-describe('Test todo list', () => {
+describe('Headphone search', () => {
   let agent: AndroidAgent;
 
   beforeAll(async () => {
@@ -17,17 +18,15 @@ describe('Test todo list', () => {
     agent = new AndroidAgent(page, {
       aiActionContext:
         'If any location, permission, user agreement, etc. popup, click agree. If login page pops up, close it.',
-      modelConfig: {
-        MIDSCENE_MODEL_NAME: 'qwen3-vl-plus',
-        MIDSCENE_MODEL_BASE_URL:
-          'https://dashscope.aliyuncs.com/compatible-mode/v1',
-        MIDSCENE_MODEL_API_KEY: 'sk-...',
-        MIDSCENE_MODEL_FAMILY: 'qwen3-vl',
-      },
     });
-    await page.connect();
+    const adb = await page.connect();
+    const pageUrl = await siteUrl(adb, 'search.html');
     await page.launch(pageUrl);
     await sleep(3000);
+  });
+
+  afterAll(async () => {
+    await agent?.destroy();
   });
 
   it(

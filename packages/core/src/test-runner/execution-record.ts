@@ -105,13 +105,6 @@ export function executionRecordToResult(
   };
 }
 
-/** Persist execution facts across workers without dropping native Error fields. */
-export function serializeWorkflowExecutionRecord(
-  record: WorkflowExecutionRecord,
-): string {
-  return serializeWorkflowValue(record);
-}
-
 /** The same error-preserving encoding for entry results and worker envelopes. */
 export function serializeWorkflowValue(value: unknown): string {
   return JSON.stringify(

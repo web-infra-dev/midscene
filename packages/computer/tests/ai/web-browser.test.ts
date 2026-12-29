@@ -1,6 +1,9 @@
 import { sleep } from '@midscene/core/utils';
 import { beforeAll, describe, it, rs } from '@rstest/core';
+import { useSite } from '../../../../scripts/e2e/use-site';
 import { ComputerAgent, ComputerDevice } from '../../src';
+
+const siteUrl = useSite();
 
 rs.setConfig({
   testTimeout: 240 * 1000,
@@ -40,7 +43,9 @@ describe('computer web browser automation', () => {
       await agent.aiWaitFor('Browser window is open');
 
       // Navigate to website
-      await agent.aiAct('click on address bar and type "example.com"');
+      await agent.aiAct(
+        `click on address bar and type "${siteUrl('example.html')}"`,
+      );
       await sleep(1000);
       await agent.aiAct('press Enter');
 

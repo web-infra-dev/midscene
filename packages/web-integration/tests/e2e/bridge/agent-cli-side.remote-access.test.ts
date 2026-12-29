@@ -4,6 +4,10 @@ import {
 } from '@/bridge-mode/agent-cli-side';
 import { expect, it } from '@rstest/core';
 
+import { useDeviceSite } from '../../../../../scripts/e2e/use-site';
+
+const siteUrl = useDeviceSite();
+
 // Requires the companion extension to connect to the selected endpoint.
 it.each([
   { name: 'default loopback', options: {} },
@@ -12,13 +16,10 @@ it.each([
 ])('opens a tab via the bridge with $name', async ({ options }) => {
   const agent = new AgentOverChromeBridge(options);
   try {
-    await agent.connectNewTabWithUrl('https://www.example.com');
+    const url = siteUrl('example.html');
+    await agent.connectNewTabWithUrl(url);
     expect(await agent.getBrowserTabList()).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          url: expect.stringMatching(/^https:\/\/www\.example\.com\//),
-        }),
-      ]),
+      expect.arrayContaining([expect.objectContaining({ url })]),
     );
   } finally {
     await agent.destroy();
@@ -28,11 +29,10 @@ it.each([
 it('opens a tab directly through the CLI page', async () => {
   const page = getBridgePageInCliSide();
   try {
-    await page.connectNewTabWithUrl('https://www.baidu.com');
+    const url = siteUrl('search.html');
+    await page.connectNewTabWithUrl(url);
     expect(await page.getBrowserTabList()).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ url: expect.stringContaining('baidu.com') }),
-      ]),
+      expect.arrayContaining([expect.objectContaining({ url })]),
     );
   } finally {
     await page.destroy();

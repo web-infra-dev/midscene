@@ -1,6 +1,5 @@
 import type { StudioRecorderCodeType } from '@shared/electron-contract';
 import type {
-  StudioRecordedEvent,
   StudioRecorderGenerationProgress,
   StudioRecorderGenerationStepId,
   StudioRecorderGenerationStepStatus,
@@ -44,10 +43,6 @@ export type StudioRecorderGenerationState = {
   steps: StudioRecorderGenerationStepState;
 };
 
-export function formatDate(timestamp: number) {
-  return new Date(timestamp).toLocaleString();
-}
-
 export function platformLabel(platformId: string) {
   return platformId.charAt(0).toUpperCase() + platformId.slice(1);
 }
@@ -69,21 +64,6 @@ export function readPersistedLanguage() {
     return 'auto';
   }
   return window.localStorage.getItem(LANGUAGE_STORAGE_KEY) || 'auto';
-}
-
-export function getSessionTargetText(session: StudioRecordingSession) {
-  if (session.url) {
-    return session.url;
-  }
-  const targetUrl = session.target.values.url;
-  if (typeof targetUrl === 'string' && targetUrl) {
-    return targetUrl;
-  }
-  return session.target.label || platformLabel(session.target.platformId);
-}
-
-export function getSessionTargetLabel(session: StudioRecordingSession) {
-  return session.url || session.target.platformId === 'web' ? 'URL' : 'Target';
 }
 
 export function isPlaywrightAvailable(session: StudioRecordingSession | null) {
@@ -120,26 +100,6 @@ export function generatingText(type: StudioRecorderCodeType) {
     default:
       return 'Generating YAML...';
   }
-}
-
-export function getMarkdownOutputLabel(
-  content: string,
-  session?: StudioRecordingSession | null,
-) {
-  if (session?.name) {
-    return session.name;
-  }
-
-  const firstHeading = content
-    .split('\n')
-    .map((line) => line.trim())
-    .find((line) => line.startsWith('# '));
-
-  if (firstHeading) {
-    return firstHeading.replace(/^#\s+/, '');
-  }
-
-  return 'Markdown replay';
 }
 
 export function createInitialGenerationSteps(): StudioRecorderGenerationStepState {

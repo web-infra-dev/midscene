@@ -1,0 +1,18 @@
+<!doctype html>
+<title>cpstest.org</title>
+<link rel="stylesheet" href="base.css" />
+<h1>cpstest.org</h1>
+<button>dragMe</button>
+<script>
+  const drag = document.querySelector('button');
+  drag.onpointerdown = (event) => {
+    drag.setPointerCapture(event.pointerId);
+    drag.onpointermove = (move) => {
+      drag.style.transform =
+        'translateX(' + (move.clientX - event.clientX) + 'px)';
+    };
+  };
+  drag.onlostpointercapture = () => {
+    drag.onpointermove = null;
+  };
+</script>

@@ -5,11 +5,14 @@ import { getTmpFile } from '@midscene/core/utils';
 import { uuid } from '@midscene/shared/utils';
 import { describe, expect, test } from '@rstest/core';
 import { execa } from 'execa';
+import { useSite } from '../../../../scripts/e2e/use-site';
 import {
   cliAiBudget,
   cliAiModelEnv,
   runCliWithDiagnostics,
 } from './cli-process';
+
+const siteUrl = useSite();
 
 const cliBin = require.resolve('../../bin/midscene');
 
@@ -112,7 +115,9 @@ describe.skipIf(!shouldRunAITest)('bin', () => {
     # login to sauce demo, extract the items info into a json file, and assert the price of 'Sauce Labs Fleece Jacket'
 
 web:
-  url: https://www.saucedemo.com/
+  url: ${siteUrl('shop.html')}
+  # Keep all six product rows visible for the screenshot-based price assertion.
+  viewportHeight: 1440
   output: ${output}
 
 tasks:
@@ -149,17 +154,12 @@ tasks:
       const result = JSON.parse(readFileSync(output!, 'utf-8'));
       expect(result.items.length).toBeGreaterThanOrEqual(2);
       expect(result.items[0].imageUrl).toContain('/assets/');
-      // This test still uses SauceDemo as an online fixture. If it fails again
-      // because that site changes, move it to a local fixture instead of
-      // depending on external deployment details.
-      // Normalize imageUrl to avoid hash changes breaking snapshots.
-      const normalizedItems = result.items.map((item: any) => ({
-        ...item,
-        imageUrl: item.imageUrl?.replace(
-          /\/assets\/(.+)-[A-Za-z0-9_-]{8}\.jpg$/,
-          '/assets/$1.jpg',
-        ),
-      }));
+      const normalizedItems = result.items.map(
+        (item: { imageUrl: string }) => ({
+          ...item,
+          imageUrl: new URL(item.imageUrl, siteUrl('')).pathname,
+        }),
+      );
       expect(normalizedItems).toMatchSnapshot();
       expect(result['page-title']).toMatchSnapshot();
       expect(result['price-assert'].thought).toBeTruthy();
@@ -170,7 +170,7 @@ tasks:
 
   test('yaml with image prompt', async () => {
     const params = ['./tests/midscene_scripts/online/image-prompting.yaml'];
-    await execa(cliBin, params);
+    await execa(cliBin, params, { env: { MIDSCENE_FIXTURE_URL: siteUrl('') } });
   });
 
   test.skip('run yaml scripts with keepWindow', async () => {
