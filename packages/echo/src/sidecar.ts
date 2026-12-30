@@ -15,22 +15,21 @@ export function toEchoPointKey([x, y]: readonly [
   return `${x},${y}`;
 }
 
-export interface EchoSidecarEntry {
+export interface EchoPointEntry {
   desc?: string;
   query: EchoQueryTarget;
   references?: EchoReferenceAnchor[];
 }
 
-export interface EchoSidecar {
-  schemaVersion: 1;
-  points: Record<EchoPointKey, EchoSidecarEntry>;
+export interface EchoFramePoints {
+  points: Record<EchoPointKey, EchoPointEntry>;
 }
 
-export function findEchoSidecarEntry(
-  sidecar: EchoSidecar,
+export function findEchoPointEntry(
+  frame: EchoFramePoints,
   point: readonly [number, number],
-): EchoSidecarEntry | undefined {
-  return sidecar.points[toEchoPointKey(point)];
+): EchoPointEntry | undefined {
+  return frame.points[toEchoPointKey(point)];
 }
 
 function assertObject(
@@ -39,12 +38,16 @@ function assertObject(
   fields?: string[],
 ): asserts value is Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`Invalid Echo sidecar: expected an object at ${label}`);
+    throw new Error(
+      `Invalid Echo frame annotation: expected an object at ${label}`,
+    );
   }
   if (fields) {
     const extra = Object.keys(value).find((key) => !fields.includes(key));
     if (extra) {
-      throw new Error(`Invalid Echo sidecar: unknown field ${label}.${extra}`);
+      throw new Error(
+        `Invalid Echo frame annotation: unknown field ${label}.${extra}`,
+      );
     }
   }
 }
@@ -53,12 +56,12 @@ function parseEntry(
   entry: unknown,
   key: string,
   imageSize?: EchoImageSize,
-): EchoSidecarEntry {
+): EchoPointEntry {
   assertObject(entry, key, ['desc', 'query', 'references']);
   const { desc, query, references } = entry;
   if (desc !== undefined && (typeof desc !== 'string' || !desc.trim())) {
     throw new Error(
-      `Invalid Echo sidecar: expected a non-empty description at ${key}.desc`,
+      `Invalid Echo frame annotation: expected a non-empty description at ${key}.desc`,
     );
   }
   assertObject(query, `${key}.query`, ['bbox', 'control_type']);
@@ -84,46 +87,37 @@ function parseEntry(
   };
 }
 
-export function parseEchoSidecarObject(
+export function parseEchoFrameObject(
   input: unknown,
   imageSize?: EchoImageSize,
-): EchoSidecar {
-  assertObject(input, 'root', ['schemaVersion', 'points']);
-  if (input.schemaVersion !== 1) {
-    throw new Error('Invalid Echo sidecar: expected schemaVersion 1');
-  }
+): EchoFramePoints {
+  assertObject(input, 'root', ['points']);
   assertObject(input.points, 'points');
-  const points: EchoSidecar['points'] = {};
+  const points: EchoFramePoints['points'] = {};
   for (const [key, entry] of Object.entries(input.points)) {
     const [x, y] = key.split(',').map(Number);
     const pointKey = toEchoPointKey([x, y]);
-    assertValidPoint(
-      { x, y },
-      `Echo sidecar coordinate key "${key}"`,
-      imageSize,
-    );
+    assertValidPoint({ x, y }, `Echo coordinate key "${key}"`, imageSize);
     if (key !== pointKey) {
-      throw new Error(
-        `Invalid Echo sidecar coordinate key "${key}": expected "x,y"`,
-      );
+      throw new Error(`Invalid Echo coordinate key "${key}": expected "x,y"`);
     }
     points[pointKey] = parseEntry(entry, key, imageSize);
   }
-  return { schemaVersion: 1, points };
+  return { points };
 }
 
-export function parseEchoSidecarYaml(
+export function parseEchoFrameYaml(
   content: string,
   imageSize?: EchoImageSize,
-): EchoSidecar {
+): EchoFramePoints {
   let doc: unknown;
   try {
     doc = yaml.load(content, { schema: yaml.JSON_SCHEMA });
   } catch (error) {
     throw new Error(
-      `Failed to parse Echo sidecar YAML: ${error instanceof Error ? error.message : String(error)}`,
+      `Failed to parse Echo frame YAML: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     );
   }
-  return parseEchoSidecarObject(doc, imageSize);
+  return parseEchoFrameObject(doc, imageSize);
 }

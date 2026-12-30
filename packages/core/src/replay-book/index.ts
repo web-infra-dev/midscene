@@ -4,7 +4,6 @@ export {
   type LoadedReplayFrame,
 } from './loader';
 export {
-  deriveEchoSidecarPath,
   getImageMimeType,
   parseReplayBookObject,
   parseReplayBookYaml,
@@ -12,8 +11,6 @@ export {
   replayBookStepFramesSchema,
   replayBookStepSchema,
   type ReplayBook,
-  type ReplayBookMeta,
   type ReplayBookStep,
   type ReplayBookStepFrames,
-  type ReplayBookTask,
 } from './schema';

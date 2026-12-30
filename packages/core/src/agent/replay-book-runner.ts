@@ -10,7 +10,7 @@ import type {
   LocateResultElement,
   ReplaySelfHealingInfo,
 } from '@/types';
-import { findEchoSidecarEntry, toEchoPointKey } from '@midscene/echo';
+import { findEchoPointEntry, toEchoPointKey } from '@midscene/echo';
 import type { IModelConfig } from '@midscene/shared/env';
 import { assert } from '@midscene/shared/utils';
 import type { ReplayOptions, ReplaySelfHealing } from './agent';
@@ -100,15 +100,15 @@ function prepareValidatedSteps(
         stepId,
         field,
       );
-      if (!frame.echoSidecar) {
+      if (!frame.echo) {
         throw new Error(
-          `Replay step ${stepId} (${step.action}.${field}) requires precompiled Echo sidecar "${frame.echoSidecarPath}"`,
+          `Replay step ${stepId} (${step.action}.${field}) requires Echo annotations for "${step.frames.before}" in ReplayBook echo`,
         );
       }
-      const entry = findEchoSidecarEntry(frame.echoSidecar, recordedPoint);
+      const entry = findEchoPointEntry(frame.echo, recordedPoint);
       if (!entry) {
         throw new Error(
-          `Replay step ${stepId} (${step.action}.${field}): missing precompiled point "${toEchoPointKey(recordedPoint)}" in "${frame.echoSidecarPath}"`,
+          `Replay step ${stepId} (${step.action}.${field}): missing precompiled point "${toEchoPointKey(recordedPoint)}" for "${step.frames.before}" in ReplayBook echo`,
         );
       }
       const desc = entry.desc ?? entry.query.control_type;
@@ -192,10 +192,9 @@ async function executeReplaySteps(
   }: ReplayRunnerDependencies,
 ): Promise<void> {
   const { book } = loaded;
-  const taskPrompt = book.task.prompt;
   const steps = prepareValidatedSteps(loaded, actionSpace);
   const session = taskExecutor.createActionSession(
-    taskPrompt,
+    book.title,
     abortSignal,
     'Replay',
   );
@@ -288,7 +287,7 @@ async function executeReplaySteps(
     abortSignal?.throwIfAborted();
     selfHealings++;
     await taskExecutor.action(
-      healStepOnly ? prepared.description : taskPrompt,
+      healStepOnly ? prepared.description : book.instruction,
       planning,
       locate,
       userContext,

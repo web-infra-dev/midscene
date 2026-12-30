@@ -29,6 +29,10 @@ const ALWAYS_IGNORED_PATTERNS = [
   '**/.midscene/**',
   '**/midscene_run/**',
   '**/node_modules/**',
+  '*.replay.yaml',
+  '*.replay.yml',
+  '**/*.replay.yaml',
+  '**/*.replay.yml',
 ];
 
 export const DEFAULT_TEST_FILE_SELECTION: TestFileSelection = {

@@ -63,7 +63,7 @@ afterEach(async () => {
 interface FixtureOptions {
   includeDragStep?: boolean;
   includeSleepStep?: boolean;
-  omitSidecarForFrame2?: boolean;
+  omitEchoForFrame2?: boolean;
 }
 
 async function writeReplayBookFixture(options: FixtureOptions = {}) {
@@ -75,10 +75,8 @@ async function writeReplayBookFixture(options: FixtureOptions = {}) {
   await writeFile(path.join(framesDir, 'frame-02.png'), pngBuffer200x160);
   await writeFile(path.join(framesDir, 'frame-03.png'), pngBuffer200x160);
 
-  await writeFile(
-    path.join(framesDir, 'frame-01.echo.yaml'),
-    yaml.dump({
-      schemaVersion: 1,
+  const baseEcho: Record<string, unknown> = {
+    './frames/frame-01.png': {
       points: {
         '80,40': {
           query: {
@@ -87,52 +85,47 @@ async function writeReplayBookFixture(options: FixtureOptions = {}) {
           },
         },
       },
-    }),
-    'utf8',
-  );
-
-  if (!options.omitSidecarForFrame2) {
-    await writeFile(
-      path.join(framesDir, 'frame-02.echo.yaml'),
-      yaml.dump({
-        schemaVersion: 1,
-        points: {
-          '48,110': {
-            desc: '“用户协议”左侧的复选框',
-            query: {
-              bbox: { x: 40, y: 102, width: 16, height: 16 },
-              control_type: 'checkbox',
-            },
-            references: [
-              {
-                bbox: { x: 64, y: 98, width: 96, height: 24 },
-                control_type: 'text',
-                target_is: ['same_row', 'left_of'],
+    },
+    ...(options.omitEchoForFrame2
+      ? {}
+      : {
+          './frames/frame-02.png': {
+            points: {
+              '48,110': {
+                desc: '“用户协议”左侧的复选框',
+                query: {
+                  bbox: { x: 40, y: 102, width: 16, height: 16 },
+                  control_type: 'checkbox',
+                },
+                references: [
+                  {
+                    bbox: { x: 64, y: 98, width: 96, height: 24 },
+                    control_type: 'text',
+                    target_is: ['same_row', 'left_of'],
+                  },
+                ],
               },
-            ],
+              ...(options.includeDragStep
+                ? {
+                    '30,60': {
+                      desc: '滑块起点',
+                      query: {
+                        bbox: { x: 20, y: 50, width: 20, height: 20 },
+                        control_type: 'slider',
+                      },
+                    },
+                    '150,60': {
+                      query: {
+                        bbox: { x: 140, y: 50, width: 20, height: 20 },
+                        control_type: 'icon',
+                      },
+                    },
+                  }
+                : {}),
+            },
           },
-          ...(options.includeDragStep
-            ? {
-                '30,60': {
-                  desc: '滑块起点',
-                  query: {
-                    bbox: { x: 20, y: 50, width: 20, height: 20 },
-                    control_type: 'slider',
-                  },
-                },
-                '150,60': {
-                  query: {
-                    bbox: { x: 140, y: 50, width: 20, height: 20 },
-                    control_type: 'icon',
-                  },
-                },
-              }
-            : {}),
-        },
-      }),
-      'utf8',
-    );
-  }
+        }),
+  };
 
   const steps: Record<string, unknown>[] = [
     {
@@ -191,21 +184,15 @@ async function writeReplayBookFixture(options: FixtureOptions = {}) {
     replayFilePath,
     yaml.dump({
       schemaVersion: 1,
-      meta: {
-        title: '拾光账号注册',
-        createdAt: '2026-12-29T14:00:00+08:00',
-        updatedAt: '2026-12-29T14:00:00+08:00',
-        platform: 'web',
-      },
-      task: {
-        prompt: '注册一个测试账号并提交表单',
-      },
+      title: '拾光账号注册',
+      instruction: '注册一个测试账号并提交表单',
       steps,
+      echo: baseEcho,
     }),
     'utf8',
   );
 
-  return { root, replayFilePath };
+  return { root, replayFilePath, baseEcho };
 }
 
 interface FakeAgentHooks {
@@ -337,14 +324,12 @@ function echoChatCompletionResponse(
 }
 
 describe('ReplayBook YAML parsing and loading', () => {
-  it('parses .replay.yaml and rejects invalid timestamps or path traversal', async () => {
+  it('parses .replay.yaml and rejects missing title/instruction, legacy meta/task, duplicate echo keys, or path traversal', async () => {
     expect(() =>
       parseReplayBookYaml(`
 schemaVersion: 1
 meta:
-  title: Test
-  createdAt: "2026-12-29T14:00:00Z"
-  updatedAt: "2026-12-28T14:00:00Z"
+  title: Legacy meta rejected
 task:
   prompt: Do something
 steps:
@@ -353,16 +338,25 @@ steps:
       before: ./a.png
       after: ./a.png
 `),
-    ).toThrow('updatedAt');
+    ).toThrow('Invalid ReplayBook');
 
     expect(() =>
       parseReplayBookYaml(`
 schemaVersion: 1
-meta:
-  title: Legacy flat before/after rejected
-  createdAt: "2026-12-29T14:00:00Z"
-task:
-  prompt: Do something
+title: Missing instruction rejected
+steps:
+  - action: Sleep
+    frames:
+      before: ./a.png
+      after: ./a.png
+`),
+    ).toThrow('instruction');
+
+    expect(() =>
+      parseReplayBookYaml(`
+schemaVersion: 1
+title: Legacy flat before/after rejected
+instruction: Do something
 steps:
   - action: Sleep
     before: ./a.png
@@ -370,8 +364,10 @@ steps:
 `),
     ).toThrow('Invalid ReplayBook');
 
-    const { root, replayFilePath } = await writeReplayBookFixture();
+    const { root, replayFilePath, baseEcho } = await writeReplayBookFixture();
     const { book } = await loadReplayBook(replayFilePath);
+    expect(book.title).toBe('拾光账号注册');
+    expect(book.instruction).toBe('注册一个测试账号并提交表单');
     expect(book.steps[0].desc).toBe('human-only note');
     expect(book.steps[0].frames).toEqual({
       before: './frames/frame-01.png',
@@ -379,13 +375,40 @@ steps:
     });
     expect(book.steps[1].desc).toBeUndefined();
 
+    const duplicateEchoFile = path.join(root, 'dup-echo.replay.yaml');
+    await writeFile(
+      duplicateEchoFile,
+      yaml.dump({
+        schemaVersion: 1,
+        title: 'Dup Echo',
+        instruction: 'Reject duplicate normalized frame keys',
+        steps: [
+          {
+            action: 'Sleep',
+            frames: {
+              before: './frames/frame-01.png',
+              after: './frames/frame-01.png',
+            },
+          },
+        ],
+        echo: {
+          './frames/frame-01.png': baseEcho['./frames/frame-01.png'],
+          'frames/frame-01.png': baseEcho['./frames/frame-01.png'],
+        },
+      }),
+      'utf8',
+    );
+    await expect(loadReplayBook(duplicateEchoFile)).rejects.toThrow(
+      'Duplicate ReplayBook echo frame entry',
+    );
+
     const traversalFile = path.join(root, 'bad.replay.yaml');
     await writeFile(
       traversalFile,
       yaml.dump({
         schemaVersion: 1,
-        meta: { title: 'Bad', createdAt: '2026-12-29T14:00:00Z' },
-        task: { prompt: 'Escape' },
+        title: 'Bad',
+        instruction: 'Escape',
         steps: [
           {
             action: 'Sleep',
@@ -401,29 +424,72 @@ steps:
     await expect(loadReplayBook(traversalFile)).rejects.toThrow(
       'must stay within',
     );
+
+    const echoTraversalFile = path.join(root, 'bad-echo.replay.yaml');
+    await writeFile(
+      echoTraversalFile,
+      yaml.dump({
+        schemaVersion: 1,
+        title: 'Bad Echo',
+        instruction: 'Escape via echo key',
+        steps: [
+          {
+            action: 'Sleep',
+            frames: {
+              before: './frames/frame-01.png',
+              after: './frames/frame-01.png',
+            },
+          },
+        ],
+        echo: {
+          '../outside.png': baseEcho['./frames/frame-01.png'],
+        },
+      }),
+      'utf8',
+    );
+    await expect(loadReplayBook(echoTraversalFile)).rejects.toThrow(
+      'must stay within',
+    );
   });
 
   it('checks points and boxes against the actual frame dimensions', async () => {
-    const { root, replayFilePath } = await writeReplayBookFixture();
+    const { root } = await writeReplayBookFixture();
     for (const [key, x] of [
       ['200,0', 0],
       ['0,0', 200],
     ] as const) {
+      const outOfBoundsPath = path.join(root, 'oob.replay.yaml');
       await writeFile(
-        path.join(root, 'frames/frame-01.echo.yaml'),
+        outOfBoundsPath,
         yaml.dump({
           schemaVersion: 1,
-          points: {
-            [key]: {
-              query: {
-                bbox: { x, y: 0, width: 1, height: 1 },
-                control_type: 'icon',
+          title: 'Out of bounds',
+          instruction: 'Check frame dimensions',
+          steps: [
+            {
+              action: 'Sleep',
+              frames: {
+                before: './frames/frame-01.png',
+                after: './frames/frame-01.png',
+              },
+            },
+          ],
+          echo: {
+            './frames/frame-01.png': {
+              points: {
+                [key]: {
+                  query: {
+                    bbox: { x, y: 0, width: 1, height: 1 },
+                    control_type: 'icon',
+                  },
+                },
               },
             },
           },
         }),
+        'utf8',
       );
-      await expect(loadReplayBook(replayFilePath)).rejects.toThrow(
+      await expect(loadReplayBook(outOfBoundsPath)).rejects.toThrow(
         'outside image bounds',
       );
     }
@@ -509,6 +575,7 @@ describe('Agent._replay execution with @midscene/echo', () => {
     ]);
 
     // 4 Echo calls * 15 tokens each = 60 tokens recorded in Agent metrics and Report summary.
+    expect(agent.dump.executions[0].name).toBe('Replay - 拾光账号注册');
     expect(agent.metrics.totalTokens).toBe(60);
     expect(agent.metrics.byIntent['replay-locate']?.calls).toBe(4);
     expect(collectReportSummary(agent.dump).timing.modelCallCount).toBe(4);
@@ -606,6 +673,9 @@ describe('Agent._replay execution with @midscene/echo', () => {
     });
     const planCallArg = rs.mocked(standardPlan).mock.calls[0][0];
     expect(planCallArg.text).toContain('<handoff_context>');
+    expect(planCallArg.text).toContain(
+      'Overall goal (background only): 注册一个测试账号并提交表单',
+    );
     expect(planCallArg.text).toContain('reason: AMBIGUOUS_MATCH');
     expect(planCallArg.text).toContain('“用户协议”左侧的复选框');
 
@@ -699,16 +769,16 @@ describe('Agent._replay execution with @midscene/echo', () => {
     ).rejects.toThrow('selfHealingLimit must be a non-negative integer');
   });
 
-  it('fails fast before hitting Echo when .echo.yaml is missing, point is absent despite falling inside a BBox, or modelFamily is wrong', async () => {
-    const { root, replayFilePath } = await writeReplayBookFixture({
-      omitSidecarForFrame2: true,
+  it('fails fast before hitting Echo when echo annotations are missing, point is absent despite falling inside a BBox, or modelFamily is wrong', async () => {
+    const { root, replayFilePath, baseEcho } = await writeReplayBookFixture({
+      omitEchoForFrame2: true,
     });
     const { agent } = createFakeAgent();
     const fetchMock = rs.fn();
     rs.stubGlobal('fetch', fetchMock);
 
     await expect(agent._replay(replayFilePath)).rejects.toThrow(
-      'requires precompiled Echo sidecar',
+      'requires Echo annotations for "./frames/frame-02.png" in ReplayBook echo',
     );
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -717,8 +787,8 @@ describe('Agent._replay execution with @midscene/echo', () => {
       missReplayPath,
       yaml.dump({
         schemaVersion: 1,
-        meta: { title: 'Miss', createdAt: '2026-12-29T14:00:00+08:00' },
-        task: { prompt: 'Click uncompiled point' },
+        title: 'Miss',
+        instruction: 'Click uncompiled point',
         steps: [
           {
             action: 'Tap',
@@ -729,6 +799,9 @@ describe('Agent._replay execution with @midscene/echo', () => {
             },
           },
         ],
+        echo: {
+          './frames/frame-01.png': baseEcho['./frames/frame-01.png'],
+        },
       }),
       'utf8',
     );
@@ -750,8 +823,8 @@ describe('Agent._replay execution with @midscene/echo', () => {
       sleepFirstPath,
       yaml.dump({
         schemaVersion: 1,
-        meta: { title: 'Sleep first', createdAt: '2026-12-29T14:00:00+08:00' },
-        task: { prompt: 'Sleep before tap' },
+        title: 'Sleep first',
+        instruction: 'Sleep before tap',
         steps: [
           {
             action: 'Sleep',
@@ -824,14 +897,14 @@ describe('Agent._replay execution with @midscene/echo', () => {
   });
 
   it('recovers from an interrupted device action with ACTION_FAILED and records AI recovery in subsequent handoffs', async () => {
-    const { root } = await writeReplayBookFixture();
+    const { root, baseEcho } = await writeReplayBookFixture();
     const threeStepPath = path.join(root, 'three-steps.replay.yaml');
     await writeFile(
       threeStepPath,
       yaml.dump({
         schemaVersion: 1,
-        meta: { title: 'Three steps', createdAt: '2026-12-29T14:00:00+08:00' },
-        task: { prompt: '点击协议并继续提交' },
+        title: 'Three steps',
+        instruction: '点击协议并继续提交',
         steps: [
           {
             action: 'Tap',
@@ -858,6 +931,7 @@ describe('Agent._replay execution with @midscene/echo', () => {
             },
           },
         ],
+        echo: baseEcho,
       }),
       'utf8',
     );
@@ -966,14 +1040,14 @@ describe('Agent._replay execution with @midscene/echo', () => {
   });
 
   it('propagates readiness, hook, abort, and closed-target failures without self-healing or repeating completed actions', async () => {
-    const { root } = await writeReplayBookFixture();
+    const { root, baseEcho } = await writeReplayBookFixture();
     const singleTapPath = path.join(root, 'single-tap.replay.yaml');
     await writeFile(
       singleTapPath,
       yaml.dump({
         schemaVersion: 1,
-        meta: { title: 'Single tap', createdAt: '2026-12-29T14:00:00+08:00' },
-        task: { prompt: 'Tap agreement' },
+        title: 'Single tap',
+        instruction: 'Tap agreement',
         steps: [
           {
             action: 'Tap',
@@ -984,6 +1058,9 @@ describe('Agent._replay execution with @midscene/echo', () => {
             },
           },
         ],
+        echo: {
+          './frames/frame-02.png': baseEcho['./frames/frame-02.png'],
+        },
       }),
       'utf8',
     );
@@ -1074,14 +1151,16 @@ describe('Agent._replay execution with @midscene/echo', () => {
   });
 
   it('matches multi-target DragAndDrop concurrently in schema order, propagates sibling network errors, and numbers targets on handoff', async () => {
-    const { root } = await writeReplayBookFixture({ includeDragStep: true });
+    const { root, baseEcho } = await writeReplayBookFixture({
+      includeDragStep: true,
+    });
     const dragOnlyPath = path.join(root, 'drag-only.replay.yaml');
     await writeFile(
       dragOnlyPath,
       yaml.dump({
         schemaVersion: 1,
-        meta: { title: 'Drag only', createdAt: '2026-12-29T14:00:00+08:00' },
-        task: { prompt: '拖动滑块完成验证' },
+        title: 'Drag only',
+        instruction: '拖动滑块完成验证',
         steps: [
           {
             action: 'DragAndDrop',
@@ -1092,6 +1171,9 @@ describe('Agent._replay execution with @midscene/echo', () => {
             },
           },
         ],
+        echo: {
+          './frames/frame-02.png': baseEcho['./frames/frame-02.png'],
+        },
       }),
       'utf8',
     );
@@ -1218,7 +1300,7 @@ describe('Agent._replay execution with @midscene/echo', () => {
   });
 
   it('handles unsupported actions, planner recovery failures, matched-step limit exhaustion, and non-finite selfHealingLimit values', async () => {
-    const { root, replayFilePath } = await writeReplayBookFixture();
+    const { root, replayFilePath, baseEcho } = await writeReplayBookFixture();
 
     // 1. Rejects non-integer / non-finite selfHealingLimit before creating any execution.
     for (const invalidLimit of [
@@ -1241,8 +1323,8 @@ describe('Agent._replay execution with @midscene/echo', () => {
       unsupportedPath,
       yaml.dump({
         schemaVersion: 1,
-        meta: { title: 'Unsupported', createdAt: '2026-12-29T14:00:00+08:00' },
-        task: { prompt: '执行移动端专属手势' },
+        title: 'Unsupported',
+        instruction: '执行移动端专属手势',
         steps: [
           {
             action: 'AndroidBackButton',
@@ -1296,8 +1378,8 @@ describe('Agent._replay execution with @midscene/echo', () => {
       singleTapPath,
       yaml.dump({
         schemaVersion: 1,
-        meta: { title: 'Limit tap', createdAt: '2026-12-29T14:00:00+08:00' },
-        task: { prompt: '点击协议' },
+        title: 'Limit tap',
+        instruction: '点击协议',
         steps: [
           {
             action: 'Tap',
@@ -1308,6 +1390,9 @@ describe('Agent._replay execution with @midscene/echo', () => {
             },
           },
         ],
+        echo: {
+          './frames/frame-02.png': baseEcho['./frames/frame-02.png'],
+        },
       }),
       'utf8',
     );
