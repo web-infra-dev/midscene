@@ -1,0 +1,770 @@
+.timing-stats-modal {
+  .ant-modal-content {
+    padding: 20px 24px;
+    border-radius: 12px;
+  }
+
+  .ant-modal-header {
+    margin-bottom: 14px;
+  }
+
+  .ts-modal-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .ts-modal-title-icon {
+    color: #3b82f6;
+  }
+
+  .ts-modal-subtitle {
+    margin-left: 6px;
+    font-size: 13px;
+    font-weight: 400;
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+
+    strong {
+      font-weight: 600;
+      color: #0f172a;
+    }
+  }
+
+  .ts-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 48px 16px;
+    color: #94a3b8;
+
+    .ts-empty-icon {
+      font-size: 28px;
+    }
+  }
+
+  .ts-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .ts-dur {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ts-unit {
+    margin-left: 1px;
+    font-weight: 400;
+    color: #94a3b8;
+  }
+
+  .ts-jump-link .ts-unit {
+    color: rgba(37, 99, 235, 0.65);
+  }
+
+  // Fixed order: Screenshot & UI Context -> Model Calls -> Action & Wait -> Idle & Other
+  .ts-cat-screenshot {
+    background-color: #63a375;
+  }
+
+  .ts-cat-model {
+    background-color: #3b82f6;
+  }
+
+  .ts-cat-action {
+    background-color: #f5923e;
+  }
+
+  .ts-cat-other {
+    background-color: #94a3b8;
+  }
+
+  .ts-help-icon {
+    font-size: 12px;
+    color: #94a3b8;
+    cursor: help;
+    transition: color 0.15s ease;
+
+    &:hover {
+      color: #475569;
+    }
+  }
+
+  .ts-section-title-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .ts-color-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  // 1. Global Timeline + Time Distribution
+  .ts-visual-section {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+  }
+
+  .ts-visual-divider {
+    height: 1px;
+    background: #f1f5f9;
+  }
+
+  .ts-section-header,
+  .ts-timeline-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .ts-section-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f172a;
+  }
+
+  .ts-section-hint {
+    font-size: 12px;
+    color: #94a3b8;
+  }
+
+  .ts-timeline-block,
+  .ts-distribution-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .ts-timeline-track {
+    position: relative;
+    width: 100%;
+    height: 30px;
+    border-radius: 6px;
+    background: #f8fafc;
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+  }
+
+  .ts-timeline-seg {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    transition:
+      opacity 0.15s ease,
+      filter 0.15s ease;
+
+    &:hover {
+      filter: brightness(1.06);
+      z-index: 2;
+      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.3);
+    }
+
+    &.is-dimmed {
+      opacity: 0.2;
+    }
+  }
+
+  .ts-timeline-axis {
+    position: relative;
+    height: 20px;
+    font-size: 12px;
+    color: #94a3b8;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ts-axis-tick {
+    position: absolute;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    white-space: nowrap;
+
+    &.is-start {
+      align-items: flex-start;
+    }
+
+    &.is-mid {
+      transform: translateX(-50%);
+    }
+
+    &.is-end {
+      transform: translateX(-100%);
+      align-items: flex-end;
+    }
+  }
+
+  .ts-axis-mark {
+    display: block;
+    width: 1px;
+    height: 4px;
+    margin-bottom: 2px;
+    background: #cbd5e1;
+  }
+
+  .ts-axis-label {
+    line-height: 1;
+  }
+
+  .ts-stacked-bar {
+    display: flex;
+    width: 100%;
+    height: 12px;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #f1f5f9;
+  }
+
+  .ts-stacked-segment {
+    height: 100%;
+    transition: opacity 0.15s ease;
+    cursor: pointer;
+
+    &.is-dimmed {
+      opacity: 0.25;
+    }
+  }
+
+  .ts-legend-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .ts-legend-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 6px 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      opacity 0.15s ease;
+
+    &:hover,
+    &.is-active {
+      background: #f8fafc;
+    }
+
+    &.is-dimmed {
+      opacity: 0.45;
+    }
+  }
+
+  .ts-legend-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #475569;
+  }
+
+  .ts-legend-metrics {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding-left: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ts-legend-dur {
+    font-size: 15px;
+    font-weight: 600;
+    color: #0f172a;
+  }
+
+  .ts-legend-pct {
+    font-size: 12px;
+    color: #64748b;
+  }
+
+  // 2. Category Breakdown
+  .ts-breakdown-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .ts-cards-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 400px;
+    overflow-y: auto;
+  }
+
+  .ts-cards-sticky-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    flex-shrink: 0;
+    background: #ffffff;
+    border-left: 3px solid transparent;
+    border-right: 1px solid transparent;
+  }
+
+  .ts-cards-header-table {
+    th {
+      background: #ffffff !important;
+      border-bottom: none !important;
+      padding-top: 2px !important;
+      padding-bottom: 4px !important;
+    }
+  }
+
+  .ts-cat-card {
+    flex-shrink: 0;
+    border: 1px solid #e2e8f0;
+    border-left-width: 3px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #ffffff;
+
+    &.ts-card-accent-screenshot {
+      border-left-color: #63a375;
+    }
+
+    &.ts-card-accent-model {
+      border-left-color: #3b82f6;
+    }
+
+    &.ts-card-accent-action {
+      border-left-color: #f5923e;
+    }
+
+    &.ts-card-accent-other {
+      border-left-color: #94a3b8;
+    }
+
+    .ts-table tr:last-child td {
+      border-bottom: none;
+    }
+  }
+
+  .ts-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 12px;
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding: 8px 10px;
+      text-align: left;
+      font-weight: 600;
+      color: #64748b;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 7px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      color: #1e293b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ts-col-total {
+      text-align: left;
+    }
+
+    .ts-total-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .ts-total-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ts-mini-bar-track {
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+
+    .ts-mini-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      min-width: 2px;
+    }
+
+    .ts-col-num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ts-total-val {
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    .ts-share-val {
+      color: #64748b;
+    }
+  }
+
+  .ts-table-row {
+    transition: background-color 0.12s ease;
+
+    &.is-parent {
+      background: #f8fafc;
+
+      .ts-row-label {
+        font-weight: 600;
+        color: #0f172a;
+      }
+    }
+
+    &.is-child {
+      background: #ffffff;
+
+      &.is-zebra {
+        background: #f8fafc;
+      }
+
+      &:hover {
+        background: #f1f5f9;
+      }
+
+      .ts-name-cell {
+        padding-left: 10px;
+      }
+
+      .ts-row-label {
+        color: #475569;
+      }
+    }
+  }
+
+  .ts-child-guide {
+    display: inline-block;
+    width: 3px;
+    height: 12px;
+    border-radius: 2px;
+    opacity: 0.45;
+    flex-shrink: 0;
+  }
+
+  .ts-name-cell {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ts-jump-link {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #2563eb;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 2px;
+
+    &:hover {
+      color: #1d4ed8;
+      text-decoration-style: solid;
+    }
+  }
+}
+
+.ts-seg-tooltip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 240px;
+  max-width: 300px;
+  padding: 2px 0;
+  font-size: 12px;
+
+  .ts-color-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .ts-cat-screenshot {
+    background-color: #63a375;
+  }
+
+  .ts-cat-model {
+    background-color: #3b82f6;
+  }
+
+  .ts-cat-action {
+    background-color: #f5923e;
+  }
+
+  .ts-cat-other {
+    background-color: #94a3b8;
+  }
+
+  .ts-seg-tooltip-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .ts-seg-tooltip-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    color: #ffffff;
+  }
+
+  .ts-seg-tooltip-dur {
+    font-weight: 600;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ts-seg-tooltip-range {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ts-seg-tooltip-range-key {
+    color: rgba(255, 255, 255, 0.5);
+  }
+
+  .ts-seg-tooltip-range-val {
+    color: rgba(255, 255, 255, 0.88);
+  }
+
+  .ts-seg-tooltip-section {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .ts-seg-tooltip-step-meta {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .ts-seg-tooltip-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+
+    &.is-kind {
+      background: rgba(139, 92, 246, 0.28);
+      color: #ddd6fe;
+    }
+  }
+
+  .ts-seg-tooltip-desc {
+    color: rgba(255, 255, 255, 0.88);
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .ts-seg-tooltip-gap {
+    gap: 6px;
+  }
+
+  .ts-seg-tooltip-gap-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .ts-seg-tooltip-gap-text {
+    color: rgba(255, 255, 255, 0.85);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ts-seg-tooltip-hint {
+    padding-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.45);
+  }
+}
+
+// Dark Mode
+[data-theme='dark'] {
+  .timing-stats-modal {
+    .ant-modal-content {
+      background: #1a1d24;
+      color: #f8fafd;
+    }
+
+    .ant-modal-header {
+      background: #1a1d24;
+    }
+
+    .ant-modal-title,
+    .ts-modal-title,
+    .ts-modal-subtitle strong,
+    .ts-section-title,
+    .ts-legend-dur,
+    .ts-total-val,
+    .ts-table-row.is-parent .ts-row-label {
+      color: #f8fafd;
+    }
+
+    .ts-modal-subtitle,
+    .ts-legend-top,
+    .ts-legend-pct,
+    .ts-table th,
+    .ts-table .ts-share-val,
+    .ts-table-row.is-child .ts-row-label {
+      color: rgba(248, 250, 253, 0.65);
+    }
+
+    .ts-cat-other {
+      background-color: #4b5563;
+    }
+
+    .ts-visual-section {
+      background: #222630;
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .ts-cards-sticky-header,
+    .ts-cards-header-table th {
+      background: #1a1d24 !important;
+    }
+
+    .ts-mini-bar-track {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .ts-cat-card {
+      background: #1e222b;
+      border-color: rgba(255, 255, 255, 0.1);
+
+      &.ts-card-accent-other {
+        border-left-color: #4b5563;
+      }
+    }
+
+    .ts-visual-divider {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .ts-legend-item:hover,
+    .ts-legend-item.is-active {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .ts-axis-mark {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .ts-stacked-bar,
+    .ts-timeline-track {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .ts-table {
+      th {
+        background: #222630;
+        border-bottom-color: rgba(255, 255, 255, 0.1);
+      }
+
+      td {
+        color: rgba(248, 250, 253, 0.85);
+        border-bottom-color: rgba(255, 255, 255, 0.06);
+      }
+    }
+
+    .ts-table-row {
+      &.is-parent {
+        background: #252a36;
+      }
+
+      &.is-child {
+        background: #1e222b;
+
+        &.is-zebra {
+          background: #222631;
+        }
+
+        &:hover {
+          background: rgba(255, 255, 255, 0.06);
+        }
+      }
+    }
+
+    .ts-jump-link {
+      color: #60a5fa;
+
+      .ts-unit {
+        color: rgba(96, 165, 250, 0.65);
+      }
+
+      &:hover {
+        color: #93c5fd;
+      }
+    }
+
+    .ts-unit {
+      color: rgba(248, 250, 253, 0.45);
+    }
+  }
+}
