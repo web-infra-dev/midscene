@@ -2,6 +2,7 @@
 // Usage: node apps/report/scripts/generate-layout-demo.mjs [source-directory] [output-directory]
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { escapeScriptTag } from '@midscene/shared/utils';
 
 const source = path.resolve(
   process.argv[2] ?? 'midscene_run/studio-preview/report',
@@ -43,5 +44,14 @@ const synthetic = Array.from({ length: 6 }, (_, index) => {
 });
 final.attemptIndex = 7;
 testCase.attempts = [first, ...synthetic, final];
-await fs.writeFile(runnerPath, JSON.stringify(dump));
+const json = JSON.stringify(dump);
+await fs.writeFile(runnerPath, json);
+// Older directories only have the external runner. Update the snapshot when present.
+const entry = path.join(destination, manifest.entry);
+const html = await fs.readFile(entry, 'utf8');
+const preview = html.replace(
+  /(<script type="midscene_test_run_dump">)[\s\S]*?<\/script>/,
+  (_, open) => `${open}\n${escapeScriptTag(json)}\n</script>`,
+);
+if (preview !== html) await fs.writeFile(entry, preview);
 console.log(`Synthetic layout demo: ${destination}`);

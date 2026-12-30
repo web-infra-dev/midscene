@@ -109,14 +109,6 @@ export default defineConfig({
 ```
 
 - `type`: `'merged'` (default) combines all tests into a single report; `'separate'` generates a separate report for each test.
-- `outputFormat`: `'single-html'` (default) embeds execution data and screenshots in one HTML file for offline viewing; `'html-and-external-assets'` stores execution data and screenshots as external files.
-
-When using `'html-and-external-assets'`, keep the HTML file and its asset directory in their relative paths, and preview the report through a local HTTP server (opening it directly via `file://` is not supported):
-
-```bash
-pnpm dlx serve midscene_run/report
-```
-
-Then open the URL printed in the terminal. When sharing or archiving the report, include both the HTML file and its asset directory.
+- `outputFormat` defaults to `'single-html'`, which embeds execution data and screenshots in one HTML file. With `'html-and-external-assets'`, the reporter writes execution data to both HTML and JSON files and stores screenshots in `screenshots/`. Open either format directly. When sharing a directory report, keep the entire directory together.
 
 For a complete working project, see the [Playwright Test example](https://github.com/web-infra-dev/midscene-example/tree/main/playwright-testing-demo).

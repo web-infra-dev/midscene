@@ -120,8 +120,8 @@ export function collectReportSummary(
         : Math.max(latestTimestamp, timestamp);
   };
 
-  const addUsage = (usage: AIUsageInfo | undefined) => {
-    if (!hasUsage(usage)) return;
+  const addUsage = (usage: AIUsageInfo | undefined, callCount = 1) => {
+    if (!hasUsage(usage) || callCount < 1) return;
 
     const modelName = usageModelName(usage);
     const current = models.get(modelName) ?? {
@@ -137,7 +137,7 @@ export function collectReportSummary(
 
     models.set(modelName, {
       modelName,
-      callCount: current.callCount + 1,
+      callCount: current.callCount + callCount,
       promptTokens: current.promptTokens + usageValue(usage, 'prompt_tokens'),
       cachedInputTokens:
         current.cachedInputTokens + usageValue(usage, 'cached_input'),
@@ -146,7 +146,7 @@ export function collectReportSummary(
       totalTokens: current.totalTokens + usageTotalTokens(usage),
       modelCallTimeMs: current.modelCallTimeMs + callTimeMs,
     });
-    modelCallCount += 1;
+    modelCallCount += callCount;
     modelCallTimeMs += callTimeMs;
   };
 
@@ -154,7 +154,19 @@ export function collectReportSummary(
     for (const task of execution.tasks) {
       addTimestamp(task.timing?.start);
       addTimestamp(task.timing?.end);
-      addUsage(task.usage);
+      // A Replay Step can match multiple targets concurrently (e.g. DragAndDrop),
+      // merging their individual usages into task.usage while recording each call.
+      const stepCalls =
+        task.type === 'Planning' &&
+        task.subType === 'Step' &&
+        Array.isArray(task.output?.calls) &&
+        task.output.calls.length > 0
+          ? task.output.calls.filter(
+              (call: { response?: { usage?: unknown } }) =>
+                Boolean(call?.response?.usage),
+            ).length || task.output.calls.length
+          : 1;
+      addUsage(task.usage, stepCalls);
       addUsage(task.searchAreaUsage);
     }
   }

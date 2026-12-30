@@ -510,7 +510,7 @@ An execution project connects a runtime environment to its cases. Even a single 
 | `test.testTimeout` | Default timeout for each step in milliseconds; defaults to `120000`. A step's `$` timeout overrides it. |
 | `test.bail` | Stops scheduling new work when the failed-case threshold is reached; `0` disables the threshold. |
 | `output.reportDir` | Optional report directory override, relative to the Test project. Defaults to `report/` under the artifact root (`midscene_run/report/` by default). |
-| `output.reportFormat` | `'single-html'` (default) includes execution data and images in one HTML file for direct offline viewing. `'html-and-external-assets'` writes a directory report that requires HTTP preview. |
+| `output.reportFormat` | `'single-html'` (default) includes execution data and images in one HTML file for direct offline viewing. `'html-and-external-assets'` embeds execution data in `index.html` and also writes JSON files. Screenshots stay separate. Keep the directory intact and open `index.html` directly to view and replay the run. |
 
 See [Run tests](./running#run-tests) for CLI project selection and configuration file options, and [Configure timeouts and error handling](./writing#configure-timeouts-and-error-handling) for step overrides.
 

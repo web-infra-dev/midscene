@@ -444,7 +444,10 @@ export class TaskCache {
         caches: sortedCaches,
       };
 
-      const yamlData = yaml.dump(cacheToWrite, { lineWidth: -1 });
+      const yamlData = yaml.dump(cacheToWrite, {
+        lineWidth: -1,
+        noCompatMode: true,
+      });
       writeFileSync(this.cacheFilePath, yamlData);
       debug('cache flushed to file: %s', this.cacheFilePath);
     } catch (err) {

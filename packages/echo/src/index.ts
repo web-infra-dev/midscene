@@ -30,3 +30,12 @@ export {
   type EchoUsage,
   type MatchEchoOptions,
 } from './types';
+export {
+  parseEchoFrameObject,
+  parseEchoFrameYaml,
+  toEchoPointKey,
+  findEchoPointEntry,
+  type EchoPointKey,
+  type EchoPointEntry,
+  type EchoFramePoints,
+} from './sidecar';

@@ -305,6 +305,47 @@ describe('collectReportSummary', () => {
     });
   });
 
+  it('counts each Echo target call in a multi-target Replay Step', () => {
+    const report = createReport([
+      {
+        ...createTask({
+          taskId: 'replay-drag-step',
+          timing: { start: 100, end: 220 },
+          usage: createUsage({
+            model_name: 'midscene-echo',
+            intent: 'replay-locate',
+            prompt_tokens: 20,
+            completion_tokens: 10,
+            total_tokens: 30,
+            time_cost: 60,
+          }),
+        }),
+        type: 'Planning',
+        subType: 'Step',
+        output: {
+          calls: [
+            { field: 'from', response: { usage: { total_tokens: 15 } } },
+            { field: 'to', response: { usage: { total_tokens: 15 } } },
+          ],
+        },
+      } as unknown as ExecutionTask,
+    ]);
+
+    const summary = collectReportSummary(report);
+    expect(summary.timing.modelCallCount).toBe(2);
+    expect(summary.models).toEqual([
+      {
+        modelName: 'midscene-echo',
+        callCount: 2,
+        promptTokens: 20,
+        cachedInputTokens: 0,
+        completionTokens: 10,
+        totalTokens: 30,
+        modelCallTimeMs: 60,
+      },
+    ]);
+  });
+
   it('throws when executions are not an array', () => {
     expect(() =>
       collectReportSummary({ executions: null } as unknown as Pick<

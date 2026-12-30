@@ -786,9 +786,18 @@ export type ExecutionTaskLog = ExecutionTask<ExecutionTaskLogApply>;
 task - planning
 */
 
+export interface ReplaySelfHealingInfo {
+  stepId: number;
+  reason: string;
+  actionState: 'not executed' | 'execution unknown';
+}
+
 export interface ExecutionTaskPlanningParam {
   userInstruction: TUserPrompt;
   userInstructionDisplay?: string;
+  handoffContext?: TUserPrompt;
+  /** Present only on the first Plan of a Replay self-healing handoff. */
+  replaySelfHealing?: ReplaySelfHealingInfo;
   replanningCycleLimit?: number;
   userContext?: string;
   imagesIncludeCount?: number;

@@ -109,24 +109,53 @@ it('rejects invalid request fields', () => {
   ).toThrow('references[0].target_is');
 });
 
-it('parses MATCH and NOT_FOUND responses and validates bounds', () => {
-  const matched = parseEchoMatchResponse(JSON.stringify(sampleResponse));
+it('parses MATCH and NOT_FOUND responses and validates bounds against caller currentImageSize rather than server image_sizes', () => {
+  const matched = parseEchoMatchResponse(JSON.stringify(sampleResponse), {
+    width: 1080,
+    height: 2400,
+  });
   expect(matched.status).toBe('MATCH');
   expect(matched.point).toEqual({ x: 48, y: 318 });
 
   const missed = parseEchoMatchResponse(
     JSON.stringify({ status: 'NOT_FOUND', point: null, bbox: null }),
+    { width: 1080, height: 2400 },
   );
   expect(missed.status).toBe('NOT_FOUND');
   expect(missed.point).toBeNull();
   expect(missed.bbox).toBeNull();
   expect(missed.matches).toEqual([]);
 
+  // Rejects out-of-bounds coordinates against caller currentImageSize even when
+  // server image_sizes is omitted or falsely claims a larger resolution.
+  const { image_sizes: _omitted, ...withoutServerSizes } = sampleResponse;
   expect(() =>
     parseEchoMatchResponse(
-      JSON.stringify({ ...sampleResponse, point: { x: 1080, y: 10 } }),
+      JSON.stringify({ ...withoutServerSizes, point: { x: 1080, y: 10 } }),
+      { width: 1080, height: 2400 },
     ),
   ).toThrow('outside image bounds');
+
+  expect(() =>
+    parseEchoMatchResponse(
+      JSON.stringify({
+        ...sampleResponse,
+        image_sizes: {
+          reference: { width: 5000, height: 5000 },
+          current: { width: 5000, height: 5000 },
+        },
+        point: { x: 1080, y: 10 },
+      }),
+      { width: 1080, height: 2400 },
+    ),
+  ).toThrow('outside image bounds');
+
+  expect(() =>
+    parseEchoMatchResponse(JSON.stringify(sampleResponse), {
+      width: 0,
+      height: 100,
+    }),
+  ).toThrow('Invalid currentImageSize');
 });
 
 it('invokes transport and returns EchoMatchResult', async () => {
@@ -248,6 +277,16 @@ it('reports HTTP and config errors clearly in the built-in transport', async () 
       model: '',
     }),
   ).toThrow('model');
+
+  await expect(
+    matchEcho(
+      baseRequest,
+      async () => {
+        throw new Error('transport must not be called');
+      },
+      { currentImageSize: { width: -10, height: 100 } },
+    ),
+  ).rejects.toThrow('Invalid currentImageSize');
 
   await expect(
     matchEcho(baseRequest, {

@@ -302,6 +302,10 @@ it('rejects invalid Echo status and out-of-bounds match points', async () => {
           message: {
             content: JSON.stringify({
               ...sampleMatchResponse,
+              image_sizes: {
+                reference: { width: 4000, height: 4000 },
+                current: { width: 4000, height: 4000 },
+              },
               point: { x: 1080, y: 20 },
             }),
           },
@@ -309,7 +313,9 @@ it('rejects invalid Echo status and out-of-bounds match points', async () => {
       ],
     }),
   );
-  await expect(_matchEcho(config, baseRequest)).rejects.toThrow(
-    'outside image bounds',
-  );
+  await expect(
+    _matchEcho(config, baseRequest, {
+      currentImageSize: { width: 1080, height: 2400 },
+    }),
+  ).rejects.toThrow('outside image bounds');
 });
