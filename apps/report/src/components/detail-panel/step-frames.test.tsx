@@ -124,3 +124,27 @@ it('falls back to response.request references and prefixes field names for multi
   expect(markup.match(/title="from"/g)).toHaveLength(2);
   expect(markup.match(/title="to"/g)).toHaveLength(2);
 });
+
+it('uses DeferredImage so tile-delta UI Context URLs do not leak raw custom-protocol src', () => {
+  const task = {
+    type: 'Planning',
+    subType: 'Step',
+    status: 'finished',
+    param: {
+      stepId: 2,
+      action: 'Tap',
+      images: [{ url: 'history.png', width: 200, height: 160 }],
+    },
+    uiContext: {
+      screenshot: {
+        base64: 'midscene-delta:frame-2',
+        capturedAt: new Date(2026, 11, 14, 9, 5, 3, 42).getTime(),
+      },
+      shotSize: { width: 200, height: 160 },
+    },
+    output: { calls: [] },
+  } as unknown as ExecutionTask;
+  const markup = renderToStaticMarkup(<StepFrames task={task} />);
+  expect(markup).toContain('history.png');
+  expect(markup).not.toContain('src="midscene-delta:frame-2"');
+});

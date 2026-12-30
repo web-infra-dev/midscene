@@ -1,4 +1,5 @@
 import { buildLocatePromptWithUserContext } from '@/agent/prompt-context';
+import { ScreenshotItem } from '@/screenshot-item';
 import type { RawAssistantOutput } from '@/types';
 import type { AIUsageInfo, Rect, UIContext } from '@/types';
 import { getDebug } from '@midscene/shared/logger';
@@ -54,7 +55,9 @@ export async function AiLocateSection(options: {
   const searchArea = adapter.locate.searchArea;
   assert(searchArea, 'section locate requires a search area operation');
   const { protocol: searchAreaProtocol, resultCodec } = searchArea;
-  const screenshotBase64 = uiContext.screenshot.base64;
+  const screenshotBase64 = await ScreenshotItem.loadBase64Async(
+    uiContext.screenshot,
+  );
 
   const systemPrompt = buildSearchAreaLocateSystemPrompt({
     systemPromptIntroduction: searchAreaProtocol.systemPromptIntroduction,

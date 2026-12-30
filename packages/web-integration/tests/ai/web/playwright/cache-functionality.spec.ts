@@ -1,9 +1,12 @@
+import { registerSite } from '../../../../../../scripts/e2e/site-server';
 import { test } from './cache-fixture';
+
+const siteUrl = registerSite(test);
 
 // Enhanced cache functionality tests for the new cache configuration API
 test.describe('Enhanced Cache Functionality', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('https://example.com/');
+    await page.goto(siteUrl('example.html'));
     // Set a longer timeout for cache operations
     test.setTimeout(3 * 60 * 1000);
   });

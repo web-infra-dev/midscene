@@ -1,6 +1,6 @@
 {
   "name": "@midscene/android-playground",
-  "version": "1.21.3",
+  "version": "1.22.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/web-infra-dev/midscene.git",
@@ -33,16 +33,13 @@
     "prepack": "node ../android/scripts/download-scrcpy-server.mjs --target=bin/scrcpy-server"
   },
   "dependencies": {
-    "@inquirer/prompts": "^7.8.6",
     "@midscene/android": "workspace:*",
-    "@midscene/core": "workspace:*",
     "@midscene/playground": "workspace:*",
     "@midscene/shared": "workspace:*",
     "@yume-chan/adb": "2.6.3",
     "@yume-chan/adb-scrcpy": "2.3.2",
     "@yume-chan/adb-server-node-tcp": "2.5.2",
     "@yume-chan/scrcpy": "2.3.0",
-    "@yume-chan/stream-extra": "2.6.1",
     "cors": "^2.8.5",
     "express": "^4.22.3",
     "open": "10.1.0",

@@ -4,6 +4,7 @@ import type {
   EchoReferenceAnchor,
   ExecutionTask,
 } from '@midscene/core';
+import { DeferredImage } from '@midscene/visualizer';
 import { capturedAtText } from './capture-time';
 
 type Point = { x: number; y: number };
@@ -87,7 +88,7 @@ function renderPointImage(
   }
   return (
     <div className="step-image">
-      <img src={url} alt={name} />
+      <DeferredImage src={url} alt={name} />
       {size &&
         points.map(
           (point, index) =>
@@ -152,7 +153,7 @@ function renderEchoAnnotation(
   return (
     <>
       <div className="step-image echo-annotation-image">
-        <img src={url} alt="Echo Annotation" />
+        <DeferredImage src={url} alt="Echo Annotation" />
         {size && connectors && connectors.length > 0 && (
           <svg
             className="echo-annotation-lines"

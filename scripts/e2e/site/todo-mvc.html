@@ -133,6 +133,11 @@
       [hidden] {
         display: none !important;
       }
+      @media (hover: hover) and (pointer: fine) {
+        .todo:not(:hover):not(:focus-within) .destroy {
+          visibility: hidden;
+        }
+      }
     </style>
   </head>
   <body>
@@ -140,17 +145,20 @@
       <h1>todos</h1>
       <section class="todoapp" aria-label="TodoMVC todo list">
         <input
+          class="new-todo"
           id="new-todo"
           placeholder="What needs to be done?"
           aria-label="New todo task"
           autocomplete="off"
           autofocus
         />
-        <ul id="todo-list" aria-label="Todo items"></ul>
+        <ul class="todo-list" id="todo-list" aria-label="Todo items"></ul>
         <footer id="footer" hidden>
           <span id="todo-count"></span>
           <nav id="filters" aria-label="Todo status filters">
-            <button type="button" data-filter="all" class="selected">All</button>
+            <button type="button" data-filter="all" class="selected">
+              All
+            </button>
             <button type="button" data-filter="active">Active</button>
             <button type="button" data-filter="completed">Completed</button>
           </nav>
@@ -202,7 +210,10 @@
         count.textContent = `${activeCount} ${activeCount === 1 ? 'item' : 'items'} left`;
         footer.hidden = todos.length === 0;
         for (const button of filters.querySelectorAll('button')) {
-          button.classList.toggle('selected', button.dataset.filter === activeFilter);
+          button.classList.toggle(
+            'selected',
+            button.dataset.filter === activeFilter,
+          );
         }
       }
 

@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Swag Labs</title>
+<link rel="stylesheet" href="base.css" />
+<style>
+  header {
+    position: sticky;
+    top: 0;
+    background: white;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  img {
+    float: left;
+    margin-right: 32px;
+  }
+  article button {
+    float: right;
+  }
+</style>
+<header>
+  <h1>Swag Labs</h1>
+  <button id="cart">🛒 Cart (0)</button>
+</header>
+<h2>Products</h2>
+<main></main>
+<footer>Swag Labs · All rights reserved</footer>
+<script>
+  const products = [
+    ['Sauce Labs Backpack', 2999, 'backpack'],
+    ['Sauce Labs Bike Light', 999, 'light'],
+    ['Sauce Labs Bolt T-Shirt', 1599, 'black-shirt'],
+    ['Sauce Labs Fleece Jacket', 4999, 'jacket'],
+    ['Sauce Labs Onesie', 799, 'onesie'],
+    ['Test.allTheThings() T-Shirt (Red)', 1599, 'red-shirt'],
+  ];
+  const basket = new Set();
+  const cart = document.querySelector('#cart');
+  const main = document.querySelector('main');
+  function render(inCart) {
+    document.querySelector('h2').textContent = inCart
+      ? 'Your Cart'
+      : 'Products';
+    cart.textContent = inCart
+      ? 'Continue shopping'
+      : '🛒 Cart (' + basket.size + ')';
+    cart.onclick = () => render(!inCart);
+    main.replaceChildren();
+    let total = 0;
+    for (const [name, cents, image] of products) {
+      const added = basket.has(name);
+      if (inCart && !added) continue;
+      if (added) total += cents;
+      const row = document.createElement('article');
+      row.innerHTML = `<img src="/assets/${image}.svg" width="140" alt="${image}">
+        <h3>${name}</h3>$${(cents / 100).toFixed(2)}
+        <button>${added ? 'Remove' : 'Add to cart'}</button>`;
+      row.querySelector('button').onclick = () => {
+        if (added) basket.delete(name);
+        else basket.add(name);
+        render(inCart);
+      };
+      main.append(row);
+    }
+    if (inCart) main.prepend('Total: $' + (total / 100).toFixed(2));
+  }
+  if (sessionStorage.getItem('signedIn') === 'true') {
+    render(false);
+  } else {
+    location.replace('shop.html');
+  }
+</script>

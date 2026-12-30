@@ -106,7 +106,7 @@ async function assertPortable(entry: string) {
       expect(readFileSync(join(dirname(entry), ref.path))).toEqual(
         Buffer.from(png.split(',')[1], 'base64'),
       );
-    else expect(html).toContain(`data-id="${ref.id}">${png}`);
+    else expect(html).toContain(`data-id="${ref.assetId ?? ref.id}">${png}`);
   }
   if (readReportArtifactManifest(entry))
     expect(readdirSync(join(dirname(entry), 'screenshots'))).toHaveLength(1);

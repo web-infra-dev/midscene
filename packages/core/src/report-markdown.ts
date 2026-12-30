@@ -468,10 +468,18 @@ function screenshotAttachment(
   if (ScreenshotItem.isScreenshotItem(screenshot)) {
     const ext = screenshot.extension;
     const suggestedFileName = `execution-${executionIndex + 1}-task-${taskIndex + 1}-${screenshot.id}.${ext}`;
+    const mimeType =
+      ext === 'jpeg'
+        ? 'image/jpeg'
+        : ext === 'webp'
+          ? 'image/webp'
+          : ext === 'avif'
+            ? 'image/avif'
+            : 'image/png';
     return result({
       id: screenshot.id,
       suggestedFileName,
-      mimeType: `image/${ext === 'jpeg' ? 'jpeg' : 'png'}`,
+      mimeType,
       executionIndex,
       taskIndex,
       base64Data: tryExtractBase64(screenshot),
@@ -510,7 +518,13 @@ function screenshotAttachment(
 
   const base64 = tryExtractBase64(screenshot);
   if (base64) {
-    const ext = base64.startsWith('data:image/jpeg') ? 'jpeg' : 'png';
+    const ext = base64.startsWith('data:image/jpeg')
+      ? 'jpeg'
+      : base64.startsWith('data:image/webp')
+        ? 'webp'
+        : base64.startsWith('data:image/avif')
+          ? 'avif'
+          : 'png';
     const idSuffix = options?.fallbackIdSuffix
       ? `-${options.fallbackIdSuffix}`
       : '';

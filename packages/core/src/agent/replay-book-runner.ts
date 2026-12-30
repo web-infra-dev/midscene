@@ -3,6 +3,7 @@ import type { ModelRuntime } from '@/ai-model/models';
 import { _matchEcho } from '@/ai-model/workflows/replay/echo-match';
 import { findAllMidsceneLocatorField } from '@/common';
 import { type LoadedReplayBook, loadReplayBook } from '@/replay-book';
+import { ScreenshotItem } from '@/screenshot-item';
 import { setTimingFieldOnce } from '@/task-timing';
 import type {
   AIUsageInfo,
@@ -378,7 +379,9 @@ async function prepareReplayStep(
             replayLocateModel,
             {
               reference_image: frame.dataUrl,
-              current_image: uiContext.screenshot.base64,
+              current_image: await ScreenshotItem.loadBase64Async(
+                uiContext.screenshot,
+              ),
               query: target.query,
               references: target.references ?? [],
             },

@@ -3,18 +3,20 @@ import path from 'node:path';
 import { sleep } from '@midscene/core/utils';
 import { DEFAULT_WDA_PORT } from '@midscene/shared/constants';
 import { afterAll, beforeAll, describe, expect, it, rs } from '@rstest/core';
+import { useDeviceSite } from '../../../../scripts/e2e/use-site';
 import {
   type IOSAgent,
   agentFromWebDriverAgent,
   checkIOSEnvironment,
 } from '../../src';
 
+const siteUrl = useDeviceSite();
+
 rs.setConfig({
   testTimeout: 240 * 1000,
   hookTimeout: 60 * 1000,
 });
 
-const pageUrl = 'https://todomvc.com/examples/react/dist/';
 const diagnosticsDir = process.env.MIDSCENE_IOS_DIAGNOSTICS_DIR;
 const expectedActiveTasks = [
   'Learn JS today',
@@ -89,6 +91,7 @@ describe('Test todo list', () => {
   let agent: IOSAgent | undefined;
 
   beforeAll(async () => {
+    const pageUrl = siteUrl('todo-mvc.html');
     const envCheck = await checkIOSEnvironment();
     if (!envCheck.available) {
       throw new Error(`iOS environment check failed: ${envCheck.error}`);

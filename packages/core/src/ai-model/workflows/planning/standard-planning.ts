@@ -1,5 +1,6 @@
 import { renderUserContext } from '@/agent/prompt-context';
 import type { ConversationMessage } from '@/ai-model/service-caller/types';
+import { ScreenshotItem } from '@/screenshot-item';
 import type {
   PlanningAIResponse,
   PlanningAction,
@@ -152,7 +153,9 @@ export async function standardPlan(
   const modelRuntime = opts.modelRuntime;
   const { adapter } = modelRuntime;
   const { shotSize } = uiContext;
-  const screenshotBase64 = uiContext.screenshot.base64;
+  const screenshotBase64 = await ScreenshotItem.loadBase64Async(
+    uiContext.screenshot,
+  );
   assert(
     adapter.planning.kind === 'standard',
     'standardPlan requires a standard planning adapter',

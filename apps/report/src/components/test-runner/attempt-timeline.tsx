@@ -1,5 +1,6 @@
 import { PictureOutlined } from '@ant-design/icons';
 import type { TestRunReportAttempt } from '@midscene/core';
+import { DeferredImage } from '@midscene/visualizer';
 import {
   useCallback,
   useEffect,
@@ -311,9 +312,10 @@ export function RunnerAttemptTimeline({
             className="runner-filmstrip-player"
             aria-label="Screenshot playback"
           >
-            <img
+            <DeferredImage
               src={displayedFrame.frame.screenshot.base64}
               alt={displayedFrame.frame.label}
+              keepPreviousOnLoad
             />
             <span>
               {displayedFrame.frame.label} · +
@@ -431,11 +433,12 @@ export function RunnerAttemptTimeline({
                   )}%, calc(100% - 228px))`,
                 }}
               >
-                <img
+                <DeferredImage
                   alt={`Preview of ${
                     previewFrame.frame.label || 'captured application state'
                   }`}
                   src={previewFrame.frame.screenshot.base64}
+                  keepPreviousOnLoad
                 />
                 <figcaption>
                   <strong>{previewFrame.frame.label}</strong>

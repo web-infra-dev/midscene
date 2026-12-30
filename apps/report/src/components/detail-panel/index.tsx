@@ -16,7 +16,7 @@ import type {
   IExecutionDump,
 } from '@midscene/core';
 import { executionToMarkdown, getTaskSearchArea } from '@midscene/core';
-import { Blackboard, Player } from '@midscene/visualizer';
+import { Blackboard, DeferredImage, Player } from '@midscene/visualizer';
 import { Segmented, Tooltip, message } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { JsonView, allExpanded } from 'react-json-view-lite';
@@ -41,7 +41,7 @@ const ScreenshotDisplay = (props: {
       <div className="screenshot-item-title">{props.title}</div>
       {props.img && (
         <div>
-          <img src={props.img} alt="screenshot" loading="lazy" />
+          <DeferredImage src={props.img} alt="screenshot" loading="lazy" />
         </div>
       )}
       {props.children && <div>{props.children}</div>}

@@ -20,6 +20,7 @@ import type {
   InsightTaskType,
   QueryInput,
 } from '@/ai-model/workflows/insight/query-input';
+import { ScreenshotItem } from '@/screenshot-item';
 import type { RawAssistantOutput } from '@/types';
 import type {
   AIDescribeElementResponse,
@@ -453,7 +454,9 @@ export default class Service {
     assert(target, 'target is required for service.describe');
     const uiContext = opt?.uiContext || (await this.contextRetrieverFn());
     const { shotSize } = uiContext;
-    const screenshotBase64 = uiContext.screenshot.base64;
+    const screenshotBase64 = await ScreenshotItem.loadBase64Async(
+      uiContext.screenshot,
+    );
     assert(screenshotBase64, 'screenshot is required for service.describe');
     const systemPrompt = elementDescriberInstruction();
 

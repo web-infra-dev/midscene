@@ -9,11 +9,11 @@ import {
   type StoredImageRef,
   imageFileExtensionForMimeType,
   imageRefFileExtension,
-  normalizeImageUrlRef,
   normalizeScreenshotRef,
   normalizeStoredImageRef,
 } from './image-reference';
 import { writeReportArtifactFile } from './report-artifact-store';
+import { TileDeltaImageEncoder } from './report-image-codec';
 
 export type {
   ImageUrlRef,
@@ -122,7 +122,8 @@ export function resolveImageSource(
     }
   }
 
-  const inlineDataUri = extractImageByIdSync(options.reportPath, id);
+  const inlineAssetId = ref?.assetId ?? id;
+  const inlineDataUri = extractImageByIdSync(options.reportPath, inlineAssetId);
   if (inlineDataUri) {
     return {
       type: 'data-uri',
@@ -168,19 +169,6 @@ export function resolveImageSource(
   );
 }
 
-export function resolveScreenshotSource(
-  refInput: unknown,
-  options: {
-    reportPath: string;
-    imageDirectory?: string;
-    fallbackId?: string;
-    fallbackMimeType?: ScreenshotRef['mimeType'];
-  },
-): ResolvedImageSource {
-  const ref = normalizeScreenshotRef(refInput);
-  return resolveImageSource(ref, options);
-}
-
 /** Persists and restores every image asset referenced by a report. */
 export class ReportImageStore {
   private readonly mode: 'inline' | 'directory';
@@ -189,26 +177,41 @@ export class ReportImageStore {
   private readonly writeInlineImage?: (
     id: string,
     base64: string,
+    encoding?: 'delta',
   ) => void | Promise<void>;
   private alsoWriteFileCopy: boolean;
   private readonly writtenInlineIds = new Set<string>();
+  private readonly persistedInlineRefs = new Map<string, ScreenshotRef>();
   private readonly writtenFileIds = new Set<string>();
   private readonly fileLocations = new Map<
     string,
-    { relativePath: string; absolutePath: string }
+    {
+      relativePath: string;
+      absolutePath: string;
+      mimeType?: ScreenshotRef['mimeType'];
+    }
   >();
   private readonly pendingFiles = new Map<
     string,
-    Promise<{ relativePath: string; absolutePath: string }>
+    Promise<{
+      relativePath: string;
+      absolutePath: string;
+      mimeType?: ScreenshotRef['mimeType'];
+    }>
   >();
   private readonly shouldReuseExistingInlineReport: boolean;
   private existingInlineImageIdsPromise?: Promise<void>;
+  private readonly inlineEncoder?: TileDeltaImageEncoder;
 
   constructor(options: {
     mode: 'inline' | 'directory';
     reportPath: string;
     screenshotsDir?: string;
-    writeInlineImage?: (id: string, base64: string) => void | Promise<void>;
+    writeInlineImage?: (
+      id: string,
+      base64: string,
+      encoding?: 'delta',
+    ) => void | Promise<void>;
     alsoWriteFileCopy?: boolean;
     /** @deprecated Use alsoWriteFileCopy instead. */
     ensureFileCopy?: boolean;
@@ -224,6 +227,14 @@ export class ReportImageStore {
     this.shouldReuseExistingInlineReport = Boolean(
       options.reuseExistingReport && this.mode === 'inline',
     );
+    if (this.mode === 'inline') {
+      this.inlineEncoder = new TileDeltaImageEncoder();
+    }
+  }
+
+  /** Release cached reference frames after report finalization. */
+  clearEncoder(): void {
+    this.inlineEncoder?.clear();
   }
 
   enableFileCopies(): void {
@@ -261,11 +272,45 @@ export class ReportImageStore {
           'ReportImageStore: writeInlineImage is required in inline mode',
         );
       }
-      if (!this.writtenInlineIds.has(screenshot.id)) {
-        await this.writeInlineImage(screenshot.id, screenshot.base64);
-        this.writtenInlineIds.add(screenshot.id);
+
+      const existingInlineRef = this.persistedInlineRefs.get(screenshot.id);
+      if (existingInlineRef) {
+        return existingInlineRef;
       }
-      return screenshot.markPersistedInline(this.reportPath);
+
+      if (this.writtenInlineIds.has(screenshot.id)) {
+        const ref = screenshot.markPersistedInline(this.reportPath);
+        this.persistedInlineRefs.set(screenshot.id, ref);
+        return ref;
+      }
+
+      if (!this.inlineEncoder)
+        throw new Error('Inline image encoder is not initialized');
+      const encoded = await this.inlineEncoder.encodeDataUri(
+        screenshot.id,
+        await screenshot.loadBase64Async(),
+        { isRefAvailable: (id) => this.writtenInlineIds.has(id) },
+      );
+
+      if (!encoded.reused && !this.writtenInlineIds.has(encoded.id)) {
+        if (encoded.encoding) {
+          await this.writeInlineImage(
+            encoded.id,
+            encoded.content,
+            encoded.encoding,
+          );
+        } else {
+          await this.writeInlineImage(encoded.id, encoded.content);
+        }
+        this.writtenInlineIds.add(encoded.id);
+      }
+      const ref = screenshot.markPersistedInline(
+        this.reportPath,
+        encoded.id,
+        encoded.mimeType,
+      );
+      this.persistedInlineRefs.set(screenshot.id, ref);
+      return ref;
     }
 
     if (!fileRef) {
@@ -358,26 +403,51 @@ export class ReportImageStore {
       markAsPersisted: boolean;
     },
   ): Promise<ScreenshotRef> {
-    const { relativePath, absolutePath } =
-      this.fileLocations.get(screenshot.id) ??
-      (await this.writeImageFileIfNeeded({
+    let location = this.fileLocations.get(screenshot.id);
+    if (!location) {
+      const dataUri = await screenshot.loadBase64Async();
+      const parsed = parseBase64ImageDataUrl(dataUri);
+      const writtenMimeType = (
+        parsed.mimeType === 'image/jpeg' ||
+        parsed.mimeType === 'image/webp' ||
+        parsed.mimeType === 'image/avif'
+          ? parsed.mimeType
+          : 'image/png'
+      ) as ScreenshotRef['mimeType'];
+      location = await this.writeImageFileIfNeeded({
         id: screenshot.id,
-        extension: screenshot.extension,
-        rawBase64: screenshot.rawBase64,
-      }));
+        extension: parsed.extension,
+        rawBase64: parsed.rawBase64,
+        mimeType: writtenMimeType,
+      });
+    }
+    const { relativePath, absolutePath, mimeType } = location;
 
     if (options.markAsPersisted) {
-      return screenshot.markPersistedToPath(relativePath, absolutePath);
+      return screenshot.markPersistedToPath(
+        relativePath,
+        absolutePath,
+        mimeType,
+      );
     }
 
-    return screenshot.registerPersistedFileCopy(relativePath, absolutePath);
+    return screenshot.registerPersistedFileCopy(
+      relativePath,
+      absolutePath,
+      mimeType,
+    );
   }
 
   private async writeImageFileIfNeeded(image: {
     id: string;
     extension: string;
     rawBase64: string;
-  }): Promise<{ relativePath: string; absolutePath: string }> {
+    mimeType?: ScreenshotRef['mimeType'];
+  }): Promise<{
+    relativePath: string;
+    absolutePath: string;
+    mimeType?: ScreenshotRef['mimeType'];
+  }> {
     const screenshotsDir = this.screenshotsDir;
     if (!screenshotsDir) {
       throw new Error(
@@ -401,7 +471,7 @@ export class ReportImageStore {
           await writeReportArtifactFile(absolutePath, bytes);
           this.writtenFileIds.add(fileName);
         }
-        return { relativePath, absolutePath };
+        return { relativePath, absolutePath, mimeType: image.mimeType };
       })();
       this.pendingFiles.set(fileName, publication);
     }
@@ -452,10 +522,12 @@ export class ReportImageStore {
       rmSync(this.screenshotsDir, { recursive: true, force: true });
     }
     this.writtenInlineIds.clear();
+    this.persistedInlineRefs.clear();
     this.writtenFileIds.clear();
     this.fileLocations.clear();
     this.pendingFiles.clear();
     this.existingInlineImageIdsPromise = undefined;
+    this.inlineEncoder?.clear();
   }
 }
 

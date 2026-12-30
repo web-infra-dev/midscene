@@ -60,15 +60,3 @@ export function normalizeBlackboardHighlights(
 
   return Array.from(deduped.values());
 }
-
-export function formatBlackboardHighlightSummary(
-  highlight: BlackboardHighlightOverlay,
-) {
-  const center = `[${Math.round(highlight.center[0])}, ${Math.round(highlight.center[1])}]`;
-
-  if (highlight.label) {
-    return `${highlight.label} center=${center}`;
-  }
-
-  return `center=${center}`;
-}

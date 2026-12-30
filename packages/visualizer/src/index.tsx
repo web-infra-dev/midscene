@@ -6,6 +6,23 @@ export {
   extractDumpMetaInfo,
   generateAnimationScripts,
 } from './utils/replay-scripts';
+export { parseReportHtmlForReplayAsync } from './utils/replay-report-html';
+export {
+  DEFERRED_DELTA_IMAGE_PREFIX,
+  DeferredImage,
+  getCachedDeferredImageUrl,
+  isDeferredImageUrl,
+  prefetchDeferredImageUrls,
+  registerDeferredImageResolver,
+  resolveDeferredImageUrl,
+  useResolvedImageSrc,
+  withResolvedDeferredImageUrl,
+} from './utils/deferred-image';
+export type {
+  DeferredImageProps,
+  DeferredImageResolver,
+  UseResolvedImageSrcOptions,
+} from './utils/deferred-image';
 export { useEnvConfig, useGlobalPreference } from './store/store';
 
 export {

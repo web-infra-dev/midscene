@@ -46,6 +46,34 @@ const writeReportTemplate = () => ({
   },
 });
 
+const unusedNodeBuiltins = [
+  'child_process',
+  'cluster',
+  'crypto',
+  'dgram',
+  'dns',
+  'fs',
+  'fs/promises',
+  'http',
+  'https',
+  'net',
+  'os',
+  'readline',
+  'repl',
+  'tls',
+  'tty',
+  'vm',
+  'worker_threads',
+  'zlib',
+];
+
+const emptyNodeStubAliases = Object.fromEntries(
+  unusedNodeBuiltins.flatMap((mod) => [
+    [mod, false],
+    [`node:${mod}`, false],
+  ]),
+);
+
 export default defineConfig({
   html: {
     template: './template/index.html',
@@ -97,6 +125,7 @@ export default defineConfig({
         __dirname,
         '../../packages/shared/src/polyfills/async-hooks.ts',
       ),
+      ...emptyNodeStubAliases,
     },
   },
   dev: {
@@ -135,7 +164,9 @@ export default defineConfig({
   plugins: [
     pluginReact(),
     pluginLess(),
-    pluginNodePolyfill(),
+    pluginNodePolyfill({
+      exclude: unusedNodeBuiltins,
+    }),
     pluginSvgr(),
     writeReportTemplate(),
     createTypeCheckPlugin(),

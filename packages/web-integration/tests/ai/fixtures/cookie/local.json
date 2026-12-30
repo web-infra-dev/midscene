@@ -1,6 +1,6 @@
 [
   {
-    "domain": "httpbin.dev",
+    "domain": "127.0.0.1",
     "hostOnly": true,
     "httpOnly": false,
     "name": "midscene_foo",

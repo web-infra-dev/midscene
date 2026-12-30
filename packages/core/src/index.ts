@@ -155,6 +155,7 @@ export {
   TestRunReportAssembler,
   dedupeExecutionsKeepLatest,
   splitReportHtmlByExecution,
+  splitReportHtmlByExecutionAsync,
   exportReportArtifact,
   type ExportReportArtifactOptions,
 } from './report';
@@ -169,7 +170,9 @@ export {
   createReportCliCommands,
   reportFileToMarkdown,
   splitReportFile,
+  splitReportFileAsync,
   mergeReportFiles,
+  mergeReportFilesAsync,
   type ConsumeReportFileAction,
   type ReportFileToMarkdownOptions,
   type ReportCliCommandDefinition,

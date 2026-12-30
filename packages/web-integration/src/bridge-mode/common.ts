@@ -1,6 +1,5 @@
 export const DefaultBridgeServerHost = '127.0.0.1';
 export const DefaultBridgeServerPort = 3766;
-export const DefaultLocalEndpoint = `http://${DefaultBridgeServerHost}:${DefaultBridgeServerPort}`;
 export const BridgeCallTimeout = 30000;
 
 /**

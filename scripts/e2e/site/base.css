@@ -1,0 +1,26 @@
+body {
+  max-width: 940px;
+  margin: 5vh auto;
+  padding: 0 16px;
+  font: 20px / 1.5 system-ui;
+  color: #182536;
+}
+input,
+select,
+button {
+  padding: 12px;
+  font: inherit;
+  border-radius: 6px;
+  border: 1px solid #8497a5;
+  max-width: 90%;
+}
+button {
+  background: #075d53;
+  color: white;
+  cursor: pointer;
+}
+article {
+  border-bottom: 1px solid #aab7c9;
+  padding: 16px 0;
+  min-height: 145px;
+}
