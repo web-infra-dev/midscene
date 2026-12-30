@@ -1,3 +1,4 @@
+import { dirname, resolve } from 'node:path';
 import {
   AGENT_AI_CONTEXT_KEYS,
   AI_API_NAMES,
@@ -426,6 +427,36 @@ export const runGherkinScenarioInputSchema = z.strictObject({
   options: aiActOptionsInputSchema.optional(),
 });
 
+export const replayOptionsInputSchema = z.strictObject({
+  selfHealing: z
+    .union([z.enum(['step', 'task']), z.literal(false)])
+    .optional()
+    .describe(
+      'AI self-healing mode when a replay step cannot be matched: "step" (default) recovers the failed step and continues replay, "task" hands over the remaining steps to AI planning, or false disables AI self-healing.',
+    ),
+  selfHealingLimit: z
+    .number()
+    .int()
+    .nonnegative()
+    .optional()
+    .describe(
+      'Maximum number of AI self-healing recoveries allowed during this replay.',
+    ),
+  context: z
+    .string()
+    .optional()
+    .describe(
+      'Additional facts, rules, or constraints for AI self-healing calls during this replay. Overrides inherited aiContexts; an empty string disables inherited user context.',
+    ),
+});
+
+export const replayInputSchema = z.strictObject({
+  file: nonBlankText(
+    'Path to a ReplayBook YAML file (.replay.yaml or .replay.yml), relative to the workflow YAML file.',
+  ),
+  options: replayOptionsInputSchema.optional(),
+});
+
 export const actionInputSchema = z.strictObject({
   name: nonBlankText('The ActionSpace action name, for example DragAndDrop.'),
   params: z.unknown().optional(),
@@ -493,6 +524,8 @@ export type JavascriptNodeInput = z.infer<typeof javascriptInputSchema>;
 export type RunGherkinScenarioNodeInput = z.infer<
   typeof runGherkinScenarioInputSchema
 >;
+export type ReplayNodeOptions = z.infer<typeof replayOptionsInputSchema>;
+export type ReplayNodeInput = z.infer<typeof replayInputSchema>;
 export type ActionNodeInput = z.infer<typeof actionInputSchema>;
 export type InsightNodeOptions = z.infer<typeof insightOptionsInputSchema>;
 export type InsightNodeInput = z.infer<typeof insightInputSchema>;
@@ -534,6 +567,7 @@ type AgentActionNodeApi = Pick<
   | 'aiWaitFor'
   | 'evaluateJavaScript'
   | 'runGherkinScenario'
+  | '_replay'
   | 'callActionInActionSpace'
 > & {
   aiInput(
@@ -803,6 +837,27 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
       input.scenario,
       { ...input.options, abortSignal: context.signal },
     ],
+  }),
+  defineAgentActionNode({
+    method: '_replay',
+    description:
+      'Replay a recorded ReplayBook YAML file with the current Midscene UI Agent.',
+    stringInputKey: 'file',
+    inputSchema: replayInputSchema,
+    toArgs(input, { signal, sourceFile }) {
+      signal.throwIfAborted();
+      const base = sourceFile ? dirname(sourceFile) : process.cwd();
+      return [
+        resolve(base, input.file),
+        {
+          ...input.options,
+          abortSignal: signal,
+        },
+      ];
+    },
+    toResult(_output, input) {
+      return { summary: `Replayed: ${input.file}` };
+    },
   }),
   defineAgentActionNode({
     method: 'callActionInActionSpace',

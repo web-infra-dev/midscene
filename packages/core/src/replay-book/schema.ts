@@ -1,9 +1,7 @@
 import path from 'node:path';
+import { type EchoFramePoints, parseEchoFrameObject } from '@midscene/echo';
 import yaml from 'js-yaml';
 import { z } from 'zod';
-
-const ISO_DATETIME_WITH_TZ =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 const nonBlankString = z
   .string()
@@ -11,15 +9,6 @@ const nonBlankString = z
   .refine((val) => val.trim().length > 0, {
     message: 'String must not be blank',
   });
-
-const isoDateTimeString = z
-  .string()
-  .refine(
-    (val) => ISO_DATETIME_WITH_TZ.test(val) && !Number.isNaN(Date.parse(val)),
-    {
-      message: 'Expected an ISO 8601 date-time string with timezone',
-    },
-  );
 
 const SUPPORTED_IMAGE_MIME: Record<string, string> = {
   '.png': 'image/png',
@@ -34,41 +23,42 @@ const plainRecordSchema = z
     message: 'Expected a key-value parameter object',
   });
 
+export const replayBookStepFramesSchema = z
+  .object({
+    before: nonBlankString,
+    after: nonBlankString,
+  })
+  .strict();
+
 export const replayBookStepSchema = z
   .object({
     action: nonBlankString,
     // Human-readable note only. Replay and planning ignore it.
     desc: z.string().optional(),
     param: plainRecordSchema.optional(),
-    before: nonBlankString,
-    after: nonBlankString,
+    frames: replayBookStepFramesSchema,
   })
   .strict();
 
 export const replayBookSchema = z
   .object({
     schemaVersion: z.literal(1),
-    meta: z
-      .object({
-        title: nonBlankString,
-        createdAt: isoDateTimeString,
-        updatedAt: isoDateTimeString.optional(),
-        platform: nonBlankString.optional(),
-      })
-      .strict(),
-    task: z
-      .object({
-        prompt: nonBlankString,
-      })
-      .strict(),
+    title: nonBlankString,
+    instruction: nonBlankString,
     steps: z.array(replayBookStepSchema).min(1),
+    echo: plainRecordSchema.optional(),
   })
   .strict();
 
+export type ReplayBookStepFrames = z.infer<typeof replayBookStepFramesSchema>;
 export type ReplayBookStep = z.infer<typeof replayBookStepSchema>;
-export type ReplayBook = z.infer<typeof replayBookSchema>;
-export type ReplayBookMeta = ReplayBook['meta'];
-export type ReplayBookTask = ReplayBook['task'];
+export interface ReplayBook {
+  schemaVersion: 1;
+  title: string;
+  instruction: string;
+  steps: ReplayBookStep[];
+  echo?: Record<string, EchoFramePoints>;
+}
 
 export function parseReplayBookObject(input: unknown): ReplayBook {
   const parsed = replayBookSchema.safeParse(input);
@@ -78,13 +68,30 @@ export function parseReplayBookObject(input: unknown): ReplayBook {
       .join('; ');
     throw new Error(`Invalid ReplayBook: ${detail}`);
   }
-  const { createdAt, updatedAt } = parsed.data.meta;
-  if (updatedAt && Date.parse(updatedAt) < Date.parse(createdAt)) {
-    throw new Error(
-      'ReplayBook meta.updatedAt must not precede meta.createdAt',
-    );
+  let echo: Record<string, EchoFramePoints> | undefined;
+  if (parsed.data.echo !== undefined) {
+    echo = {};
+    for (const [frameKey, rawEntry] of Object.entries(parsed.data.echo)) {
+      if (!frameKey.trim()) {
+        throw new Error('Invalid ReplayBook: echo frame key must not be blank');
+      }
+      try {
+        echo[frameKey] = parseEchoFrameObject(rawEntry);
+      } catch (error) {
+        throw new Error(
+          `Invalid ReplayBook echo["${frameKey}"]: ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error },
+        );
+      }
+    }
   }
-  return parsed.data;
+  return {
+    schemaVersion: 1,
+    title: parsed.data.title,
+    instruction: parsed.data.instruction,
+    steps: parsed.data.steps,
+    ...(echo !== undefined ? { echo } : {}),
+  };
 }
 
 export function parseReplayBookYaml(yamlContent: string): ReplayBook {
@@ -100,19 +107,23 @@ export function parseReplayBookYaml(yamlContent: string): ReplayBook {
   return parseReplayBookObject(doc);
 }
 
+export function stringifyReplayBookYaml(book: ReplayBook): string {
+  const validated = parseReplayBookObject(book);
+  return yaml.dump(validated, {
+    indent: 2,
+    lineWidth: 120,
+    noCompatMode: true,
+    noRefs: true,
+  });
+}
+
 export function getImageMimeType(filePath: string): string {
   const ext = path.extname(filePath).toLowerCase();
   const mime = SUPPORTED_IMAGE_MIME[ext];
   if (!mime) {
     throw new Error(
-      `Unsupported ReplayBook screenshot format "${ext || filePath}": expected .png, .jpg, .jpeg, or .webp`,
+      `Unsupported ReplayBook frame format "${ext || filePath}": expected .png, .jpg, .jpeg, or .webp`,
     );
   }
   return mime;
-}
-
-export function deriveEchoSidecarPath(imageFilePath: string): string {
-  getImageMimeType(imageFilePath);
-  const ext = path.extname(imageFilePath);
-  return `${imageFilePath.slice(0, -ext.length)}.echo.yaml`;
 }

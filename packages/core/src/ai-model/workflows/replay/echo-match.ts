@@ -99,6 +99,11 @@ export async function _matchEcho(
       );
       return { rawContent, usage };
     },
-    options?.signal ? { signal: options.signal } : undefined,
+    options?.signal || options?.currentImageSize
+      ? {
+          signal: options.signal,
+          currentImageSize: options.currentImageSize,
+        }
+      : undefined,
   );
 }

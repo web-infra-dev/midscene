@@ -1,8 +1,8 @@
 export {
   Agent,
   createAgent,
-  type ReplayFallbackStrategy,
   type ReplayOptions,
+  type ReplaySelfHealing,
 } from './agent';
 export {
   actionInputSchema,
@@ -43,6 +43,8 @@ export {
   promptImageInputSchema,
   recordToReportInputSchema,
   recordToReportOptionsInputSchema,
+  replayInputSchema,
+  replayOptionsInputSchema,
   reportScreenshotInputSchema,
   runGherkinScenarioInputSchema,
   structuredUserPromptInputSchema,
@@ -91,6 +93,8 @@ export type {
   JavascriptNodeInput,
   RecordToReportNodeInput,
   RecordToReportNodeOptions,
+  ReplayNodeInput,
+  ReplayNodeOptions,
   RunGherkinScenarioNodeInput,
   UserPromptNodeInput,
 } from './test-runner-nodes';

@@ -16,5 +16,6 @@ export function buildYaml(
 
   return yaml.dump(result, {
     indent: 2,
+    noCompatMode: true,
   });
 }
