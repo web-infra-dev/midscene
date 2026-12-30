@@ -1,5 +1,6 @@
 import type { AgentOpt, DeviceAction, WebElementInfo } from '@midscene/core';
 import type { InputStrategy } from '@midscene/core/device';
+import type { Locator } from 'playwright';
 export type { WebElementInfo };
 
 export type WebPageAgentOpt = AgentOpt & WebPageOpt;
@@ -41,6 +42,28 @@ export type WebPageOpt = {
    * versions that do not support `appearance: base-select`).
    */
   forceChromeSelectRendering?: boolean;
+  /**
+   * Locators that should be masked when screenshots are taken.
+   * Masked elements will be overlaid with a pink box #FF00FF that completely
+   * covers their bounding box. This is useful for hiding sensitive information
+   * like passwords, credit card numbers, etc. from the AI model.
+   *
+   * Only supported for Playwright. Passing a non-empty array to a Puppeteer
+   * page throws an error instead of silently capturing unmasked screenshots.
+   *
+   * @example
+   * ```typescript
+   * const agent = new PlaywrightAgent(page, {
+   *   screenshotMask: [page.locator('input[type="password"]')],
+   * });
+   * ```
+   */
+  screenshotMask?: Locator[];
+  /**
+   * Color of the mask overlay box. Default is pink #FF00FF.
+   * Only used when screenshotMask is provided.
+   */
+  screenshotMaskColor?: string;
   beforeInvokeAction?: (actionName: string, param: any) => Promise<void>;
   afterInvokeAction?: (actionName: string, param: any) => Promise<void>;
   customActions?: DeviceAction<any>[];
