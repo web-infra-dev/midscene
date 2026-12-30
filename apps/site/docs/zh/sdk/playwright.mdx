@@ -159,6 +159,8 @@ await agent.assert('详情页面已打开');
 | `keyboardTypeDelay` | `number` | 未设置 | 字符输入间隔，单位毫秒，必须是有限非负数；legacy 模式下由 Playwright 的 `page.keyboard.type` 处理正数延迟，未设置时使用底层驱动默认值 |
 | `inputStrategy` | `'legacy' \| 'sequential' \| 'bulk'` | `'legacy'` | 文本输入策略；`sequential` 逐个 Unicode 码点输入，`bulk` 一次插入完整文本 |
 | `forceChromeSelectRendering` | `boolean` | `true` | 注入 `base-select` 样式，使原生 `select` 的选项可被截图捕捉；要求 Playwright ≥ `1.52.0`，且浏览器支持该样式 |
+| `screenshotMask` | `Locator[]` | 未设置 | 发送给模型的每张截图中需要遮挡的 Playwright Locator，例如 `[page.locator('input[type="password"]')]`。配置后如果普通截图失败，Midscene 不会回退到未遮挡的 CDP 截图 |
+| `screenshotMaskColor` | `string` | `'#FF00FF'` | 配置 `screenshotMask` 时使用的遮挡颜色 |
 | `customActions` | `DeviceAction[]` | 未设置 | 向规划器添加[自定义动作](../integrate-with-any-interface) |
 | `beforeInvokeAction` | `(actionName: string, param: any) => Promise<void>` | 未设置 | 动作执行前的回调 |
 | `afterInvokeAction` | `(actionName: string, param: any) => Promise<void>` | 未设置 | 动作执行后的回调 |

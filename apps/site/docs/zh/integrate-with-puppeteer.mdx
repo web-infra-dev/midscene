@@ -170,6 +170,8 @@ await agent.assert('详情页面已打开');
 
 `inputStrategy: 'bulk'` 要求不设置 `keyboardTypeDelay` 或将其设为 `0`。需要延迟输入时使用 `'sequential'`。等待业务界面就绪时，使用 `waitFor()` 或 Puppeteer 自身的等待 API。
 
+`screenshotMask` 目前仅支持 Playwright。向 Puppeteer Agent 传入非空的 `screenshotMask` 会直接抛出错误，避免静默截取未遮挡的画面。通用的 `secrets` 配置同样支持 Puppeteer，详见[密钥与敏感信息](./reference/#secret-options)。
+
 ## 生命周期 {#lifecycle}
 
 ```typescript

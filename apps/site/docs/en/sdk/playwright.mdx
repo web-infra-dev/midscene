@@ -159,6 +159,8 @@ Both Agents also accept [shared Agent options](../reference/#agent-options), inc
 | `keyboardTypeDelay` | `number` | Unset | Per-character input delay in milliseconds; must be finite and non-negative. In legacy mode, Playwright’s `page.keyboard.type` handles positive delays. When unset, uses the underlying driver’s default |
 | `inputStrategy` | `'legacy' \| 'sequential' \| 'bulk'` | `'legacy'` | Text input strategy; `sequential` sends individual Unicode code points, while `bulk` inserts the full text at once |
 | `forceChromeSelectRendering` | `boolean` | `true` | Injects `base-select` styling so native `select` options appear in screenshots; requires Playwright ≥ `1.52.0` and browser support for this styling |
+| `screenshotMask` | `Locator[]` | Unset | Playwright locators to mask in every screenshot sent to the model, for example `[page.locator('input[type="password"]')]`. If masking is configured and the normal screenshot fails, Midscene does not fall back to an unmasked CDP screenshot |
+| `screenshotMaskColor` | `string` | `'#FF00FF'` | Mask color used when `screenshotMask` is configured |
 | `customActions` | `DeviceAction[]` | Unset | Adds [custom actions](../integrate-with-any-interface) to the planner |
 | `beforeInvokeAction` | `(actionName: string, param: any) => Promise<void>` | Unset | Callback before an action |
 | `afterInvokeAction` | `(actionName: string, param: any) => Promise<void>` | Unset | Callback after an action |

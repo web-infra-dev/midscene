@@ -151,6 +151,44 @@ await agent.act('登录');
 - `aiActContext?: string`（已废弃）—— `aiContexts.act` 的旧版兼容字段。当两者同时存在时以 `aiContexts.act` 为准；新代码请使用 `aiContexts.act`。关于如何编写高质量的应用上下文，请参阅[为 GUI Agent 补充应用知识](../provide-application-knowledge-to-gui-agent)。
 - `aiActionContext?: string`（已废弃）—— 更早期的兼容别名，仅在 `aiContexts.act` 和 `aiActContext` 均未设置时生效（解析顺序为 `aiContexts.act ?? aiContexts.aiAct ?? aiActContext ?? aiActionContext`，传入空字符串 `''` 同样会屏蔽低优先级字段）。新代码请使用 `aiContexts.act`。
 
+### 密钥与敏感信息 {#secret-options}
+
+- `secrets?: Record<string, string>` —— 在提示词或输入值中通过占位符引用的本地敏感信息。默认值：`undefined`。
+
+使用 `{{secret:key}}` 占位符可以避免把账号密码等敏感信息发送给模型。模型只能看到占位符文本；Midscene 会在 `Input` 动作执行前在本地将占位符替换为配置的真实值。提示词、规划结果和执行报告中保留的仍是原始占位符。
+
+```typescript
+const agent = new PlaywrightAgent(page, {
+  secrets: {
+    username: process.env.USERNAME!,
+    password: process.env.PASSWORD!,
+  },
+});
+
+// 模型只能看到占位符，真实值会在输入时写入页面
+await agent.aiAct(
+  '使用用户名 {{secret:username}} 和密码 {{secret:password}} 登录',
+);
+```
+
+`input()` 和 `aiInput()` 同样支持占位符：
+
+```typescript
+await agent.input('密码输入框', {
+  value: '{{secret:password}}',
+});
+```
+
+如果引用了未配置的 key，或在未配置 `secrets` 时使用了占位符，Midscene 会在动作执行前抛出错误。`secrets` 的值必须是字符串。
+
+:::info 限制
+
+- 占位符会在动作执行前解析，因此 `beforeInvokeAction`、`afterInvokeAction`、`waitForActionReady` 等回调以及底层设备会拿到真实值。
+- 密钥解析不会隐藏截图中已经输入的内容。密码输入框本身由浏览器遮挡；Playwright 上的其他敏感字段可配置 `screenshotMask`（见 [Playwright 配置选项](../sdk/playwright/#web-options)）。
+- 密钥解析不会加密发往目标网站的网络请求，它用于避免真实值进入模型提示词和 Midscene 执行报告。
+
+:::
+
 ## 提示词与调用选项 {#prompt-options}
 
 <a id="使用图片的提示词输入"></a>

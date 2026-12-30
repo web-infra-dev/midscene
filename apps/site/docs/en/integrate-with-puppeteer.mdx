@@ -168,6 +168,8 @@ Both Agents also accept [shared Agent options](./reference/#agent-options), incl
 
 `inputStrategy: 'bulk'` requires `keyboardTypeDelay` to be omitted or set to `0`. Use `'sequential'` for delayed input. To wait for application readiness, use `waitFor()` or Puppeteer’s own waiting APIs.
 
+`screenshotMask` is only supported by Playwright. Passing a non-empty `screenshotMask` to a Puppeteer Agent throws an error instead of silently capturing unmasked screenshots. The shared `secrets` option works with Puppeteer as well; see [Secrets and sensitive data](./reference/#secret-options).
+
 ## Lifecycle {#lifecycle}
 
 ```typescript
