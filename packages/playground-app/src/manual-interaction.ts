@@ -28,17 +28,20 @@ export function buildManualScrollInteractPayload(
   point: { x: number; y: number },
   delta: { deltaX: number; deltaY: number },
 ) {
-  const useVertical = Math.abs(delta.deltaY) >= Math.abs(delta.deltaX);
-  const rawDistance = useVertical
-    ? Math.abs(delta.deltaY)
-    : Math.abs(delta.deltaX);
-  const direction = useVertical
-    ? delta.deltaY >= 0
-      ? 'down'
-      : 'up'
-    : delta.deltaX >= 0
-      ? 'right'
-      : 'left';
+  const absX = Math.abs(delta.deltaX);
+  const absY = Math.abs(delta.deltaY);
+  let direction: 'up' | 'down' | 'left' | 'right' = 'left';
+  let rawDistance = absX;
+
+  if (absY >= absX && delta.deltaY >= 0) {
+    rawDistance = absY;
+    direction = 'down';
+  } else if (absY >= absX) {
+    rawDistance = absY;
+    direction = 'up';
+  } else if (delta.deltaX >= 0) {
+    direction = 'right';
+  }
 
   return {
     actionType: 'Scroll',
