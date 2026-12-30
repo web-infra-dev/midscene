@@ -28,7 +28,7 @@ const anchorsOutsideMarkdown: Record<string, string[]> = {
     '深度定位deeplocate',
     '通过图像提示',
   ],
-  // Model sections come from the shared model cards.
+  // Headings and legacy model hash anchors live inside imported model-api-setup fragments.
   'model-api-setup': [
     'ant-ling',
     'auto-glm',
@@ -39,10 +39,17 @@ const anchorsOutsideMarkdown: Record<string, string[]> = {
     'gpt',
     'jev',
     'kimi',
+    'muse-ember',
     'qwen',
+    'set-environment-variables',
+    'supported-models',
     'tencent-hy',
     'ui-tars',
+    'verify-the-setup',
     'xiaomi-mimo',
+    '支持的模型',
+    '设置环境变量',
+    '验证配置',
   ],
   'model-config': ['multi-model-combination-example'],
   // platforms/web

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "rspress dev",
     "build": "MIDSCENE_SITE_BUILD=true rspress build && ./config_deploy.sh && node ./scripts/check-search-metadata.mjs",
+    "build:embed": "rspress build -c rspress.embed.config.ts",
     "preview": "rspress preview",
     "test": "rstest"
   },

@@ -19,10 +19,20 @@ export interface ModelConfig {
 }
 
 export interface ModelProvider
-  extends Pick<ModelConfig, 'baseUrl' | 'modelName' | 'responses'> {
+  extends Pick<ModelConfig, 'baseUrl' | 'modelName' | 'responses' | 'apiKey'> {
+  /** Stable identifier for this provider. */
+  id?: string;
   name: string;
   /** Where to get an API key from this provider. */
   href?: string;
+  /** Custom label for the provider link (defaults to "Get API key"). */
+  hrefLabel?: string;
+  /** Optional single-line notice rendered below the toolbar. */
+  notice?: string;
+  /** True when the currently selected model is not offered by this provider. */
+  unavailable?: boolean;
+  /** Message displayed inside the card body when unavailable is true. */
+  unavailableMessage?: string;
 }
 
 export interface ModelConfigCardProps
@@ -35,6 +45,7 @@ export interface ModelConfigCardProps
 }
 
 export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
+export const PUBLIC_SITE_ORIGIN = 'https://www.midscenejs.com';
 
 export function getModelProviders(card: ModelConfigCardProps): ModelProvider[] {
   if (!card.openRouterModel) return card.providers;
@@ -58,7 +69,7 @@ export function resolveModelConfig(
     modelName: provider.modelName,
     responses: provider.responses,
     modelFamily: card.modelFamily,
-    apiKey: card.apiKey,
+    apiKey: provider.apiKey ?? card.apiKey,
     protocol: card.protocol,
     streamMode: card.streamMode,
   };

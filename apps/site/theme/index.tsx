@@ -48,11 +48,15 @@ export { AgentVisionComparison } from './components/AgentVisionComparison';
 export { AgentVisionFeatures } from './components/AgentVisionFeatures';
 export { AgentVisionDemo } from './components/AgentVisionDemo';
 export { AgentVisionSteps } from './components/AgentVisionSteps';
-export { GroundingFamilyTable } from './components/GroundingFamilyTable';
 export { GroundingMetricBadge } from './components/GroundingMetricBadge';
 export { GroundingModelShowcase } from './components/GroundingModelShowcase';
 
 export { ModelConfigSection } from './components/ModelConfigSection';
+export {
+  ModelConfigBrowser,
+  ModelConfigItem,
+  getEmbedMdxComponents,
+} from './components/ModelConfigBrowser';
 
 export {
   SdkPlatformProvider,

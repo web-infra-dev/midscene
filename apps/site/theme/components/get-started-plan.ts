@@ -1,3 +1,5 @@
+import { modelManifest } from './model-manifest';
+
 export const scenes = ['playground', 'test', 'sdk'] as const;
 export const platforms = [
   'web',
@@ -7,8 +9,8 @@ export const platforms = [
   'desktop',
 ] as const;
 export const models = ['chatgpt', 'api-key'] as const;
-// Recommended models for the API Key path. Each id is the anchor of the model
-// section in model-api-setup.mdx and of its shared card in common/model-cards/.
+// Recommended models for the API Key path. Each id matches its section id
+// in model-api-setup.mdx and its entry in model-manifest.ts.
 export const llms = [
   'doubao-seed-model',
   'qwen',
@@ -22,20 +24,11 @@ export const llms = [
   'tencent-hy',
 ] as const;
 
-// Display names for the model picker. They are the same in every language.
-// Keep them in sync with the recommended models in model-api-setup.mdx.
-export const llmLabels: Record<(typeof llms)[number], string> = {
-  'doubao-seed-model': 'Doubao-Seed-2.1 Turbo',
-  qwen: 'Qwen3.7 Plus',
-  deepseek: 'DeepSeek V4.1 Flash',
-  gemini: 'Gemini 3.5 Flash',
-  gpt: 'GPT-6 Sol',
-  kimi: 'Kimi K3',
-  'xiaomi-mimo': 'MiMo V2.6 Flash',
-  'glm-v': 'GLM-5V-Turbo',
-  'ant-ling': 'Ling-3.2-flash',
-  'tencent-hy': 'Tencent HY4',
-};
+// Display names for the model picker, derived from model-manifest.ts.
+export const llmLabels: Record<(typeof llms)[number], string> =
+  Object.fromEntries(
+    llms.map((id) => [id, modelManifest[id].recommendedLabel]),
+  ) as Record<(typeof llms)[number], string>;
 
 // Shown until the reader picks another model in the model step.
 export const defaultLlm = llms[0];
