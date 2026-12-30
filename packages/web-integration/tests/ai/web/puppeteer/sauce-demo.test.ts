@@ -40,9 +40,13 @@ describe(
         checkIntervalMs: 5000,
       });
 
-      await ctx.agent.aiAct(
-        'check the page footer, assert: their is a with text "All rights reserved" in the footer',
-      );
+      // Prepare each screenshot independently of the previous action's scroll position.
+      const show = (selector: string) =>
+        originPage.$eval(selector, (element) =>
+          element.scrollIntoView({ block: 'center', behavior: 'instant' }),
+        );
+      await show('footer');
+      await ctx.agent.aiAssert('The footer contains "All rights reserved"');
 
       // find the items
       const items = await ctx.agent.aiQuery(
@@ -53,10 +57,7 @@ describe(
       expect(items[0].imageUrl).toContain('/assets/');
       expect(items.length).toBeGreaterThanOrEqual(2);
 
-      // The footer check can leave the first products outside the screenshot.
-      await originPage.$eval('main article:first-child', (product) =>
-        product.scrollIntoView({ block: 'center', behavior: 'instant' }),
-      );
+      await show('main article:has(img[alt="backpack"])');
       await ctx.agent.aiAssert('The price of "Sauce Labs Backpack" is 29.99');
 
       const price = await ctx.agent.ai(
