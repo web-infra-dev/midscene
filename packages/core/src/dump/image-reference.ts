@@ -3,9 +3,11 @@ export interface ScreenshotRef {
   type: 'midscene_screenshot_ref';
   id: string;
   capturedAt: number;
-  mimeType: 'image/png' | 'image/jpeg';
+  mimeType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/avif';
   storage: 'inline' | 'file';
   path?: string;
+  /** Shared inline image script `data-id` when deduplicated with another observation. */
+  assetId?: string;
 }
 
 /** Serialized reference to a multimodal prompt image URL stored by a report. */
@@ -15,6 +17,8 @@ export interface ImageUrlRef {
   mimeType: `image/${string}`;
   storage: 'inline' | 'file';
   path?: string;
+  /** Shared inline image script `data-id` when deduplicated with another asset. */
+  assetId?: string;
 }
 
 /** Any image asset reference supported by report serialization. */
@@ -64,7 +68,10 @@ export function normalizeScreenshotRef(value: unknown): ScreenshotRef | null {
     record.type === 'midscene_screenshot_ref' &&
     hasValidImageId(record) &&
     typeof record.capturedAt === 'number' &&
-    (record.mimeType === 'image/png' || record.mimeType === 'image/jpeg') &&
+    (record.mimeType === 'image/png' ||
+      record.mimeType === 'image/jpeg' ||
+      record.mimeType === 'image/webp' ||
+      record.mimeType === 'image/avif') &&
     hasValidStorage(record)
   ) {
     return record as unknown as ScreenshotRef;

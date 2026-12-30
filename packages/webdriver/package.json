@@ -1,6 +1,6 @@
 {
   "name": "@midscene/webdriver",
-  "version": "1.21.2",
+  "version": "1.22.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/web-infra-dev/midscene.git",
@@ -19,8 +19,7 @@
     "lint:fix": "biome check . --write"
   },
   "dependencies": {
-    "@midscene/shared": "workspace:*",
-    "node-fetch": "^3.3.2"
+    "@midscene/shared": "workspace:*"
   },
   "devDependencies": {
     "@rslib/core": "~0.19.6",

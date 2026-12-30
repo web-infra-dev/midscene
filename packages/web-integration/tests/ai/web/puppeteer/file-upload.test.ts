@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { PuppeteerAgent } from '@/puppeteer';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
+import { cleanupPuppeteerTest } from './cleanup';
 import { launchPage } from './utils';
 
 rs.setConfig({
@@ -12,16 +13,7 @@ describe('file upload functionality', () => {
   let agent: PuppeteerAgent;
 
   afterEach(async () => {
-    if (agent) {
-      try {
-        await agent.destroy();
-      } catch (e) {
-        console.warn('agent destroy error', e);
-      }
-    }
-    if (resetFn) {
-      await resetFn();
-    }
+    await cleanupPuppeteerTest([agent], resetFn);
   });
 
   it('should upload single file', async () => {

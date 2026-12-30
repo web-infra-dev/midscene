@@ -7,7 +7,10 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error(`Invalid MIDSCENE_ANDROID_TODO_PORT: ${port}`);
 }
 
-const fixtureUrl = new URL('../tests/fixtures/todo-mvc.html', import.meta.url);
+const fixtureUrl = new URL(
+  '../../../scripts/e2e/site/todo-mvc.html',
+  import.meta.url,
+);
 const fixture = await readFile(fileURLToPath(fixtureUrl));
 
 const server = createServer((request, response) => {

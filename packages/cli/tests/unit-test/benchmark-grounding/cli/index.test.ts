@@ -390,6 +390,7 @@ describe('CLI report workflow', () => {
     expect(sdk.loadDatasetLicense).toHaveBeenCalledWith(defaultDataset, true);
     expect(sdk.runBenchmark).toHaveBeenCalledWith(
       expect.objectContaining({
+        locateMode: 'aiLocate',
         concurrency: 64,
         retries: 2,
         timeoutMs: 120000,
@@ -734,6 +735,21 @@ describe('CLI run progress', () => {
 });
 
 describe('CLI inputs', () => {
+  test.each(['aiLocate', 'aiAct'])('accepts --locate-mode %s', async (mode) => {
+    await runDirectory();
+    expect(await main(['run', '--locate-mode', mode, '--no-report'])).toBe(0);
+    expect(sdk.runBenchmark).toHaveBeenCalledWith(
+      expect.objectContaining({ locateMode: mode }),
+    );
+  });
+
+  test('rejects an invalid locate mode before preparing testcases', async () => {
+    await expectFailure(['run', '--locate-mode', 'unknown'], '--locate-mode');
+    expect(sdk.resolveDatasetDirectory).not.toHaveBeenCalled();
+    expect(sdk.loadTestcases).not.toHaveBeenCalled();
+    expect(sdk.runBenchmark).not.toHaveBeenCalled();
+  });
+
   test('help exits successfully without loading data or calling models', async () => {
     for (const args of [
       [],

@@ -1,4 +1,4 @@
-import type { ScreenshotItem } from '@/screenshot-item';
+import { ScreenshotItem } from '@/screenshot-item';
 import { setTimingFieldOnce } from '@/task-timing';
 import {
   ExecutionDump,
@@ -213,12 +213,38 @@ export class TaskRunner {
   }
 
   private lastUiContext?: {
-    uiContext: UIContext;
+    reportContext: UIContext;
+    executionContext: UIContext;
     capturedAt: number;
   };
+  private lastUiContextExpiryTimer?: ReturnType<typeof setTimeout>;
+
+  private clearLastUiContext(): void {
+    if (this.lastUiContextExpiryTimer) {
+      clearTimeout(this.lastUiContextExpiryTimer);
+      this.lastUiContextExpiryTimer = undefined;
+    }
+    this.lastUiContext = undefined;
+  }
+
+  private setLastUiContext(
+    frame: NonNullable<TaskRunner['lastUiContext']>,
+  ): void {
+    this.clearLastUiContext();
+    this.lastUiContext = frame;
+    const timer = setTimeout(() => {
+      if (this.lastUiContext === frame) {
+        this.clearLastUiContext();
+      }
+    }, UI_CONTEXT_CACHE_TTL_MS + 1);
+    if (typeof timer === 'object' && typeof timer.unref === 'function') {
+      timer.unref();
+    }
+    this.lastUiContextExpiryTimer = timer;
+  }
 
   private async getUiContext(options?: { forceRefresh?: boolean }): Promise<
-    UIContext | undefined
+    typeof this.lastUiContext
   > {
     this.abortSignal?.throwIfAborted();
     const now = Date.now();
@@ -227,27 +253,37 @@ export class TaskRunner {
       this.lastUiContext &&
       now - this.lastUiContext.capturedAt <= UI_CONTEXT_CACHE_TTL_MS;
 
-    if (shouldReuse && this.lastUiContext?.uiContext) {
+    if (shouldReuse && this.lastUiContext) {
       debug(
         `reuse cached uiContext captured ${now - this.lastUiContext.capturedAt}ms ago`,
       );
-      return this.lastUiContext?.uiContext;
+      return this.lastUiContext;
     }
 
     try {
       const uiContext = await this.uiContextBuilder(this.abortSignal);
       this.abortSignal?.throwIfAborted();
       if (uiContext) {
-        this.lastUiContext = {
-          uiContext,
+        // A completed task may persist its screenshot before the next task
+        // reuses this frame. Keep the live input only in the one-frame cache
+        // and auto-evict once the TTL expires so retained runners never pin
+        // unpersisted base64 strings in memory.
+        const screenshot = uiContext.screenshot;
+        this.setLastUiContext({
+          reportContext: uiContext,
+          executionContext:
+            ScreenshotItem.isScreenshotItem(screenshot) &&
+            screenshot.hasBase64()
+              ? { ...uiContext, screenshot: screenshot.forkForExecution() }
+              : uiContext,
           capturedAt: Date.now(),
-        };
+        });
       } else {
-        this.lastUiContext = undefined;
+        this.clearLastUiContext();
       }
-      return uiContext;
+      return this.lastUiContext;
     } catch (error) {
-      this.lastUiContext = undefined;
+      this.clearLastUiContext();
       throw error;
     }
   }
@@ -255,7 +291,7 @@ export class TaskRunner {
   private async captureScreenshot(): Promise<ScreenshotItem | undefined> {
     try {
       const uiContext = await this.getUiContext({ forceRefresh: true });
-      return uiContext?.screenshot;
+      return uiContext?.reportContext.screenshot;
     } catch (error) {
       console.error('error while capturing screenshot', error);
     }
@@ -406,15 +442,15 @@ export class TaskRunner {
         // to ensure we have the latest UI state after any preceding actions
         const forceRefresh = task.type === 'Insight';
         setTimingFieldOnce(task.timing, 'getUiContextStart');
-        const uiContext = await this.getUiContext({ forceRefresh });
+        const frame = await this.getUiContext({ forceRefresh });
         setTimingFieldOnce(task.timing, 'getUiContextEnd');
         this.abortSignal?.throwIfAborted();
 
-        task.uiContext = uiContext;
+        task.uiContext = frame?.reportContext;
         const executorContext: ExecutorContext = {
           task,
           element: previousFindOutput?.element,
-          uiContext,
+          uiContext: frame?.executionContext,
           signal: this.abortSignal,
         };
 
@@ -444,7 +480,7 @@ export class TaskRunner {
             // The short TTL still lets planning and the action itself share one
             // context. Once an action settles, time alone can no longer prove
             // that the cached context represents the current UI.
-            this.lastUiContext = undefined;
+            this.clearLastUiContext();
           }
         } else {
           console.warn(
@@ -507,6 +543,7 @@ export class TaskRunner {
 
     let finalizeError: TaskExecutionError | undefined;
     if (!successfullyCompleted) {
+      this.clearLastUiContext();
       this.status = 'error';
       // A queued cancellation must not inherit a previous failed task when
       // this flush is recovering with allowWhenError.

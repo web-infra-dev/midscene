@@ -15,6 +15,7 @@ import type { StudioAgentOptions } from './agent-options';
  * contract without importing renderer- or main-only code.
  */
 export const IPC_CHANNELS = {
+  focusRecorder: 'shell:focus-recorder',
   closeWindow: 'shell:close-window',
   minimizeWindow: 'shell:minimize-window',
   openExternalUrl: 'shell:open-external-url',
@@ -230,6 +231,8 @@ export interface DiscoverDevicesRequest {
  * pass through this interface so the renderer stays trivially sandboxable.
  */
 export interface ElectronShellApi {
+  /** Restore the visible Windows recorder after forwarding native input. */
+  focusRecorder: () => Promise<void>;
   /** Request the main process to close the current shell window. */
   closeWindow: () => Promise<void>;
   /** Request the main process to minimize the current shell window. */

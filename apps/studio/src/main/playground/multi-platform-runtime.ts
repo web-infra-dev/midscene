@@ -178,42 +178,6 @@ export async function loadWebPlaygroundModule(): Promise<
   };
 }
 
-export async function loadMultiPlatformRuntimeModules(): Promise<MultiPlatformRuntimeModules> {
-  const [
-    androidPlaygroundModule,
-    computerPlaygroundModule,
-    harmonyPlaygroundModule,
-    iosPlaygroundModule,
-    playgroundCoreModules,
-    webPlaygroundModule,
-  ] = await Promise.all([
-    loadAndroidPlaygroundModule(),
-    loadComputerPlaygroundModule(),
-    loadHarmonyPlaygroundModule(),
-    loadIosPlaygroundModule(),
-    loadPlaygroundCoreModules(),
-    loadWebPlaygroundModule(),
-  ]);
-
-  return {
-    ScrcpyServer: androidPlaygroundModule.ScrcpyServer,
-    androidPlaygroundPlatform:
-      androidPlaygroundModule.androidPlaygroundPlatform,
-    computerPlaygroundPlatform:
-      computerPlaygroundModule.computerPlaygroundPlatform,
-    harmonyPlaygroundPlatform:
-      harmonyPlaygroundModule.harmonyPlaygroundPlatform,
-    iosPlaygroundPlatform: iosPlaygroundModule.iosPlaygroundPlatform,
-    launchPreparedPlaygroundPlatform:
-      playgroundCoreModules.launchPreparedPlaygroundPlatform,
-    prepareMultiPlatformPlayground:
-      playgroundCoreModules.prepareMultiPlatformPlayground,
-    buildPlaygroundBrowserUrl: playgroundCoreModules.buildPlaygroundBrowserUrl,
-    PuppeteerAgent: webPlaygroundModule.PuppeteerAgent,
-    launchPuppeteerPage: webPlaygroundModule.launchPuppeteerPage,
-  };
-}
-
 export function resolveStaticDir(packageName: string): string {
   return path.join(resolvePackageRootDir(packageName), 'static');
 }

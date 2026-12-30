@@ -34,6 +34,7 @@ interface ComputerInputDriverOptions {
 
 export class ComputerInputDriver {
   private destroyed = false;
+  private keyboardFocus?: { session: string; host: number; target: number };
   private pendingInputDelayWaits = new Set<{
     timeoutId: ReturnType<typeof setTimeout>;
     reject: (error: Error) => void;
@@ -77,6 +78,45 @@ export class ComputerInputDriver {
       );
     }
     return drift;
+  }
+
+  beginKeyboardFocusCapture() {
+    this.keyboardFocus = undefined;
+    return this.getLibnutOrThrow('keyboard focus').getActiveWindow?.();
+  }
+
+  rememberKeyboardFocus(session: string, host: number | undefined) {
+    const target = this.getLibnutOrThrow('keyboard focus').getActiveWindow?.();
+    if (host && target && host !== target)
+      this.keyboardFocus = { session, host, target };
+  }
+
+  async restoreKeyboardFocus(session: string) {
+    const binding = this.keyboardFocus;
+    const lib = this.getLibnutOrThrow('keyboard focus');
+    if (
+      !binding ||
+      binding.session !== session ||
+      !lib.getActiveWindow ||
+      !lib.focusWindow
+    )
+      throw new Error(
+        'No keyboard focus target. Click the target window again.',
+      );
+    const current = lib.getActiveWindow();
+    if (current === binding.target) return;
+    // Never steal focus from a different application selected by the user.
+    if (current !== binding.host)
+      throw new Error('Keyboard focus changed. Click the target window again.');
+    lib.focusWindow(binding.target);
+    await this.delay(50);
+    if (
+      this.keyboardFocus !== binding ||
+      lib.getActiveWindow() !== binding.target
+    )
+      throw new Error(
+        'Could not restore keyboard focus. Click the target window again.',
+      );
   }
 
   focusActiveWindow(): boolean {

@@ -622,4 +622,166 @@ describe('runCollectedCase', () => {
       },
     });
   });
+
+  it('collects structured report warnings on passed Steps in order and omits when empty', async () => {
+    let leakedReport:
+      | Parameters<Parameters<typeof defineNode>[0]['execute']>[0]['report']
+      | undefined;
+    const registry = new NodeRegistry([
+      defineNode({
+        name: 'warn.success',
+        execute({ report }) {
+          leakedReport = report;
+          report.addWarning?.({
+            code: 'EXPECT_FALLBACK',
+            title: 'Expectation verified via AI fallback',
+            message: 'Playwright expect failed; screenshot assertion passed.',
+          });
+          report.addWarning?.({
+            title: 'Second warning without code or message',
+          });
+          return { summary: 'recovered' };
+        },
+      }),
+      defineNode({
+        name: 'warn.none',
+        execute() {
+          return { summary: 'clean' };
+        },
+      }),
+    ]);
+
+    const result = await runCollectedCase(
+      collected([step('warn.success'), step('warn.none')]),
+      { resolveNode: registry.require.bind(registry) },
+    );
+
+    expect(result.status).toBe('success');
+    expect(result.steps[0].status).toBe('success');
+    expect(result.steps[0].report?.warnings).toEqual([
+      {
+        code: 'EXPECT_FALLBACK',
+        title: 'Expectation verified via AI fallback',
+        message: 'Playwright expect failed; screenshot assertion passed.',
+      },
+      {
+        title: 'Second warning without code or message',
+      },
+    ]);
+    expect(Object.isFrozen(result.steps[0].report?.warnings)).toBe(true);
+    expect(result.steps[1].status).toBe('success');
+    expect(result.steps[1].report).toBeUndefined();
+    expect(() => leakedReport!.addWarning?.({ title: 'Too late' })).toThrow(
+      'Report warnings can only be added while the current Step is running.',
+    );
+  });
+
+  it('deduplicates identical warnings and caps warnings per Step at 50', async () => {
+    const registry = new NodeRegistry([
+      defineNode({
+        name: 'warn.bounded',
+        execute({ report }) {
+          report.addWarning?.({
+            code: 'DUP',
+            title: 'Repeated warning',
+            message: 'same detail',
+          });
+          report.addWarning?.({
+            code: 'DUP',
+            title: 'Repeated warning',
+            message: 'same detail',
+          });
+          for (let i = 1; i <= 60; i += 1) {
+            report.addWarning?.({
+              code: 'BURST',
+              title: `Warning #${i}`,
+            });
+          }
+          return { summary: 'bounded' };
+        },
+      }),
+    ]);
+
+    const result = await runCollectedCase(collected([step('warn.bounded')]), {
+      resolveNode: registry.require.bind(registry),
+    });
+
+    expect(result.status).toBe('success');
+    const warnings = result.steps[0].report?.warnings ?? [];
+    expect(warnings).toHaveLength(50);
+    expect(warnings[0]).toEqual({
+      code: 'DUP',
+      title: 'Repeated warning',
+      message: 'same detail',
+    });
+    expect(warnings[1]).toEqual({
+      code: 'BURST',
+      title: 'Warning #1',
+    });
+    expect(warnings[49]).toEqual({
+      code: 'BURST',
+      title: 'Warning #49',
+    });
+  });
+
+  it('preserves warnings emitted before a Step throws', async () => {
+    const registry = new NodeRegistry([
+      defineNode({
+        name: 'warn.then-fail',
+        execute({ report }) {
+          report.addWarning?.({
+            code: 'DEGRADED_RETRY',
+            title: 'Fallback attempt started',
+            message: 'Initial selector timed out.',
+          });
+          throw new Error('Final assertion failed');
+        },
+      }),
+    ]);
+
+    const result = await runCollectedCase(collected([step('warn.then-fail')]), {
+      resolveNode: registry.require.bind(registry),
+    });
+
+    expect(result.status).toBe('failed');
+    expect(result.steps[0]).toMatchObject({
+      status: 'failed',
+      error: {
+        message: expect.stringContaining('Final assertion failed'),
+      },
+      report: {
+        warnings: [
+          {
+            code: 'DEGRADED_RETRY',
+            title: 'Fallback attempt started',
+            message: 'Initial selector timed out.',
+          },
+        ],
+      },
+    });
+  });
+
+  it('fails a Step that registers an invalid report warning', async () => {
+    const registry = new NodeRegistry([
+      defineNode({
+        name: 'warn.invalid',
+        execute({ report }) {
+          report.addWarning?.({ title: '   ' });
+        },
+      }),
+    ]);
+
+    const result = await runCollectedCase(collected([step('warn.invalid')]), {
+      resolveNode: registry.require.bind(registry),
+    });
+
+    expect(result.steps[0]).toMatchObject({
+      status: 'failed',
+      error: {
+        message: expect.stringContaining(
+          'Report warning title must be non-empty',
+        ),
+      },
+    });
+  });
 });

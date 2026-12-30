@@ -31,6 +31,7 @@ interface RecorderDetailViewProps {
   detailSession: StudioRecordingSession | null;
   fallback: ReactNode;
   generation: StudioRecorderGenerationState;
+  isExporting?: boolean;
   isGenerating: boolean;
   onBackToList: () => void;
   onCodeTabClick: () => void;
@@ -106,6 +107,7 @@ export function RecorderDetailView({
   detailSession,
   fallback,
   generation,
+  isExporting,
   isGenerating,
   onBackToList,
   onCodeTabClick,
@@ -250,12 +252,12 @@ export function RecorderDetailView({
               <ReloadIcon />
             </button>
             <button
-              disabled={!activeCode || isGenerating}
+              disabled={!activeCode || isGenerating || isExporting}
               onClick={onExportCode}
               title={`Download ${codeLabel}`}
               type="button"
             >
-              <DownloadIcon />
+              {isExporting ? <output>Saving…</output> : <DownloadIcon />}
             </button>
           </div>
 

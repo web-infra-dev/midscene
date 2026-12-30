@@ -1,0 +1,15 @@
+<!doctype html>
+<title>Videos</title>
+<link rel="stylesheet" href="base.css" />
+<h1>Videos</h1>
+<form>
+  <input name="q" placeholder="Search videos" /><button>Search</button>
+</form>
+<section hidden>
+  <h2>Midscene</h2>
+  <video src="sample.webm" controls></video>
+</section>
+<script>
+  if (/midscene/i.test(location.search))
+    document.querySelector('section').hidden = false;
+</script>

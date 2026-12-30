@@ -24,7 +24,7 @@ cases:
       - aiTap: Select project Mobile regression in the left project navigation
       - aiAssert: Mobile regression has 1 File with 1 of 1 Cases passed.
       - aiTap: Select project Web regression in the left project navigation
-      - aiAssert: The Files retain report order, from top to bottom checkout.yaml, smoke/checkout.yaml, blocked.yaml, empty.yaml and broken.yaml. checkout.yaml is collapsed while Smoke checkout remains visible.
+      - aiAssert: The Files retain report order, from top to bottom checkout.yaml, smoke/checkout.yaml, blocked.yaml, empty.yaml and broken.yaml. checkout.yaml shows only its File header, with no child Case rows visible. smoke/checkout.yaml remains expanded, with Smoke checkout visible beneath it.
 
       # Case navigation preserves the search and File expansion.
       - aiInput:

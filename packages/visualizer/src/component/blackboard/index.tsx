@@ -6,6 +6,7 @@ import type {
   UIContext,
 } from '@midscene/core';
 import React, { type ReactElement } from 'react';
+import { useResolvedImageSrc } from '../../utils/deferred-image';
 import { getCenterHighlightBox } from '../../utils/highlight-element';
 import { normalizeBlackboardHighlights } from './highlights';
 import './index.less';
@@ -41,9 +42,12 @@ export const Blackboard = (props: {
     [highlightElements],
   );
 
-  const screenshotBase64 = React.useMemo(() => {
+  const rawScreenshotBase64 = React.useMemo(() => {
     return context?.screenshot?.base64 || '';
   }, [context]);
+  const screenshotBase64 =
+    useResolvedImageSrc(rawScreenshotBase64, { keepPreviousOnLoad: true }) ||
+    '';
 
   const highlightBoxes = highlightOverlays.map((highlight) =>
     getCenterHighlightBox(highlight),

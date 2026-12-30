@@ -787,7 +787,10 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
             delayAfterLast: resolvedInputOptions.inputStrategy === 'legacy',
           },
         );
-      } else if (replaceLocated && text !== text.trim()) {
+      } else if (text !== text.trim()) {
+        // Preserve leading and trailing whitespace in bulk mode (including
+        // append/replace:false and targetless typing) since wdaBackend.typeText
+        // trims its input.
         await this.wdaBackend.typeRawKeys([text]);
       } else {
         await this.wdaBackend.typeText(text);

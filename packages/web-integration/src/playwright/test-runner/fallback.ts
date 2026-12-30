@@ -68,6 +68,21 @@ function fallbackPrompt(intent: string, diagnostic: string) {
   ].join('\n');
 }
 
+export async function runIntent(
+  driver: PlaywrightTestRunnerAgent,
+  prompt: string,
+  signal: AbortSignal,
+) {
+  const act = driver.act ?? driver.aiAct;
+  if (!act)
+    throw new TypeError('Playwright intent requires an Agent with act().');
+  try {
+    await act.call(driver, prompt, { abortSignal: signal, cacheable: false });
+  } finally {
+    throwIfAborted(signal, 'playwright');
+  }
+}
+
 export async function recoverAction(
   driver: PlaywrightTestRunnerAgent,
   intent: string,
@@ -76,12 +91,7 @@ export async function recoverAction(
   failure: Error,
 ) {
   try {
-    const act = driver.act ?? driver.aiAct;
-    if (!act) throw new TypeError('AI fallback requires an Agent with act().');
-    await act.call(driver, fallbackPrompt(intent, diagnostic), {
-      abortSignal: signal,
-      cacheable: false,
-    });
+    await runIntent(driver, fallbackPrompt(intent, diagnostic), signal);
   } catch (fallbackError) {
     throwIfAborted(signal, 'playwright');
     const message =
@@ -94,5 +104,4 @@ export async function recoverAction(
       { cause: failure },
     );
   }
-  throwIfAborted(signal, 'playwright');
 }

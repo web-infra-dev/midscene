@@ -10,14 +10,15 @@ cases:
       # load the Agent report
       - aiAssert: The report loads with an Execution task list and screenshot evidence in the Record area.
 
-      # inspect elapsed and model timing totals
+      # aiScroll moves the pointer before wheeling. Anchor each direction
+      # to visible text inside the list, even when all tasks already fit.
       - aiScroll:
-          prompt: inside the rows of the left Execution task list, below the Time column heading, until the Total row is visible
+          prompt: the first Plan row under Type in the left Execution list
           options:
             scrollType: scrollToBottom
       - aiAssert: The task list's Total summary distinguishes Elapsed and Model durations.
       - aiScroll:
-          prompt: the Execution task list
+          prompt: the Total label in the left Execution list
           options:
             scrollType: scrollToTop
 
@@ -34,15 +35,10 @@ cases:
             (() => {
               if (!document.querySelector('.replay-all-mode-wrapper')) throw new Error('Replay all mode did not open');
             })();
-      - aiHover:
-          prompt: the large replay canvas below the Record timeline, outside the left task list and timeline thumbnails
-          options:
-            deepLocate: true
+      # The controls auto-hide during the assertion. Reveal them again before tapping.
+      - aiHover: the center of the large website screenshot in the replay player on the right
       - aiAssert: The main Record area shows the replay player with play or pause and seek controls.
-      - aiHover:
-          prompt: the large replay canvas below the Record timeline, outside the left task list and timeline thumbnails
-          options:
-            deepLocate: true
+      - aiHover: the center of the large website screenshot in the replay player on the right
       - aiTap:
           prompt: the visible Settings button in the bottom playback control bar, the gear-shaped icon immediately left of Fullscreen and right of the progress bar
           options:

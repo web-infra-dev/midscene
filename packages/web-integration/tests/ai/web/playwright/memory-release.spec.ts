@@ -1,9 +1,12 @@
 import { sleep } from '@midscene/core/utils';
 import { expect } from '@playwright/test';
+import { registerSite } from '../../../../../../scripts/e2e/site-server';
 import { test } from './fixture';
 
+const siteUrl = registerSite(test);
+
 test.beforeEach(async ({ page }) => {
-  await page.goto('https://cn.bing.com');
+  await page.goto(siteUrl('search.html'));
 });
 
 // Create a large string of approximately 100MB

@@ -1,7 +1,7 @@
 {
   "name": "@midscene/test",
   "description": "Midscene Test: an extensible YAML testing framework and Node SDK.",
-  "version": "1.21.2",
+  "version": "1.22.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/web-infra-dev/midscene.git",
@@ -59,7 +59,6 @@
     "execa": "9.3.0",
     "http-server": "14.1.1",
     "js-yaml": "4.3.2",
-    "lodash.merge": "4.6.2",
     "string-width": "4.2.3",
     "tinyglobby": "0.2.15",
     "tsx": "^4.23.15",
@@ -75,7 +74,6 @@
     "@rslib/core": "~0.19.6",
     "@rstest/core": "0.12.0",
     "@types/js-yaml": "4.0.9",
-    "@types/lodash.merge": "4.6.9",
     "@types/node": "^18.0.0",
     "@types/yargs": "17.0.32",
     "playwright": "^1.45.0",

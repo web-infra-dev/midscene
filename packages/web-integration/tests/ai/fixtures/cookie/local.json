@@ -1,0 +1,14 @@
+[
+  {
+    "domain": "127.0.0.1",
+    "hostOnly": true,
+    "httpOnly": false,
+    "name": "midscene_foo",
+    "path": "/",
+    "sameSite": "unspecified",
+    "secure": false,
+    "session": true,
+    "storeId": "0",
+    "value": "bar"
+  }
+]

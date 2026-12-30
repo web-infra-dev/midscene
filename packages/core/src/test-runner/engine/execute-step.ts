@@ -11,9 +11,15 @@ import type {
   NodeDefinition,
   NodeReportCollector,
   NodeReportTrace,
+  NodeReportWarning,
   NodeResult,
 } from '../node/types';
 import type { NormalizedStep } from '../parser/types';
+import {
+  MAX_STEP_WARNINGS,
+  normalizeStepWarning,
+  stepWarningKey,
+} from '../reporting/sanitize';
 import {
   type StepOutputStore,
   type StoredStepOutput,
@@ -260,6 +266,7 @@ function createNodeReportCollector(
   close(): Promise<NonNullable<StepRunResult['report']>>;
 } {
   const traces = new Map<string, NodeReportTrace>();
+  const warnings = new Map<string, NodeReportWarning>();
   const captures: Array<Parameters<NodeReportCollector['onSnapshot']>[0]> = [];
   let accepting = true;
   let aiAnalysis: string | undefined;
@@ -274,6 +281,50 @@ function createNodeReportCollector(
             new Error('Cannot add analysis after the Step has closed.'),
           );
         aiAnalysis = analysis.trim().slice(0, 1200);
+      },
+      addWarning(warning: NodeReportWarning): void {
+        if (!accepting) {
+          throw new NodeExecutionError(
+            node,
+            new Error(
+              'Report warnings can only be added while the current Step is running.',
+            ),
+          );
+        }
+        if (!warning || typeof warning !== 'object' || Array.isArray(warning)) {
+          throw new NodeExecutionError(
+            node,
+            new TypeError('Report warning must be an object.'),
+          );
+        }
+        if (
+          typeof warning.title !== 'string' ||
+          warning.title.trim().length === 0
+        ) {
+          throw new NodeExecutionError(
+            node,
+            new TypeError('Report warning title must be non-empty.'),
+          );
+        }
+        if (warning.code !== undefined && typeof warning.code !== 'string') {
+          throw new NodeExecutionError(
+            node,
+            new TypeError('Report warning code must be a string.'),
+          );
+        }
+        if (
+          warning.message !== undefined &&
+          typeof warning.message !== 'string'
+        ) {
+          throw new NodeExecutionError(
+            node,
+            new TypeError('Report warning message must be a string.'),
+          );
+        }
+        const normalized = normalizeStepWarning(warning);
+        const key = stepWarningKey(normalized);
+        if (warnings.has(key) || warnings.size >= MAX_STEP_WARNINGS) return;
+        warnings.set(key, normalized);
       },
       onSnapshot(capture: Parameters<NodeReportCollector['onSnapshot']>[0]) {
         if (!accepting || typeof capture !== 'function')
@@ -322,8 +373,12 @@ function createNodeReportCollector(
     async close(): Promise<NonNullable<StepRunResult['report']>> {
       accepting = false;
       const closedTraces = Object.freeze([...traces.values()]);
+      const closedWarnings = warnings.size
+        ? Object.freeze([...warnings.values()])
+        : undefined;
       const evidence = {
         traces: closedTraces,
+        ...(closedWarnings ? { warnings: closedWarnings } : {}),
         ...(aiAnalysis ? { aiAnalysis } : {}),
       };
       if (!captures.length) return Object.freeze(evidence);
@@ -526,6 +581,7 @@ export async function executeStep<
       };
     if (
       (report.aiAnalysis ||
+        report.warnings?.length ||
         report.traces.length ||
         report.sources?.length ||
         report.collectionErrors?.length) &&

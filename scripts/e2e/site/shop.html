@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Swag Labs</title>
+<link rel="stylesheet" href="base.css" />
+<style>
+  form {
+    display: grid;
+    gap: 20px;
+    max-width: 360px;
+    margin: 40px auto;
+  }
+  h1,
+  aside {
+    text-align: center;
+  }
+</style>
+<h1>Swag Labs</h1>
+<form>
+  <input placeholder="Username" required autocomplete="off" />
+  <input type="password" placeholder="Password" required autocomplete="off" />
+  <button>Login</button>
+  <output></output>
+</form>
+<aside>Accepted username: standard_user<br />Password: secret_sauce</aside>
+<script>
+  document.querySelector('form').onsubmit = (event) => {
+    event.preventDefault();
+    const [username, password] = event.target.elements;
+    if (
+      username.value === 'standard_user' &&
+      password.value === 'secret_sauce'
+    ) {
+      sessionStorage.setItem('signedIn', 'true');
+      location.href = 'inventory.html';
+    } else {
+      document.querySelector('output').textContent =
+        'Invalid username or password';
+    }
+  };
+</script>

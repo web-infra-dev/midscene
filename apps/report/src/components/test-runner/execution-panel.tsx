@@ -3,6 +3,7 @@ import type {
   TestRunReportDocumentPlan,
   TestRunReportStep,
 } from '@midscene/core';
+import { DeferredImage } from '@midscene/visualizer';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { RunnerStepGroup } from './case-workspace-model';
 import { revealExecutionStep } from './execution-panel-scroll';
@@ -93,7 +94,7 @@ export function RunnerExecutionPanel({
     const body = executionBody.current;
     const header = body
       ?.closest('.runner-case-workspace')
-      ?.querySelector('.runner-studio-header');
+      ?.querySelector('.runner-detail-case-header');
     if (!body) return;
     const fitSidebar = () => {
       const top = Math.max(
@@ -363,10 +364,11 @@ export function RunnerExecutionPanel({
                               </span>
                               <span className="runner-step-shot">
                                 {shot ? (
-                                  <img
+                                  <DeferredImage
                                     src={shot}
                                     alt={`Screenshot for ${step.node}`}
                                     loading="lazy"
+                                    lazyDecode
                                   />
                                 ) : null}
                               </span>

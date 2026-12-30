@@ -10,6 +10,7 @@
 import path from 'node:path';
 import { sleep } from '@midscene/core/utils';
 import { beforeAll, describe, it, rs } from '@rstest/core';
+import { useSite } from '../../../../scripts/e2e/use-site';
 import { type ComputerAgent, agentFromComputer } from '../../src';
 import {
   findExtensionPageTarget,
@@ -19,6 +20,8 @@ import {
   readExtensionId,
   reloadViaWebSocket,
 } from './chrome-extension-helpers';
+
+const siteUrl = useSite();
 
 rs.setConfig({ testTimeout: 480 * 1000 });
 
@@ -38,11 +41,9 @@ describe('chrome extension settings and cross-mode tests', () => {
       aiActionContext:
         'Chrome browser with Midscene.js extension loaded. The target page is a TodoMVC app. The extension side panel is on the right side. The main page content is on the left.',
     });
-    await launchChromeWithExtension(
-      extensionPath,
-      'https://todomvc.com/examples/react/dist/',
-      { forceDarkMode: true },
-    );
+    await launchChromeWithExtension(extensionPath, siteUrl('todo-mvc.html'), {
+      forceDarkMode: true,
+    });
     extId = await readExtensionId();
     console.log('Extension ID:', extId);
   });

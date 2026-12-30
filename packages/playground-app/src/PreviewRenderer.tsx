@@ -31,8 +31,12 @@ import { resolvePreviewConnectionInfo } from './runtime-info';
 import type { ScrcpyPreviewStatus } from './scrcpy-preview';
 
 interface PreviewRendererProps {
+  recordPreviewFrames?: boolean;
   connectingOverlay?: ReactNode;
   onDeviceSizeChange?: (size: { width: number; height: number } | null) => void;
+  /** When native focus restoration is enabled, bind keyboard input to this recording. */
+  keyboardFocusSession?: string;
+  restoreWindowFocus?: () => Promise<void>;
   onScrcpyStatusChange?: (
     status: ScrcpyPreviewStatus,
     statusText: string,
@@ -60,8 +64,11 @@ function isNonLocalhostHttp(): boolean {
 }
 
 export function PreviewRenderer({
+  recordPreviewFrames,
   connectingOverlay,
   onDeviceSizeChange,
+  keyboardFocusSession,
+  restoreWindowFocus,
   onScrcpyStatusChange,
   renderErrorOverlay,
   scrcpyViewportStyle,
@@ -97,6 +104,7 @@ export function PreviewRenderer({
   // Shared with the active preview component (ScrcpyPanel / ScreenshotViewer)
   // and the interaction layer so pointer coords always project against the
   // real screen-mirror box, not the outer panel that may include chrome.
+  const previewRootRef = useRef<HTMLDivElement>(null);
   const previewContentRef = useRef<HTMLDivElement>(null);
   // Default to `screen-only` so the playground does not render chrome
   // (header / Refresh / timestamp) inside the same relative-positioned panel
@@ -219,6 +227,24 @@ export function PreviewRenderer({
     previewConnection.type !== 'none' &&
     (!scrcpyAvailable || scrcpyStatus === 'connected');
 
+  const focusSession = restoreWindowFocus ? keyboardFocusSession : undefined;
+  const currentFocusSession = useRef(focusSession);
+  currentFocusSession.current = focusSession;
+  const restoreRecorder = useCallback(async () => {
+    if (currentFocusSession.current === focusSession)
+      await restoreWindowFocus?.();
+  }, [focusSession, restoreWindowFocus]);
+  const restoreKeyboardSink = useCallback(() => {
+    const sink = document.activeElement;
+    if (
+      restoreWindowFocus &&
+      !document.hasFocus() &&
+      sink?.matches('[data-midscene-keyboard-sink]') &&
+      previewRootRef.current?.contains(sink)
+    )
+      void restoreRecorder().catch(() => window.focus());
+  }, [restoreWindowFocus, restoreRecorder]);
+
   const showManualControlError = useCallback(
     (fallback: string, error?: string) => {
       message.open({
@@ -229,6 +255,18 @@ export function PreviewRenderer({
     },
     [],
   );
+
+  // Capture synchronously before yielding to queued input or pointer dispatch.
+  const captureFrame = useCallback(() => {
+    if (!recordPreviewFrames || !deviceSize) return {};
+    // Use the very same logical dimensions as the pointer projection. The
+    // preview can be scaled down independently of device rotation and DPI.
+    const geometry = { recorderFrameSize: deviceSize };
+    if (!scrcpyAvailable) return geometry;
+    const canvas = previewContentRef.current?.querySelector('canvas');
+    if (!canvas?.width || !canvas.height) return geometry;
+    return { ...geometry, recorderFrame: canvas.toDataURL('image/jpeg', 0.88) };
+  }, [recordPreviewFrames, scrcpyAvailable, deviceSize]);
 
   const clearTextInputTimer = useCallback(() => {
     if (textInputTimerRef.current) {
@@ -248,18 +286,22 @@ export function PreviewRenderer({
 
     pendingTextInputRef.current = '';
     pendingTextInputPointRef.current = null;
+    const frame = captureFrame();
     const previousFlush = textInputFlushPromiseRef.current ?? Promise.resolve();
     const flushPromise = previousFlush
       .catch(() => undefined)
       .then(async () => {
         const res = await enqueueManualControl(() =>
           playgroundSDK.interact({
+            ...frame,
             actionType: 'Input',
             value: text,
             mode: 'typeOnly',
+            ...(focusSession ? { keyboardFocusSession: focusSession } : {}),
             ...(point ? { x: point.x, y: point.y } : {}),
           }),
         );
+        if (res.ok) restoreKeyboardSink();
         if (!res.ok) {
           showManualControlError('Input failed', res.error);
         }
@@ -274,7 +316,10 @@ export function PreviewRenderer({
     textInputFlushPromiseRef.current = trackedFlushPromise;
     return textInputFlushPromiseRef.current;
   }, [
+    captureFrame,
     clearTextInputTimer,
+    focusSession,
+    restoreKeyboardSink,
     enqueueManualControl,
     playgroundSDK,
     showManualControlError,
@@ -282,10 +327,13 @@ export function PreviewRenderer({
 
   const handleTap = useCallback(
     async (point: { x: number; y: number }) => {
+      const frame = captureFrame();
       await flushPendingTextInput();
       const res = await enqueueManualControl(() =>
         playgroundSDK.interact({
+          ...frame,
           actionType: 'Tap',
+          ...(focusSession ? { keyboardFocusSession: focusSession } : {}),
           x: point.x,
           y: point.y,
         }),
@@ -295,8 +343,10 @@ export function PreviewRenderer({
       }
     },
     [
+      captureFrame,
       enqueueManualControl,
       flushPendingTextInput,
+      focusSession,
       playgroundSDK,
       showManualControlError,
     ],
@@ -308,16 +358,18 @@ export function PreviewRenderer({
       end: { x: number; y: number },
       duration: number,
     ) => {
+      const frame = captureFrame();
       await flushPendingTextInput();
       const res = await enqueueManualControl(() =>
-        playgroundSDK.interact(
-          buildManualDragInteractPayload(
+        playgroundSDK.interact({
+          ...frame,
+          ...buildManualDragInteractPayload(
             manualDragActionType,
             start,
             end,
             duration,
           ),
-        ),
+        }),
       );
       if (!res.ok) {
         showManualControlError(`${manualDragActionType} failed`, res.error);
@@ -325,6 +377,7 @@ export function PreviewRenderer({
     },
     [
       enqueueManualControl,
+      captureFrame,
       flushPendingTextInput,
       manualDragActionType,
       playgroundSDK,
@@ -392,15 +445,19 @@ export function PreviewRenderer({
       await flushPendingTextInput();
       const res = await enqueueManualControl(() =>
         playgroundSDK.interact({
+          ...(focusSession ? { keyboardFocusSession: focusSession } : {}),
           actionType: 'KeyboardPress',
           keyName,
         }),
       );
+      if (res.ok) restoreKeyboardSink();
       if (!res.ok) {
         showManualControlError('Keyboard press failed', res.error);
       }
     },
     [
+      focusSession,
+      restoreKeyboardSink,
       enqueueManualControl,
       flushPendingTextInput,
       playgroundSDK,
@@ -439,6 +496,7 @@ export function PreviewRenderer({
 
   return (
     <div
+      ref={previewRootRef}
       style={{ flex: 1, minHeight: 0, height: '100%', position: 'relative' }}
     >
       {showInsecureContextHint && (
@@ -515,6 +573,7 @@ export function PreviewRenderer({
         />
       ) : scrcpyAvailable ? (
         <ScrcpyPanel
+          enableCapture={recordPreviewFrames !== undefined}
           connectingOverlay={connectingOverlay}
           deviceId={previewConnection.deviceId}
           onIntrinsicSize={setStreamSize}
@@ -549,6 +608,7 @@ export function PreviewRenderer({
         onSwipe={handleSwipe}
         scrollEnabled={manualScrollEnabled}
         onWheelScroll={handleWheelScroll}
+        restoreWindowFocus={restoreWindowFocus ? restoreRecorder : undefined}
         keyboardEnabled={manualKeyboardEnabled}
         onTextInput={handleTextInput}
         onKeyboardPress={handleKeyboardPress}

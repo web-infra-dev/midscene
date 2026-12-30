@@ -18,9 +18,25 @@ export type PlaywrightNodeContext<TContext> = WebNodeContext<TContext>;
 export type PlaywrightCookieProfileContext<TContext> =
   CookieProfileContext<TContext>;
 
+export const playwrightStrategies = [
+  'auto-fallback',
+  'script-only',
+  'ai-only',
+] as const;
+
+export type PlaywrightStrategy = (typeof playwrightStrategies)[number];
+
 /** Dependencies and source resolvers used by the Playwright preset Nodes. */
 export interface PlaywrightTestRunnerOptions
   extends WebTestRunnerOptions<PlaywrightTestRunnerAgent> {
+  /**
+   * Default execution strategy for `playwright` steps that do not set
+   * `strategy` explicitly. Defaults to `'auto-fallback'`, which runs the
+   * script first and falls back to AI `intent` only on eligible runtime
+   * failures (script read, compile, load, and assertion errors are not
+   * recovered).
+   */
+  playwrightStrategy?: PlaywrightStrategy;
   /**
    * Send runtime failures, intent and screenshots to the insight model.
    * Unset by default (only opted-in steps). Explicit false blocks all steps.

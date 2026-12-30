@@ -650,6 +650,105 @@ describe('ScrcpyScreenshotManager', () => {
       expect(decode).not.toHaveBeenCalled();
     });
 
+    describe('first keyframe wakeup', () => {
+      function setup() {
+        rs.useFakeTimers();
+        const manager = createManager({} as any);
+        const stream = manager as any;
+        prepareCachedPlanningFrame(manager, { roundTripUs: 10_000n });
+        stream.clearFrameCache();
+        stream.spsHeader = null;
+        stream.streamStartupWindow = { deadlineAt: Date.now() + 5_000 };
+        const decode = rs
+          .spyOn(stream, 'decodeH264ToJpeg')
+          .mockResolvedValue(jpegFrame());
+        return { manager, stream, decode };
+      }
+
+      it('wakes concurrent callers on a fresh keyframe without waiting for the next header poll', async () => {
+        const { manager, stream, decode } = setup();
+        const captures = [
+          manager.getScreenshotJpeg(),
+          manager.getScreenshotJpeg(),
+        ];
+        await rs.advanceTimersByTimeAsync(5);
+        stream.processFrame(spsPacket());
+        stream.processFrame(
+          dataPacket(1, 2_000_000n),
+          stream.streamReaderEpoch - 1,
+        );
+        await rs.advanceTimersByTimeAsync(5);
+        expect(decode).not.toHaveBeenCalled();
+        stream.processFrame(dataPacket(2, 2_000_000n));
+        await rs.advanceTimersByTimeAsync(0);
+        expect(decode).toHaveBeenCalledTimes(2);
+        expect(decode).toHaveBeenCalledWith(
+          Buffer.concat([spsPacket().data, idrFrame(2)]),
+        );
+        await expect(Promise.all(captures)).resolves.toEqual([
+          jpegFrame(),
+          jpegFrame(),
+        ]);
+        expect(stream.keyframeResolvers).toHaveLength(0);
+        expect(rs.getTimerCount()).toBe(0);
+      });
+
+      it('keeps the full startup window when configuration precedes a slow keyframe', async () => {
+        const { manager, stream, decode } = setup();
+        const capture = manager.getScreenshotJpeg();
+        await rs.advanceTimersByTimeAsync(5);
+        stream.processFrame(spsPacket());
+        await rs.advanceTimersByTimeAsync(4_990);
+        expect(decode).not.toHaveBeenCalled();
+        stream.processFrame(dataPacket(3, 2_000_000n));
+        await expect(capture).resolves.toEqual(jpegFrame());
+        expect(stream.keyframeResolvers).toHaveLength(0);
+      });
+
+      it('drops pending wakeups on disconnect and ignores packets from the replaced reader', async () => {
+        const { manager, stream, decode } = setup();
+        const previousReader = stream.streamReaderEpoch;
+        const pending = expect(
+          manager.getScreenshotJpeg(),
+        ).rejects.toBeInstanceOf(ScrcpyFreshFrameUnavailableError);
+        await rs.advanceTimersByTimeAsync(5);
+        await manager.disconnect();
+        expect(stream.keyframeResolvers).toHaveLength(0);
+        await rs.advanceTimersByTimeAsync(5_000);
+        await pending;
+
+        prepareCachedPlanningFrame(manager, { roundTripUs: 10_000n });
+        stream.clearFrameCache();
+        stream.spsHeader = null;
+        stream.streamStartupWindow = { deadlineAt: Date.now() + 5_000 };
+        const next = manager.getScreenshotJpeg();
+        await rs.advanceTimersByTimeAsync(5);
+        stream.processFrame(spsPacket(), previousReader);
+        stream.processFrame(dataPacket(1, 2_000_000n), previousReader);
+        await rs.advanceTimersByTimeAsync(5);
+        expect(decode).not.toHaveBeenCalled();
+        stream.processFrame(spsPacket());
+        stream.processFrame(dataPacket(2, 2_000_000n));
+        await expect(next).resolves.toEqual(jpegFrame());
+        expect(stream.keyframeResolvers).toHaveLength(0);
+      });
+
+      it('expires and cleans up when no configuration arrives', async () => {
+        const { manager, stream, decode } = setup();
+        const check = expect(manager.getScreenshotJpeg()).rejects.toMatchObject(
+          {
+            failureKind: 'stream-startup',
+            timeoutMs: 5_000,
+          },
+        );
+        await rs.advanceTimersByTimeAsync(5_000);
+        await check;
+        expect(decode).not.toHaveBeenCalled();
+        expect(stream.keyframeResolvers).toHaveLength(0);
+        expect(rs.getTimerCount()).toBe(0);
+      });
+    });
+
     it('uses the startup timeout while waiting for the first data frame of a new stream', async () => {
       const manager = createManager({} as any);
       (manager as any).spsHeader = Buffer.from('header');

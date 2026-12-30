@@ -13,7 +13,10 @@ export function IssueInformation({
   return (
     <>
       {issues
-        .filter((issue) => issue.code === 'NOT_RUN')
+        .filter(
+          (issue) =>
+            issue.code === 'NOT_RUN' && issue.origin !== 'step-warning',
+        )
         .map((issue) => {
           const links = [...new Set(issue.relatedStepIds)].filter(
             (id) => id !== currentStepId && navigableStepIds?.has(id),

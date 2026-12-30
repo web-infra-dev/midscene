@@ -1,9 +1,12 @@
-# login to sauce demo, extract the items info into a json file, and assert the price of 'Sauce Labs Fleece Jacket'
-
+# Batch files can run concurrently. Establish this page's own login session.
 web:
-  url: https://www.saucedemo.com/inventory.html
+  serve: ../../scripts/e2e/site
+  url: shop.html
 
 tasks:
-  - name: check login status
+  - name: check login status after reload
     flow:
-      - aiAssert: there is no login button in the page
+      - aiAction: type 'standard_user' in user name input, type 'secret_sauce' in password, click 'Login'
+      - aiWaitFor: there are products displayed on the page
+      - aiAction: refresh the page
+      - aiAssert: The inventory still shows Sauce Labs Backpack and there is no login button

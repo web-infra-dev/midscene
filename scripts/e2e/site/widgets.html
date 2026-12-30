@@ -1,0 +1,18 @@
+<!doctype html>
+<title>Components</title>
+<link rel="stylesheet" href="base.css" />
+<nav style="float: left; width: 25%">
+  <h2>Components</h2>
+  Button<br />Input<br />Form<br /><a href="?icon">Icon</a
+  ><br />Checkbox<br />Radio<br />Slider<br />Switch
+</nav>
+<main>
+  <h2>Form demo</h2>
+  <input type="password" placeholder="Password" />
+</main>
+<script>
+  if (location.search === '?icon') {
+    document.querySelector('main').innerHTML =
+      '<h2>Icon</h2><input type="search" placeholder="Search icon here"><p>⏸ Pause</p>';
+  }
+</script>

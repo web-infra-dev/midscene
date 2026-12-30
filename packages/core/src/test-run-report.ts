@@ -201,6 +201,12 @@ export interface TestRunReportDocumentPlan {
   afterAll: TestRunReportPlannedStep[];
 }
 
+export interface TestRunReportStepWarning {
+  code?: string;
+  title: string;
+  message?: string;
+}
+
 interface TestRunReportStepBase {
   id: string;
   planStepId?: string;
@@ -242,6 +248,8 @@ export type TestRunReportStep = TestRunReportStepBase &
         startedAt: string;
         endedAt: string;
         durationMs: number;
+        /** Structured warnings emitted while this Step executed. */
+        warnings?: TestRunReportStepWarning[];
         notRunReason?: never;
         blockedBy?: never;
       }
@@ -252,6 +260,7 @@ export type TestRunReportStep = TestRunReportStepBase &
         startedAt?: never;
         endedAt?: never;
         durationMs?: never;
+        warnings?: never;
       }
   );
 

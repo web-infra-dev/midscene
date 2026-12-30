@@ -1,56 +1,45 @@
-import { sleep } from '@midscene/core/utils';
-import { beforeAll, describe, it, rs } from '@rstest/core';
+import { afterAll, beforeAll, describe, it, rs } from '@rstest/core';
+import { useDeviceSite } from '../../../../scripts/e2e/use-site';
 import {
   type IOSAgent,
   agentFromWebDriverAgent,
   checkIOSEnvironment,
 } from '../../src';
 
+const siteUrl = useDeviceSite();
+
 rs.setConfig({
   testTimeout: 240 * 1000,
   hookTimeout: 240 * 1000, // Add hook timeout for beforeAll
 });
 
-describe('Test eBay search', () => {
-  let agent: IOSAgent | null = null;
+describe('Headphone search', () => {
+  let agent: IOSAgent;
 
   beforeAll(async () => {
-    try {
-      // Check if iOS environment is available before running tests
-      const envCheck = await checkIOSEnvironment();
-      if (!envCheck.available) {
-        console.warn(`iOS environment check failed: ${envCheck.error}`);
-        // Skip test if environment is not available
-        return;
-      }
-
-      agent = await agentFromWebDriverAgent({
-        aiActionContext:
-          'If any location, permission, user agreement, cookies popup, click agree or allow. If login page pops up, close it.',
-      });
-      await agent.launch('https://www.ebay.com');
-      await sleep(5000); // Wait for page to load
-    } catch (error) {
-      console.warn(`Setup failed, skipping test: ${error}`);
-      // Skip test if setup fails
+    const envCheck = await checkIOSEnvironment();
+    if (!envCheck.available) {
+      throw new Error(`iOS environment check failed: ${envCheck.error}`);
     }
-  }, 240 * 1000); // Explicit timeout for beforeAll
+    agent = await agentFromWebDriverAgent({
+      aiActionContext: 'Dismiss any browser startup popups.',
+    });
+    await agent.launch(siteUrl('search.html'));
+    await agent.aiWaitFor('The Search input and Search button are visible');
+  });
+
+  afterAll(async () => {
+    await agent?.destroy();
+  });
 
   it(
     'search headphones',
     async () => {
-      if (!agent) {
-        console.warn('Agent not initialized, skipping test');
-        return;
-      }
-
       // 👀 type keywords, perform a search
       await agent.aiAct('type "Headphones" in search box, click search button');
 
       // 👀 wait for the loading
       await agent.aiWaitFor('there is at least one headphone item on page');
-      // or you may use a plain sleep:
-      // await sleep(5000);
 
       // 👀 understand the page content, find the items
       const items = await agent.aiQuery(

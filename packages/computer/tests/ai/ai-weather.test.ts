@@ -1,6 +1,9 @@
 import { beforeAll, describe, expect, it, rs } from '@rstest/core';
+import { useSite } from '../../../../scripts/e2e/use-site';
 import { type ComputerAgent, agentFromComputer } from '../../src';
 import { openBrowserAndNavigate } from './test-utils';
+
+const siteUrl = useSite();
 
 rs.setConfig({
   testTimeout: 120 * 1000,
@@ -19,16 +22,16 @@ describe('computer weather query automation', () => {
   });
 
   it(
-    'should query San Jose tomorrow weather temperature on Google',
+    'should query San Jose tomorrow weather temperature',
     async () => {
       if (isCacheEnabled) {
         rs.setConfig({ testTimeout: 1000 * 1000 });
       }
 
-      await openBrowserAndNavigate(agent, 'https://www.google.com');
+      await openBrowserAndNavigate(agent, siteUrl('search.html'));
 
       // Wait for page to load
-      await agent.aiWaitFor('The Google search box is visible');
+      await agent.aiWaitFor('The search box is visible');
 
       // Search for San Jose tomorrow weather
       await agent.aiAct(
@@ -48,8 +51,7 @@ describe('computer weather query automation', () => {
       console.log('Tomorrow temperature in San Jose:', temperature);
 
       // Verify we got a temperature value
-      expect(temperature).toBeTruthy();
-      expect(temperature).toMatch(/\d+°[CF]/);
+      expect(temperature).toBe('19°C');
     },
     360 * 1000,
   );

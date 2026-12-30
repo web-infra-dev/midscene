@@ -12,11 +12,13 @@ export type {
   SetCookiesNodeResult,
   SetViewportSizeNodeInput,
 } from '@/common/test-runner/nodes';
-export type {
-  PlaywrightTestRunnerOptions,
-  PlaywrightTestRunnerAgent,
-  PlaywrightCookieProfileContext,
-  PlaywrightNodeContext,
+export {
+  playwrightStrategies,
+  type PlaywrightStrategy,
+  type PlaywrightTestRunnerOptions,
+  type PlaywrightTestRunnerAgent,
+  type PlaywrightCookieProfileContext,
+  type PlaywrightNodeContext,
 } from './types';
 export { playwrightAgentTestRunnerNodeDefinitions } from './agent-nodes';
 export {

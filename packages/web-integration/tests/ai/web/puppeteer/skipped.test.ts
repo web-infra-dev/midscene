@@ -1,12 +1,15 @@
 import { PuppeteerAgent } from '@/puppeteer';
 import { sleep } from '@midscene/core/utils';
 import { describe, expect, it } from '@rstest/core';
+import { useSite } from '../../../../../../scripts/e2e/use-site';
 import {
   LONG_TEST_TIMEOUT,
   createTestContext,
   getFixturePath,
 } from './test-utils';
 import { launchPage } from './utils';
+
+const siteUrl = useSite();
 
 /**
  * These tests are skipped by default because they are long-running
@@ -20,12 +23,9 @@ describe(
     it.skip(
       'long task',
       async () => {
-        const { originPage, reset } = await launchPage(
-          'https://www.github.com/signup',
-          {
-            headless: false,
-          },
-        );
+        const { originPage, reset } = await launchPage(siteUrl('signup.html'), {
+          headless: false,
+        });
         ctx.resetFn = reset;
         ctx.agent = new PuppeteerAgent(originPage, {
           persistExecutionDump: true,
@@ -46,12 +46,9 @@ describe(
     it.skip(
       'search Video of Midscene',
       async () => {
-        const { originPage, reset } = await launchPage(
-          'https://www.bilibili.com/',
-          {
-            headless: false,
-          },
-        );
+        const { originPage, reset } = await launchPage(siteUrl('video.html'), {
+          headless: false,
+        });
         ctx.resetFn = reset;
         ctx.agent = new PuppeteerAgent(originPage, {
           persistExecutionDump: true,
@@ -67,12 +64,9 @@ describe(
     it.skip(
       'drag and drop',
       async () => {
-        const { originPage, reset } = await launchPage(
-          'https://cpstest.org/drag-test.php',
-          {
-            headless: false,
-          },
-        );
+        const { originPage, reset } = await launchPage(siteUrl('drag.html'), {
+          headless: false,
+        });
         ctx.resetFn = reset;
         ctx.agent = new PuppeteerAgent(originPage);
 
@@ -90,19 +84,16 @@ describe(
     it.skip(
       'take note',
       async () => {
-        const { originPage, reset } = await launchPage(
-          'https://www.baidu.com/',
-          {
-            headless: false,
-          },
-        );
+        const { originPage, reset } = await launchPage(siteUrl('search.html'), {
+          headless: false,
+        });
         ctx.resetFn = reset;
         ctx.agent = new PuppeteerAgent(originPage);
 
         await sleep(10 * 1000);
 
         await ctx.agent.aiAct(
-          '看下百度热搜的第五条标题（看一下，不用点击），查一下北京天气，再查下杭州天气，去 bing.com ，搜索关键字是百度热搜第五条 + 上海的最高气温',
+          `看下百度热搜的第五条标题（看一下，不用点击），查一下北京天气，再查下杭州天气，去 ${siteUrl('search.html')} ，搜索关键字是百度热搜第五条 + 上海的最高气温`,
         );
       },
       LONG_TEST_TIMEOUT,

@@ -364,4 +364,35 @@ describe('iOS input focus readiness', () => {
     ).resolves.toBe(true);
     expect(visibleCalls).toBe(1);
   });
+
+  it('sends leading and trailing spaces intact to /wda/keys in bulk append mode', async () => {
+    const device = new IOSDevice({ autoDismissKeyboard: false });
+    const backend = (device as any).wdaBackend as IOSWebDriverClient;
+    (backend as any).sessionId = 'session';
+    const keys: string[] = [];
+    rs.spyOn(backend as any, 'makeRequest').mockImplementation(
+      async (method, path, data) => {
+        const endpoint = String(path);
+        if (
+          method === 'GET' &&
+          endpoint === '/session/session/element/active'
+        ) {
+          return { value: { ELEMENT: 'field' } };
+        }
+        if (method === 'POST' && endpoint === '/session/session/wda/keys') {
+          keys.push(...(data as { value: string[] }).value);
+          return { value: null };
+        }
+        throw new Error(`Unexpected WDA request: ${method} ${endpoint}`);
+      },
+    );
+
+    const value = '  hello  world  ';
+    await device.inputPrimitives.keyboard.typeText(value, {
+      replace: false,
+      autoDismissKeyboard: false,
+    });
+
+    expect(keys.join('')).toBe(value);
+  });
 });

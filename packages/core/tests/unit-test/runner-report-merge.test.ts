@@ -832,6 +832,42 @@ describe('merging Midscene Test reports', () => {
     });
   });
 
+  test('preserves step warnings when merging Test Runner reports', () => {
+    const first = runnerDump('group-a');
+    const firstStep =
+      first.projects[0].documents[0].cases[0].attempts[0].steps[0];
+    if (firstStep.status !== 'not-run') {
+      firstStep.warnings = [
+        {
+          code: 'EXPECT_FALLBACK',
+          title: 'Verified via screenshot assertion',
+          message: 'Playwright expect failed; AI screenshot check passed.',
+        },
+      ];
+    }
+    const { mergedReportPath } = mergeReportFiles({
+      htmlPaths: [
+        writeSource('warn-a', first),
+        writeSource('warn-b', runnerDump('group-b')),
+      ],
+      outputDir: directory,
+      outputName: 'merged-warnings',
+    });
+    const merged = extractTestRunReportDumpSync(mergedReportPath)!;
+    const mergedFirstStep =
+      merged.projects[0].documents[0].cases[0].attempts[0].steps[0];
+    expect(mergedFirstStep.status).toBe('success');
+    if (mergedFirstStep.status !== 'not-run') {
+      expect(mergedFirstStep.warnings).toEqual([
+        {
+          code: 'EXPECT_FALLBACK',
+          title: 'Verified via screenshot assertion',
+          message: 'Playwright expect failed; AI screenshot check passed.',
+        },
+      ]);
+    }
+  });
+
   test('keeps pure Agent report merges in their original format', () => {
     const { mergedReportPath } = mergeReportFiles({
       htmlPaths: [writeSource('plain')],

@@ -25,6 +25,7 @@ import {
   sanitizeReportError,
   sanitizeReportText,
   sanitizeReportValue,
+  sanitizeStepWarnings,
 } from './sanitize';
 import { reportStepTitle } from './test-plan';
 import type { RunReportCaseInput, RunReportInput } from './types';
@@ -230,6 +231,8 @@ const buildStep = (
     context.missingMetrics.add(reason);
   }
 
+  const warnings = sanitizeStepWarnings(step.report?.warnings);
+
   const title = reportStepTitle(step.node, step.input);
   return {
     id: stepId,
@@ -268,6 +271,7 @@ const buildStep = (
         }
       : {}),
     ...(step.error ? { error: sanitizeReportError(step.error) } : {}),
+    ...(warnings.length > 0 ? { warnings } : {}),
     ...(step.status === 'failed' && step.report?.aiAnalysis
       ? { aiAnalysis: sanitizeReportText(step.report.aiAnalysis, 1200) }
       : {}),

@@ -12,6 +12,7 @@ import { contextBridge, ipcRenderer } from 'electron';
  */
 
 const electronShellApi: ElectronShellApi = {
+  focusRecorder: () => ipcRenderer.invoke(IPC_CHANNELS.focusRecorder),
   closeWindow: () => ipcRenderer.invoke(IPC_CHANNELS.closeWindow),
   minimizeWindow: () => ipcRenderer.invoke(IPC_CHANNELS.minimizeWindow),
   openExternalUrl: (url) =>
