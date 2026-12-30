@@ -1,0 +1,235 @@
+/* Integrated Local Skin Showcase Shell (isolated under .sk-*) */
+.sk-root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Hiragino Sans GB", sans-serif;
+}
+
+.sk-root,
+.sk-root *,
+.sk-root *::before,
+.sk-root *::after {
+  box-sizing: border-box;
+}
+
+.sk-bar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  flex: none;
+  min-height: 44px;
+  padding: 5px 16px;
+  background: #14161b;
+  color: rgba(255, 255, 255, 0.78);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 12px;
+}
+
+.sk-bar-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sk-grp {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.sk-grp-lbl {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.42);
+  margin-right: 3px;
+  white-space: nowrap;
+}
+
+.sk-tab {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  font: inherit;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.sk-tab:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+
+.sk-tab.is-on {
+  background: #ffffff;
+  color: #111318;
+  font-weight: 600;
+}
+
+.sk-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.sk-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+}
+
+.sk-note {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.56);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 360px;
+}
+
+/* Overview Gallery View */
+.sk-gallery {
+  flex: 1;
+  background: #f7f8fa;
+  color: #17181b;
+  padding: 32px 28px 64px;
+}
+
+.sk-gallery-in {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.sk-gallery-head h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #111318;
+}
+
+.sk-gallery-head p {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  color: #555d6d;
+  line-height: 1.6;
+}
+
+.sk-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sk-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 18px 20px;
+  border-radius: 12px;
+  border: 1px solid #e4e6ec;
+  background: #ffffff;
+  cursor: pointer;
+  gap: 10px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s
+    ease;
+}
+
+.sk-card:hover {
+  border-color: #b7becb;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  transform: translateY(-1px);
+}
+
+.sk-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sk-card-author {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #f1f2f5;
+  color: #555d6d;
+  font-weight: 500;
+}
+
+.sk-card-key {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  color: #7b8394;
+}
+
+.sk-card-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: #111318;
+}
+
+.sk-card-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #555d6d;
+  flex: 1;
+}
+
+.sk-swatches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid #eceef2;
+}
+
+.sk-swatch-chip {
+  flex: 1;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+}
+
+@media (max-width: 980px) {
+  .sk-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sk-note {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .sk-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .sk-grp {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
