@@ -106,20 +106,18 @@ export {
   type VerifyElementDescriptionAtPointOptions,
 } from './element-describer';
 export {
-  deriveEchoSidecarPath,
   loadReplayBook,
   parseReplayBookObject,
   parseReplayBookYaml,
   replayBookSchema,
   replayBookStepFramesSchema,
   replayBookStepSchema,
+  stringifyReplayBookYaml,
   type LoadedReplayBook,
   type LoadedReplayFrame,
   type ReplayBook,
-  type ReplayBookMeta,
   type ReplayBookStep,
   type ReplayBookStepFrames,
-  type ReplayBookTask,
 } from './replay-book';
 
 // Dump utilities

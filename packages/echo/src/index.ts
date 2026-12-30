@@ -31,11 +31,11 @@ export {
   type MatchEchoOptions,
 } from './types';
 export {
-  parseEchoSidecarObject,
-  parseEchoSidecarYaml,
+  parseEchoFrameObject,
+  parseEchoFrameYaml,
   toEchoPointKey,
-  findEchoSidecarEntry,
+  findEchoPointEntry,
   type EchoPointKey,
-  type EchoSidecarEntry,
-  type EchoSidecar,
+  type EchoPointEntry,
+  type EchoFramePoints,
 } from './sidecar';

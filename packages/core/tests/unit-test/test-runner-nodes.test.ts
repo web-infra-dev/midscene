@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { describe, expect, it, rs } from '@rstest/core';
 import { Agent } from '../../src/agent/agent';
 import { commonAgentTestRunnerNodeDefinitions } from '../../src/agent/test-runner-nodes';
@@ -185,6 +186,7 @@ describe('Agent Test Runner Node definitions', () => {
       ['aiWaitFor', 'prompt'],
       ['javascript', 'script'],
       ['runGherkinScenario', 'scenario'],
+      ['_replay', 'file'],
       ['action', undefined],
     ]);
   });
@@ -420,6 +422,94 @@ describe('Agent Test Runner Node definitions', () => {
         },
       ),
     ).rejects.toThrow('with input()');
+  });
+
+  it('resolves _replay paths relative to sourceFile or cwd and forwards options with cancellation', async () => {
+    const definition = commonAgentTestRunnerNodeDefinitions.find(
+      (node) => node.name === '_replay',
+    )!;
+    const signal = new AbortController().signal;
+    const _replay = rs.fn().mockResolvedValue(undefined);
+
+    const relativeResult = await definition.execute(
+      { _replay },
+      definition.inputSchema.parse({
+        file: '../replays/baidu.replay.yaml',
+        options: {
+          selfHealing: 'step',
+          selfHealingLimit: 2,
+          context: '',
+        },
+      }),
+      {
+        signal,
+        sourceFile: '/workspace/project/cases/search/baidu.yaml',
+      },
+    );
+
+    expect(relativeResult).toEqual({
+      summary: 'Replayed: ../replays/baidu.replay.yaml',
+    });
+    expect(_replay).toHaveBeenCalledWith(
+      resolve('/workspace/project/cases/replays/baidu.replay.yaml'),
+      {
+        selfHealing: 'step',
+        selfHealingLimit: 2,
+        context: '',
+        abortSignal: signal,
+      },
+    );
+
+    await definition.execute(
+      { _replay },
+      definition.inputSchema.parse({
+        file: './local.replay.yml',
+        options: { selfHealing: false },
+      }),
+      { signal },
+    );
+    expect(_replay).toHaveBeenLastCalledWith(
+      resolve(process.cwd(), './local.replay.yml'),
+      {
+        selfHealing: false,
+        abortSignal: signal,
+      },
+    );
+  });
+
+  it('does not dispatch an already-aborted _replay', async () => {
+    const definition = commonAgentTestRunnerNodeDefinitions.find(
+      (node) => node.name === '_replay',
+    )!;
+    const controller = new AbortController();
+    const reason = new Error('Stopped replay');
+    controller.abort(reason);
+    const _replay = rs.fn();
+    await expect(
+      definition.execute(
+        { _replay },
+        definition.inputSchema.parse({ file: './baidu.replay.yaml' }),
+        { signal: controller.signal },
+      ),
+    ).rejects.toBe(reason);
+    expect(_replay).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {},
+    { file: '' },
+    { file: '   ' },
+    { file: './a.replay.yaml', extra: true },
+    { file: './a.replay.yaml', options: { selfHealing: true } },
+    { file: './a.replay.yaml', options: { selfHealing: 'invalid' } },
+    { file: './a.replay.yaml', options: { selfHealingLimit: -1 } },
+    { file: './a.replay.yaml', options: { selfHealingLimit: 1.5 } },
+    { file: './a.replay.yaml', options: { unknownOption: 1 } },
+  ])('rejects invalid _replay input: %j', (input) => {
+    const definition = commonAgentTestRunnerNodeDefinitions.find(
+      (node) => node.name === '_replay',
+    )!;
+    expect(definition.inputSchema.safeParse(input).success).toBe(false);
   });
 
   it('keeps multimodal prompts and method options nested', () => {

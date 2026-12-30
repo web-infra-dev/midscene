@@ -1,10 +1,9 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { type EchoSidecar, parseEchoSidecarYaml } from '@midscene/echo';
+import { type EchoFramePoints, parseEchoFrameObject } from '@midscene/echo';
 import { imageInfoOfBase64 } from '@midscene/shared/img';
 import {
   type ReplayBook,
-  deriveEchoSidecarPath,
   getImageMimeType,
   parseReplayBookYaml,
 } from './schema';
@@ -12,11 +11,10 @@ import {
 export interface LoadedReplayFrame {
   relativePath: string;
   filePath: string;
-  echoSidecarPath: string;
   width: number;
   height: number;
   dataUrl: string;
-  echoSidecar?: EchoSidecar;
+  echo?: EchoFramePoints;
 }
 
 export interface LoadedReplayBook {
@@ -68,40 +66,18 @@ async function assertFileExists(
   }
 }
 
-async function loadEchoSidecarIfPresent(
-  echoSidecarPath: string,
-  width: number,
-  height: number,
-): Promise<EchoSidecar | undefined> {
-  let content: string;
-  try {
-    content = await readFile(echoSidecarPath, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
-      return undefined;
-    }
-    throw error;
-  }
-  try {
-    return parseEchoSidecarYaml(content, { width, height });
-  } catch (error) {
-    throw new Error(
-      `Invalid Echo sidecar "${echoSidecarPath}": ${error instanceof Error ? error.message : String(error)}`,
-      { cause: error },
-    );
-  }
-}
-
-async function loadBeforeFrame(
+async function loadImageFrame(
   relativePath: string,
   filePath: string,
+  label: string,
+  rawEchoEntry?: EchoFramePoints,
 ): Promise<LoadedReplayFrame> {
   let buffer: Buffer;
   try {
     buffer = await readFile(filePath);
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
-      throw new Error(`Missing ReplayBook before frame: "${filePath}"`, {
+      throw new Error(`Missing ReplayBook ${label}: "${filePath}"`, {
         cause: error,
       });
     }
@@ -111,21 +87,26 @@ async function loadBeforeFrame(
   const mime = getImageMimeType(filePath);
   const dataUrl = `data:${mime};base64,${buffer.toString('base64')}`;
   const { width, height } = await imageInfoOfBase64(dataUrl);
-  const echoSidecarPath = deriveEchoSidecarPath(filePath);
-  const echoSidecar = await loadEchoSidecarIfPresent(
-    echoSidecarPath,
-    width,
-    height,
-  );
+
+  let echo: EchoFramePoints | undefined;
+  if (rawEchoEntry) {
+    try {
+      echo = parseEchoFrameObject(rawEchoEntry, { width, height });
+    } catch (error) {
+      throw new Error(
+        `Invalid Echo annotation for "${relativePath}": ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      );
+    }
+  }
 
   return {
     relativePath,
     filePath,
-    echoSidecarPath,
     width,
     height,
     dataUrl,
-    echoSidecar,
+    ...(echo ? { echo } : {}),
   };
 }
 
@@ -151,6 +132,25 @@ export async function loadReplayBook(
   }
 
   const book = parseReplayBookYaml(yamlText);
+  const echoByAbsPath = new Map<
+    string,
+    { rawKey: string; entry: EchoFramePoints }
+  >();
+  for (const [rawKey, entry] of Object.entries(book.echo ?? {})) {
+    const absPath = resolveContainedAssetPath(
+      baseDir,
+      rawKey,
+      `echo["${rawKey}"]`,
+    );
+    const existing = echoByAbsPath.get(absPath);
+    if (existing) {
+      throw new Error(
+        `Duplicate ReplayBook echo frame entry: "${existing.rawKey}" and "${rawKey}" resolve to the same image`,
+      );
+    }
+    echoByAbsPath.set(absPath, { rawKey, entry });
+  }
+
   const frames = new Map<string, LoadedReplayFrame>();
   const checkedAfterPaths = new Set<string>();
 
@@ -170,12 +170,23 @@ export async function loadReplayBook(
     if (!frames.has(beforePath)) {
       frames.set(
         beforePath,
-        await loadBeforeFrame(step.frames.before, beforePath),
+        await loadImageFrame(
+          step.frames.before,
+          beforePath,
+          'before frame',
+          echoByAbsPath.get(beforePath)?.entry,
+        ),
       );
     }
     if (!checkedAfterPaths.has(afterPath) && !frames.has(afterPath)) {
       await assertFileExists(afterPath, `step ${stepNum} after frame`);
       checkedAfterPaths.add(afterPath);
+    }
+  }
+
+  for (const [absPath, { rawKey, entry }] of echoByAbsPath.entries()) {
+    if (!frames.has(absPath)) {
+      await loadImageFrame(rawKey, absPath, `echo frame "${rawKey}"`, entry);
     }
   }
 
