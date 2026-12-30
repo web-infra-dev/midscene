@@ -761,7 +761,7 @@ ScreenSize: ${size.width}x${size.height} (DPR: ${size.scale})
     const typeDelay = resolvedInputOptions.keyboardTypeDelay;
     const inputSequentially = shouldInputSequentially(resolvedInputOptions);
 
-    debugDevice(`Typing text: "${text}"`);
+    debugDevice(`Typing text (${text.length} char(s))`);
 
     try {
       await this.prepareTextInput(
