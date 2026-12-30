@@ -19,7 +19,6 @@ import {
   stringifyReplayBookYaml,
 } from '@/replay-book';
 import { collectReportSummary } from '@/report-stats';
-import { ScreenshotItem } from '@/screenshot-item';
 import type { DeviceAction } from '@/types';
 import { afterEach, beforeAll, describe, expect, it, rs } from '@rstest/core';
 import yaml from 'js-yaml';
@@ -280,11 +279,6 @@ function createFakeAgent(
     actionSpace: () => [tapAction, inputAction, dragAction, sleepAction],
     beforeInvokeAction: hooks.beforeInvokeAction,
     afterInvokeAction: hooks.afterInvokeAction,
-    getContext: async () => ({
-      screenshot: ScreenshotItem.create(pngDataUrl200x160, Date.now()),
-      shotSize: { width: 200, height: 160 },
-      shrunkShotToLogicalRatio: 1,
-    }),
   };
 
   const agent = new Agent(fakeInterface, {
