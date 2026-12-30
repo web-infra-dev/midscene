@@ -1,11 +1,7 @@
 /**
  * E2E tests for Chrome extension Recorder mode.
  *
- * Tests combined for speed - single flow through recorder lifecycle:
- * - Switch to Recorder → create session → auto-record → stop
- * - Navigate recording with page filter clicks
- * - Close detail → verify session list → delete session
- * - Switch back to Playground
+ * Verify that a real TodoMVC interaction is retained in the timeline after stopping.
  */
 import path from 'node:path';
 import { sleep } from '@midscene/core/utils';
@@ -61,7 +57,7 @@ describe('chrome extension recorder mode tests', () => {
   });
 
   // ── Combined: full recorder lifecycle ─────────────────────────────────
-  it('recorder: full lifecycle - record, stop, view session, and return', async () => {
+  it('recorder: full lifecycle - record, stop, and verify the timeline', async () => {
     // 1. Switch to Recorder mode
     const switchToRecorder = async () => {
       await agent.aiAct(
@@ -89,7 +85,10 @@ describe('chrome extension recorder mode tests', () => {
 
     // 2. Create recording (auto-starts) and perform actions
     await agent.aiAct(`Click the "New Recording" button in ${SIDE_PANEL}`);
-    await sleep(3000);
+    await agent.aiWaitFor(
+      `${SIDE_PANEL} shows the red REC indicator and a stop button.`,
+      { timeoutMs: 60000, checkIntervalMs: 2000 },
+    );
 
     // Perform an action on the target page to generate events
     await agent.aiAct(
@@ -101,9 +100,15 @@ describe('chrome extension recorder mode tests', () => {
     await agent.aiAct(
       `Click the stop button (square icon) in ${SIDE_PANEL} to stop recording`,
     );
-    await sleep(5000);
+    // Stopping opens the code tab. Inspect the recorded events independently
+    // of how quickly the extension generates YAML.
+    await agent.aiWaitFor(
+      `${SIDE_PANEL} shows the green Ready status instead of the red REC indicator.`,
+      { timeoutMs: 60000, checkIntervalMs: 2000 },
+    );
+    await agent.aiTap(`The "Record Timeline" tab in ${SIDE_PANEL}`);
     await agent.aiAssert(
-      `${SIDE_PANEL} shows the recording has stopped - either displaying a timeline of recorded events, or showing "Generating" progress, or showing generated code`,
+      `${SIDE_PANEL} shows a non-empty recording timeline with a click or input event and a "Resume Recording" button.`,
     );
   });
 });
