@@ -15,6 +15,7 @@ export interface CliInterruptInputSource {
   removeListener(event: 'data', listener: (chunk: unknown) => void): unknown;
   setRawMode?(enabled: boolean): unknown;
   pause?(): unknown;
+  resume?(): unknown;
 }
 
 export interface CliInterruptWaiter {
@@ -61,6 +62,9 @@ function guardTerminalCtrlC(
   input.setRawMode(true);
   try {
     input.on('data', onData);
+    // A previous recording may have explicitly paused stdin. Attaching a
+    // data listener does not resume a paused Node stream.
+    if (input.readableFlowing === false) input.resume?.();
   } catch (error) {
     dispose();
     throw error;

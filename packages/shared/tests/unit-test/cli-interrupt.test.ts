@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import {
   createCliInterruptWaiter,
   hasActiveCliInterruptWaiter,
@@ -146,6 +147,31 @@ describe('waitForCliInterrupt', () => {
     expect(input.readableFlowing).toBe(false);
     expect(input.listenerCount('data')).toBe(0);
     expect(forceExit).toHaveBeenCalledWith(130);
+  });
+
+  it('handles Ctrl+C after the previous recording paused stdin', async () => {
+    const source = new EventEmitter();
+    const input = Object.assign(new PassThrough(), {
+      isTTY: true,
+      isRaw: false,
+      setRawMode(enabled: boolean) {
+        this.isRaw = enabled;
+      },
+    });
+
+    for (let recording = 0; recording < 2; recording++) {
+      const waiter = createCliInterruptWaiter(0, { source, input });
+      try {
+        expect(input.readableFlowing).toBe(true);
+        input.write(Buffer.from([3]));
+        await expect(waiter.result).resolves.toBe('sigint');
+      } finally {
+        waiter.dispose();
+      }
+      expect(input.isRaw).toBe(false);
+      expect(input.readableFlowing).toBe(false);
+      expect(input.listenerCount('data')).toBe(0);
+    }
   });
 
   it('restores the terminal when input listener setup fails', async () => {
