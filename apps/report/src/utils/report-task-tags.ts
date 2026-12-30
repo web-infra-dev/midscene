@@ -2,6 +2,7 @@ import type {
   ExecutionTask,
   ExecutionTaskPlanningLocate,
   ExecutionTaskPlanningParam,
+  ReplaySelfHealingInfo,
 } from '@midscene/core';
 
 type PlanningParam = NonNullable<ExecutionTaskPlanningParam>;
@@ -44,4 +45,22 @@ export function hasDeepLocateFlag(task: ExecutionTask): boolean {
  */
 export function hasObserverAssertionFlag(task: ExecutionTask): boolean {
   return task.recorder?.some((r) => r.timing === 'observed-frame') ?? false;
+}
+
+export function getSelfHealingInfo(
+  task: ExecutionTask,
+): ReplaySelfHealingInfo | undefined {
+  if (task.type !== 'Planning' || task.subType !== 'Plan') {
+    return undefined;
+  }
+
+  const param = task.param as
+    | Pick<PlanningParam, 'replaySelfHealing'>
+    | undefined;
+  const info = param?.replaySelfHealing;
+  if (!info || typeof info.stepId !== 'number') {
+    return undefined;
+  }
+
+  return info;
 }

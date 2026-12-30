@@ -5,6 +5,7 @@ import type {
 } from '@midscene/core';
 import { describe, expect, it } from '@rstest/core';
 import {
+  getSelfHealingInfo,
   hasDeepLocateFlag,
   hasDeepThinkFlag,
   hasObserverAssertionFlag,
@@ -133,5 +134,52 @@ describe('report task tag flags', () => {
     } as unknown as ExecutionTask;
 
     expect(hasObserverAssertionFlag(task)).toBe(false);
+  });
+
+  it('extracts self-healing metadata only from replay self-healing Plan tasks', () => {
+    const selfHealingPlan = {
+      type: 'Planning',
+      subType: 'Plan',
+      taskId: 'plan-self-healing',
+      status: 'finished',
+      param: {
+        replaySelfHealing: {
+          stepId: 1,
+          reason: 'NOT_FOUND',
+          actionState: 'not executed',
+        },
+      },
+    } as unknown as ExecutionTask;
+
+    const normalPlan = {
+      type: 'Planning',
+      subType: 'Plan',
+      taskId: 'plan-normal',
+      status: 'finished',
+      param: {},
+    } as unknown as ExecutionTask;
+
+    const replayStep = {
+      type: 'Planning',
+      subType: 'Step',
+      taskId: 'step-1',
+      status: 'failed',
+      param: {
+        stepId: 1,
+        replaySelfHealing: {
+          stepId: 1,
+          reason: 'NOT_FOUND',
+          actionState: 'not executed',
+        },
+      },
+    } as unknown as ExecutionTask;
+
+    expect(getSelfHealingInfo(selfHealingPlan)).toEqual({
+      stepId: 1,
+      reason: 'NOT_FOUND',
+      actionState: 'not executed',
+    });
+    expect(getSelfHealingInfo(normalPlan)).toBeUndefined();
+    expect(getSelfHealingInfo(replayStep)).toBeUndefined();
   });
 });

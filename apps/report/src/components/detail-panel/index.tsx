@@ -29,7 +29,7 @@ import OpenInPlayground from '../open-in-playground';
 import { capturedAtText } from './capture-time';
 import { sanitizeJsonViewData } from './json-view-data';
 import { getExecutionMarkdownView } from './markdown-view';
-import { StepScreenshots } from './step-screenshots';
+import { StepFrames } from './step-frames';
 
 const ScreenshotDisplay = (props: {
   title: string;
@@ -207,7 +207,7 @@ const DetailPanel = ({
     viewType === VIEW_TYPE_SCREENSHOT &&
     activeTask?.subType === 'Step'
   ) {
-    content = <StepScreenshots task={activeTask} />;
+    content = <StepFrames task={activeTask} />;
   } else if (viewType === VIEW_TYPE_SCREENSHOT) {
     const screenshotItems: {
       timestamp?: number;

@@ -508,7 +508,8 @@
         .deeplocate-tag,
         .xpath-tag,
         .deepthink-tag,
-        .observed-tag {
+        .observed-tag,
+        .selfhealing-tag {
           flex-shrink: 0;
           white-space: nowrap;
         }
@@ -919,23 +920,7 @@
   }
 }
 
-.replay-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-
-  .replay-tag.ant-tag {
-    margin: 0;
-  }
-
-  > span:first-child {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-}
-
-.replay-tag.ant-tag {
+.selfhealing-tag.ant-tag {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
@@ -944,11 +929,4 @@
   line-height: 16px;
   vertical-align: middle;
   white-space: nowrap;
-}
-
-.replay-hit.ant-tag {
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  justify-content: center;
 }
