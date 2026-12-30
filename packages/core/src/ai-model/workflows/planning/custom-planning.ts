@@ -1,4 +1,5 @@
 import { renderUserContext } from '@/agent/prompt-context';
+import { secretPlaceholdersGuidanceForPrompt } from '@/agent/secret-resolver';
 import type { PlanningAIResponse, PlanningAction } from '@/types';
 import { ScreenshotItem } from '../../../screenshot-item';
 import type {
@@ -33,7 +34,7 @@ export function buildCustomPlanningMessages<TParsed>(
     config.buildSystemPrompt(),
     renderUserContext(options.userContext),
   );
-  const userInstructionText = input.userInstruction.text;
+  const userInstructionText = `${input.userInstruction.text}${secretPlaceholdersGuidanceForPrompt(input.userInstruction.text)}`;
   const userInstruction = config.buildUserInstruction
     ? config.buildUserInstruction(userInstructionText)
     : userInstructionText;

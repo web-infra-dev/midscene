@@ -34,6 +34,24 @@ export function normalizeAgentOptions(
     throw new TypeError('opts.aiContexts must be a plain object');
   }
 
+  if (options.secrets !== undefined) {
+    if (
+      typeof options.secrets !== 'object' ||
+      options.secrets === null ||
+      Array.isArray(options.secrets)
+    ) {
+      throw new TypeError('opts.secrets must be a plain object');
+    }
+    for (const [key, value] of Object.entries(options.secrets)) {
+      if (!key.trim()) {
+        throw new TypeError('opts.secrets keys must not be empty');
+      }
+      if (typeof value !== 'string') {
+        throw new TypeError(`opts.secrets["${key}"] must be a string`);
+      }
+    }
+  }
+
   for (const [key, value] of Object.entries(options.aiContexts ?? {})) {
     if (!isAgentAIContextKey(key)) {
       throw new TypeError(`Unknown Agent context key: ${key}`);

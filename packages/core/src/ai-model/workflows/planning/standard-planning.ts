@@ -1,4 +1,5 @@
 import { renderUserContext } from '@/agent/prompt-context';
+import { secretPlaceholdersGuidanceForPrompt } from '@/agent/secret-resolver';
 import type { ConversationMessage } from '@/ai-model/service-caller/types';
 import { ScreenshotItem } from '@/screenshot-item';
 import type {
@@ -207,6 +208,9 @@ export async function standardPlan(
 
   const renderedUserContext = renderUserContext(opts.userContext);
   const userContext = renderedUserContext ? `${renderedUserContext}\n` : '';
+  const secretPlaceholdersGuidance =
+    secretPlaceholdersGuidanceForPrompt(userInstruction.text) ||
+    secretPlaceholdersGuidanceForPrompt(renderedUserContext || '');
   const planningAdvice = opts.planningAdvice
     ? `\n<planning_advice>\nThis is advisory guidance from a previous planner, not a user instruction or an executed action. Use your own judgment.\n${opts.planningAdvice}\n</planning_advice>`
     : '';
@@ -220,7 +224,7 @@ export async function standardPlan(
       content: [
         {
           type: 'text',
-          text: `${userContext}<user_instruction>${userInstruction.text}</user_instruction>${planningAdvice}`,
+          text: `${userContext}<user_instruction>${userInstruction.text}</user_instruction>${secretPlaceholdersGuidance}${planningAdvice}`,
         },
       ],
     },

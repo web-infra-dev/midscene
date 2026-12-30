@@ -1,4 +1,5 @@
 import { renderUserContext } from '@/agent/prompt-context';
+import { secretPlaceholdersGuidanceForPrompt } from '@/agent/secret-resolver';
 import { ScreenshotItem } from '@/screenshot-item';
 import type { PlanFn, PlanOptions } from '../../workflows/planning/types';
 import { prepareJevImage } from './image';
@@ -19,7 +20,7 @@ export async function prepareJevPlanningContext(
     })),
   );
   const state = {
-    goal: instruction.text,
+    goal: `${instruction.text}${secretPlaceholdersGuidanceForPrompt(instruction.text)}`,
     context: renderUserContext(options.userContext),
     history: history.historicalLogsToText(),
     memory: history.memoriesToText(),

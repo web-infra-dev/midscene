@@ -1157,6 +1157,38 @@ export interface AgentOpt {
    * read `agent.metrics` instead.
    */
   onLLMUsage?: (usage: AIUsageInfo) => void;
+
+  /**
+   * Secret values for JIT (Just-In-Time) encryption.
+   *
+   * When performing automated operations that require login, sending account
+   * credentials in plaintext to the LLM may violate compliance requirements.
+   * The `secrets` option allows you to register sensitive information locally
+   * and reference it through placeholders in prompts.
+   *
+   * The LLM only sees the placeholders (e.g. `{{secret:username}}`), and the
+   * actual values are resolved locally just before the input action is executed.
+   *
+   * @example
+   * ```typescript
+   * const agent = new Agent(page, {
+   *   secrets: {
+   *     username: process.env.USERNAME!,
+   *     password: process.env.PASSWORD!,
+   *   },
+   * });
+   *
+   * // The LLM sees: "Log in with {{secret:username}} and {{secret:password}}"
+   * // The actual values are resolved before the Input action is executed
+   * await agent.aiAct('Log in with {{secret:username}} and {{secret:password}}');
+   * ```
+   *
+   * Secret values are resolved locally for the action execution only. The
+   * placeholders remain in prompts, plans, and execution reports. Use
+   * `screenshotMask` (Playwright) when the filled values must also be hidden
+   * from subsequent screenshots.
+   */
+  secrets?: Record<string, string>;
 }
 
 export type TestStatus =

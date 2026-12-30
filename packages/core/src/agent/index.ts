@@ -115,6 +115,12 @@ export type {
   RunGherkinScenarioOptions,
 } from './run-gherkin-scenario';
 
+export {
+  hasSecretPlaceholders,
+  resolveSecrets,
+  resolveSecretsInObject,
+} from './secret-resolver';
+
 export type {
   AgentAIContextKey,
   AgentAIContexts,

@@ -171,6 +171,7 @@ export class TaskExecutor {
       getAbortSignal?: () => AbortSignal | undefined;
       operationResource?: object;
       actionSpace: DeviceAction[];
+      secrets?: Record<string, string>;
     },
   ) {
     this.getDefaultModelRuntime = opts.getDefaultModelRuntime;
@@ -193,6 +194,7 @@ export class TaskExecutor {
       waitAfterAction: opts.waitAfterAction,
       actionReadiness: opts.actionReadiness,
       operationResource: opts.operationResource,
+      secrets: opts.secrets,
     });
   }
 
