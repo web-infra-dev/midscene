@@ -85,6 +85,8 @@ export {
   type AgentOpt,
   type ActOptions,
   type AiActOptions,
+  type ReplayOptions,
+  type ReplaySelfHealing,
   type GherkinStepKeyword,
   type MidsceneUsageMetrics,
   type RunGherkinScenarioOptions,
@@ -103,6 +105,20 @@ export {
   type ElementDescriberRuntime,
   type VerifyElementDescriptionAtPointOptions,
 } from './element-describer';
+export {
+  loadReplayBook,
+  parseReplayBookObject,
+  parseReplayBookYaml,
+  replayBookSchema,
+  replayBookStepFramesSchema,
+  replayBookStepSchema,
+  stringifyReplayBookYaml,
+  type LoadedReplayBook,
+  type LoadedReplayFrame,
+  type ReplayBook,
+  type ReplayBookStep,
+  type ReplayBookStepFrames,
+} from './replay-book';
 
 // Dump utilities
 export {

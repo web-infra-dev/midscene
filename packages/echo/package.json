@@ -26,9 +26,13 @@
     "build:watch": "rslib build --watch --no-clean",
     "test": "rstest"
   },
+  "dependencies": {
+    "js-yaml": "4.3.2"
+  },
   "devDependencies": {
     "@rslib/core": "~0.19.6",
     "@rstest/core": "0.12.0",
+    "@types/js-yaml": "4.0.9",
     "@types/node": "^18.0.0",
     "typescript": "^5.8.3"
   },

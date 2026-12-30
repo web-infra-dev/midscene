@@ -104,6 +104,7 @@ import { MetricsCollector, type MidsceneUsageMetrics } from './metrics';
 import { AgentProgressBus } from './progress';
 import { buildPlanningCacheKey } from './prompt-context';
 import { normalizeRecordToReportScreenshot } from './record-to-report';
+import { runReplayBook } from './replay-book-runner';
 import {
   type RunGherkinScenarioOptions,
   runGherkinScenario,
@@ -170,6 +171,21 @@ export type ActOptions = {
    * disables inherited user context for this call.
    */
   context?: string;
+};
+
+export type ReplaySelfHealing = 'step' | 'task' | false;
+
+/** Options for executing a ReplayBook (.replay.yaml) from the current UI. */
+export type ReplayOptions = Pick<AiActOptions, 'abortSignal' | 'context'> & {
+  /**
+   * How AI self-healing behaves when Echo localization misses or an action fails:
+   * - `'step'` (default): let AI heal only the current step, then resume replay.
+   * - `'task'`: hand off the entire remaining task to AI and exit replay.
+   * - `false`: disable AI self-healing and fail immediately.
+   */
+  selfHealing?: ReplaySelfHealing;
+  /** Maximum AI self-healing triggers across this replay. Omit for unlimited, use 0 to disallow self-healing. */
+  selfHealingLimit?: number;
 };
 
 type AiActInternalOptions = AiActOptions & {
@@ -1334,6 +1350,60 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     return this.withReportOperation(() => this.executeAiAct(taskPrompt, opt));
   }
 
+  /** Replay a ReplayBook (.replay.yaml) from the current UI. Relative paths resolve from process.cwd(). */
+  async _replay(
+    replayBookPath: string,
+    options: ReplayOptions = {},
+  ): Promise<void> {
+    const { selfHealing = 'step', selfHealingLimit } = options;
+    if (
+      selfHealing !== 'step' &&
+      selfHealing !== 'task' &&
+      selfHealing !== false
+    ) {
+      throw new Error('Invalid selfHealing: expected step, task, or false');
+    }
+    if (
+      selfHealingLimit !== undefined &&
+      (!Number.isSafeInteger(selfHealingLimit) || selfHealingLimit < 0)
+    ) {
+      throw new Error('selfHealingLimit must be a non-negative integer');
+    }
+    const replayLocateModel =
+      this.modelConfigManager.getModelConfig('replay-locate');
+    if (replayLocateModel.modelFamily !== 'midscene-echo') {
+      throw new Error(
+        'Replay requires MIDSCENE_REPLAY_LOCATE_MODEL_FAMILY=midscene-echo',
+      );
+    }
+    if (
+      replayLocateModel.authMode &&
+      replayLocateModel.authMode !== 'api-key'
+    ) {
+      throw new Error('Echo only supports API key authentication');
+    }
+    await this.withReportOperation(() =>
+      runReplayBook(replayBookPath, options, {
+        actionSpace: this.fullActionSpace,
+        taskExecutor: this.taskExecutor,
+        replayLocateModel,
+        onReplayUsage: (usage) => {
+          this.usageCallCounter += 1;
+          this.consumeUsage(
+            usage,
+            `callai:${usage.request_id ?? this.usageCallCounter}`,
+          );
+        },
+        getPlanningModel: () =>
+          this.resolveModelRuntime('planning', 'planning'),
+        getLocateModel: () => this.resolveModelRuntime('locate', 'locate'),
+        getUserContext: () => this.resolveUserContext('aiAct', options.context),
+        getReplanningCycleLimit: (planning) =>
+          this.resolveReplanningCycleLimit(planning),
+      }),
+    );
+  }
+
   private async executeAiAct(
     taskPrompt: TUserPrompt,
     opt?: ActOptions,
@@ -1497,7 +1567,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
             },
           ],
         };
-        const yamlFlowStr = yaml.dump(yamlContent);
+        const yamlFlowStr = yaml.dump(yamlContent, { noCompatMode: true });
         this.taskCache.updateOrAppendCacheRecord(
           {
             type: 'plan',

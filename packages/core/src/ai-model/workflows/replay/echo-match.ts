@@ -1,5 +1,6 @@
 import { getModelRuntime } from '@/ai-model/models';
 import { callGenerativeAI } from '@/ai-model/service-caller';
+import type { AIUsageInfo } from '@/types';
 import {
   DEFAULT_ECHO_TIMEOUT_MS,
   type EchoMatchRequest,
@@ -60,7 +61,10 @@ function buildEchoRuntimeConfig(config: IModelConfig): IModelConfig {
 export async function _matchEcho(
   config: IModelConfig,
   request: EchoMatchRequest,
-  options?: MatchEchoOptions & { executionId?: string },
+  options?: MatchEchoOptions & {
+    executionId?: string;
+    onUsage?: (usage: AIUsageInfo) => void;
+  },
 ): Promise<EchoMatchResult> {
   const runtimeConfig = buildEchoRuntimeConfig(config);
   return matchEcho(
@@ -83,7 +87,11 @@ export async function _matchEcho(
             ],
           },
         ],
-        { ...runtime, executionId: options?.executionId },
+        {
+          ...runtime,
+          executionId: options?.executionId,
+          onUsage: options?.onUsage,
+        },
         {
           stream: false,
           abortSignal: transportOptions?.signal,
@@ -91,6 +99,11 @@ export async function _matchEcho(
       );
       return { rawContent, usage };
     },
-    options?.signal ? { signal: options.signal } : undefined,
+    options?.signal || options?.currentImageSize
+      ? {
+          signal: options.signal,
+          currentImageSize: options.currentImageSize,
+        }
+      : undefined,
   );
 }

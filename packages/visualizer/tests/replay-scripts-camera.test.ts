@@ -174,3 +174,33 @@ describe('allScriptsFromDump', () => {
     expect(imageTaskIds).toEqual(['earlier-task', 'later-task']);
   });
 });
+
+it('plays a targetless step with its action and stops at the next step or fallback plan', () => {
+  const step = {
+    type: 'Planning',
+    subType: 'Step',
+    taskId: 'step',
+    uiContext: {
+      screenshot: { base64: 'before' },
+      shotSize: { width: 800, height: 600 },
+    },
+    output: { calls: [] },
+  };
+  const action = createActionTask({
+    width: 800,
+    height: 600,
+    screenshot: 'after',
+    taskId: 'key',
+  });
+  for (const subType of ['Step', 'Plan']) {
+    const scripts = generateAnimationScripts(
+      { tasks: [step, action, { ...step, subType, taskId: 'next' }] } as any,
+      step as any,
+      800,
+      600,
+    );
+    expect(scripts?.some((s) => s.img === 'before')).toBe(true);
+    expect(scripts?.some((s) => s.img === 'after')).toBe(true);
+    expect(scripts?.some((s) => s.taskId === 'next')).toBe(false);
+  }
+});

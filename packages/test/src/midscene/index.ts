@@ -63,6 +63,8 @@ export {
   aiScrollInputSchema,
   javascriptInputSchema,
   observeInputSchema,
+  replayInputSchema,
+  replayOptionsInputSchema,
   runGherkinScenarioInputSchema,
   setAIContextInputSchema,
 } from '@midscene/core/agent/test';
@@ -77,6 +79,8 @@ export type {
   AiScrollNodeInput,
   JavascriptNodeInput,
   ObserveNodeInput,
+  ReplayNodeInput,
+  ReplayNodeOptions,
   RunGherkinScenarioNodeInput,
   SetAIContextNodeInput,
 } from '@midscene/core/agent/test';

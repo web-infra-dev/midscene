@@ -1,10 +1,13 @@
-import { resolve } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import type { Agent } from '@midscene/core/agent';
 import { commonAgentTestRunnerNodeDefinitions } from '@midscene/core/agent/test';
 import { describe, expect, it, rs } from '@rstest/core';
 import { load } from 'js-yaml';
 import {
   NodeRegistry,
+  collectWorkflowDocument,
   createDocumentRuntime,
   defineNode,
   normalizeSteps,
@@ -14,6 +17,7 @@ import { runCollectedCase } from '../src/engine/run-collected-case';
 import {
   type MidsceneUIAgent,
   createMidsceneNodes,
+  replayInputSchema,
   setAIContextInputSchema,
 } from '../src/midscene';
 import type {
@@ -587,6 +591,75 @@ describe('createMidsceneNodes', () => {
     expect(renderNodeSpec(registry.definitions()).markdown).toContain(
       '### `setAIContext`',
     );
+  });
+
+  it('runs _replay from YAML with string shorthand, options, and sourceFile-relative paths', async () => {
+    const _replay = rs.fn(async () => undefined);
+    const agent = { ...commonAgent(), _replay };
+    const registry = new NodeRegistry(
+      createMidsceneNodes({
+        getAgent: () => agent,
+        agentClass: testAgentClass,
+      }),
+    );
+    expect(registry.require('_replay').inputSchema).toBe(replayInputSchema);
+    const tempRoot = mkdtempSync(join(tmpdir(), 'midscene-replay-node-'));
+    try {
+      const yamlDir = join(tempRoot, 'cases', 'checkout');
+      const yamlFile = join(yamlDir, 'order.yaml');
+      const { mkdirSync } = await import('node:fs');
+      mkdirSync(yamlDir, { recursive: true });
+      writeFileSync(
+        yamlFile,
+        `cases:
+  - name: checkout replay
+    steps:
+      - _replay: ../../replays/login.replay.yaml
+      - _replay:
+          file: ./order.replay.yaml
+          options:
+            selfHealing: task
+            selfHealingLimit: 1
+            context: Close promotional modal if visible
+`,
+      );
+      const document = collectWorkflowDocument(
+        {
+          projectId: 'project',
+          sourcePath: 'cases/checkout/order.yaml',
+          absolutePath: yamlFile,
+        },
+        { resolveNode: registry.require.bind(registry) },
+      );
+      const run = await runCollectedCase(document.cases[0], {
+        resolveNode: registry.require.bind(registry),
+      });
+      expect(run.status).toBe('success');
+      expect(run.steps.map((step) => step.output?.summary)).toEqual([
+        'Replayed: ../../replays/login.replay.yaml',
+        'Replayed: ./order.replay.yaml',
+      ]);
+      expect(_replay.mock.calls).toEqual([
+        [
+          join(tempRoot, 'replays', 'login.replay.yaml'),
+          { abortSignal: expect.any(AbortSignal) },
+        ],
+        [
+          join(yamlDir, 'order.replay.yaml'),
+          {
+            selfHealing: 'task',
+            selfHealingLimit: 1,
+            context: 'Close promotional modal if visible',
+            abortSignal: expect.any(AbortSignal),
+          },
+        ],
+      ]);
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true });
+    }
+    const spec = renderNodeSpec(registry.definitions()).markdown;
+    expect(spec).toContain('### `_replay`');
+    expect(spec).toContain('**String shorthand:** Maps to `{ file: value }`.');
   });
 
   it('documents approved effort, without YAML metadata or planning markers in the native Spec', async () => {

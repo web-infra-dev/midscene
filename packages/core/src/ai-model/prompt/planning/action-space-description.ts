@@ -27,6 +27,7 @@ export const serializeActionDescriptions = (
     .dump(actionDescriptions, {
       indent: 2,
       lineWidth: -1,
+      noCompatMode: true,
       noRefs: true,
     })
     .trim();

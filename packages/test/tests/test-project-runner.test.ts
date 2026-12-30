@@ -298,6 +298,25 @@ describe('test project main-process runner', () => {
     ).toEqual(['flows/a.yaml', 'flows/nested/b.yml']);
   });
 
+  it('always ignores ReplayBook YAML files even when colocated under cases', () => {
+    const root = createProject();
+    writeWorkflow(root, 'root.replay.yaml', 'schemaVersion: 1');
+    writeWorkflow(root, 'root.replay.yml', 'schemaVersion: 1');
+    writeWorkflow(root, 'cases/checkout/order.yaml', 'cases: []');
+    writeWorkflow(root, 'cases/checkout/order.replay.yaml', 'schemaVersion: 1');
+    writeWorkflow(root, 'cases/checkout/order.REPLAY.YML', 'schemaVersion: 1');
+    writeWorkflow(root, 'replays/baidu/baidu.replay.yaml', 'schemaVersion: 1');
+
+    expect(
+      discoverTestFiles(root).map((file) => file.slice(root.length + 1)),
+    ).toEqual(['cases/checkout/order.yaml']);
+    expect(
+      discoverTestFiles(root, {
+        include: ['cases/**/*.{yaml,yml}'],
+      }).map((file) => file.slice(root.length + 1)),
+    ).toEqual(['cases/checkout/order.yaml']);
+  });
+
   it('reports an empty final file selection as a preflight failure', async () => {
     const cwd = createProject();
     writeFileSync(
