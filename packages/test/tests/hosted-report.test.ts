@@ -1,4 +1,5 @@
 import {
+  copyFileSync,
   existsSync,
   mkdtempSync,
   readFileSync,
@@ -149,9 +150,14 @@ describe('native Test report ownership', () => {
         expect(readReportArtifactManifest(result.reportPath!)?.kind).toBe(
           'test',
         );
-        expect(readFileSync(result.reportPath!, 'utf8')).not.toContain(
-          'Log - first',
+        // Read the HTML away from report.json so the readers use only the embedded data.
+        const preview = join(root, 'preview.html');
+        copyFileSync(result.reportPath!, preview);
+        expect(await readReportActionDump(preview)).toEqual(dump);
+        expect(readReportRunnerDump(preview)).toEqual(
+          readReportRunnerDump(result.reportPath!),
         );
+        expect(readFileSync(preview, 'utf8')).not.toContain(png);
         expect(
           readdirSync(join(dirname(result.reportPath!), 'screenshots')),
         ).toHaveLength(1);

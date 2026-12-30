@@ -63,6 +63,17 @@ Convert the report file into Markdown and write the result into the `output-mark
 npx @midscene/web report-tool --action to-markdown --htmlPath ./midscene_run/report/puppeteer-2026/index.html --outputDir ./output-markdown
 ```
 
+Directory reports written by a standalone Agent still require HTTP for preview. To open one of these reports or an older directory report directly, export it to a new directory.
+
+```shell
+npx @midscene/web report-tool --action export \
+  --htmlPath ./midscene_run/report/puppeteer-2026/index.html \
+  --outputDir ./exports --outputName preview \
+  --outputFormat html-and-external-assets
+```
+
+After exporting or merging with `html-and-external-assets`, open `index.html` directly to view and replay the report. The page reads embedded data. Tools still use `report.json` to locate external JSON files. Screenshots live only in `screenshots/`, so share the whole directory. If you edit the external JSON, export again to refresh the page.
+
 Merge multiple report files into a single combined report:
 
 ```shell

@@ -63,7 +63,7 @@ export interface ResolvedTestOptions {
 export interface TestOutputDefinition {
   /** Explicit report location, relative to the Test project. Defaults to report/ under the artifact root. */
   reportDir?: string;
-  /** Defaults to a self-contained HTML; external assets require HTTP preview. */
+  /** Both formats open locally. Keep the full directory when sharing external assets. */
   reportFormat?: 'single-html' | 'html-and-external-assets';
 }
 

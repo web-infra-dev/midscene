@@ -71,7 +71,7 @@ export class ReportArtifactWriter {
     return join(dirname(this.entry), path);
   }
 
-  private inlineGroup(
+  private embeddedGroup(
     id: string,
     attributes: ReportGroupAttributes,
     serialized: string,
@@ -82,7 +82,7 @@ export class ReportArtifactWriter {
         attributes: {
           ...attributes,
           'data-group-id': id,
-          'data-screenshot-mode': 'inline',
+          'data-screenshot-mode': this.external ? 'directory' : 'inline',
           'data-report-kind': this.manifest.kind,
         },
       },
@@ -106,8 +106,7 @@ export class ReportArtifactWriter {
     );
     if (this.external)
       await writeReportArtifactFile(this.group(id, attributes), rewritten);
-    else
-      await appendFile(this.entry, this.inlineGroup(id, attributes, rewritten));
+    await appendFile(this.entry, this.embeddedGroup(id, attributes, rewritten));
   }
   addGroupSync(
     id: string,
@@ -121,29 +120,28 @@ export class ReportArtifactWriter {
       const file = this.group(id, attributes);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, rewritten);
-    } else
-      appendFileSync(this.entry, this.inlineGroup(id, attributes, rewritten));
+    }
+    appendFileSync(this.entry, this.embeddedGroup(id, attributes, rewritten));
   }
 
-  private footer(
-    runner: TestRunReportDump | undefined,
-    comment: string,
-  ): string {
-    const data = this.external
-      ? generateReportArtifactScriptTag('report.json')
-      : runner
-        ? generateTestRunReportScriptTag(runner)
-        : '';
-    return `${data}${comment}\n</html>\n`;
+  private footer(runnerJson: string | undefined, comment: string): string {
+    const data = runnerJson ? generateTestRunReportScriptTag(runnerJson) : '';
+    const marker = this.external
+      ? generateReportArtifactScriptTag('report.json', {
+          embeddedSnapshot: true,
+        })
+      : '';
+    return `${data}${marker}${comment}\n</html>\n`;
   }
 
   async finish(runner?: TestRunReportDump, comment = ''): Promise<void> {
+    const runnerJson = runner && JSON.stringify(runner);
     if (this.external) {
-      if (runner) {
+      if (runnerJson) {
         this.manifest.runner = 'data/runner.json';
         await writeReportArtifactFile(
           join(dirname(this.entry), this.manifest.runner),
-          JSON.stringify(runner),
+          runnerJson,
         );
       }
       parseReportArtifactManifest(this.manifest);
@@ -152,17 +150,18 @@ export class ReportArtifactWriter {
         JSON.stringify(this.manifest),
       );
     }
-    await appendFile(this.entry, this.footer(runner, comment));
+    await appendFile(this.entry, this.footer(runnerJson, comment));
     this.images.clear();
   }
   finishSync(runner?: TestRunReportDump, comment = ''): void {
+    const runnerJson = runner && JSON.stringify(runner);
     if (this.external) {
-      if (runner) {
+      if (runnerJson) {
         this.manifest.runner = 'data/runner.json';
         mkdirSync(join(dirname(this.entry), 'data'), { recursive: true });
         writeFileSync(
           join(dirname(this.entry), this.manifest.runner),
-          JSON.stringify(runner),
+          runnerJson,
         );
       }
       parseReportArtifactManifest(this.manifest);
@@ -171,7 +170,7 @@ export class ReportArtifactWriter {
         JSON.stringify(this.manifest),
       );
     }
-    appendFileSync(this.entry, this.footer(runner, comment));
+    appendFileSync(this.entry, this.footer(runnerJson, comment));
     this.images.clear();
   }
 }

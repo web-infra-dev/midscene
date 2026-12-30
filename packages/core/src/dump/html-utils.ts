@@ -124,13 +124,17 @@ function htmlScriptCloseTag(): string {
 }
 
 /** Directory reports declare their data entry separately from the Viewer. */
-export function generateReportArtifactScriptTag(path: string): string {
+export function generateReportArtifactScriptTag(
+  path: string,
+  options?: { embeddedSnapshot: boolean },
+): string {
   assertReportArtifactPath(path);
   return [
     String.fromCharCode(60),
     'script type="',
     REPORT_ARTIFACT_SCRIPT_TYPE,
-    '">',
+    // Mark the DOM as already hydrated. File-based readers still use the manifest.
+    options?.embeddedSnapshot ? '" data-loaded="true">' : '">',
     JSON.stringify(path),
     htmlScriptCloseTag(),
   ].join('');
@@ -214,14 +218,14 @@ export async function streamDumpScriptsAsync(
 
 /** Avoid raw close tokens: this writer itself is bundled into report HTML. */
 export function generateTestRunReportScriptTag(
-  dump: TestRunReportDump,
+  dump: TestRunReportDump | string,
 ): string {
   return [
     String.fromCharCode(60),
     'script type="',
     TEST_RUN_REPORT_SCRIPT_TYPE,
     '">\n',
-    escapeScriptTag(JSON.stringify(dump)),
+    escapeScriptTag(typeof dump === 'string' ? dump : JSON.stringify(dump)),
     '\n',
     htmlScriptCloseTag(),
     '\n',
