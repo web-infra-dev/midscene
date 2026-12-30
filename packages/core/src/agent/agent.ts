@@ -1567,7 +1567,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
             },
           ],
         };
-        const yamlFlowStr = yaml.dump(yamlContent);
+        const yamlFlowStr = yaml.dump(yamlContent, { noCompatMode: true });
         this.taskCache.updateOrAppendCacheRecord(
           {
             type: 'plan',

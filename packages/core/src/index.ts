@@ -112,6 +112,7 @@ export {
   replayBookSchema,
   replayBookStepFramesSchema,
   replayBookStepSchema,
+  stringifyReplayBookYaml,
   type LoadedReplayBook,
   type LoadedReplayFrame,
   type ReplayBook,

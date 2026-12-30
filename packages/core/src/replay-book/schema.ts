@@ -107,6 +107,16 @@ export function parseReplayBookYaml(yamlContent: string): ReplayBook {
   return parseReplayBookObject(doc);
 }
 
+export function stringifyReplayBookYaml(book: ReplayBook): string {
+  const validated = parseReplayBookObject(book);
+  return yaml.dump(validated, {
+    indent: 2,
+    lineWidth: 120,
+    noCompatMode: true,
+    noRefs: true,
+  });
+}
+
 export function getImageMimeType(filePath: string): string {
   const ext = path.extname(filePath).toLowerCase();
   const mime = SUPPORTED_IMAGE_MIME[ext];

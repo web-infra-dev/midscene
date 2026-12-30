@@ -10,6 +10,7 @@ export {
   replayBookSchema,
   replayBookStepFramesSchema,
   replayBookStepSchema,
+  stringifyReplayBookYaml,
   type ReplayBook,
   type ReplayBookStep,
   type ReplayBookStepFrames,

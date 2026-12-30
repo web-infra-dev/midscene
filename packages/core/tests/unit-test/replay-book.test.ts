@@ -13,7 +13,11 @@ import {
   defineAction,
 } from '@/device';
 import { deriveTaskStatus } from '@/dump/task-status';
-import { loadReplayBook, parseReplayBookYaml } from '@/replay-book';
+import {
+  loadReplayBook,
+  parseReplayBookYaml,
+  stringifyReplayBookYaml,
+} from '@/replay-book';
 import { collectReportSummary } from '@/report-stats';
 import { ScreenshotItem } from '@/screenshot-item';
 import type { DeviceAction } from '@/types';
@@ -374,6 +378,22 @@ steps:
       after: './frames/frame-02.png',
     });
     expect(book.steps[1].desc).toBeUndefined();
+
+    const dumpedYaml = stringifyReplayBookYaml({
+      ...book,
+      steps: [
+        {
+          ...book.steps[0],
+          param: { locate: [80, 40], value: '007890' },
+        },
+        ...book.steps.slice(1),
+      ],
+    });
+    expect(dumpedYaml).toContain('y: 28');
+    expect(dumpedYaml).not.toContain("'y':");
+    expect(parseReplayBookYaml(dumpedYaml).steps[0].param?.value).toBe(
+      '007890',
+    );
 
     const duplicateEchoFile = path.join(root, 'dup-echo.replay.yaml');
     await writeFile(
