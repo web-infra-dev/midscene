@@ -301,7 +301,7 @@ jobs:
           shell: pwsh
           command: |
             $logPath = Join-Path $env:MIDSCENE_WINDOWS_DIAGNOSTICS_DIR 'unit-tests.log'
-            pnpm exec nx test @midscene/computer --skip-nx-cache 2>&1 |
+            pnpm --filter @midscene/computer run test:unit 2>&1 |
               Tee-Object -FilePath $logPath
             $testExitCode = $LASTEXITCODE
             if ($testExitCode -ne 0) {
@@ -313,8 +313,6 @@ jobs:
         continue-on-error: true
         timeout-minutes: 10
         env:
-          AI_TEST_TYPE: computer
-          MIDSCENE_WINDOWS_DESKTOP_SMOKE: '1'
           MIDSCENE_WINDOWS_DIAGNOSTICS_DIR: ${{ github.workspace }}/midscene_run/windows-desktop-diagnostics
           MIDSCENE_RUN_DIR: ${{ github.workspace }}/midscene_run
         uses: ./.github/actions/ai-ci
@@ -322,7 +320,7 @@ jobs:
           shell: pwsh
           command: |
             $logPath = Join-Path $env:MIDSCENE_WINDOWS_DIAGNOSTICS_DIR 'live-smoke.log'
-            pnpm exec nx test @midscene/computer --skip-nx-cache -- tests/ai/windows-desktop-smoke.test.ts --retry=0 2>&1 |
+            pnpm --filter @midscene/computer run test:device:windows --retry=0 2>&1 |
               Tee-Object -FilePath $logPath
             $testExitCode = $LASTEXITCODE
             if ($testExitCode -ne 0) {
@@ -334,8 +332,6 @@ jobs:
         continue-on-error: true
         timeout-minutes: 10
         env:
-          AI_TEST_TYPE: computer
-          MIDSCENE_WINDOWS_DESKTOP_SWIPE: '1'
           MIDSCENE_WINDOWS_DIAGNOSTICS_DIR: ${{ github.workspace }}/midscene_run/windows-desktop-diagnostics
           MIDSCENE_RUN_DIR: ${{ github.workspace }}/midscene_run
         uses: ./.github/actions/ai-ci
@@ -343,7 +339,7 @@ jobs:
           shell: pwsh
           command: |
             $logPath = Join-Path $env:MIDSCENE_WINDOWS_DIAGNOSTICS_DIR 'swipe-ai.log'
-            pnpm exec nx test @midscene/computer --skip-nx-cache -- tests/ai/windows-desktop-swipe.test.ts --retry=1 2>&1 |
+            pnpm --filter @midscene/computer run test:ai tests/ai/windows-desktop-swipe.test.ts --retry=1 2>&1 |
               Tee-Object -FilePath $logPath
             $testExitCode = $LASTEXITCODE
             if ($testExitCode -ne 0) {
@@ -354,14 +350,12 @@ jobs:
         id: todo-mvc
         continue-on-error: true
         timeout-minutes: 25
-        env:
-          AI_TEST_TYPE: computer
         uses: ./.github/actions/ai-ci
         with:
           shell: pwsh
           command: |
             $logPath = Join-Path $env:MIDSCENE_WINDOWS_DIAGNOSTICS_DIR 'todo-mvc.log'
-            pnpm exec nx test @midscene/computer --skip-nx-cache -- tests/ai/ai-auto-todo.test.ts --retry=0 2>&1 |
+            pnpm --filter @midscene/computer run test:ai tests/ai/ai-auto-todo.test.ts --retry=0 2>&1 |
               Tee-Object -FilePath $logPath
             $testExitCode = $LASTEXITCODE
             if ($testExitCode -ne 0) {

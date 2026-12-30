@@ -1,14 +1,8 @@
-import path from 'node:path';
 import { AgentOverChromeBridge } from '@/bridge-mode/agent-cli-side';
 import { afterEach, describe, expect, it, rs } from '@rstest/core';
-import dotenv from 'dotenv';
 import { useDeviceSite } from '../../../../../scripts/e2e/use-site';
 
 const siteUrl = useDeviceSite();
-
-dotenv.config({
-  path: path.resolve(__dirname, '../../../../../.env'),
-});
 
 rs.setConfig({
   testTimeout: 300 * 1000,
@@ -19,20 +13,6 @@ type BrowserTabSummary = Awaited<
 >[number];
 
 const trackedAgents: AgentOverChromeBridge[] = [];
-
-/**
- * Check whether the Bridge and model parameters are configured for this environment.
- */
-function isBridgeAiTestReady(): boolean {
-  const hasBridgeMode = Boolean(process.env.BRIDGE_MODE);
-  const hasModelName = Boolean(process.env.MIDSCENE_MODEL_NAME);
-  const hasApiKey = Boolean(
-    process.env.MIDSCENE_MODEL_API_KEY || process.env.OPENAI_API_KEY,
-  );
-  return hasBridgeMode && hasModelName && hasApiKey;
-}
-
-const describeIfReady = isBridgeAiTestReady() ? describe : describe.skip;
 
 /**
  * Create a Bridge agent for the current test with stricter cleanup enabled.
@@ -118,7 +98,7 @@ afterEach(async () => {
   await destroyTrackedAgents();
 }, 60_000);
 
-describeIfReady(
+describe(
   'Bridge 标签激活行为',
   {
     timeout: 3 * 60 * 1000,

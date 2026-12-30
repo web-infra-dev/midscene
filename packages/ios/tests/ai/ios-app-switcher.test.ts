@@ -9,9 +9,6 @@ import {
   checkIOSEnvironment,
 } from '../../src';
 
-const RUN_APP_SWITCHER_AI_E2E =
-  process.env.AI_TEST_TYPE === 'iOS' &&
-  process.env.MIDSCENE_IOS_APP_SWITCHER_AI_E2E === '1';
 const REPORT_FILE_NAME = 'ios-app-switcher-ai-e2e';
 const diagnosticsDir = process.env.MIDSCENE_IOS_DIAGNOSTICS_DIR;
 
@@ -28,7 +25,7 @@ function screenshotBuffer(base64: string): Buffer {
   return Buffer.from(match[1], 'base64');
 }
 
-describe.skipIf(!RUN_APP_SWITCHER_AI_E2E)('IOSAppSwitcher AI E2E', () => {
+describe('IOSAppSwitcher AI E2E', () => {
   let agent: IOSAgent | undefined;
 
   beforeAll(async () => {

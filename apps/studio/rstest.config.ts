@@ -1,8 +1,16 @@
 import path from 'node:path';
 import { defineConfig } from '@rstest/core';
 import { createCoverageConfig } from '../../scripts/rstest-coverage';
-import { photonExternal } from '../../scripts/rstest-shared';
+import { photonExternal, selectTests } from '../../scripts/rstest-shared';
 import { stubStyleRules } from '../../scripts/rstest-style-stub';
+
+const suite = selectTests({
+  unit: 'tests/*.test.{mjs,ts,tsx}',
+  integration: 'tests/integration/**/*.test.mjs',
+  smoke: 'tests/e2e/startup-smoke.test.mjs',
+  'ai:smoke': 'tests/e2e/startup-smoke-ai.test.mjs',
+  'smoke:web-preview': 'tests/e2e/web-preview-e2e.test.mjs',
+});
 
 const sharedConfig = defineConfig({
   output: { externals: photonExternal },
@@ -35,7 +43,7 @@ const sharedConfig = defineConfig({
       : [],
   },
   testEnvironment: 'node',
-  include: ['tests/**/*.test.{mjs,ts,tsx}'],
+  ...suite.rstest,
 });
 
 // CI installs dependencies with --ignore-scripts, so Electron has no binary.
@@ -56,16 +64,20 @@ export default defineConfig({
       name: 'studio',
       exclude: electronMockTests,
     },
-    {
-      ...sharedConfig,
-      name: 'electron-mocks',
-      include: electronMockTests,
-      // Keep CJS initialization inside the mock graph without changing
-      // Rstest's default dependency bundling for jsdom tests.
-      output: {
-        externals: photonExternal,
-        bundleDependencies: ['electron', 'electron-updater'],
-      },
-    },
+    ...(!suite.hasUnit
+      ? []
+      : [
+          {
+            ...sharedConfig,
+            name: 'electron-mocks',
+            include: electronMockTests,
+            // Keep CJS initialization inside the mock graph without changing
+            // Rstest's default dependency bundling for jsdom tests.
+            output: {
+              externals: photonExternal,
+              bundleDependencies: ['electron', 'electron-updater'],
+            },
+          },
+        ]),
   ],
 });

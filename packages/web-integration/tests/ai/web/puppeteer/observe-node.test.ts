@@ -1,5 +1,4 @@
 import { PuppeteerAgent } from '@/puppeteer';
-import { globalModelConfigManager } from '@midscene/shared/env';
 import { describe, expect, it } from '@rstest/core';
 import {
   DEFAULT_TEST_TIMEOUT,
@@ -8,14 +7,9 @@ import {
 } from './test-utils';
 import { launchPage } from './utils';
 
-const modelConfig = process.env.MIDSCENE_MODEL_NAME
-  ? globalModelConfigManager.getModelConfig('default')
-  : undefined;
-const canRunAiTest = !!modelConfig?.modelFamily && !!modelConfig.openaiApiKey;
-
 describe('standard observe Node with a real browser', () => {
   const ctx = createTestContext();
-  it.skipIf(!canRunAiTest)(
+  it(
     'records transient UI and retains a failed assertion window',
     async () => {
       const { originPage, reset } = await launchPage(

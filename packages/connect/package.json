@@ -31,7 +31,9 @@
     "dev": "npm run build:watch",
     "build": "rslib build",
     "build:watch": "rslib build --watch --no-clean",
-    "test": "rstest"
+    "test:integration": "cross-env MIDSCENE_TEST_SCOPE=integration rstest run",
+    "test": "cross-env MIDSCENE_TEST_SCOPE=all-local rstest run",
+    "test:unit": "cross-env MIDSCENE_TEST_SCOPE=unit rstest run"
   },
   "dependencies": {
     "@midscene/core": "workspace:*",

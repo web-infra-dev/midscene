@@ -45,10 +45,13 @@
   "scripts": {
     "build": "rslib build && node ../../scripts/copy-create-templates.mjs",
     "build:watch": "rslib build --watch --no-clean",
-    "test": "rstest run",
+    "test:integration": "cross-env MIDSCENE_TEST_SCOPE=integration rstest run",
+    "test": "cross-env MIDSCENE_TEST_SCOPE=all-local rstest run",
+    "test:unit": "cross-env MIDSCENE_TEST_SCOPE=unit rstest run",
     "test:types": "tsc -p tests/types/tsconfig.json",
-    "e2e": "pnpm run build && rstest run --config rstest.e2e.config.ts",
-    "e2e:create:web": "rstest run --config rstest.create-web.config.ts"
+    "test:e2e": "cross-env MIDSCENE_TEST_SCOPE=e2e rstest run",
+    "e2e": "pnpm run build && pnpm run test:e2e",
+    "test:ai:create-web": "cross-env MIDSCENE_TEST_SCOPE=ai:create-web rstest run"
   },
   "dependencies": {
     "@inquirer/prompts": "^7.8.6",

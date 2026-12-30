@@ -153,36 +153,31 @@ jobs:
           shell: bash
           command: |
             set -o pipefail
-            pnpm exec nx test @midscene/computer --skip-nx-cache 2>&1 |
+            pnpm --filter @midscene/computer run test:unit 2>&1 |
               tee "$MIDSCENE_MACOS_DIAGNOSTICS_DIR/unit-tests.log"
 
       - name: Run live macOS desktop smoke test
         id: live-smoke
         continue-on-error: true
         timeout-minutes: 10
-        env:
-          AI_TEST_TYPE: computer
-          MIDSCENE_MACOS_DESKTOP_SMOKE: '1'
         uses: ./.github/actions/ai-ci
         with:
           shell: bash
           command: |
             set -o pipefail
-            pnpm exec nx test @midscene/computer --skip-nx-cache -- tests/ai/macos-desktop-smoke.test.ts --retry=0 2>&1 |
+            pnpm --filter @midscene/computer run test:device:macos --retry=0 2>&1 |
               tee "$MIDSCENE_MACOS_DIAGNOSTICS_DIR/live-smoke.log"
 
       - name: Run macOS TodoMVC AI test
         id: todo-mvc
         continue-on-error: true
         timeout-minutes: 25
-        env:
-          AI_TEST_TYPE: computer
         uses: ./.github/actions/ai-ci
         with:
           shell: bash
           command: |
             set -o pipefail
-            pnpm exec nx test @midscene/computer --skip-nx-cache -- tests/ai/ai-auto-todo.test.ts --retry=0 2>&1 |
+            pnpm --filter @midscene/computer run test:ai tests/ai/ai-auto-todo.test.ts --retry=0 2>&1 |
               tee "$MIDSCENE_MACOS_DIAGNOSTICS_DIR/todo-mvc.log"
 
       - name: Collect step outcomes

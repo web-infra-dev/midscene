@@ -128,26 +128,20 @@ jobs:
       uses: ./.github/actions/ai-ci
       with:
         command: xvfb-run -a --server-args="-screen 0 1920x1080x24" pnpm --dir apps/studio run test:smoke
-      env:
-        MIDSCENE_STUDIO_RUN_STARTUP_SMOKE: '1'
 
     - name: Run Studio Web preview e2e test
       uses: ./.github/actions/ai-ci
       with:
         command: xvfb-run -a --server-args="-screen 0 1920x1080x24" pnpm --dir apps/studio run test:smoke:web-preview
       timeout-minutes: 10
-      env:
-        MIDSCENE_STUDIO_RUN_WEB_PREVIEW_E2E: '1'
 
     - name: Run Studio Midscene startup test
       uses: ./.github/actions/ai-ci
       with:
-        command: xvfb-run -a --server-args="-screen 0 1920x1080x24" pnpm --dir apps/studio run test:smoke:ai
+        command: xvfb-run -a --server-args="-screen 0 1920x1080x24" pnpm --dir apps/studio run test:ai:smoke
       timeout-minutes: 25
       id: test-ai
       continue-on-error: true
-      env:
-        MIDSCENE_STUDIO_RUN_STARTUP_SMOKE_AI: '1'
 
     - name: Upload Studio Midscene report
       if: always()

@@ -97,7 +97,9 @@ const linkDependencies = (root: string) => {
       'dir',
     );
   }
-  for (const name of ['playwright', '@types', 'typescript']) {
+  // Keep scoped directories local so package managers cannot rewrite workspace links.
+  mkdirSync(join(modules, '@types'));
+  for (const name of ['playwright', '@types/node', 'typescript']) {
     symlinkSync(
       join(packageRoot, 'node_modules', name),
       join(modules, name),
@@ -725,7 +727,13 @@ describe('generated project integration', () => {
         }
         const result = await execFileAsync(packageManager, args, {
           cwd: root,
-          env: { ...process.env, NODE_PATH: '' },
+          // The fixture supplies local dependencies. pnpm 12 otherwise tries
+          // to reinstall them before running the generated command.
+          env: {
+            ...process.env,
+            NODE_PATH: '',
+            pnpm_config_verify_deps_before_run: 'false',
+          },
         });
         return result.stdout;
       };
@@ -804,7 +812,12 @@ describe('generated project integration', () => {
         join(packageRoot, 'node_modules/typescript/bin/tsc'),
         '-p',
         cwd,
-      ]);
+      ]).catch((error) => {
+        throw new Error(
+          `Failed to type-check the ${platform} starter\n${error.stdout}`,
+          { cause: error },
+        );
+      });
       if (platform === 'web') {
         for (const node of [
           'todo.setup',

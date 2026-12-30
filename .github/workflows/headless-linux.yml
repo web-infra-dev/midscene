@@ -79,7 +79,7 @@ jobs:
       # libnut keeps a process-wide X11 connection. Retrying after the test
       # tears down Xvfb would terminate the worker before it can report the
       # original assertion, so this live-display regression runs once.
-      run: AI_TEST_TYPE=computer npx nx test @midscene/computer -- tests/ai/linux-drag-and-drop.test.ts --retry 0
+      run: pnpm --filter @midscene/computer run test:device:linux --retry 0
       timeout-minutes: 10
 
   headless-linux-ai-todo:
@@ -137,7 +137,7 @@ jobs:
     - name: Run AI todo test with Xvfb
       uses: ./.github/actions/ai-ci
       with:
-        command: AI_TEST_TYPE=computer npx nx test @midscene/computer -- tests/ai/ai-auto-todo.test.ts
+        command: pnpm --filter @midscene/computer run test:ai tests/ai/ai-auto-todo.test.ts
       timeout-minutes: 25
       id: test-ai
       continue-on-error: true
@@ -199,7 +199,7 @@ jobs:
     - name: Run Chrome extension test
       uses: ./.github/actions/ai-ci
       with:
-        command: AI_TEST_TYPE=computer npx nx test @midscene/computer -- tests/ai/chrome-extension.test.ts
+        command: pnpm --filter @midscene/computer run test:ai tests/ai/chrome-extension.test.ts
       timeout-minutes: 40
       id: test-ext
       continue-on-error: true
@@ -259,7 +259,7 @@ jobs:
     - name: Run Bridge mode start/stop test
       uses: ./.github/actions/ai-ci
       with:
-        command: AI_TEST_TYPE=computer npx nx test @midscene/computer -- tests/ai/chrome-extension-bridge.test.ts
+        command: pnpm --filter @midscene/computer run test:ai tests/ai/chrome-extension-bridge.test.ts
       timeout-minutes: 40
       id: test-bridge
       continue-on-error: true
@@ -327,7 +327,7 @@ jobs:
     - name: Run Playground E2E test
       uses: ./.github/actions/ai-ci
       with:
-        command: AI_TEST_TYPE=computer npx nx test @midscene/computer -- tests/ai/${{ matrix.test.file }}
+        command: pnpm --filter @midscene/computer run test:ai tests/ai/${{ matrix.test.file }}
       timeout-minutes: 40
       id: test-playground
       continue-on-error: true
@@ -387,7 +387,7 @@ jobs:
     - name: Run Recorder mode tests
       uses: ./.github/actions/ai-ci
       with:
-        command: AI_TEST_TYPE=computer npx nx test @midscene/computer -- tests/ai/chrome-extension-recorder.test.ts
+        command: pnpm --filter @midscene/computer run test:ai tests/ai/chrome-extension-recorder.test.ts
       timeout-minutes: 40
       id: test-recorder
       continue-on-error: true
@@ -447,7 +447,7 @@ jobs:
     - name: Run Settings and cross-mode tests
       uses: ./.github/actions/ai-ci
       with:
-        command: AI_TEST_TYPE=computer npx nx test @midscene/computer -- tests/ai/chrome-extension-settings.test.ts
+        command: pnpm --filter @midscene/computer run test:ai tests/ai/chrome-extension-settings.test.ts
       timeout-minutes: 30
       id: test-settings
       continue-on-error: true

@@ -33,8 +33,10 @@
     "build": "rslib build",
     "build:watch": "rslib build --watch --no-clean",
     "dev": "npm run build:watch",
-    "test": "rstest",
-    "test:watch": "rstest --watch",
+    "test:integration": "cross-env MIDSCENE_TEST_SCOPE=integration rstest run",
+    "test": "cross-env MIDSCENE_TEST_SCOPE=all-local rstest run",
+    "test:unit": "cross-env MIDSCENE_TEST_SCOPE=unit rstest run",
+    "test:watch": "cross-env MIDSCENE_TEST_SCOPE=unit rstest --watch",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {

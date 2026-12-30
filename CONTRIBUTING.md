@@ -283,25 +283,60 @@ See the Report e2e guidelines in
 
 If you've fixed a bug or added code that should be tested, then add some tests.
 
-You can add unit test cases in the `<PACKAGE_DIR>/tests` folder. The test runner is based on [Rstest](https://rstest.rs/).
+Place each unit test in the package that implements the behavior. Mirror the
+source module when practical, using a suffix for specific scenarios such as
+`agent/tasks.wait-for.test.ts`. Exercise the production entry point and mock
+only its collaborators. Consumer tests belong with the consumer when they
+exercise real wiring, such as an adapter or a published package entry point.
 
-### Run Unit Tests
+Use the existing unit directory in each project. The [Rstest](https://rstest.rs/) groups are selected by the package scripts.
 
-Before submitting a pull request, it's important to make sure that the changes haven't introduced any regressions or bugs. You can run the unit tests for the project by executing the following command:
+| Group | Location | Example command |
+| --- | --- | --- |
+| Unit | `tests/unit-test/` in Core and Web, `tests/*.test.ts` in Midscene Test | `pnpm --filter @midscene/web run test:unit` |
+| Integration without model calls | `tests/integration/` | `pnpm --filter @midscene/web run test:integration` |
+| Device or desktop smoke without model calls | `tests/e2e/` | `pnpm --filter @midscene/android run test:device` |
+| Live model | `tests/ai/` in Core and Web | `pnpm --filter @midscene/web run test:ai` |
 
-```sh
-pnpm run test
-# Test with AI-related features, it will need to create a .env file
-pnpm run test:ai
-```
+Use integration tests for real browsers, listening sockets, and subprocesses.
+Build dependencies first, including the CLI for Midscene Test's legacy command
+checks. For Web profiling, set `MIDSCENE_PROFILE_URL` to a page you control.
+A mocked model can stay in a unit test. A live model requires model configuration
+and an AI-enabled job, including for E2E scenarios.
 
-You can also run the unit tests of a single package:
+Playwright specs use their own runner. Run model-free specs with
+`pnpm --filter @midscene/web run e2e:integration`. The manual
+`pnpm --filter @midscene/web run test:bridge` suite requires the companion
+extension. Use `test:ai:bridge` for bridge tests with a live model.
+Studio has separate `test:smoke`, `test:smoke:web-preview` and `test:ai:smoke`
+commands. CLI and Midscene Test use `test:e2e` for model-free E2E and
+Midscene Test uses `test:ai:create-web` for its live generated project.
 
-```sh
-npx nx test @midscene/web
-# Test with AI-related features, it will need to create a .env file
-npx nx test:ai @midscene/web
-```
+Android and iOS require a connected emulator or simulator and their automation
+services. Computer uses `test:device:windows`, `test:device:macos`,
+`test:device:linux` or `test:device:xrdp` on a matching host. Use
+`test:ai:rdp` for the fixture and `test:ai:rdp:live` for a real server with
+`MIDSCENE_RDP_REAL_HOST`, `MIDSCENE_RDP_REAL_USERNAME` and
+`MIDSCENE_RDP_REAL_PASSWORD`.
+
+The layout check in `pnpm run test:scripts` detects direct browser launches,
+listeners, child processes, and imports of another project's private source.
+After changing suite mappings, run `pnpm run check:test-suites` to check
+that each multi-suite project collects every test file exactly once across
+its individual groups and that the local union matches `test`.
+
+### Run Unit and Integration Tests
+
+At the repository root, `pnpm run test` and `pnpm run test:coverage` collect
+both local groups. Package `test` commands also run unit and available
+integration tests. Use the named scripts for narrower runs. Each multi-suite
+package sets `MIDSCENE_TEST_SCOPE` internally and maps it to files in
+`rstest.config.ts` through `scripts/rstest-shared.ts`. Bare Rstest defaults
+to unit tests. A file filter only narrows the selected group.
+
+Root `pnpm run test:ai` runs Core, Web and CLI with a live model. Set
+`MIDSCENE_MODEL_NAME` and provider settings in the workspace `.env` or CI.
+Device and manual bridge suites require their own package commands.
 
 ### Run E2E Tests
 
@@ -310,24 +345,15 @@ Midscene uses
 - [playwright](https://github.com/microsoft/playwright) to run end-to-end tests.
 - [adb](https://developer.android.com/tools/adb) to run end-to-end tests on Android.
 
-You can run the `e2e` command to run E2E tests for playwright:
+Run `pnpm run e2e` for Playwright integration and live Web scenarios.
+Use `pnpm run e2e:report` for live reporter tests. To run one local spec,
+use `pnpm --filter @midscene/web run e2e:integration local-site.spec.ts`.
 
-```sh
-pnpm run e2e
-```
-
-If you need to run a specified test:
-
-```sh
-npx nx e2e @midscene/web
-```
-
-If you need to run E2E tests for adb:
-> Before running the test, you need to start the adb server first, please refer to the [README.md](./packages/web-integration/README.md) for details.
-
-```sh
-cd packages/web-integration && pnpm run test:ai -- adb
-```
+For Android smoke tests, start adb with a booted emulator and set
+`MIDSCENE_ANDROID_DIAGNOSTICS_DIR` to a writable directory before running
+`pnpm --filter @midscene/android run test:device`. The iOS equivalent requires
+WDA and `MIDSCENE_IOS_DIAGNOSTICS_DIR`. For a live model on Android, use
+`pnpm --filter @midscene/android run test:ai tests/ai/todo.test.ts`.
 
 ### Run native default-scroll regression tests
 

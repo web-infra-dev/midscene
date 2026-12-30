@@ -2,7 +2,13 @@ import path from 'node:path';
 import { defineConfig } from '@rstest/core';
 import dotenv from 'dotenv';
 import { createCoverageConfig } from '../../scripts/rstest-coverage';
-import { defineVersion, photonExternal } from '../../scripts/rstest-shared';
+import {
+  defineVersion,
+  integration,
+  photonExternal,
+  selectTests,
+  unit,
+} from '../../scripts/rstest-shared';
 import { version } from './package.json';
 
 /**
@@ -13,21 +19,17 @@ dotenv.config({
   path: path.join(__dirname, '../../.env'),
 });
 
-const aiTestType = process.env.AI_TEST_TYPE;
-const unitTests = ['tests/unit-test/**/*.test.ts'];
-const aiComputerTests = ['tests/ai/*.test.ts'];
-const aiComputerRdpTests = ['tests/ai/rdp/**/*.test.ts'];
-
-const testFiles = (() => {
-  switch (aiTestType) {
-    case 'computer':
-      return [...aiComputerTests];
-    case 'computer-rdp':
-      return [...aiComputerRdpTests];
-    default:
-      return unitTests;
-  }
-})();
+const suite = selectTests({
+  unit,
+  integration,
+  ai: 'tests/ai/*.test.ts',
+  'ai:rdp': 'tests/ai/rdp/login-form.test.ts',
+  'ai:rdp:live': 'tests/ai/rdp/real-session-*.test.ts',
+  'device:linux': 'tests/e2e/linux-drag-and-drop.test.ts',
+  'device:windows': 'tests/e2e/windows-desktop-smoke.test.ts',
+  'device:macos': 'tests/e2e/macos-desktop-smoke.test.ts',
+  'device:xrdp': 'tests/e2e/rdp/**/*.test.ts',
+});
 
 export default defineConfig({
   name: '@midscene/computer',
@@ -37,7 +39,7 @@ export default defineConfig({
     },
   },
   coverage: createCoverageConfig(__dirname),
-  include: testFiles,
+  ...suite.rstest,
   testTimeout: 3 * 60 * 1000, // Global timeout set to 3 minutes
   hookTimeout: 3 * 60 * 1000,
   retry: process.env.CI ? 1 : 0,

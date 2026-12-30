@@ -85,15 +85,12 @@ jobs:
         exit 1
     - name: Test Midscene RDP end to end against xrdp
       env:
-        AI_TEST_TYPE: computer-rdp
-        MIDSCENE_XRDP_CI_E2E: '1'
         MIDSCENE_XRDP_USERNAME: midscene-rdp-ci
         MIDSCENE_XRDP_PASSWORD: midscene-rdp-ci-password
         MIDSCENE_REPORT_QUIET: 'true'
         MIDSCENE_RUN_DIR: ${{ github.workspace }}/midscene_run
       run: >-
-        pnpm exec nx test @midscene/computer --skip-nx-cache --
-        tests/ai/rdp/xrdp-ci-e2e.test.ts --retry=0
+        pnpm --filter @midscene/computer run test:device:xrdp --retry=0
     - name: Print xrdp diagnostics
       if: failure()
       run: sudo journalctl -u xrdp -u xrdp-sesman --no-pager
@@ -220,13 +217,16 @@ jobs:
     - name: Test repository scripts
       run: pnpm run test:scripts
 
-    - name: Test generated Midscene Test projects with the built CLI
-      run: pnpm --filter @midscene/test exec rstest run --config rstest.e2e.config.ts tests/e2e/create-cli.test.ts
+    - name: Check test suite coverage and overlap
+      run: pnpm run check:test-suites
+
+    - name: Run model-free Midscene Test E2E tests
+      run: pnpm --filter @midscene/test run test:e2e
 
     # Browser integration has its own runner, isolated from unit-test workers.
-    - name: Run CLI shared-browser YAML e2e
+    - name: Run CLI browser and benchmark E2E tests
       timeout-minutes: 5
-      run: pnpm --filter @midscene/cli test:e2e:shared-browser
+      run: pnpm --filter @midscene/cli run test:e2e
 
 
   # Keep the original check context; failures/skips in any required suite fail it.

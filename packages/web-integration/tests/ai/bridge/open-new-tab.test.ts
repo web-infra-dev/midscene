@@ -9,9 +9,7 @@ rs.setConfig({
   testTimeout: 300 * 1000,
 });
 
-const describeIf = process.env.BRIDGE_MODE ? describe : describe.skip;
-
-describeIf('open new tab in bridge mode', () => {
+describe('open new tab in bridge mode', () => {
   it(
     'open new tab',
     {

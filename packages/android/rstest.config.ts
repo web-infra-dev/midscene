@@ -2,7 +2,14 @@ import path from 'node:path';
 import { defineConfig } from '@rstest/core';
 import dotenv from 'dotenv';
 import { createCoverageConfig } from '../../scripts/rstest-coverage';
-import { defineVersion, photonExternal } from '../../scripts/rstest-shared';
+import {
+  ai,
+  defineVersion,
+  integration,
+  photonExternal,
+  selectTests,
+  unit,
+} from '../../scripts/rstest-shared';
 import { version } from './package.json';
 
 /**
@@ -13,18 +20,12 @@ dotenv.config({
   path: path.join(__dirname, '../../.env'),
 });
 
-const aiTestType = process.env.AI_TEST_TYPE;
-const unitTests = ['tests/unit-test/**/*.test.ts'];
-const aiAndroidTests = ['tests/ai/**/*.test.ts'];
-
-const testFiles = (() => {
-  switch (aiTestType) {
-    case 'android':
-      return [...aiAndroidTests];
-    default:
-      return unitTests;
-  }
-})();
+const suite = selectTests({
+  unit,
+  integration,
+  ai,
+  device: 'tests/e2e/**/*.test.ts',
+});
 
 export default defineConfig({
   name: '@midscene/android',
@@ -34,7 +35,7 @@ export default defineConfig({
     },
   },
   coverage: createCoverageConfig(__dirname),
-  include: testFiles,
+  ...suite.rstest,
   testTimeout: 3 * 60 * 1000, // Global timeout set to 10 seconds
   pool: { maxWorkers: 1 }, // disable parallel file test
   source: {

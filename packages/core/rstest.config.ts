@@ -2,7 +2,14 @@ import path from 'node:path';
 import { defineConfig } from '@rstest/core';
 import dotenv from 'dotenv';
 import { createCoverageConfig } from '../../scripts/rstest-coverage';
-import { defineVersion, photonExternal } from '../../scripts/rstest-shared';
+import {
+  ai,
+  defineVersion,
+  integration,
+  photonExternal,
+  selectTests,
+  unit,
+} from '../../scripts/rstest-shared';
 import { version } from './package.json';
 
 /**
@@ -11,18 +18,16 @@ import { version } from './package.json';
  */
 dotenv.config({
   path: path.join(__dirname, '../../.env'),
-  override: true,
 });
 
-const enableAiTest = Boolean(process.env.AITEST);
-const basicTest = ['tests/unit-test/**/*.test.ts'];
+const suite = selectTests({ unit, integration, ai });
 
 export default defineConfig({
   name: '@midscene/core',
   coverage: createCoverageConfig(__dirname),
-  include: enableAiTest ? ['tests/ai/**/*.test.ts'] : basicTest,
+  ...suite.rstest,
   retry: process.env.CI ? 1 : 0,
-  ...(enableAiTest && process.env.CI ? { pool: { maxWorkers: 2 } } : {}),
+  ...(suite.isAI && process.env.CI ? { pool: { maxWorkers: 2 } } : {}),
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),

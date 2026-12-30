@@ -12,9 +12,7 @@ rs.setConfig({
 });
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const describeIf = process.env.BRIDGE_MODE ? describe : describe.skip;
-
-describeIf(
+describe(
   'keyboard event in bridge mode',
   {
     timeout: 3 * 60 * 10,

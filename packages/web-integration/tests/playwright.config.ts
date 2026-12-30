@@ -2,8 +2,6 @@ import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 import dotenv from 'dotenv';
 
-const MIDSCENE_REPORT = process.env.MIDSCENE_REPORT;
-
 process.env.__VERSION__ = '1.0.0';
 
 /**
@@ -18,7 +16,6 @@ dotenv.config({
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
-  // testDir: './tests/ai/e2e',
   timeout: 900 * 1000,
   /* Run tests in files in parallel */
   fullyParallel: false,
@@ -42,17 +39,21 @@ export default defineConfig({
 
   /* Configure projects for major browsers */
   projects: [
-    MIDSCENE_REPORT
-      ? {
-          name: 'report',
-          testDir: './ai/web/playwright-reporter-test',
-          use: { ...devices['Desktop Chrome'] },
-        }
-      : {
-          name: 'e2e',
-          testDir: './ai/web/playwright',
-          use: { ...devices['Desktop Chrome'] },
-        },
+    {
+      name: 'integration',
+      testDir: './integration/playwright',
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'e2e',
+      testDir: './ai/web/playwright',
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'report',
+      testDir: './ai/web/playwright-reporter-test',
+      use: { ...devices['Desktop Chrome'] },
+    },
   ],
   reporter: [
     [process.env.CI ? 'line' : 'list'],

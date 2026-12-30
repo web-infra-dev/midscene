@@ -2,7 +2,7 @@
  * E2E tests for Chrome extension settings, theme, and cross-mode navigation.
  *
  * Tests combined for speed:
- * - Dark theme: verify the side panel and light settings modal render correctly
+ * - Dark theme: verify the side panel and settings modal render correctly
  * - Settings modal: open → verify env config area and first viewport → close
  * - Three-mode rotation: Playground → Bridge → Recorder → Playground
  * - Bridge mode UI: verify server config section and status bar
@@ -58,8 +58,12 @@ describe('chrome extension settings and cross-mode tests', () => {
     const target = await findExtensionPageTarget(extId);
     if (target?.webSocketDebuggerUrl) {
       await reloadViaWebSocket(target.webSocketDebuggerUrl);
-      await sleep(3000);
     }
+    // Page.reload acknowledges the request before the extension has rendered.
+    await agent.aiWaitFor(
+      `${SIDE_PANEL} shows the Playground prompt input and its Run button.`,
+      { timeoutMs: 60000, checkIntervalMs: 2000 },
+    );
 
     await agent.aiAssert(
       `${SIDE_PANEL} is rendered in a dark theme. Its background is dark, while the header title, navigation icons, action buttons, prompt input, and other text remain clearly visible and readable. There are no invisible controls, broken color patches, or overlapping elements.`,

@@ -146,7 +146,7 @@ jobs:
           shell: bash
           command: |
             set -o pipefail
-            pnpm exec nx test @midscene/android --skip-nx-cache 2>&1 |
+            pnpm --filter @midscene/android run test:unit 2>&1 |
               tee "$MIDSCENE_ANDROID_DIAGNOSTICS_DIR/unit-tests.log"
 
       - name: Prepare Android AI CI environment

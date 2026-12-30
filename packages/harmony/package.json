@@ -43,10 +43,11 @@
     "dev": "npm run build:watch",
     "build": "rslib build",
     "build:watch": "rslib build --watch --no-clean",
-    "test": "rstest",
-    "test:u": "rstest -u",
-    "test:ai": "AI_TEST_TYPE=harmony rstest",
-    "test:ai:cache": "MIDSCENE_CACHE=true AI_TEST_TYPE=harmony rstest"
+    "test": "cross-env MIDSCENE_TEST_SCOPE=all-local rstest run",
+    "test:unit": "cross-env MIDSCENE_TEST_SCOPE=unit rstest run",
+    "test:u": "cross-env MIDSCENE_TEST_SCOPE=unit rstest run -u",
+    "test:ai": "cross-env MIDSCENE_TEST_SCOPE=ai rstest run",
+    "test:ai:cache": "cross-env MIDSCENE_TEST_SCOPE=ai MIDSCENE_CACHE=true rstest run"
   },
   "dependencies": {
     "@inquirer/prompts": "^7.8.6",

@@ -1,5 +1,4 @@
 import { PuppeteerAgent } from '@/puppeteer';
-import { globalModelConfigManager } from '@midscene/shared/env';
 import { describe, expect, it } from '@rstest/core';
 import {
   DEFAULT_TEST_TIMEOUT,
@@ -7,11 +6,6 @@ import {
   getFixturePath,
 } from './test-utils';
 import { launchPage } from './utils';
-
-const modelConfig = process.env.MIDSCENE_MODEL_NAME
-  ? globalModelConfigManager.getModelConfig('default')
-  : undefined;
-const canRunAiTest = !!modelConfig?.modelFamily && !!modelConfig.openaiApiKey;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -30,7 +24,7 @@ describe(
   () => {
     const ctx = createTestContext();
 
-    it.skipIf(!canRunAiTest)(
+    it(
       'observes a transient login-failed toast triggered by a real click',
       async () => {
         const htmlPath = getFixturePath('transient-toast.html');

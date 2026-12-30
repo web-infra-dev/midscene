@@ -1,0 +1,8 @@
+// Rstest Snapshot v1
+
+exports[`utils > build yaml 1`] = `
+"page:
+  url: https://www.example.com
+tasks: []
+"
+`;

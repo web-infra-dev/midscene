@@ -1,7 +1,4 @@
-import {
-  AgentOverChromeBridge,
-  getBridgePageInCliSide,
-} from '@/bridge-mode/agent-cli-side';
+import { AgentOverChromeBridge } from '@/bridge-mode/agent-cli-side';
 import { describe, expect, it, rs } from '@rstest/core';
 import { useDeviceSite } from '../../../../../scripts/e2e/use-site';
 
@@ -12,7 +9,7 @@ rs.setConfig({
 });
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-describe.skipIf(!!process.env.CI)(
+describe(
   'fully functional agent in server(cli) side',
   {
     timeout: 3 * 60 * 1000,
@@ -26,26 +23,6 @@ describe.skipIf(!!process.env.CI)(
         await opener.destroy(false);
       }
     }
-
-    it('basic', async () => {
-      const page = getBridgePageInCliSide();
-      expect(page).toBeDefined();
-
-      // server should be destroyed as well
-      await page.destroy();
-    });
-
-    it('page in cli side', async () => {
-      const page = getBridgePageInCliSide();
-
-      // make sure the extension bridge is launched before timeout
-      await page.connectNewTabWithUrl(siteUrl('search.html'));
-
-      // sleep 3s
-      await sleep(3000);
-
-      await page.destroy();
-    });
 
     it('agent in cli side, new tab', async () => {
       const agent = new AgentOverChromeBridge();

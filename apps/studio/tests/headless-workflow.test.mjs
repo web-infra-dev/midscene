@@ -19,7 +19,7 @@ describe('Studio headless workflow', () => {
       `xvfb-run -a ${xvfbScreenArg} pnpm --dir apps/studio run test:smoke`,
     );
     expect(workflow).toContain(
-      `xvfb-run -a ${xvfbScreenArg} pnpm --dir apps/studio run test:smoke:ai`,
+      `xvfb-run -a ${xvfbScreenArg} pnpm --dir apps/studio run test:ai:smoke`,
     );
     expect(workflow).toContain(
       `xvfb-run -a ${xvfbScreenArg} pnpm --dir apps/studio run test:smoke:web-preview`,
@@ -30,6 +30,5 @@ describe('Studio headless workflow', () => {
     const workflow = readFileSync(workflowPath, 'utf8');
 
     expect(workflow).toContain('Run Studio Web preview e2e test');
-    expect(workflow).toContain('MIDSCENE_STUDIO_RUN_WEB_PREVIEW_E2E');
   });
 });

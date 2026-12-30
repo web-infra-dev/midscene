@@ -19,3 +19,46 @@ export const photonExternal = {
 export function defineVersion(version: string): { __VERSION__: string } {
   return { __VERSION__: JSON.stringify(version) };
 }
+
+// Read once before package configs load .env. Only package scripts select live suites.
+const requestedScope = process.env.MIDSCENE_TEST_SCOPE ?? 'unit';
+
+export const unit = 'tests/unit-test/**/*.test.ts';
+export const integration = 'tests/integration/**/*.test.ts';
+export const ai = 'tests/ai/**/*.test.ts';
+
+/** All local runs are exactly the union of the package's unit and integration groups. */
+export function selectTests(
+  groups: {
+    unit: string;
+    integration?: string;
+    [name: string]: string | undefined;
+  },
+  scope = requestedScope,
+) {
+  const local = scope === 'all-local';
+  let include: string[];
+  if (local) {
+    include = groups.integration
+      ? [groups.unit, groups.integration]
+      : [groups.unit];
+  } else {
+    const pattern = groups[scope];
+    if (!pattern || !Object.prototype.hasOwnProperty.call(groups, scope)) {
+      throw new Error(
+        `Unknown test scope "${scope}". Choose all-local or ${Object.keys(groups).join(', ')}.`,
+      );
+    }
+    include = [pattern];
+  }
+  const isAI = scope === 'ai' || scope.startsWith('ai:');
+  return {
+    scope,
+    hasUnit: local || scope === 'unit',
+    isAI,
+    rstest: {
+      include,
+      ...(isAI ? { setupFiles: ['../../scripts/require-test-model.mjs'] } : {}),
+    },
+  };
+}

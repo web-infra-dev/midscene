@@ -1,8 +1,5 @@
+import { EventRecorder, type RecordedEvent } from '@midscene/recorder-ui';
 import { afterEach, expect, it, rs } from '@rstest/core';
-import {
-  EventRecorder,
-  type RecordedEvent,
-} from '../../../packages/recorder/src/recorder';
 
 afterEach(() => {
   rs.useRealTimers();
