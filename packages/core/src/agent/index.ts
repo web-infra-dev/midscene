@@ -1,8 +1,8 @@
 export {
   Agent,
   createAgent,
-  type ReplayFallbackStrategy,
   type ReplayOptions,
+  type ReplaySelfHealing,
 } from './agent';
 export {
   actionInputSchema,

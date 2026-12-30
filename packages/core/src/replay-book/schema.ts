@@ -34,14 +34,20 @@ const plainRecordSchema = z
     message: 'Expected a key-value parameter object',
   });
 
+export const replayBookStepFramesSchema = z
+  .object({
+    before: nonBlankString,
+    after: nonBlankString,
+  })
+  .strict();
+
 export const replayBookStepSchema = z
   .object({
     action: nonBlankString,
     // Human-readable note only. Replay and planning ignore it.
     desc: z.string().optional(),
     param: plainRecordSchema.optional(),
-    before: nonBlankString,
-    after: nonBlankString,
+    frames: replayBookStepFramesSchema,
   })
   .strict();
 
@@ -65,6 +71,7 @@ export const replayBookSchema = z
   })
   .strict();
 
+export type ReplayBookStepFrames = z.infer<typeof replayBookStepFramesSchema>;
 export type ReplayBookStep = z.infer<typeof replayBookStepSchema>;
 export type ReplayBook = z.infer<typeof replayBookSchema>;
 export type ReplayBookMeta = ReplayBook['meta'];
@@ -105,7 +112,7 @@ export function getImageMimeType(filePath: string): string {
   const mime = SUPPORTED_IMAGE_MIME[ext];
   if (!mime) {
     throw new Error(
-      `Unsupported ReplayBook screenshot format "${ext || filePath}": expected .png, .jpg, .jpeg, or .webp`,
+      `Unsupported ReplayBook frame format "${ext || filePath}": expected .png, .jpg, .jpeg, or .webp`,
     );
   }
   return mime;

@@ -95,6 +95,8 @@ export interface EchoMatchPayload {
 
 export interface MatchEchoOptions {
   signal?: AbortSignal;
+  /** Authoritative dimensions of `current_image` for validating returned coordinates. */
+  currentImageSize?: EchoImageSize;
 }
 
 export type EchoMatchStatus = 'MATCH' | 'NOT_FOUND';

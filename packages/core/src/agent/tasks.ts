@@ -39,7 +39,7 @@ import type {
   PlanningAIResponse,
   PlanningAction,
   PlanningActionParamWaitFor,
-  ReplayFallback,
+  ReplaySelfHealingInfo,
   ServiceDump,
   UIContext,
 } from '@/types';
@@ -95,7 +95,7 @@ interface TaskExecutorHooks {
 
 export type ActionReportOptions = {
   handoffContext?: TUserPrompt;
-  replayFallback?: ReplayFallback;
+  replaySelfHealing?: ReplaySelfHealingInfo;
   session?: ExecutionSession;
   type?: TaskTitleType;
   prompt?: string;
@@ -750,8 +750,8 @@ export class TaskExecutor {
           param: {
             userInstruction: userPrompt,
             ...(planIndex === 1 && handoff ? { handoffContext: handoff } : {}),
-            ...(planIndex === 1 && reportOptions?.replayFallback
-              ? { replayFallback: reportOptions.replayFallback }
+            ...(planIndex === 1 && reportOptions?.replaySelfHealing
+              ? { replaySelfHealing: reportOptions.replaySelfHealing }
               : {}),
             ...(reportOptions?.prompt
               ? { userInstructionDisplay: reportOptions.prompt }

@@ -173,19 +173,19 @@ export type ActOptions = {
   context?: string;
 };
 
-export type ReplayFallbackStrategy = 'recover-step' | 'handoff-task' | 'none';
+export type ReplaySelfHealing = 'step' | 'task' | false;
 
 /** Options for executing a ReplayBook (.replay.yaml) from the current UI. */
 export type ReplayOptions = Pick<AiActOptions, 'abortSignal' | 'context'> & {
   /**
-   * How to handle a step when Echo localization misses or an action fails:
-   * - `'recover-step'` (default): let AI recover only the current step, then resume replay.
-   * - `'handoff-task'`: hand off the entire remaining task to AI and exit replay.
-   * - `'none'`: disable AI fallback and fail immediately.
+   * How AI self-healing behaves when Echo localization misses or an action fails:
+   * - `'step'` (default): let AI heal only the current step, then resume replay.
+   * - `'task'`: hand off the entire remaining task to AI and exit replay.
+   * - `false`: disable AI self-healing and fail immediately.
    */
-  fallbackStrategy?: ReplayFallbackStrategy;
-  /** Maximum AI fallbacks across this replay. Omit for unlimited, use 0 to disallow fallbacks. */
-  maxFallbacks?: number;
+  selfHealing?: ReplaySelfHealing;
+  /** Maximum AI self-healing triggers across this replay. Omit for unlimited, use 0 to disallow self-healing. */
+  selfHealingLimit?: number;
 };
 
 type AiActInternalOptions = AiActOptions & {
@@ -1355,21 +1355,19 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     replayBookPath: string,
     options: ReplayOptions = {},
   ): Promise<void> {
-    const { fallbackStrategy = 'recover-step', maxFallbacks } = options;
+    const { selfHealing = 'step', selfHealingLimit } = options;
     if (
-      fallbackStrategy !== 'recover-step' &&
-      fallbackStrategy !== 'handoff-task' &&
-      fallbackStrategy !== 'none'
+      selfHealing !== 'step' &&
+      selfHealing !== 'task' &&
+      selfHealing !== false
     ) {
-      throw new Error(
-        'Invalid fallbackStrategy: expected recover-step, handoff-task, or none',
-      );
+      throw new Error('Invalid selfHealing: expected step, task, or false');
     }
     if (
-      maxFallbacks !== undefined &&
-      (!Number.isSafeInteger(maxFallbacks) || maxFallbacks < 0)
+      selfHealingLimit !== undefined &&
+      (!Number.isSafeInteger(selfHealingLimit) || selfHealingLimit < 0)
     ) {
-      throw new Error('maxFallbacks must be a non-negative integer');
+      throw new Error('selfHealingLimit must be a non-negative integer');
     }
     const replayLocateModel =
       this.modelConfigManager.getModelConfig('replay-locate');
@@ -1377,6 +1375,12 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       throw new Error(
         'Replay requires MIDSCENE_REPLAY_LOCATE_MODEL_FAMILY=midscene-echo',
       );
+    }
+    if (
+      replayLocateModel.authMode &&
+      replayLocateModel.authMode !== 'api-key'
+    ) {
+      throw new Error('Echo only supports API key authentication');
     }
     await this.withReportOperation(() =>
       runReplayBook(replayBookPath, options, {

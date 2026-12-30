@@ -9,9 +9,11 @@ export {
   parseReplayBookObject,
   parseReplayBookYaml,
   replayBookSchema,
+  replayBookStepFramesSchema,
   replayBookStepSchema,
   type ReplayBook,
   type ReplayBookMeta,
   type ReplayBookStep,
+  type ReplayBookStepFrames,
   type ReplayBookTask,
 } from './schema';

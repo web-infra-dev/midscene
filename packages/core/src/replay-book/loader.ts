@@ -23,7 +23,7 @@ export interface LoadedReplayBook {
   filePath: string;
   baseDir: string;
   book: ReplayBook;
-  /** Keyed by resolved absolute filePath of each `before` screenshot. */
+  /** Keyed by resolved absolute filePath of each `frames.before` image. */
   frames: Map<string, LoadedReplayFrame>;
 }
 
@@ -101,7 +101,7 @@ async function loadBeforeFrame(
     buffer = await readFile(filePath);
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
-      throw new Error(`Missing ReplayBook before screenshot: "${filePath}"`, {
+      throw new Error(`Missing ReplayBook before frame: "${filePath}"`, {
         cause: error,
       });
     }
@@ -158,20 +158,23 @@ export async function loadReplayBook(
     const stepNum = index + 1;
     const beforePath = resolveContainedAssetPath(
       baseDir,
-      step.before,
-      `step ${stepNum} before`,
+      step.frames.before,
+      `step ${stepNum} frames.before`,
     );
     const afterPath = resolveContainedAssetPath(
       baseDir,
-      step.after,
-      `step ${stepNum} after`,
+      step.frames.after,
+      `step ${stepNum} frames.after`,
     );
 
     if (!frames.has(beforePath)) {
-      frames.set(beforePath, await loadBeforeFrame(step.before, beforePath));
+      frames.set(
+        beforePath,
+        await loadBeforeFrame(step.frames.before, beforePath),
+      );
     }
     if (!checkedAfterPaths.has(afterPath) && !frames.has(afterPath)) {
-      await assertFileExists(afterPath, `step ${stepNum} after screenshot`);
+      await assertFileExists(afterPath, `step ${stepNum} after frame`);
       checkedAfterPaths.add(afterPath);
     }
   }

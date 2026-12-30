@@ -8,12 +8,12 @@ import type {
   AIUsageInfo,
   DeviceAction,
   LocateResultElement,
-  ReplayFallback,
+  ReplaySelfHealingInfo,
 } from '@/types';
 import { findEchoSidecarEntry, toEchoPointKey } from '@midscene/echo';
 import type { IModelConfig } from '@midscene/shared/env';
 import { assert } from '@midscene/shared/utils';
-import type { ReplayFallbackStrategy, ReplayOptions } from './agent';
+import type { ReplayOptions, ReplaySelfHealing } from './agent';
 import type { ExecutionSession } from './execution-session';
 import {
   type PreparedReplayStep,
@@ -56,7 +56,7 @@ function assertStepPoint(
     value[1] >= height
   ) {
     throw new Error(
-      `Invalid ReplayBook point at step ${stepId} (${field}): expected [x, y] inside before screenshot (${width}x${height})`,
+      `Invalid ReplayBook point at step ${stepId} (${field}): expected [x, y] inside before frame (${width}x${height})`,
     );
   }
   return [value[0], value[1]];
@@ -68,9 +68,15 @@ function prepareValidatedSteps(
 ): PreparedReplayStep[] {
   return loaded.book.steps.map((step, index) => {
     const stepId = index + 1;
-    const beforeAbsPath = path.resolve(loaded.baseDir, step.before.trim());
+    const beforeAbsPath = path.resolve(
+      loaded.baseDir,
+      step.frames.before.trim(),
+    );
     const frame = loaded.frames.get(beforeAbsPath);
-    assert(frame, `Missing loaded frame for step ${stepId}: ${step.before}`);
+    assert(
+      frame,
+      `Missing loaded frame for step ${stepId}: ${step.frames.before}`,
+    );
 
     const action = actionSpace.find((a) => a.name === step.action);
     if (!action) {
@@ -171,8 +177,8 @@ async function executeReplaySteps(
   loaded: LoadedReplayBook,
   {
     abortSignal,
-    fallbackStrategy = 'recover-step',
-    maxFallbacks = Number.POSITIVE_INFINITY,
+    selfHealing = 'step',
+    selfHealingLimit = Number.POSITIVE_INFINITY,
   }: ReplayOptions,
   {
     actionSpace,
@@ -194,19 +200,19 @@ async function executeReplaySteps(
     'Replay',
   );
   const tasks = session.getRunner().tasks;
-  const recoverStepOnly = fallbackStrategy === 'recover-step';
-  let fallbacks = 0;
+  const healStepOnly = selfHealing === 'step';
+  let selfHealings = 0;
 
   for (const [index, prepared] of steps.entries()) {
     abortSignal?.throwIfAborted();
-    let fallback: ReplayFallback;
+    let selfHealingInfo: ReplaySelfHealingInfo;
     try {
       const result = await prepareReplayStep(
         session,
         steps.length,
         prepared,
         replayLocateModel,
-        fallbackStrategy,
+        selfHealing,
         onReplayUsage,
         abortSignal,
       );
@@ -242,13 +248,13 @@ async function executeReplaySteps(
         failedTask.param?.stepId === prepared.stepId &&
         failedTask.output?.miss
       ) {
-        fallback = {
+        selfHealingInfo = {
           stepId: prepared.stepId,
           reason: failedTask.output.miss,
           actionState: 'not executed',
         };
       } else if (canRecoverActionFailure(failedTask)) {
-        fallback = {
+        selfHealingInfo = {
           stepId: prepared.stepId,
           reason: 'ACTION_FAILED',
           actionState: 'execution unknown',
@@ -256,11 +262,11 @@ async function executeReplaySteps(
       } else {
         throw error;
       }
-      if (fallbackStrategy === 'none') {
+      if (selfHealing === false) {
         throw error;
       }
-      if (fallbacks >= maxFallbacks) {
-        const message = `Replay fallback limit reached (${fallbacks}/${maxFallbacks}). Step ${prepared.stepId} requires another fallback (${fallback.reason}).`;
+      if (selfHealings >= selfHealingLimit) {
+        const message = `Replay self-healing limit reached (${selfHealings}/${selfHealingLimit}). Step ${prepared.stepId} requires another self-healing (${selfHealingInfo.reason}).`;
         await session.appendErrorPlan(message);
         return;
       }
@@ -272,17 +278,17 @@ async function executeReplaySteps(
       index,
       tasks,
       actionSpace,
-      fallback,
-      recoverStepOnly,
+      selfHealing: selfHealingInfo,
+      healStepOnly,
     });
     const planning = getPlanningModel();
     const locate = getLocateModel();
     const userContext = getUserContext();
     const cycleLimit = getReplanningCycleLimit(planning);
     abortSignal?.throwIfAborted();
-    fallbacks++;
+    selfHealings++;
     await taskExecutor.action(
-      recoverStepOnly ? prepared.description : taskPrompt,
+      healStepOnly ? prepared.description : taskPrompt,
       planning,
       locate,
       userContext,
@@ -292,14 +298,14 @@ async function executeReplaySteps(
       undefined,
       undefined,
       abortSignal,
-      { session, handoffContext, replayFallback: fallback },
+      { session, handoffContext, replaySelfHealing: selfHealingInfo },
     );
     if (session.isInErrorState()) {
       throw new Error(
         session.latestErrorTask()?.errorMessage ?? 'AI handoff failed',
       );
     }
-    if (!recoverStepOnly) return;
+    if (!healStepOnly) return;
   }
 }
 
@@ -309,7 +315,7 @@ async function prepareReplayStep(
   totalSteps: number,
   prepared: PreparedReplayStep,
   replayLocateModel: IModelConfig,
-  fallbackStrategy: ReplayFallbackStrategy,
+  selfHealing: ReplaySelfHealing,
   onReplayUsage?: (usage: AIUsageInfo) => void,
   signal?: AbortSignal,
 ) {
@@ -332,13 +338,22 @@ async function prepareReplayStep(
     param: {
       stepId,
       totalSteps,
-      fallbackStrategy,
+      selfHealing,
       images,
       userInstructionDisplay: description,
       action: step.action,
     },
     executor: async ({ task, uiContext }) => {
       assert(uiContext, 'Replay requires a current screenshot');
+      const currentSize = uiContext.shotSize;
+      assert(
+        currentSize &&
+          Number.isFinite(currentSize.width) &&
+          Number.isFinite(currentSize.height) &&
+          currentSize.width > 0 &&
+          currentSize.height > 0,
+        'Replay requires valid current screenshot dimensions',
+      );
       if (!targets) {
         task.output = {
           log: description,
@@ -371,6 +386,7 @@ async function prepareReplayStep(
             {
               executionId: runner.id,
               signal,
+              currentImageSize: currentSize,
               onUsage: (rawAiUsage) => {
                 const stamped = withUsageIntent(rawAiUsage, 'replay-locate');
                 if (stamped) {
@@ -385,6 +401,7 @@ async function prepareReplayStep(
             model: replayLocateModel.modelName,
             referencePoint,
             query: target.query,
+            references: target.references ?? [],
             targetDesc: target.desc,
             response,
           };
@@ -438,6 +455,18 @@ async function prepareReplayStep(
       const locations: Record<string, LocateResultElement> = {};
       for (const { field, targetDesc, response } of calls) {
         assert(response.point, `Missing Echo match point for ${field}`);
+        if (
+          !Number.isFinite(response.point.x) ||
+          !Number.isFinite(response.point.y) ||
+          response.point.x < 0 ||
+          response.point.y < 0 ||
+          response.point.x >= currentSize.width ||
+          response.point.y >= currentSize.height
+        ) {
+          throw new Error(
+            `Replay step ${stepId}: Echo match point (${response.point.x}, ${response.point.y}) for ${field} is outside current image bounds (${currentSize.width}x${currentSize.height})`,
+          );
+        }
         locations[field] = {
           center: [response.point.x, response.point.y],
           description: targetDesc,
