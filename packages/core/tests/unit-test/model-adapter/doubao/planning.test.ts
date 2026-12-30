@@ -140,14 +140,14 @@ describe('doubao standard planning', () => {
     expect(result.shouldContinuePlanning).toBe(false);
   });
 
-  it('updates sub-goal history in deepThink planning', async () => {
+  it('tracks deepThink sub-goals without logging an unexecuted action', async () => {
     rs.mocked(callGenerativeAI).mockResolvedValueOnce({
       content: `<planning>I should tap the Submit button first</planning>
 <update-plan-content>
   <sub-goal index="1" status="pending">Tap the Submit button</sub-goal>
   <sub-goal index="2" status="pending">Confirm submission</sub-goal>
 </update-plan-content>
-<log>Tap the Submit button</log>
+<log>Submit the form by tapping Submit</log>
 <seed:tool_call><function name="Tap"><parameter name="locate" string="true"><prompt>the Submit button</prompt></parameter></function></seed:tool_call>`,
       isStreamed: false,
     });
@@ -178,8 +178,8 @@ describe('doubao standard planning', () => {
     expect(conversationHistory.subGoalsToText()).toContain(
       'Confirm submission (pending)',
     );
-    expect(conversationHistory.subGoalsToText()).toContain(
-      '- Tap the Submit button',
+    expect(conversationHistory.subGoalsToText()).not.toContain(
+      'Submit the form by tapping Submit',
     );
 
     const [messages] = rs.mocked(callGenerativeAI).mock.calls[0];
