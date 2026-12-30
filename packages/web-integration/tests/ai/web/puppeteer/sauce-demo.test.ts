@@ -53,6 +53,10 @@ describe(
       expect(items[0].imageUrl).toContain('/assets/');
       expect(items.length).toBeGreaterThanOrEqual(2);
 
+      // The footer check can leave the first products outside the screenshot.
+      await originPage.$eval('main article:first-child', (product) =>
+        product.scrollIntoView({ block: 'center', behavior: 'instant' }),
+      );
       await ctx.agent.aiAssert('The price of "Sauce Labs Backpack" is 29.99');
 
       const price = await ctx.agent.ai(

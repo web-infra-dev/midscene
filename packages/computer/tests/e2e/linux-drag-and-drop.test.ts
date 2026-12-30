@@ -37,8 +37,7 @@ async function waitFor(
 }
 
 if (process.platform !== 'linux') throw new Error('This test requires linux.');
-if (!process.env.DISPLAY)
-  throw new Error('Linux desktop tests require DISPLAY (start Xvfb first).');
+
 describe('Linux drag and drop', () => {
   let browser: ChildProcess | undefined;
   let device: ComputerDevice | undefined;
