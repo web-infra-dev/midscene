@@ -153,6 +153,44 @@ These settings apply only to report storage and do not change images sent to the
 - `aiActContext?: string` (deprecated) — Legacy alias for `aiContexts.act` (`aiContexts.act` takes precedence when both are set). Use `aiContexts.act` in new code. For best practices on writing context, see [Provide application knowledge to a GUI Agent](../provide-application-knowledge-to-gui-agent).
 - `aiActionContext?: string` (deprecated) — Older compatibility alias used only when neither `aiContexts.act` nor `aiActContext` is set (resolved via `aiContexts.act ?? aiContexts.aiAct ?? aiActContext ?? aiActionContext`; an empty string `''` also overrides lower-priority aliases). Use `aiContexts.act` in new code.
 
+### Secrets and sensitive data {#secret-options}
+
+- `secrets?: Record<string, string>` — Local secret values referenced by placeholders in prompts and input values. Default: `undefined`.
+
+Use the `{{secret:key}}` placeholder syntax to avoid sending credentials to the model. The model only sees the placeholder text. Midscene replaces placeholders with the configured values locally just before the `Input` action executes. The original placeholders remain in prompts, plans, and execution reports.
+
+```typescript
+const agent = new PlaywrightAgent(page, {
+  secrets: {
+    username: process.env.USERNAME!,
+    password: process.env.PASSWORD!,
+  },
+});
+
+// The model sees the placeholders; the real values are typed into the page.
+await agent.aiAct(
+  'Log in with username {{secret:username}} and password {{secret:password}}',
+);
+```
+
+The same placeholders work with `input()` and `aiInput()`:
+
+```typescript
+await agent.input('the password field', {
+  value: '{{secret:password}}',
+});
+```
+
+Referencing a key that is not configured, or using a placeholder when `secrets` is not configured, throws an error before the action executes. Secret values must be strings.
+
+:::info Limits
+
+- Placeholders are resolved before action execution, so action hooks (`beforeInvokeAction`, `afterInvokeAction`, `waitForActionReady`) and the underlying device receive the real value.
+- Secret resolution does not hide values from screenshots. Password inputs are masked by the browser itself; for other sensitive fields on Playwright, configure `screenshotMask` (see [Playwright configuration options](../sdk/playwright/#web-options)).
+- Secret resolution does not encrypt network traffic to the target website; it prevents the actual values from being included in model prompts and Midscene execution reports.
+
+:::
+
 ## Prompts and call options {#prompt-options}
 
 <a id="prompt-input-with-images"></a>

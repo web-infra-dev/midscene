@@ -30,8 +30,10 @@ import type {
 import { ServiceError } from '@/types';
 import { getDebug } from '@midscene/shared/logger';
 import { assert } from '@midscene/shared/utils';
+import { redactActionParamForLog } from './action-param-redaction';
 import type { ActionReadiness } from './action-readiness';
 import { buildLocateCacheKey } from './prompt-context';
+import { resolveSecretsInObject } from './secret-resolver';
 import type { LocateCache, MatchCacheResult, TaskCache } from './task-cache';
 import { withUsageIntent } from './usage-intent';
 import {
@@ -104,6 +106,7 @@ interface TaskBuilderDeps {
   waitAfterAction?: number;
   actionReadiness?: ActionReadiness;
   operationResource?: object;
+  secrets?: Record<string, string>;
 }
 
 interface LocateCacheLookup {
@@ -147,6 +150,7 @@ export class TaskBuilder {
   private readonly waitAfterAction?: number;
   private readonly actionReadiness?: ActionReadiness;
   private readonly operationResource: object;
+  private readonly secrets?: Record<string, string>;
 
   constructor({
     getDefaultModelRuntime,
@@ -157,6 +161,7 @@ export class TaskBuilder {
     waitAfterAction,
     actionReadiness,
     operationResource,
+    secrets,
   }: TaskBuilderDeps) {
     this.getDefaultModelRuntime = getDefaultModelRuntime;
     this.interface = interfaceInstance;
@@ -166,6 +171,7 @@ export class TaskBuilder {
     this.waitAfterAction = waitAfterAction;
     this.actionReadiness = actionReadiness;
     this.operationResource = operationResource ?? interfaceInstance;
+    this.secrets = secrets;
   }
 
   public async build(
@@ -246,7 +252,11 @@ export class TaskBuilder {
     const planType = plan.type;
     const actionSpace = this.actionSpace;
     const action = findActionInActionSpaceOrThrow(planType, actionSpace);
-    const param = plan.param;
+    // Resolve secret placeholders in action parameters (JIT encryption)
+    // The LLM only sees placeholders like {{secret:username}}, and the actual
+    // values are resolved locally just before the action is executed.
+    const param = resolveSecretsInObject(plan.param, this.secrets);
+    const logParam = redactActionParamForLog(planType, plan.param);
 
     const locateFields = findAllMidsceneLocatorField(action.paramSchema);
 
@@ -265,11 +275,12 @@ export class TaskBuilder {
         // Always use createLocateTask for all locate params.
         // This ensures cache writing happens even when locatedPixelResult is available
         const locatePlan = locatePlanForLocate(param[field]);
+        const locateParamForLog = logParam?.[field] ?? param[field];
         debug(
           'will prepend locate param for field',
           `action.type=${planType}`,
-          `param=${JSON.stringify(param[field])}`,
-          `locatePlan=${JSON.stringify(locatePlan)}`,
+          `param=${JSON.stringify(locateParamForLog)}`,
+          `locatePlan=${JSON.stringify(locatePlanForLocate(locateParamForLog))}`,
           `hasLocatedPixelResult=${ifLocateParamHasLocatedPixelResult(param[field])}`,
         );
         const locateTask = this.createLocateTask(
@@ -304,7 +315,7 @@ export class TaskBuilder {
         debug(
           'executing action',
           planType,
-          param,
+          logParam,
           `taskContext.element.center: ${taskContext.element?.center}`,
         );
 
@@ -328,7 +339,7 @@ export class TaskBuilder {
             });
           } catch (error: any) {
             throw new Error(
-              `Invalid parameters for action ${action.name}: ${error.message}\nParameters: ${JSON.stringify(param)}`,
+              `Invalid parameters for action ${action.name}: ${error.message}\nParameters: ${JSON.stringify(redactActionParamForLog(action.name, plan.param ?? param))}`,
               { cause: error },
             );
           }

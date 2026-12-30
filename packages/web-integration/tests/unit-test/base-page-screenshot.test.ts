@@ -49,6 +49,79 @@ describe('Page screenshotBase64', () => {
     expect(newCDPSession).not.toHaveBeenCalled();
   });
 
+  it('passes screenshotMask and screenshotMaskColor to Playwright', async () => {
+    const screenshot = rs.fn().mockResolvedValue(Buffer.from('masked-shot'));
+    const mockPage = {
+      url: () => 'http://example.com',
+      isClosed: () => false,
+      screenshot,
+    } as any;
+    const locator = { locator: 'password' } as any;
+
+    const page = new Page(mockPage, 'playwright', {
+      screenshotMask: [locator],
+      screenshotMaskColor: '#000000',
+    });
+    await page.screenshotBase64();
+
+    expect(screenshot).toHaveBeenCalledWith({
+      type: 'jpeg',
+      quality: 90,
+      timeout: 10000,
+      mask: [locator],
+      maskColor: '#000000',
+    });
+  });
+
+  it('rejects a non-array screenshotMask', () => {
+    expect(
+      () =>
+        new Page({} as any, 'playwright', {
+          screenshotMask: {} as any,
+        }),
+    ).toThrow('screenshotMask must be an array of Playwright locators');
+  });
+
+  it('rejects screenshotMask on Puppeteer instead of silently ignoring it', () => {
+    expect(
+      () =>
+        new Page({} as any, 'puppeteer', {
+          screenshotMask: [{} as any],
+        }),
+    ).toThrow('screenshotMask is only supported for Playwright pages');
+  });
+
+  it('does not fall back to an unmasked CDP screenshot when screenshotMask is configured', async () => {
+    const screenshot = rs
+      .fn()
+      .mockRejectedValue(
+        new Error('page.screenshot: Timeout 10000ms exceeded.'),
+      );
+    const newCDPSession = rs.fn();
+    const mockPage = {
+      url: () => 'http://example.com',
+      isClosed: () => false,
+      screenshot,
+      context: () => ({
+        browser: () => ({
+          browserType: () => ({
+            name: () => 'chromium',
+          }),
+        }),
+        newCDPSession,
+      }),
+    } as any;
+
+    const page = new Page(mockPage, 'playwright', {
+      screenshotMask: [{} as any],
+    });
+
+    await expect(page.screenshotBase64()).rejects.toThrow(
+      'refusing unmasked CDP fallback',
+    );
+    expect(newCDPSession).not.toHaveBeenCalled();
+  });
+
   it('falls back to a CDP screenshot when playwright screenshot times out', async () => {
     const screenshot = rs
       .fn()

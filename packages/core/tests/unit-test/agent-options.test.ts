@@ -70,6 +70,34 @@ describe('Agent option normalization', () => {
   );
 
   it.each([
+    { label: 'null', secrets: null },
+    { label: 'array', secrets: [] },
+    { label: 'string', secrets: 'secret' },
+  ])('rejects an invalid secrets map ($label)', ({ secrets }) => {
+    const options = withAgentDefaults({ secrets } as unknown as AgentOpt);
+    expect(() => normalizeAgentOptions(options, rs.fn())).toThrow(
+      'opts.secrets must be a plain object',
+    );
+  });
+
+  it('rejects non-string secret values and empty secret keys', () => {
+    expect(() =>
+      normalizeAgentOptions(
+        withAgentDefaults({
+          secrets: { password: 123 },
+        } as unknown as AgentOpt),
+        rs.fn(),
+      ),
+    ).toThrow('opts.secrets["password"] must be a string');
+    expect(() =>
+      normalizeAgentOptions(
+        withAgentDefaults({ secrets: { '  ': 'value' } }),
+        rs.fn(),
+      ),
+    ).toThrow('opts.secrets keys must not be empty');
+  });
+
+  it.each([
     {
       aiContexts: { unsupported: 'value' },
       message: 'Unknown Agent context key: unsupported',

@@ -179,6 +179,37 @@ describe('plan XML parse retry', () => {
     expect(result.actions[0].param).toEqual(parameters);
   });
 
+  it('adds secret placeholder guidance to the planning prompt', async () => {
+    rs.mocked(callGenerativeAI).mockResolvedValueOnce(
+      mockAIResponse('<complete success="true">Done</complete>'),
+    );
+    await standardPlan('Log in with {{secret:username}}', {
+      uiContext: mockContext(),
+      actionSpace: mockActionSpace(),
+      modelRuntime: getModelRuntime({ ...mockModelConfig(), retryCount: 0 }),
+      conversationHistory: new ConversationHistory(),
+      includeLocateInPlanning: false,
+      effort: 'balance',
+    });
+
+    const messages = rs.mocked(callGenerativeAI).mock.calls[0][0];
+    const instructionMessage = messages.find(
+      (message) =>
+        message.role === 'user' &&
+        Array.isArray(message.content) &&
+        message.content.some(
+          (part) =>
+            part.type === 'text' && part.text.includes('<user_instruction>'),
+        ),
+    );
+    expect(instructionMessage).toBeDefined();
+    expect(JSON.stringify(instructionMessage)).toContain(
+      '<secret_placeholders>',
+    );
+    expect(JSON.stringify(instructionMessage)).toContain('{{secret:username}}');
+    expect(JSON.stringify(instructionMessage)).toContain('exactly as written');
+  });
+
   it.each([
     '<planning>I need to tap the menu again.</planning>',
     '<log>Tap the menu</log>',

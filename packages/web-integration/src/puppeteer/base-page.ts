@@ -239,6 +239,8 @@ export class Page<
   private visualUpdateForceQueued = false;
   private visualUpdateFollowupTimer?: ReturnType<typeof setTimeout>;
   interfaceType: AgentType;
+  private screenshotMask?: WebPageAgentOpt['screenshotMask'];
+  private screenshotMaskColor?: WebPageAgentOpt['screenshotMaskColor'];
 
   actionSpace(): DeviceAction[] {
     const defaultActions = commonWebActionsForWebPage(
@@ -288,6 +290,21 @@ export class Page<
       opts?.enableTouchEventsInActionSpace ?? false;
     this.keyboardTypeDelay = opts?.keyboardTypeDelay;
     this.inputStrategy = opts?.inputStrategy;
+    this.screenshotMask = opts?.screenshotMask;
+    this.screenshotMaskColor = opts?.screenshotMaskColor;
+    if (
+      this.screenshotMask !== undefined &&
+      !Array.isArray(this.screenshotMask)
+    ) {
+      throw new TypeError(
+        'screenshotMask must be an array of Playwright locators',
+      );
+    }
+    if (this.screenshotMask?.length && this.interfaceType !== 'playwright') {
+      throw new Error(
+        `screenshotMask is only supported for Playwright pages, but this page uses ${this.interfaceType}.`,
+      );
+    }
   }
 
   async evaluateJavaScript<T = any>(script: string): Promise<T> {
@@ -487,11 +504,36 @@ export class Page<
     } else if (this.interfaceType === 'playwright') {
       const page = this.underlyingPage as PlaywrightPage;
       try {
-        const buffer = await page.screenshot({
+        // Build screenshot options with optional mask for sensitive areas
+        const screenshotOptions: {
+          type: 'jpeg';
+          quality: number;
+          timeout: number;
+          mask?: PlaywrightPage extends { screenshot: (opts: infer O) => any }
+            ? O extends { mask?: infer M }
+              ? M
+              : never
+            : never;
+          maskColor?: string;
+        } = {
           type: imgType,
           quality,
           timeout: 10 * 1000,
-        });
+        };
+
+        // Apply mask if configured (Playwright only)
+        if (this.screenshotMask && this.screenshotMask.length > 0) {
+          screenshotOptions.mask = this.screenshotMask;
+          if (this.screenshotMaskColor) {
+            screenshotOptions.maskColor = this.screenshotMaskColor;
+          }
+          debugPage(
+            'applying screenshot mask for %d element(s)',
+            this.screenshotMask.length,
+          );
+        }
+
+        const buffer = await page.screenshot(screenshotOptions);
         base64 = createImgBase64ByFormat(imgType, buffer.toString('base64'));
       } catch (error) {
         if (isClosedPageError(error) || page.isClosed()) {
@@ -499,8 +541,18 @@ export class Page<
         }
 
         const errorMsg = error instanceof Error ? error.message : String(error);
-        console.warn(
-          `[Midscene] Playwright screenshot failed: ${errorMsg}. Falling back to CDP screenshot.`,
+        if (this.screenshotMask && this.screenshotMask.length > 0) {
+          debugPage(
+            'playwright screenshot failed while screenshotMask is configured; refusing unmasked CDP fallback: %s',
+            errorMsg,
+          );
+          throw new Error(
+            `Playwright screenshot failed while screenshotMask is configured; refusing unmasked CDP fallback: ${errorMsg}`,
+            { cause: error },
+          );
+        }
+        warnPage(
+          `Playwright screenshot failed: ${errorMsg}. Falling back to CDP screenshot.`,
         );
         debugPage(
           'playwright screenshot failed, trying CDP fallback: %s',
@@ -1070,14 +1122,14 @@ export class Page<
       type: async (text: string, options?: { delay?: number }) => {
         const effectiveDelay = options?.delay ?? this.keyboardTypeDelay;
         debugPage(
-          `keyboard type ${text}${effectiveDelay !== undefined ? ` (delay: ${effectiveDelay}ms)` : ''}`,
+          `keyboard type ${text.length} char(s)${effectiveDelay !== undefined ? ` (delay: ${effectiveDelay}ms)` : ''}`,
         );
         return this.underlyingPage.keyboard.type(text, {
           delay: effectiveDelay,
         });
       },
       insertText: async (text: string) => {
-        debugPage(`keyboard insert text ${text}`);
+        debugPage(`keyboard insert text (${text.length} char(s))`);
         if (this.interfaceType === 'playwright') {
           return (this.underlyingPage as PlaywrightPage).keyboard.insertText(
             text,

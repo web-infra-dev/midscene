@@ -792,9 +792,9 @@ export class IOSWebDriverClient extends WebDriverClient {
       await this.makeRequest('POST', `/session/${this.sessionId}/wda/keys`, {
         value: chars,
       });
-      debugIOS(`Sent raw keys: ${JSON.stringify(chars)}`);
+      debugIOS(`Sent raw keys (${chars.length} char(s))`);
     } catch (error) {
-      debugIOS(`Failed to send raw keys ${JSON.stringify(chars)}: ${error}`);
+      debugIOS(`Failed to send raw keys (${chars.length} char(s)): ${error}`);
       throw new Error(`Failed to send keys: ${error}`);
     }
   }
@@ -809,9 +809,9 @@ export class IOSWebDriverClient extends WebDriverClient {
       await this.makeRequest('POST', `/session/${this.sessionId}/wda/keys`, {
         value: cleanText.split(''), // Must be an array of characters
       });
-      debugIOS(`Typed text: "${text}"`);
+      debugIOS(`Typed text (${text.length} char(s))`);
     } catch (error) {
-      debugIOS(`Failed to type text "${text}": ${error}`);
+      debugIOS(`Failed to type text (${text.length} char(s)): ${error}`);
       throw new Error(`Failed to type text: ${error}`);
     }
   }

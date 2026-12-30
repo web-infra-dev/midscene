@@ -94,6 +94,7 @@ import {
   defineActionRegisterFileChooserAccept,
   defineActionSleep,
 } from '../device';
+import { redactActionParamForLog } from './action-param-redaction';
 import { ActionReadiness, isActionReadinessError } from './action-readiness';
 import { normalizeAgentOptions, withAgentDefaults } from './agent-options';
 import { AgentReportManager } from './agent-report-manager';
@@ -515,6 +516,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       getAbortSignal: () => currentYamlSignal(this),
       operationResource: this,
       actionSpace: this.fullActionSpace,
+      secrets: this.opts.secrets,
       hooks: {
         getInsightModelRuntime: () =>
           this.resolveModelRuntime('insight', 'general'),
@@ -879,7 +881,12 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     opt?: T,
     abortSignal?: AbortSignal,
   ) {
-    debug('callActionInActionSpace', type, ',', opt);
+    debug(
+      'callActionInActionSpace',
+      type,
+      ',',
+      redactActionParamForLog(type, opt),
+    );
 
     const clonedActionParam =
       opt && typeof opt === 'object' && !Array.isArray(opt)
@@ -893,7 +900,10 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       param: clonedActionParam as any,
       thought: '',
     };
-    debug('actionPlan', actionPlan); // , ', in which the locateParam is', locateParam);
+    debug('actionPlan', {
+      ...actionPlan,
+      param: redactActionParamForLog(type, actionPlan.param),
+    }); // , ', in which the locateParam is', locateParam);
 
     const plans: PlanningAction[] = [actionPlan].filter(
       Boolean,
@@ -1097,6 +1107,8 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
 
     await this.callActionInActionSpace('Input', {
       ...restParams,
+      // Keep placeholders intact in the action plan and report. TaskBuilder
+      // resolves secrets only for the execution parameter.
       value: stringValue,
       locate: locateParam,
       mode,
