@@ -38,6 +38,13 @@ Promise.resolve(
       return;
     }
 
+    if (firstArg === 'replay') {
+      const { runReplayCommand } = await import('./replay-viewer');
+      const exitCode = await runReplayCommand(rawArgs.slice(1));
+      if (exitCode === undefined) return; // The replay viewer stays open.
+      process.exit(exitCode);
+    }
+
     if (firstArg === 'model') {
       const exitCode = await runModelCommand(rawArgs);
       if (exitCode === undefined) return; // The benchmark viewer stays open.

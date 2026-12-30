@@ -68,6 +68,24 @@ export default defineConfig({
         ],
       },
     },
+    {
+      id: 'replay-viewer',
+      format: 'esm',
+      syntax: 'es2020',
+      source: {
+        entry: { index: 'src/replay-viewer/index.ts' },
+      },
+      output: {
+        distPath: { root: 'dist/replay-viewer' },
+        filename: { js: '[name].mjs' },
+        copy: [
+          {
+            from: 'node_modules/.cache/benchmark-grounding-ui/replay-viewer.html',
+            to: 'ui-template.html',
+          },
+        ],
+      },
+    },
   ],
   source: {
     define: {
@@ -80,6 +98,7 @@ export default defineConfig({
       'node:buffer',
       // Both Node outputs load the same ESM bundle through native import().
       { './benchmark-grounding': 'import ../benchmark-grounding/index.mjs' },
+      { './replay-viewer': 'import ../replay-viewer/index.mjs' },
     ],
     sourceMap: true,
   },

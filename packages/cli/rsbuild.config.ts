@@ -7,12 +7,17 @@ export default defineConfig({
     entry: {
       index: './src/benchmark-grounding/ui/index.tsx',
       brief: './src/benchmark-grounding/ui/brief.tsx',
+      'replay-viewer': './src/replay-viewer/ui/index.tsx',
     },
     tsconfigPath: 'tsconfig.build.json',
   },
   html: {
     inject: 'body',
-    template: './src/benchmark-grounding/ui/index.html',
+    template({ entryName }) {
+      return entryName === 'replay-viewer'
+        ? './src/replay-viewer/ui/index.html'
+        : './src/benchmark-grounding/ui/index.html';
+    },
   },
   output: {
     distPath: { root: 'node_modules/.cache/benchmark-grounding-ui' },
