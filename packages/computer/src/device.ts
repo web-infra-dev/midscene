@@ -1450,7 +1450,6 @@ $g.Dispose(); $bmp.Dispose(); $ms.Dispose()
   private async typeViaClipboard(text: string): Promise<void> {
     debugDevice('Using clipboard to input text', {
       textLength: text.length,
-      preview: text.substring(0, 20),
     });
 
     const clipboardy = await import('clipboardy');
