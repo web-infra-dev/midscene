@@ -16,7 +16,6 @@
   "packageManager": "pnpm@9.3.0",
   "dependencies": {
     "lucide-react": "0.553.0",
-    "querystring": "0.2.1",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
@@ -26,7 +25,6 @@
     "@rstest/core": "0.12.0",
     "@tailwindcss/postcss": "4.1.11",
     "@types/node": "^18.0.0",
-    "autoprefixer": "10.4.22",
     "postcss": "8.5.32",
     "react-render-to-markdown": "18.3.2",
     "tailwindcss": "4.1.11"

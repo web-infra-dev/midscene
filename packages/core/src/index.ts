@@ -7,6 +7,9 @@ import { getVersion } from './utils';
 export {
   standardPlan,
   AiLocateElement,
+  _matchEcho,
+  ECHO_CONTROL_TYPES,
+  ECHO_SPATIAL_RELATIONS,
   runConnectivityTest,
   getMidsceneLocationSchema,
   PointSchema,
@@ -19,6 +22,22 @@ export {
   type ConnectivityTestConfig,
   type ConnectivityTestResult,
   type ConnectivityCheckResultItem,
+  type EchoBbox,
+  type EchoControlType,
+  type EchoImageSize,
+  type EchoMatchImageSizes,
+  type EchoMatchItem,
+  type EchoMatchPayload,
+  type EchoMatchRequest,
+  type EchoMatchResponse,
+  type EchoMatchResult,
+  type EchoMatchStatus,
+  type EchoPoint,
+  type EchoQueryTarget,
+  type EchoReferenceAnchor,
+  type EchoSpatialRelation,
+  type EchoUsage,
+  type MatchEchoOptions,
 } from './ai-model/index';
 
 export {
@@ -64,7 +83,10 @@ export type {
 export {
   Agent,
   type AgentOpt,
+  type ActOptions,
   type AiActOptions,
+  type ReplayOptions,
+  type ReplaySelfHealing,
   type GherkinStepKeyword,
   type MidsceneUsageMetrics,
   type RunGherkinScenarioOptions,
@@ -83,6 +105,20 @@ export {
   type ElementDescriberRuntime,
   type VerifyElementDescriptionAtPointOptions,
 } from './element-describer';
+export {
+  loadReplayBook,
+  parseReplayBookObject,
+  parseReplayBookYaml,
+  replayBookSchema,
+  replayBookStepFramesSchema,
+  replayBookStepSchema,
+  stringifyReplayBookYaml,
+  type LoadedReplayBook,
+  type LoadedReplayFrame,
+  type ReplayBook,
+  type ReplayBookStep,
+  type ReplayBookStepFrames,
+} from './replay-book';
 
 // Dump utilities
 export {
@@ -119,6 +155,7 @@ export {
   TestRunReportAssembler,
   dedupeExecutionsKeepLatest,
   splitReportHtmlByExecution,
+  splitReportHtmlByExecutionAsync,
   exportReportArtifact,
   type ExportReportArtifactOptions,
 } from './report';
@@ -133,7 +170,9 @@ export {
   createReportCliCommands,
   reportFileToMarkdown,
   splitReportFile,
+  splitReportFileAsync,
   mergeReportFiles,
+  mergeReportFilesAsync,
   type ConsumeReportFileAction,
   type ReportFileToMarkdownOptions,
   type ReportCliCommandDefinition,

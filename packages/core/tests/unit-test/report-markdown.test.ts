@@ -436,6 +436,35 @@ describe('report-markdown', () => {
     );
   });
 
+  it('keeps JPEG data URL screenshots labeled as jpeg', () => {
+    const execution: IExecutionDump = {
+      logTime: 1710000000000,
+      name: 'recorder jpeg string screenshot',
+      tasks: [
+        createTask({
+          taskId: 'task-recorder-jpeg-string',
+          recorder: [
+            {
+              type: 'screenshot',
+              ts: 1710000000050,
+              timing: 'after action',
+              screenshot: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+            },
+          ],
+        }),
+      ],
+    };
+
+    const result = executionToMarkdown(execution);
+
+    expect(result.attachments).toHaveLength(1);
+    expect(result.attachments[0].mimeType).toBe('image/jpeg');
+    expect(result.attachments[0].suggestedFileName).toMatch(/\.jpeg$/);
+    expect(result.attachments[0].base64Data).toBe(
+      'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+    );
+  });
+
   it('throws with invalid input', () => {
     expect(() => executionToMarkdown({} as any)).toThrow(
       'executionToMarkdown: execution.tasks must be an array',

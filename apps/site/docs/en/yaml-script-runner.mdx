@@ -15,7 +15,7 @@ page:
 tasks:
   - name: Search for weather
     flow:
-      - ai: Search for "today's weather"
+      - aiAct: Search for "today's weather"
       - sleep: 3000
       - aiAssert: The results show weather information
 ```
@@ -78,7 +78,7 @@ page:
 tasks:
   - name: Search for weather
     flow:
-      - ai: Search for "today's weather"
+      - aiAct: Search for "today's weather"
       - sleep: 3000
       - aiAssert: The results show weather information
 ```
@@ -92,11 +92,11 @@ android:
 tasks:
   - name: Maps Navigation
     flow:
-      - ai: Open the Maps app
-      - ai: Input 'West Lake, Hangzhou' in the search bar, and click the search button
-      - ai: Click the first search result, enter the details page
-      - ai: Click "Directions" button, enter the route planning page
-      - ai: Click "Start" button to start navigation
+      - aiAct: Open the Maps app
+      - aiAct: Input 'West Lake, Hangzhou' in the search bar, and click the search button
+      - aiAct: Click the first search result, enter the details page
+      - aiAct: Click "Directions" button, enter the route planning page
+      - aiAct: Click "Start" button to start navigation
 ```
 
 Or drive an iOS device with WebDriverAgent configured:
@@ -108,9 +108,9 @@ ios:
 tasks:
   - name: Change System Settings
     flow:
-      - ai: Open the Settings app
-      - ai: Tap "Display & Brightness"
-      - ai: Turn on "Dark Mode"
+      - aiAct: Open the Settings app
+      - aiAct: Tap "Display & Brightness"
+      - aiAct: Turn on "Dark Mode"
       - aiAssert: Dark Mode is enabled
 ```
 

@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react';
-import type { Filters as FilterValues, TestcaseView } from '../types';
+import {
+  type Filters as FilterValues,
+  type TestcaseView,
+  resultStatusLabels,
+} from '../types';
 import { FilterSelect } from './FilterSelect';
 
 function uniqueOptions(
@@ -18,11 +22,13 @@ function uniqueOptions(
 export function Filters({
   testcases,
   filters,
+  showResults,
   onChange,
   onClear,
 }: {
   testcases: TestcaseView[];
   filters: FilterValues;
+  showResults: boolean;
   onChange: (filters: FilterValues) => void;
   onClear: () => void;
 }) {
@@ -63,6 +69,16 @@ export function Filters({
           { value: 'refusal', text: 'Refusal' },
         ],
       },
+      {
+        key: 'result' as const,
+        label: 'Model Result',
+        options: [
+          { value: '', text: 'All results' },
+          { value: 'passed', text: resultStatusLabels.passed },
+          { value: 'failed', text: resultStatusLabels.failed },
+          { value: 'error', text: resultStatusLabels.error },
+        ],
+      },
     ],
     [testcases],
   );
@@ -74,18 +90,20 @@ export function Filters({
       aria-label="Filter testcases"
       onSubmit={(event) => event.preventDefault()}
     >
-      {groups.map((group) => (
-        <FilterSelect
-          key={group.key}
-          id={`${group.key}-filter`}
-          label={group.label}
-          options={group.options}
-          value={filters[group.key]}
-          open={opened === group.key}
-          onOpenChange={(open) => setOpened(open ? group.key : null)}
-          onChange={(value) => onChange({ ...filters, [group.key]: value })}
-        />
-      ))}
+      {groups
+        .filter((group) => showResults || group.key !== 'result')
+        .map((group) => (
+          <FilterSelect
+            key={group.key}
+            id={`${group.key}-filter`}
+            label={group.label}
+            options={group.options}
+            value={filters[group.key]}
+            open={opened === group.key}
+            onOpenChange={(open) => setOpened(open ? group.key : null)}
+            onChange={(value) => onChange({ ...filters, [group.key]: value })}
+          />
+        ))}
       <label className="search-field" htmlFor="search">
         <span className="visually-hidden">Search Testcases</span>
         <svg

@@ -82,14 +82,15 @@ export function buildYamlSource(
           ? ['cases', caseIndex, 'steps', step.stepIndex]
           : [step.phase, step.stepIndex];
       const node = path.reduce<SourceNode | undefined>(getChild, nodes.at(-1));
+      const sourceNode = step.sourceNode ?? step.node;
       const key = node?.children.find(
-        (child) => keys.has(child) && child.value === step.node,
+        (child) => keys.has(child) && child.value === sourceNode,
       );
       if (key) targets.set(key, step);
       else if (
         node?.value &&
         typeof node.value === 'object' &&
-        Object.prototype.hasOwnProperty.call(node.value, step.node)
+        Object.prototype.hasOwnProperty.call(node.value, sourceNode)
       ) {
         // An alias is linked at its invocation, not at its anchor definition.
         const alias = node.children.at(-1) ?? node;

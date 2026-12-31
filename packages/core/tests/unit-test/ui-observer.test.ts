@@ -59,6 +59,26 @@ const makeFakeSource = () => {
   };
 };
 
+const mockInsight = () => {
+  const methods = {
+    query: rs.fn(),
+    boolean: rs.fn(),
+    number: rs.fn(),
+    string: rs.fn(),
+    ask: rs.fn(),
+    assert: rs.fn(),
+  };
+  return {
+    ...methods,
+    aiQuery: methods.query,
+    aiBoolean: methods.boolean,
+    aiNumber: methods.number,
+    aiString: methods.string,
+    aiAsk: methods.ask,
+    aiAssert: methods.assert,
+  };
+};
+
 const makeDeps = (fake: ReturnType<typeof makeFakeSource> | null) => {
   const screenshot = rs.fn(async () => testPngDataUrl);
   const onStopped = rs.fn();
@@ -67,14 +87,7 @@ const makeDeps = (fake: ReturnType<typeof makeFakeSource> | null) => {
       openFrameSource: async () => fake?.source ?? undefined,
       captureRawScreenshot: screenshot,
       capturePreparedRepresentative: async () => fakeRepresentative(),
-      createInsight: () => ({
-        aiQuery: rs.fn(),
-        aiBoolean: rs.fn(),
-        aiNumber: rs.fn(),
-        aiString: rs.fn(),
-        aiAsk: rs.fn(),
-        aiAssert: rs.fn(),
-      }),
+      createInsight: mockInsight,
       onStopped,
       observationRecordWriter: recordWriter(),
     },
@@ -318,22 +331,15 @@ describe('UIObserver', () => {
   });
 
   it('rejects live DOM options before delegating an observation insight', async () => {
-    const aiBoolean = rs.fn();
-    const observation = new UIObservationImpl(fixedRecord(), {
-      aiQuery: rs.fn(),
-      aiBoolean,
-      aiNumber: rs.fn(),
-      aiString: rs.fn(),
-      aiAsk: rs.fn(),
-      aiAssert: rs.fn(),
-    });
+    const insight = mockInsight();
+    const observation = new UIObservationImpl(fixedRecord(), insight);
 
     await expect(
       observation.aiBoolean('is the old toast visible?', {
         domIncluded: true,
       } as never),
     ).rejects.toThrow(/does not support domIncluded/);
-    expect(aiBoolean).not.toHaveBeenCalled();
+    expect(insight.boolean).not.toHaveBeenCalled();
   });
 
   it('keeps failed observation cleanup retryable', async () => {
@@ -346,14 +352,7 @@ describe('UIObserver', () => {
     const onDisposed = rs.fn();
     const observation = new UIObservationImpl(
       fixedRecord(),
-      {
-        aiQuery: rs.fn(),
-        aiBoolean: rs.fn(),
-        aiNumber: rs.fn(),
-        aiString: rs.fn(),
-        aiAsk: rs.fn(),
-        aiAssert: rs.fn(),
-      },
+      mockInsight(),
       disposeRecord,
       onDisposed,
     );
@@ -464,14 +463,7 @@ describe('UIObserver', () => {
         },
         captureRawScreenshot: screenshot,
         capturePreparedRepresentative: async () => fakeRepresentative(),
-        createInsight: () => ({
-          aiQuery: rs.fn(),
-          aiBoolean: rs.fn(),
-          aiNumber: rs.fn(),
-          aiString: rs.fn(),
-          aiAsk: rs.fn(),
-          aiAssert: rs.fn(),
-        }),
+        createInsight: mockInsight,
         observationRecordWriter: recordWriter(),
       },
       options({ intervalMs: 200 }),

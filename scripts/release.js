@@ -36,19 +36,20 @@ const actionPublishCanary =
   ['preminor', 'prepatch'].includes(args.version) && process.env.CI;
 
 async function main() {
-  try {
-    const { readHighlights, prepareReleaseNotes } = await import(
-      './release-notes.mjs'
+  const { readHighlights, prepareReleaseNotes } = await import(
+    './release-notes.mjs'
+  );
+  const root = path.resolve(__dirname, '..');
+  // Check the requested release type before the version bump edits files.
+  if (['major', 'minor'].includes(args.version)) {
+    readHighlights(
+      root,
+      semver.inc(currentVersion, args.version),
+      args.version,
     );
-    const root = path.resolve(__dirname, '..');
-    // Check the requested release type before the version bump edits files.
-    if (['major', 'minor'].includes(args.version)) {
-      readHighlights(
-        root,
-        semver.inc(currentVersion, args.version),
-        args.version,
-      );
-    }
+  }
+
+  try {
     step('\nSelect bumpVersion...');
     const selectVersion = await bumpVersion();
     if (selectVersion) {

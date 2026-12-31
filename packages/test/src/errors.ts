@@ -2,6 +2,7 @@ export {
   type WorkflowErrorOptions,
   WorkflowError,
   WorkflowParseError,
+  StepOutputReferenceError,
   NodeDefinitionError,
   DuplicateNodeError,
   NodeNotFoundError,

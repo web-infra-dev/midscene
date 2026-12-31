@@ -1,5 +1,6 @@
 import type {
   TestRunReportError,
+  TestRunReportStepWarning,
   TestRunReportValue,
 } from '../../test-run-report';
 
@@ -9,6 +10,9 @@ const MAX_ARRAY_ITEMS = 50;
 const MAX_OBJECT_KEYS = 50;
 const MAX_SERIALIZED_BYTES = 64 * 1024;
 const TRUNCATED_VALUE = '[Truncated: display value exceeded 64 KiB]';
+export const MAX_STEP_WARNINGS = 50;
+const MAX_WARNING_CODE_LENGTH = 200;
+const MAX_WARNING_TITLE_LENGTH = 500;
 
 const objectPath = (parent: string, key: string): string =>
   /^[A-Za-z_$][\w$]*$/.test(key)
@@ -25,6 +29,65 @@ export function sanitizeReportText(
   return value.length <= maximumLength
     ? value
     : `${value.slice(0, maximumLength)}… [truncated]`;
+}
+
+export function normalizeStepWarning(
+  warning: TestRunReportStepWarning,
+): TestRunReportStepWarning {
+  const code =
+    typeof warning.code === 'string' && warning.code.trim()
+      ? sanitizeReportText(warning.code.trim(), MAX_WARNING_CODE_LENGTH)
+      : undefined;
+  const title = sanitizeReportText(
+    warning.title.trim(),
+    MAX_WARNING_TITLE_LENGTH,
+  );
+  const message =
+    typeof warning.message === 'string' && warning.message.trim()
+      ? sanitizeReportText(warning.message.trim())
+      : undefined;
+  return Object.freeze({
+    ...(code ? { code } : {}),
+    title,
+    ...(message ? { message } : {}),
+  });
+}
+
+export function stepWarningKey(warning: TestRunReportStepWarning): string {
+  return JSON.stringify([
+    warning.code ?? '',
+    warning.title,
+    warning.message ?? '',
+  ]);
+}
+
+/** Normalize, deduplicate, and bound Step warnings for report serialization. */
+export function sanitizeStepWarnings(
+  warnings: readonly unknown[] | undefined,
+): TestRunReportStepWarning[] {
+  if (!warnings?.length) return [];
+  const seen = new Set<string>();
+  const result: TestRunReportStepWarning[] = [];
+  for (const warning of warnings) {
+    if (
+      !warning ||
+      typeof warning !== 'object' ||
+      Array.isArray(warning) ||
+      typeof (warning as { title?: unknown }).title !== 'string' ||
+      (warning as { title: string }).title.trim().length === 0
+    ) {
+      continue;
+    }
+    const normalized = normalizeStepWarning(
+      warning as TestRunReportStepWarning,
+    );
+    const key = stepWarningKey(normalized);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ ...normalized });
+    if (result.length >= MAX_STEP_WARNINGS) break;
+  }
+  return result;
 }
 
 /** Convert arbitrary Node input/output to a bounded, JSON-safe display value. */

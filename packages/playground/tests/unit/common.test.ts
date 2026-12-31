@@ -19,6 +19,14 @@ const createMockPlaygroundAgent = (
 ): PlaygroundAgent => partial as PlaygroundAgent;
 
 describe('common utilities', () => {
+  it('accepts short prompt API names with existing agents', async () => {
+    const aiQuery = rs.fn().mockResolvedValue(42);
+    const agent = createMockPlaygroundAgent({ aiQuery });
+    await expect(
+      executeAction(agent, 'query', [], { type: 'query', prompt: 'count' }, {}),
+    ).resolves.toBe(42);
+    expect(aiQuery).toHaveBeenCalledWith('count', {});
+  });
   describe('API constants', () => {
     it('should have correct data extraction APIs', () => {
       expect(dataExtractionAPIs).toEqual([

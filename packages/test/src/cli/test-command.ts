@@ -214,8 +214,9 @@ const runNodesCommand = async (
     filenames.set(executionProject.name, filename);
   }
   const specs = selectedProjects.map((executionProject) => {
-    const nodes = sortNodesForSpec(executionProject.nodes.definitions());
-    const document = renderNodeSpec(nodes, {
+    const definitions = executionProject.nodes.definitions();
+    const nodes = sortNodesForSpec(definitions);
+    const document = renderNodeSpec(definitions, {
       configPath: configPath
         ? relative(configSearchRoot, configPath).split(sep).join('/')
         : undefined,

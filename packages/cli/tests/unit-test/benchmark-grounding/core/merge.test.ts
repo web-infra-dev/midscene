@@ -17,6 +17,7 @@ import {
 } from '@/benchmark-grounding/core/reporter';
 import type {
   LoadedTestcase,
+  LocateMode,
   ReportMetaInput,
   Result,
 } from '@/benchmark-grounding/core/schemas';
@@ -53,6 +54,7 @@ function result(record: LoadedTestcase, model = 'model'): Result {
   const attempt: Result['attempts'][number] = {
     output: { type: 'POINT', correct: true, center: [0.5, 0.5] },
     profiling: {
+      startTime: 1,
       durationMs: 100,
       calls: 1,
       usageStatus: 'complete',
@@ -63,6 +65,7 @@ function result(record: LoadedTestcase, model = 'model'): Result {
   };
   return {
     schemaVersion: 1,
+    midsceneVersion: '1.18.2',
     consistency: { testcaseSha256: record.testcaseSha256 },
     input: {
       testcase: record.testcase.name,
@@ -110,11 +113,13 @@ async function report({
   records = [testcase('one')],
   results = records.map((record) => result(record)),
   meta = metadata(),
+  locateMode,
   license,
 }: {
   records?: LoadedTestcase[];
   results?: Result[];
   meta?: ReportMetaInput;
+  locateMode?: LocateMode;
   license?: string;
 } = {}) {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'grounding-merge-'));
@@ -123,7 +128,10 @@ async function report({
   await mkdir(run);
   for (const record of records)
     await writeFixture(path.join(run, 'testcases'), record);
-  await writeFile(path.join(run, 'meta.json'), JSON.stringify(meta));
+  await writeFile(
+    path.join(run, 'meta.json'),
+    JSON.stringify({ ...meta, locateMode }),
+  );
   if (license !== undefined)
     await writeFile(path.join(run, 'LICENSE'), license);
   for (const item of results) {
@@ -169,6 +177,27 @@ async function savePayload(filename: string, data: unknown) {
 }
 
 describe('report bundle merging', () => {
+  it('merges explicit aiLocate reports with historical unmarked reports', async () => {
+    const legacy = await report();
+    const current = await report({ locateMode: 'aiLocate' });
+    const merged = await mergeReports({
+      reportFiles: [legacy.filename, current.filename],
+    });
+    expect(payload(merged).meta.locateMode).toBe('aiLocate');
+  });
+
+  it('preserves aiAct provenance and refuses to merge with unmarked aiLocate reports', async () => {
+    const baseline = await report();
+    const experiment = await report({ locateMode: 'aiAct' });
+    await expect(
+      mergeReports({ reportFiles: [baseline.filename, experiment.filename] }),
+    ).rejects.toThrow('Cannot combine aiLocate and aiAct benchmark results');
+    const merged = await mergeReports({
+      reportFiles: [experiment.filename, experiment.filename],
+    });
+    expect(payload(merged).meta.locateMode).toBe('aiAct');
+  });
+
   it('includes report-scoped accuracy coverage in the full and brief scatter payloads', async () => {
     const records = ['one', 'two', 'three', 'four'].map((name) =>
       testcase(name),
@@ -249,15 +278,21 @@ describe('report bundle merging', () => {
   it('reports the observed revisions of retained results across reruns', async () => {
     const records = [testcase('one'), testcase('two')];
     const earlier = records.map((record) => result(record));
+    earlier[0].midsceneVersion = '1.17.0';
     earlier[0].profiling.snapshotIds = ['replaced-release'];
     earlier[1].profiling.snapshotIds = ['retained-release'];
     const latest = result(records[0]);
+    latest.midsceneVersion = '1.21.0';
     latest.profiling.snapshotIds = ['latest-retained-revision'];
     const first = await report({ records, results: earlier });
     const second = await report({ records: [records[0]], results: [latest] });
     const merged = payload(
       await mergeReports({ reportFiles: [first.filename, second.filename] }),
     );
+    expect(merged.summaries.models[0].midsceneVersions).toEqual([
+      '1.18.2',
+      '1.21.0',
+    ]);
     expect(merged.summaries.models[0].snapshotIds).toEqual([
       'latest-retained-revision',
       'retained-release',

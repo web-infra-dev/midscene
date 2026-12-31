@@ -77,6 +77,24 @@ async function input() {
 }
 
 describe('entry-independent report projection', () => {
+  test('uses the Playwright intent for executed steps without relying on the output', async () => {
+    const { report } = await input();
+    const step = report.projects[0].cases[0].run!.steps[0];
+    step.node = 'playwright';
+    const title = () =>
+      buildTestRunReportDump(report, index).projects[0].documents[0].cases[0]
+        .attempts[0].steps[0].title;
+    step.input = { script: 'await page.reload()', intent: 'Refresh the map' };
+    expect(title()).toBe('Refresh the map');
+    step.input = { file: 'map.ts', intent: 'Choose a location' };
+    expect(title()).toBe('Choose a location');
+    step.input = { script: 'await page.reload()' };
+    expect(title()).toBe('await page.reload()');
+    step.node = 'custom';
+    step.input = { script: 'read()', intent: 'internal data' };
+    expect(title()).toBe('read()');
+  });
+
   test('retains captured usage even when an external source lacks execution IDs', async () => {
     const { report } = await input();
     const usage = sumTestRunReportMetrics([

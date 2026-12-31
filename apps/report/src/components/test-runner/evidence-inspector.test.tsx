@@ -89,8 +89,32 @@ describe('case evidence inspection', () => {
     return { html, renderAgentReport };
   };
 
+  it('displays analysis on wrapped failures as text together with the original error', () => {
+    const { html } = render('io', [], {
+      ...step,
+      node: 'playwright',
+      status: 'failed',
+      aiAnalysis: '只有两条追问 <script>alert(1)</script>',
+      error: {
+        name: 'NodeExecutionError',
+        message: 'Missing third item',
+        cause: {
+          name: 'TimeoutError',
+          message: 'nth(2) timed out',
+        },
+      },
+    });
+    expect(html).toContain('AI 分析');
+    expect(html).toContain('只有两条追问 &lt;script&gt;');
+    expect(html).toContain('Missing third item');
+    expect(
+      render('io', [], { ...step, status: 'success', aiAnalysis: 'stale' })
+        .html,
+    ).not.toContain('runner-failure-analysis');
+  });
+
   it.each([
-    ['success', undefined, 'passed'],
+    ['success', undefined, 'Success'],
     ['failed', { name: 'Error', message: 'Assertion failed' }, 'failed'],
     ['failed', { name: 'TimeoutError', message: 'Timed out' }, 'timeout'],
     ['not-run', undefined, 'not run'],
@@ -107,6 +131,7 @@ describe('case evidence inspection', () => {
               startedAt: undefined,
               endedAt: undefined,
               durationMs: undefined,
+              warnings: undefined,
               notRunReason: 'Previous step failed.',
             }
           : { ...step, status, error },
@@ -115,9 +140,13 @@ describe('case evidence inspection', () => {
         html.indexOf('runner-detail-evidence-title'),
         html.indexOf('</header>'),
       );
-      expect(heading).toContain(`<span>${label}</span>`);
-      if (status !== 'success')
-        expect(heading).not.toContain('<span>passed</span>');
+      expect(heading).not.toContain('<span>passed</span>');
+      if (status === 'success') {
+        expect(heading).toContain(`aria-label="${label}"`);
+        expect(heading).not.toContain('runner-status-badge');
+      } else {
+        expect(heading).toContain(`<span>${label}</span>`);
+      }
     },
   );
 
@@ -215,6 +244,40 @@ describe('case evidence inspection', () => {
     );
   });
 
+  it('renders step warnings as warning cards on passed Steps with or without recordings', () => {
+    const warnedStep: TestRunReportStep = {
+      ...step,
+      node: 'playwright',
+      status: 'success',
+      error: undefined,
+      warnings: [
+        {
+          code: 'EXPECT_FALLBACK',
+          title: 'Expectation verified via AI fallback',
+          message: 'Playwright expect failed; screenshot assertion passed.',
+        },
+      ],
+    };
+    const withRecording = render('io', [report], warnedStep).html;
+    expect(withRecording).toContain('runner-error-card is-warning');
+    expect(withRecording).toContain('data-issue-code="EXPECT_FALLBACK"');
+    expect(withRecording).toContain('Expectation verified via AI fallback');
+    expect(withRecording).toContain(
+      'Playwright expect failed; screenshot assertion passed.',
+    );
+
+    const withoutRecording = render('io', [], {
+      ...warnedStep,
+      agentDetails: undefined,
+    }).html;
+    expect(withoutRecording).toContain('runner-error-card is-warning');
+    expect(withoutRecording).toContain('data-issue-code="EXPECT_FALLBACK"');
+    expect(withoutRecording).toContain('Expectation verified via AI fallback');
+    expect(withoutRecording).toContain(
+      'Playwright expect failed; screenshot assertion passed.',
+    );
+  });
+
   it('uses the same unified details layout when the step has no recording or screenshot', () => {
     const { html, renderAgentReport } = render('record', [], {
       ...step,
@@ -258,6 +321,17 @@ describe('case evidence inspection', () => {
     expect(html).toContain('Captured evidence for custom.verify');
     expect(html).toContain(screenshotFrame.screenshot.base64);
     expect(html).not.toContain('has-stable-trace-height');
+  });
+
+  it('shows a summary-only output once without an empty I/O notice', () => {
+    const { html } = render('io', [], {
+      ...step,
+      title: undefined,
+      agentDetails: undefined,
+      output: { summary: 'Fixture ready' },
+    });
+    expect(html.match(/Fixture ready/g)).toHaveLength(1);
+    expect(html).not.toContain('No input or output recorded');
   });
 
   it('shows the output summary as the step description and keeps the error copy action icon-only', () => {

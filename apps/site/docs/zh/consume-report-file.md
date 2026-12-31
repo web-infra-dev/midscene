@@ -63,6 +63,17 @@ npx @midscene/web report-tool --action split --htmlPath ./midscene_run/report/pu
 npx @midscene/web report-tool --action to-markdown --htmlPath ./midscene_run/report/puppeteer-2026/index.html --outputDir ./output-markdown
 ```
 
+独立 Agent 运行时生成的目录报告仍需通过 HTTP 预览。要直接双击打开这类报告或旧版目录报告，可将其导出到新目录。
+
+```shell
+npx @midscene/web report-tool --action export \
+  --htmlPath ./midscene_run/report/puppeteer-2026/index.html \
+  --outputDir ./exports --outputName preview \
+  --outputFormat html-and-external-assets
+```
+
+使用 `html-and-external-assets` 导出或合并报告后，可直接打开 `index.html` 查看和回放。页面读取内嵌的执行数据，工具仍通过 `report.json` 读取外部 JSON。截图只保存在 `screenshots/` 中，分享时请保留整个目录。修改外部 JSON 后需重新导出，页面才会显示更新。
+
 将多个报告文件合并为一份汇总报告：
 
 ```shell

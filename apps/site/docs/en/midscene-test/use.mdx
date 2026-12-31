@@ -83,11 +83,11 @@ Open `cases/todo.yaml`. The Web starter resets and seeds three todos in `beforeE
 cases:
   - name: Complete a todo
     steps:
-      - aiAct: Mark the Todo named "Learn JS today" as completed.
-      - aiAssert: The Todo named "Learn JS today" has a checked checkbox and strikethrough text.
+      - act: Mark the Todo named "Learn JS today" as completed.
+      - assert: The Todo named "Learn JS today" has a checked checkbox and strikethrough text.
 ```
 
-Run `pnpm test` again and confirm that the case passes in the report. `aiAct` describes the operation; `aiAssert` explicitly checks its result. Mobile and desktop starters prepare state differently. Preserve their initial-state requirements and follow the generated README when editing those examples.
+Run `pnpm test` again and confirm that the case passes in the report. `act` describes the operation; `assert` explicitly checks its result. Mobile and desktop starters prepare state differently. Preserve their initial-state requirements and follow the generated README when editing those examples.
 
 ## Move from the example to your own tests
 

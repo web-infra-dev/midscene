@@ -75,8 +75,8 @@ beforeEach:
 cases:
   - name: Search for a product
     steps:
-      - aiAct: Search for a mug
-      - aiAssert:
+      - act: Search for a mug
+      - assert:
           prompt: The results contain a mug
           message: The expected product was not found
 ```
@@ -100,14 +100,14 @@ The legacy runtime keeps accepting the fields in the left column and adapts them
 
 | Legacy flow field | Native Test Node / input | Migration notes |
 | --- | --- | --- |
-| `ai`, `aiAction`, `aiAct`, `instruction` | `aiAct.prompt` | Use `aiAct`; move remaining settings into `options`. |
-| `aiAssert` | `aiAssert.prompt` | Rename `errorMessage` to `message`; move extraction settings into `options`. |
-| `aiQuery`, `aiNumber`, `aiString`, `aiBoolean`, `aiAsk`, `aiLocate` | Same-name Node with `prompt` | Place images and extraction settings under `prompt` or `options` as described by the Node Spec. |
-| `aiWaitFor` | `aiWaitFor.prompt` | Legacy `timeout` maps to `options.timeoutMs` in the Node input. |
-| `aiTap` | `aiTap.prompt` | Normalize legacy `locate`, images, and locate settings into `prompt` and `options`. |
-| `aiScroll` | `aiScroll` | Use the locate description as `prompt` and scrolling settings as `options`. |
-| `aiInput` | `aiInput.value` and `aiInput.prompt` | Move the entered value to `value` and the locate description to `prompt`. |
-| `aiKeyboardPress` | `aiKeyboardPress.keyName` and optional `prompt` | Use the inputs described by the project Node Spec. |
+| `ai`, `aiAction`, `aiAct`, `instruction` | `act.prompt` | Use `act`; move remaining settings into `options`. |
+| `aiAssert` | `assert.prompt` | Rename `errorMessage` to `message`; move extraction settings into `options`. |
+| `aiQuery`, `aiNumber`, `aiString`, `aiBoolean`, `aiAsk`, `aiLocate` | `query`, `number`, `string`, `boolean`, `ask`, `locate` with `prompt` | Place images and extraction settings under `prompt` or `options` as described by the Node Spec. |
+| `aiWaitFor` | `waitFor.prompt` | Legacy `timeout` maps to `options.timeoutMs` in the Node input. |
+| `aiTap` | `tap.prompt` | Normalize legacy `locate`, images, and locate settings into `prompt` and `options`. |
+| `aiScroll` | `scroll` | Use the locate description as `prompt` and scrolling settings as `options`. |
+| `aiInput` | `input.value` and `input.prompt` | Move the entered value to `value` and the locate description to `prompt`. |
+| `aiKeyboardPress` | `keyboardPress.keyName` and optional `prompt` | Use the inputs described by the project Node Spec. |
 | `sleep` | `sleep.ms` | For example, change `sleep: 1000` to `sleep: { ms: 1000 }`. New cases can also use the common `wait` Node. |
 | `javascript` | `javascript.script` | Its return value is recorded in the Step result. |
 | `recordToReport`, `logScreenshot` | `recordToReport` | Map the title to `title` and `content` to `options.content`. |
@@ -150,15 +150,15 @@ beforeEach:
 cases:
   - name: Submit an order
     steps:
-      - aiInput:
+      - input:
           prompt: Recipient name input
           value: Alice
-      - aiWaitFor:
+      - waitFor:
           prompt: The submit order button is enabled
           options:
             timeoutMs: 10000
-      - aiAct: Click the submit order button
-      - aiAssert:
+      - act: Click the submit order button
+      - assert:
           prompt: The page shows that the order was submitted
           message: No success message appeared after submission
       - wait:
@@ -174,12 +174,12 @@ The conversion has several parts:
 
 1. `web.url` no longer sits beside case content. Preparation functions in the project configuration create the browser and page. Because every Case must start on the checkout page, `gotoUrl` in `beforeEach` owns the URL.
 2. The task becomes a Case. Native Test already continues after a failed Case, so this example needs no continuation option.
-3. The `aiInput` value and locate description move from legacy sibling fields to the Node's `value` and `prompt`.
+3. The `input` value and locate description move from legacy sibling fields to the Node's `value` and `prompt`.
 4. `aiWaitFor.timeout` limits that wait operation, so it becomes `options.timeoutMs`. To limit the complete Step instead, use `$: { timeout: 10000 }`.
-5. `ai` becomes `aiAct`, and `aiAssert.errorMessage` becomes `aiAssert.message`.
+5. `ai` becomes `act`, and `aiAssert.errorMessage` becomes `assert.message`.
 6. The fixed delay uses the native common `wait` Node. The report title and body move to `recordToReport.title` and `options.content`.
 
-This example changes the input structure without changing business execution order. During a real migration, run `pnpm exec midscene-test nodes --project <name>` to generate the current Project's `midscene-node-spec.<project-name>.md`. Use this Node Spec—not examples from another platform—to confirm whether `gotoUrl`, `aiInput`, `aiWaitFor`, and the other referenced Nodes are available and how to provide their inputs.
+This example changes the input structure without changing business execution order. During a real migration, run `pnpm exec midscene-test nodes --project <name>` to generate the current Project's `midscene-node-spec.<project-name>.md`. Use this Node Spec—not examples from another platform—to confirm whether `gotoUrl`, `input`, `waitFor`, and the other referenced Nodes are available and how to provide their inputs.
 
 ### Script and Agent configuration mapping
 

@@ -10,6 +10,27 @@ import type {
 } from '../parser/types';
 import { sanitizeReportText, sanitizeReportValue } from './sanitize';
 
+export function reportStepTitle(node: string, value: unknown) {
+  const input = value as Record<string, unknown> | undefined;
+  const intent =
+    node === 'playwright' && typeof input?.intent === 'string'
+      ? input.intent.trim()
+      : undefined;
+  const candidate =
+    intent ||
+    (input?.prompt ?? input?.script ?? input?.scenario ?? input?.title);
+  const title =
+    typeof candidate === 'string'
+      ? candidate
+      : candidate &&
+          typeof candidate === 'object' &&
+          'prompt' in candidate &&
+          typeof candidate.prompt === 'string'
+        ? candidate.prompt
+        : undefined;
+  return title ? sanitizeReportText(title, 240) : undefined;
+}
+
 export function buildTestRunReportPlan(
   document: CollectedWorkflowDocument,
   options: {
@@ -28,23 +49,16 @@ export function buildTestRunReportPlan(
   ): TestRunReportPlannedStep[] =>
     items.map((step, stepIndex) => {
       const input = step.templateInput ?? step.input;
-      const candidate =
-        input.prompt ?? input.script ?? input.scenario ?? input.title;
-      const title =
-        typeof candidate === 'string'
-          ? candidate
-          : candidate &&
-              typeof candidate === 'object' &&
-              'prompt' in candidate &&
-              typeof candidate.prompt === 'string'
-            ? candidate.prompt
-            : undefined;
+      const title = reportStepTitle(step.aliasFor ?? step.node, input);
       return {
         id: `${document.documentId}:${owner}:${phase}:${stepIndex}`,
         phase,
         stepIndex,
-        node: step.node,
-        ...(title ? { title: sanitizeReportText(title, 240) } : {}),
+        node: step.aliasFor ?? step.node,
+        ...(step.aliasFor && step.aliasFor !== step.node
+          ? { sourceNode: step.node }
+          : {}),
+        ...(title ? { title } : {}),
         input: sanitizeReportValue(input),
         inputMode: step.templateInput ? 'template' : 'resolved',
         ...((step.meta.timeoutMs ?? options.defaultTimeoutMs) === undefined

@@ -715,10 +715,6 @@ input:focus-visible + .grounding-showcase__platform-option {
   );
 }
 
-.grounding-showcase__choices .grounding-showcase__credit-option small {
-  color: var(--showcase-accent, var(--rp-c-brand));
-}
-
 @container grounding-model-picker (max-width: 360px) {
   .grounding-showcase__choices {
     gap: 6px;

@@ -291,8 +291,8 @@ export function createOverviewReportFixture(index) {
   const second = {
     documentId: 'smoke-document',
     sourcePath: 'smoke/checkout.yaml',
-    status: 'success',
-    ...timing(6, 7),
+    status: 'failed',
+    ...timing(6, 8),
     beforeAll: [],
     afterAll: [],
     cases: [
@@ -305,6 +305,29 @@ export function createOverviewReportFixture(index) {
           attempt('smoke-attempt', 0, 6, 7, [
             step('smoke:steps:0', 'cart.verify', 6, 7),
           ]),
+        ],
+      },
+      {
+        caseId: 'discount-case',
+        name: 'Verify discount total',
+        caseIndex: 1,
+        status: 'failed',
+        attempts: [
+          attempt(
+            'discount-attempt',
+            0,
+            7,
+            8,
+            [
+              step('discount:steps:0', 'assert', 7, 8, {
+                status: 'failed',
+                error: error(
+                  'Expected a total of $90 after discount, received $100.',
+                ),
+              }),
+            ],
+            { status: 'failed' },
+          ),
         ],
       },
     ],
@@ -336,11 +359,12 @@ export function createOverviewReportFixture(index) {
   }));
   dump.summary = {
     ...dump.summary,
-    total: 4,
+    total: 5,
     passed: 3,
+    failed: 1,
     notRun: 1,
     collectionErrors: 1,
-    documentFailures: 1,
+    documentFailures: 2,
   };
   const other = {
     projectId: 'mobile-demo',
@@ -352,6 +376,8 @@ export function createOverviewReportFixture(index) {
     documents: [
       {
         ...second,
+        status: 'success',
+        ...timing(0, 1),
         documentId: 'mobile-document',
         cases: [
           {

@@ -118,16 +118,43 @@ cases:
     ).toEqual(['2', 'true']);
   });
 
+  it('links original keys to short display names without guessing aliases', () => {
+    const source =
+      'cases: [{steps: [{aiAct: open}, {act: close}, {web.aiTap: save}]}]';
+    const steps = [
+      { ...step('old', 'steps'), node: 'act', sourceNode: 'aiAct' },
+      { ...step('short', 'steps', 1), node: 'act' },
+      { ...step('web', 'steps', 2), node: 'web.tap', sourceNode: 'web.aiTap' },
+    ];
+    const { lines } = buildYamlSource(source, steps, 0);
+    expect(
+      lines[0].tokens
+        .filter((token) => token.step)
+        .map((token) => [token.text, token.step?.id]),
+    ).toEqual([
+      ['aiAct', 'old'],
+      ['act', 'short'],
+      ['web.aiTap', 'web'],
+    ]);
+  });
+
   it('marks alias invocations at their own source position', () => {
     const source = `beforeAll:
-  - &check {repro.check: ready}
+  - &check {aiAssert: ready}
 cases:
   - name: Aliased step
     steps: [*check]
 `;
     const { lines } = buildYamlSource(
       source,
-      [step('setup', 'beforeAll'), step('case', 'steps')],
+      [
+        {
+          ...step('setup', 'beforeAll'),
+          node: 'assert',
+          sourceNode: 'aiAssert',
+        },
+        { ...step('case', 'steps'), node: 'assert', sourceNode: 'aiAssert' },
+      ],
       0,
     );
     expect(lines[1].tokens.find((token) => token.step)?.step?.id).toBe('setup');

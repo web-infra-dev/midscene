@@ -10,6 +10,7 @@ import { ErrorCards } from './error-card';
 import { IssueInformation } from './issue-information';
 import type { ReportIssue } from './issues';
 import { getStepDisplayName } from './model';
+import { DisclosureChevron } from './studio-primitives';
 import { ReportValue, formatDuration } from './view-primitives';
 
 export type RunnerInspectorTab = 'record' | 'io';
@@ -232,6 +233,10 @@ function StepDetails({
     events.length > 0 ||
     (step.status !== 'not-run' && Boolean(step.operations));
 
+  const startOffsetMs =
+    attemptStartedAt && step.startedAt
+      ? Date.parse(step.startedAt) - Date.parse(attemptStartedAt)
+      : undefined;
   const metaItems: Array<{ label: string; value: string }> = [
     { label: 'Phase', value: step.phase },
     ...(plannedStep?.timeoutMs !== undefined
@@ -248,11 +253,11 @@ function StepDetails({
           },
         ]
       : []),
-    ...(attemptStartedAt && step.startedAt
+    ...(startOffsetMs !== undefined && Number.isFinite(startOffsetMs)
       ? [
           {
             label: 'Started',
-            value: `+${((Date.parse(step.startedAt) - Date.parse(attemptStartedAt)) / 1000).toFixed(2)}s`,
+            value: `${startOffsetMs < 0 ? '-' : startOffsetMs > 0 ? '+' : ''}${formatDuration(Math.abs(startOffsetMs))}`,
           },
         ]
       : []),
@@ -260,6 +265,26 @@ function StepDetails({
 
   return (
     <div className="runner-step-details">
+      <div className="runner-step-summary">
+        <dl className="runner-step-meta-strip">
+          {metaItems.map((item) => (
+            <div key={item.label}>
+              <dt>{item.label}</dt>
+              <dd>{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+        {!hasVisibleErrors &&
+        !hasNotRunIssue &&
+        !hasInput &&
+        !hasOutput &&
+        !step.output?.summary?.trim() ? (
+          <p className="runner-step-empty">
+            No input or output recorded for this step.
+          </p>
+        ) : null}
+      </div>
+
       {includeErrors ? (
         <ErrorCards
           issues={issues}
@@ -274,17 +299,6 @@ function StepDetails({
         navigableStepIds={navigableStepIds}
         currentStepId={step.id}
       />
-
-      {metaItems.length ? (
-        <dl className="runner-step-meta-strip">
-          {metaItems.map((item) => (
-            <div key={item.label}>
-              <dt>{item.label}</dt>
-              <dd>{item.value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
 
       {hasInput ? (
         <section className="runner-studio-card">
@@ -329,18 +343,13 @@ function StepDetails({
         </section>
       ) : null}
 
-      {!hasVisibleErrors && !hasNotRunIssue && !hasInput && !hasOutput ? (
-        <p className="runner-step-empty">
-          No input or output recorded for this step.
-        </p>
-      ) : null}
-
       {showEventsSection ? (
         <details
           className="runner-studio-card runner-events-disclosure"
           open={hasAbnormal ? true : undefined}
         >
           <summary>
+            <DisclosureChevron />
             <span>Execution events</span>
             <small>{events.length}</small>
           </summary>

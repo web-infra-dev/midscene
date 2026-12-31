@@ -17,6 +17,14 @@ import {
   type TestRunReportDump,
 } from '../test-run-report';
 import type { AIUsageInfo, IReportActionDump, ModelBrief } from '../types';
+import {
+  type DecodeInlineImageOptions,
+  type DeltaImagePayload,
+  type RawInlineImageEntry,
+  decodeInlineImageEntryAsync,
+} from './report-image-codec';
+
+export const IMAGE_ENCODING_DELTA = 'delta';
 
 export const escapeContent = escapeScriptTag;
 export const unescapeContent = antiEscapeScriptTag;
@@ -116,13 +124,17 @@ function htmlScriptCloseTag(): string {
 }
 
 /** Directory reports declare their data entry separately from the Viewer. */
-export function generateReportArtifactScriptTag(path: string): string {
+export function generateReportArtifactScriptTag(
+  path: string,
+  options?: { embeddedSnapshot: boolean },
+): string {
   assertReportArtifactPath(path);
   return [
     String.fromCharCode(60),
     'script type="',
     REPORT_ARTIFACT_SCRIPT_TYPE,
-    '">',
+    // Mark the DOM as already hydrated. File-based readers still use the manifest.
+    options?.embeddedSnapshot ? '" data-loaded="true">' : '">',
     JSON.stringify(path),
     htmlScriptCloseTag(),
   ].join('');
@@ -206,14 +218,14 @@ export async function streamDumpScriptsAsync(
 
 /** Avoid raw close tokens: this writer itself is bundled into report HTML. */
 export function generateTestRunReportScriptTag(
-  dump: TestRunReportDump,
+  dump: TestRunReportDump | string,
 ): string {
   return [
     String.fromCharCode(60),
     'script type="',
     TEST_RUN_REPORT_SCRIPT_TYPE,
     '">\n',
-    escapeScriptTag(JSON.stringify(dump)),
+    escapeScriptTag(typeof dump === 'string' ? dump : JSON.stringify(dump)),
     '\n',
     htmlScriptCloseTag(),
     '\n',
@@ -392,17 +404,74 @@ export function extractImageByIdSync(
   htmlPath: string,
   imageId: string,
 ): string | null {
-  const targetTag = `<script type="midscene-image" data-id="${imageId}">`;
+  const targetPrefix = `<script type="midscene-image" data-id="${imageId}"`;
   const closeTag = htmlScriptCloseTag();
 
   let result: string | null = null;
+  let isDelta = false;
 
-  streamScanTags(htmlPath, targetTag, closeTag, (content) => {
-    result = unescapeContent(content);
+  streamScanTags(htmlPath, targetPrefix, closeTag, (content) => {
+    const tagEnd = content.indexOf('>');
+    if (tagEnd === -1) return false;
+    const attrs = content.slice(0, tagEnd);
+    if (/(?:^|\s)data-encoding\s*=\s*["']delta["']/i.test(attrs)) {
+      isDelta = true;
+      return true;
+    }
+    result = unescapeContent(content.slice(tagEnd + 1));
     return true; // Stop after first match
   });
 
+  if (isDelta) {
+    throw new Error(
+      `Cannot synchronously extract delta-encoded inline image "${imageId}" from ${htmlPath}; use extractImageByIdAsync instead.`,
+    );
+  }
+
   return result;
+}
+
+function hasCompleteDeltaChain(
+  targetId: string,
+  entries: ReadonlyMap<string, RawInlineImageEntry>,
+): boolean {
+  const seen = new Set<string>();
+  let currentId: string | undefined = targetId;
+  while (currentId) {
+    if (seen.has(currentId)) return true;
+    seen.add(currentId);
+    const entry = entries.get(currentId);
+    if (!entry) return false;
+    if (entry.encoding !== IMAGE_ENCODING_DELTA) return true;
+    try {
+      const payload = JSON.parse(entry.content) as DeltaImagePayload;
+      currentId = payload.b;
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Asynchronously extract and reconstruct a specific image's data URI from an HTML file
+ * by its id, transparently resolving delta-encoded image chains.
+ * Stops scanning as soon as the target image and its full dependency chain are found.
+ */
+export async function extractImageByIdAsync(
+  htmlPath: string,
+  imageId: string,
+  options?: DecodeInlineImageOptions,
+): Promise<string | null> {
+  const entries = new Map<string, RawInlineImageEntry>();
+  for await (const image of streamInlineReportImagesAsync(htmlPath)) {
+    entries.set(image.id, { content: image.data, encoding: image.encoding });
+    if (entries.has(imageId) && hasCompleteDeltaChain(imageId, entries)) {
+      break;
+    }
+  }
+  if (!entries.has(imageId)) return null;
+  return decodeInlineImageEntryAsync(imageId, entries, undefined, options);
 }
 
 /**
@@ -435,7 +504,10 @@ export function streamImageScriptsToFile(
 }
 
 function parseImageScriptId(contentAfterType: string): string | null {
-  const match = /^ data-id="([a-z0-9_-]{1,128})">/i.exec(contentAfterType);
+  const match =
+    /^ data-id="([a-z0-9_-]{1,128})"(?:\s+data-encoding="[a-z0-9_-]+")?>/i.exec(
+      contentAfterType,
+    );
   return match?.[1] ?? null;
 }
 
@@ -463,77 +535,11 @@ export async function collectImageScriptIds(
  * @returns The dump script content (trimmed), or empty string if not found
  */
 export function extractLastDumpScriptSync(filePath: string): string {
-  const openTagPrefix = '<script type="midscene_web_dump"';
-  const closeTag = htmlScriptCloseTag();
-
   let lastContent = '';
-
-  // Custom streaming to handle the special case where open tag has variable attributes
-  const fd = openSync(filePath, 'r');
-  const fileSize = statSync(filePath).size;
-  const buffer = Buffer.alloc(STREAMING_CHUNK_SIZE);
-
-  let position = 0;
-  let leftover = '';
-  let capturing = false;
-  let currentContent = '';
-
-  try {
-    while (position < fileSize) {
-      const bytesRead = readSync(fd, buffer, 0, STREAMING_CHUNK_SIZE, position);
-      const chunk = leftover + buffer.toString('utf-8', 0, bytesRead);
-      position += bytesRead;
-
-      let searchStart = 0;
-
-      while (searchStart < chunk.length) {
-        if (!capturing) {
-          const startIdx = chunk.indexOf(openTagPrefix, searchStart);
-          if (startIdx !== -1) {
-            // Find the end of the opening tag (the '>' character)
-            const tagEndIdx = chunk.indexOf('>', startIdx);
-            if (tagEndIdx !== -1) {
-              capturing = true;
-              currentContent = chunk.slice(tagEndIdx + 1);
-              const endIdx = currentContent.indexOf(closeTag);
-              if (endIdx !== -1) {
-                lastContent = currentContent.slice(0, endIdx).trim();
-                capturing = false;
-                currentContent = '';
-                searchStart = tagEndIdx + 1 + endIdx + closeTag.length;
-              } else {
-                leftover = currentContent.slice(-closeTag.length);
-                currentContent = currentContent.slice(0, -closeTag.length);
-                break;
-              }
-            } else {
-              leftover = chunk.slice(startIdx);
-              break;
-            }
-          } else {
-            leftover = chunk.slice(-openTagPrefix.length);
-            break;
-          }
-        } else {
-          const endIdx = chunk.indexOf(closeTag, searchStart);
-          if (endIdx !== -1) {
-            currentContent += chunk.slice(searchStart, endIdx);
-            lastContent = currentContent.trim();
-            capturing = false;
-            currentContent = '';
-            searchStart = endIdx + closeTag.length;
-          } else {
-            currentContent += chunk.slice(searchStart, -closeTag.length);
-            leftover = chunk.slice(-closeTag.length);
-            break;
-          }
-        }
-      }
-    }
-  } finally {
-    closeSync(fd);
-  }
-
+  streamDumpScriptsSync(filePath, ({ content }) => {
+    lastContent = content.trim();
+    return false;
+  });
   return lastContent;
 }
 
@@ -589,19 +595,22 @@ export function streamDumpScriptsSync(
 /** Visit one inline image at a time; never retain all image bytes from a report. */
 function inlineImageElement(
   content: string,
-): { id: string; data: string } | undefined {
+): { id: string; data: string; encoding?: string } | undefined {
   const end = content.indexOf('>');
   const attributes = content.slice(0, end);
   const type = attributes.match(/(?:^|\s)type\s*=\s*["']([^"']+)["']/i)?.[1];
   const id = attributes.match(/(?:^|\s)data-id="([a-z0-9_-]{1,128})"/i)?.[1];
+  const encoding = attributes.match(
+    /(?:^|\s)data-encoding="([a-z0-9_-]{1,32})"/i,
+  )?.[1];
   return type === 'midscene-image' && id
-    ? { id, data: unescapeContent(content.slice(end + 1)) }
+    ? { id, data: unescapeContent(content.slice(end + 1)), encoding }
     : undefined;
 }
 
 export function streamInlineReportImages(
   filePath: string,
-  visit: (id: string, data: string) => boolean,
+  visit: (id: string, data: string, encoding?: string) => boolean,
 ): void {
   streamScanTags(
     filePath,
@@ -609,7 +618,7 @@ export function streamInlineReportImages(
     htmlScriptCloseTag(),
     (content) => {
       const image = inlineImageElement(content);
-      return image ? visit(image.id, image.data) : false;
+      return image ? visit(image.id, image.data, image.encoding) : false;
     },
   );
 }
@@ -617,10 +626,11 @@ export function streamInlineReportImages(
 /** Async backpressure keeps report import memory bounded to one image or Viewer script. */
 export async function* streamInlineReportImagesAsync(
   filePath: string,
-): AsyncGenerator<{ id: string; data: string }> {
+): AsyncGenerator<{ id: string; data: string; encoding?: string }> {
   const open = `${String.fromCharCode(60)}script`;
   const close = htmlScriptCloseTag();
   let pending = '';
+  let content = '';
   let capturing = false;
   for await (const chunk of createReadStream(filePath, { encoding: 'utf8' })) {
     pending += chunk;
@@ -635,11 +645,18 @@ export async function* streamInlineReportImagesAsync(
         capturing = true;
       }
       const end = pending.indexOf(close);
-      if (end < 0) break;
-      const content = pending.slice(0, end);
+      if (end < 0) {
+        // Only a partial closing tag can span reads. Keep the rest of the
+        // script out of the next search, even for multi-megabyte images.
+        const overlap = close.length - 1;
+        content += pending.slice(0, -overlap);
+        pending = pending.slice(-overlap);
+        break;
+      }
+      const image = inlineImageElement(content + pending.slice(0, end));
+      content = '';
       pending = pending.slice(end + close.length);
       capturing = false;
-      const image = inlineImageElement(content);
       if (image) yield image;
     }
   }
@@ -649,10 +666,10 @@ export async function* streamInlineReportImagesAsync(
 export function parseImageScripts(html: string): Record<string, string> {
   const imageMap: Record<string, string> = {};
   const regex =
-    /<script type="midscene-image" data-id="([^"]+)">([\s\S]*?)<\/script>/g;
+    /<script type="midscene-image" data-id="([^"]+)"(?:\s+data-encoding="([^"]+)")?>([\s\S]*?)<\/script>/g;
 
   for (const match of html.matchAll(regex)) {
-    const [, id, content] = match;
+    const [, id, , content] = match;
     imageMap[id] = unescapeContent(content);
   }
 
@@ -712,14 +729,21 @@ export function parseDumpScriptAttributes(
   return attributes;
 }
 
-export function generateImageScriptTag(id: string, data: string): string {
+export function generateImageScriptTag(
+  id: string,
+  data: string,
+  encoding?: string,
+): string {
   // Do not use template string here, will cause bundle error with <script
   const closeTag = htmlScriptCloseTag();
+  const encodingAttr = encoding ? ` data-encoding="${encoding}"` : '';
   return (
     // biome-ignore lint/style/useTemplate: <explanation>
     '<script type="midscene-image" data-id="' +
     id +
-    '">' +
+    '"' +
+    encodingAttr +
+    '>' +
     escapeContent(data) +
     closeTag
   );

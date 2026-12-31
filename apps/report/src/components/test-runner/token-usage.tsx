@@ -80,17 +80,20 @@ export function TokenUsageTooltip({
   details?: TestRunReportAgentDetail[];
   scope: 'case' | 'run';
   children: ReactNode;
-}): JSX.Element {
+}): JSX.Element | null {
   const [open, setOpen] = useState(false);
   const models = useMemo(
     () => (open ? getRecordedModelUsage(reports, details) : []),
     [open, reports, details],
   );
+  if (usage.status === 'unknown' || usage.totalTokens === 0) return null;
   return (
     <span>
       <Tooltip
         title={<TokenUsageDetails usage={usage} models={models} />}
         trigger={['hover', 'focus', 'click']}
+        mouseEnterDelay={0}
+        mouseLeaveDelay={0.05}
         open={open}
         onOpenChange={setOpen}
         overlayClassName="runner-token-tooltip"

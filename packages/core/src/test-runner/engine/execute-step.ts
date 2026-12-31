@@ -11,9 +11,21 @@ import type {
   NodeDefinition,
   NodeReportCollector,
   NodeReportTrace,
+  NodeReportWarning,
   NodeResult,
 } from '../node/types';
 import type { NormalizedStep } from '../parser/types';
+import {
+  MAX_STEP_WARNINGS,
+  normalizeStepWarning,
+  stepWarningKey,
+} from '../reporting/sanitize';
+import {
+  type StepOutputStore,
+  type StoredStepOutput,
+  snapshotStepData,
+} from '../step-outputs';
+import { resolveStepInput } from '../step-references';
 import {
   isResourceAdmissionError,
   linkResourceSignal,
@@ -90,13 +102,15 @@ async function executeNode<TOutputData>(
   phase: NodeExecutionPhase,
   stepIndex: number,
   options: {
+    stepOutputs?: StepOutputStore;
     parentSignal?: AbortSignal;
-    defaultTimeoutMs?: number;
+    timeoutMs?: number;
     identity: { scopeId: string; stepId: string; node: string };
     onEvent(event: TestRunReportOperationEvent): void;
   },
 ): Promise<StepRunResult<TOutputData>> {
   const startedAt = new Date();
+  const stepName = step.meta.name;
   const abortController = new AbortController();
   const parentSignal = options.parentSignal;
   linkResourceSignal(abortController.signal, parentSignal);
@@ -108,7 +122,7 @@ async function executeNode<TOutputData>(
   const abortFromParent = () => abortController.abort(parentSignal?.reason);
   if (parentSignal?.aborted) abortFromParent();
   else parentSignal?.addEventListener('abort', abortFromParent, { once: true });
-  const timeoutMs = step.meta.timeoutMs ?? options.defaultTimeoutMs;
+  const { timeoutMs } = options;
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let abortGraceTimeout: ReturnType<typeof setTimeout> | undefined;
   const execution = Promise.resolve().then(() => {
@@ -169,6 +183,20 @@ async function executeNode<TOutputData>(
       await settledExecution,
       step.node,
     );
+    if (stepName !== undefined) {
+      const data = output?.data;
+      const storedData =
+        data === undefined ? undefined : snapshotStepData(step.node, data);
+      options.stepOutputs?.set(
+        stepName,
+        Object.freeze({
+          name: stepName,
+          node: step.node,
+          status: 'success',
+          data: storedData,
+        }),
+      );
+    }
     returnedStatus = 'success';
     return {
       ...createStepResultBase(step, startedAt, phase, stepIndex),
@@ -191,6 +219,12 @@ async function executeNode<TOutputData>(
         continuedAfterError: step.meta.continueOnError,
         error,
       };
+    }
+    if (stepName !== undefined) {
+      options.stepOutputs?.set(
+        stepName,
+        Object.freeze({ name: stepName, node: step.node, status: 'failed' }),
+      );
     }
     let output: NodeResult<TOutputData> | undefined;
     let failure = error;
@@ -224,16 +258,74 @@ type StepExecutionTarget =
   | { scope: 'case'; case: NodeCaseContext }
   | { scope: 'document'; document: NodeDocumentContext };
 
-function createNodeReportCollector(node: string): {
+function createNodeReportCollector(
+  node: string,
+  timeoutMs?: number,
+): {
   collector: NodeReportCollector;
   close(): Promise<NonNullable<StepRunResult['report']>>;
 } {
   const traces = new Map<string, NodeReportTrace>();
+  const warnings = new Map<string, NodeReportWarning>();
   const captures: Array<Parameters<NodeReportCollector['onSnapshot']>[0]> = [];
   let accepting = true;
+  let aiAnalysis: string | undefined;
 
   return {
     collector: Object.freeze({
+      deadlineAt: timeoutMs === undefined ? undefined : Date.now() + timeoutMs,
+      setFailureAnalysis(analysis: string) {
+        if (!accepting)
+          throw new NodeExecutionError(
+            node,
+            new Error('Cannot add analysis after the Step has closed.'),
+          );
+        aiAnalysis = analysis.trim().slice(0, 1200);
+      },
+      addWarning(warning: NodeReportWarning): void {
+        if (!accepting) {
+          throw new NodeExecutionError(
+            node,
+            new Error(
+              'Report warnings can only be added while the current Step is running.',
+            ),
+          );
+        }
+        if (!warning || typeof warning !== 'object' || Array.isArray(warning)) {
+          throw new NodeExecutionError(
+            node,
+            new TypeError('Report warning must be an object.'),
+          );
+        }
+        if (
+          typeof warning.title !== 'string' ||
+          warning.title.trim().length === 0
+        ) {
+          throw new NodeExecutionError(
+            node,
+            new TypeError('Report warning title must be non-empty.'),
+          );
+        }
+        if (warning.code !== undefined && typeof warning.code !== 'string') {
+          throw new NodeExecutionError(
+            node,
+            new TypeError('Report warning code must be a string.'),
+          );
+        }
+        if (
+          warning.message !== undefined &&
+          typeof warning.message !== 'string'
+        ) {
+          throw new NodeExecutionError(
+            node,
+            new TypeError('Report warning message must be a string.'),
+          );
+        }
+        const normalized = normalizeStepWarning(warning);
+        const key = stepWarningKey(normalized);
+        if (warnings.has(key) || warnings.size >= MAX_STEP_WARNINGS) return;
+        warnings.set(key, normalized);
+      },
       onSnapshot(capture: Parameters<NodeReportCollector['onSnapshot']>[0]) {
         if (!accepting || typeof capture !== 'function')
           throw new WorkflowError(
@@ -281,7 +373,15 @@ function createNodeReportCollector(node: string): {
     async close(): Promise<NonNullable<StepRunResult['report']>> {
       accepting = false;
       const closedTraces = Object.freeze([...traces.values()]);
-      if (!captures.length) return Object.freeze({ traces: closedTraces });
+      const closedWarnings = warnings.size
+        ? Object.freeze([...warnings.values()])
+        : undefined;
+      const evidence = {
+        traces: closedTraces,
+        ...(closedWarnings ? { warnings: closedWarnings } : {}),
+        ...(aiAnalysis ? { aiAnalysis } : {}),
+      };
+      if (!captures.length) return Object.freeze(evidence);
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const expired = new Promise<never>((_, reject) => {
@@ -359,7 +459,7 @@ function createNodeReportCollector(node: string): {
         outcome.error ? [outcome.error] : [],
       );
       return Object.freeze({
-        traces: closedTraces,
+        ...evidence,
         ...(sources.length ? { sources: Object.freeze(sources) } : {}),
         ...(errors.length ? { collectionErrors: Object.freeze(errors) } : {}),
       });
@@ -377,7 +477,10 @@ async function parseNodeInput<TInput, TData, TContext>(
 
   const parsed = await node.inputSchema.safeParseAsync(input);
   if (!parsed.success) {
-    throw NodeInputValidationError.fromZod(node.name, parsed.error);
+    throw NodeInputValidationError.fromZod(
+      node.aliasFor ?? node.name,
+      parsed.error,
+    );
   }
   return parsed.data as TInput;
 }
@@ -393,30 +496,42 @@ export async function executeStep<
   context: TContext,
   execution: {
     signal?: AbortSignal;
+    stepOutputs?: StepOutputStore;
+    documentStepOutputs?: ReadonlyMap<string, StoredStepOutput>;
     defaultTimeoutMs?: number;
     onTeardown?(node: string, teardown: NodeScopeTeardown): void;
   } = {},
 ): Promise<StepRunResult<TOutputData>> {
+  if (node.aliasFor) step = { ...step, node: node.aliasFor };
   const phase =
     target.scope === 'case' ? target.case.phase : target.document.phase;
   const stepIndex =
     target.scope === 'case' ? target.case.stepIndex : target.document.stepIndex;
 
-  const reportCollector = createNodeReportCollector(step.node);
+  const timeoutMs = step.meta.timeoutMs ?? execution.defaultTimeoutMs;
+  const reportCollector = createNodeReportCollector(step.node, timeoutMs);
   const events: TestRunReportOperationEvent[] = [];
   const scopeId =
     target.scope === 'case' ? target.case.runId : target.document.documentRunId;
   let result: StepRunResult<TOutputData> | undefined;
+  let resolvedInput = step.input;
 
   try {
     result = await executeNode<TOutputData>(
       step,
       async (signal) => {
-        const input = await parseNodeInput(node, step.input);
+        resolvedInput = resolveStepInput(
+          step,
+          (name) =>
+            execution.stepOutputs?.get(name) ??
+            execution.documentStepOutputs?.get(name),
+        );
+        const input = await parseNodeInput(node, resolvedInput);
         signal.throwIfAborted();
         const common = {
           input,
           $: step.meta,
+          sourceFile: step.sourceFile,
           signal,
           context,
           report: reportCollector.collector,
@@ -444,7 +559,8 @@ export async function executeStep<
       stepIndex,
       {
         parentSignal: execution.signal,
-        defaultTimeoutMs: execution.defaultTimeoutMs,
+        stepOutputs: execution.stepOutputs,
+        timeoutMs,
         identity: {
           scopeId,
           stepId: `${scopeId}:${phase}:${stepIndex}`,
@@ -464,7 +580,9 @@ export async function executeStep<
         }),
       };
     if (
-      (report.traces.length ||
+      (report.aiAnalysis ||
+        report.warnings?.length ||
+        report.traces.length ||
         report.sources?.length ||
         report.collectionErrors?.length) &&
       result
@@ -479,5 +597,6 @@ export async function executeStep<
       new Error('Step execution completed without a result.'),
     );
   }
+  if (resolvedInput !== step.input) result.input = resolvedInput;
   return result;
 }

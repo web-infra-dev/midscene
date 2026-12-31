@@ -5,7 +5,7 @@ import {
 } from '@midscene/shared/report-artifact';
 import { antiEscapeScriptTag } from '@midscene/shared/utils';
 
-/** Load external facts into the existing lazy report model without duplicating them in HTML. */
+/** Final exports already embed their data. Live and older reports load it from the manifest. */
 export async function hydrateDirectoryReport(
   doc: Document,
   fetcher: typeof fetch = fetch,

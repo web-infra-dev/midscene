@@ -6,8 +6,10 @@ import { describe, expect, it, rs } from '@rstest/core';
 import {
   type CollectedWorkflowDocument,
   NodeRegistry,
+  WorkflowParseError,
   createDocumentRuntime,
   defineNode,
+  normalizeSteps,
 } from '../src';
 import { runCollectedCase } from '../src/engine/run-collected-case';
 
@@ -42,6 +44,90 @@ const collectedDocument = (
 });
 
 describe('workflow document runtime', () => {
+  it('keeps the document output store internal to the runtime', async () => {
+    const document = collectedDocument({
+      beforeAll: normalizeSteps([{ read: { $: { name: 'r' } } }]),
+    });
+    const runtime = createDocumentRuntime(document, {
+      resolveNode: () =>
+        defineNode({
+          name: 'read',
+          execute: () => ({ data: 'ready' }),
+        }),
+    });
+    const started = await runtime.start();
+    expect('documentStepOutputs' in runtime).toBe(false);
+    expect(started.beforeAll[0].output).toEqual({ data: 'ready' });
+    await runtime.finish();
+  });
+
+  it.each(['duplicate', 'forward', 'invalid name'])(
+    'rejects invalid references across Case phases before execution (%s)',
+    async (kind) => {
+      const named = { read: { $: { name: 'r' } } };
+      const reference = { read: { v: '${{ steps.r.data }}' } };
+      const document = collectedDocument({
+        beforeAll: normalizeSteps([{ read: {} }]),
+        beforeEach: normalizeSteps([kind === 'forward' ? reference : named]),
+        afterEach: normalizeSteps([named]),
+      });
+      if (kind === 'invalid name')
+        document.lifecycle.beforeEach[0].meta.name = 'invalid.path';
+      document.cases[0].definition.steps = normalizeSteps([{ read: {} }]);
+      const execute = rs.fn();
+      const setup = rs.fn();
+      const resolveNode = () => defineNode({ name: 'read', execute });
+      await expect(
+        runCollectedCase(document.cases[0], {
+          ...document.lifecycle,
+          resolveNode,
+        }),
+      ).rejects.toBeInstanceOf(WorkflowParseError);
+      expect(execute).not.toHaveBeenCalled();
+      await expect(async () =>
+        createDocumentRuntime(document, { resolveNode }).start(),
+      ).rejects.toBeInstanceOf(WorkflowParseError);
+      await expect(
+        runWorkflowDocument(document, {
+          resolveNode,
+          documentSetup: { name: 'setup', setup },
+        }),
+      ).rejects.toBeInstanceOf(WorkflowParseError);
+      expect(setup).not.toHaveBeenCalled();
+      expect(execute).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps ordinary output and input identity without reading data or retrying', async () => {
+    const data = rs.fn(() => {
+      throw new Error('lazy data');
+    });
+    const output = {
+      get data() {
+        return data();
+      },
+      extra: 42,
+      summary: undefined,
+    };
+    const execute = rs.fn(() => output);
+    const [step] = normalizeSteps([{ read: { nested: ['ordinary'] } }]);
+    const document = collectedDocument();
+    document.cases[0].definition.steps = [step];
+    const run = await runWorkflowDocument(document, {
+      retry: 1,
+      resolveNode: () => defineNode({ name: 'read', execute }),
+    });
+    const result = run.cases[0].run!.steps[0];
+    expect(run.cases[0].attempts).toHaveLength(1);
+    expect(result.status).toBe('success');
+    expect(result.output).toBe(output);
+    expect(result.input).toBe(step.input);
+    expect(result.meta).toBe(step.meta);
+    expect(Object.isFrozen(result.meta)).toBe(false);
+    expect(execute).toHaveBeenCalledOnce();
+    expect(data).not.toHaveBeenCalled();
+  });
+
   it('rejects an invalid retry before running document lifecycle', async () => {
     await expect(
       runWorkflowDocument(collectedDocument(), {

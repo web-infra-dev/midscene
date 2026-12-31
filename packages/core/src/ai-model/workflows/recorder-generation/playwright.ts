@@ -104,7 +104,7 @@ Generated code should:
 1. Import required dependencies
 2. Set up the test with proper configuration
 3. Include a beforeEach hook to navigate to the starting URL
-4. Implement a test that uses Midscene AI methods (aiTap, aiInput, aiAssert, etc.)
+4. Implement a test that uses Midscene AI methods (tap, input, assert, etc.)
 5. Include appropriate assertions and validations
 6. Follow best practices for Playwright tests
 7. Be ready to execute without further modification
@@ -185,7 +185,7 @@ Generated code should:
 1. Import required dependencies
 2. Set up the test with proper configuration
 3. Include a beforeEach hook to navigate to the starting URL
-4. Implement a test that uses Midscene AI methods (aiTap, aiInput, aiAssert, etc.)
+4. Implement a test that uses Midscene AI methods (tap, input, assert, etc.)
 5. Include appropriate assertions and validations
 6. Follow best practices for Playwright tests
 7. Be ready to execute without further modification

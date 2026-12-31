@@ -508,7 +508,8 @@
         .deeplocate-tag,
         .xpath-tag,
         .deepthink-tag,
-        .observed-tag {
+        .observed-tag,
+        .selfhealing-tag {
           flex-shrink: 0;
           white-space: nowrap;
         }
@@ -917,4 +918,15 @@
       background-color: rgba(64, 150, 255, 0.15) !important;
     }
   }
+}
+
+.selfhealing-tag.ant-tag {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin: 0 0 0 4px;
+  padding: 0 4px;
+  line-height: 16px;
+  vertical-align: middle;
+  white-space: nowrap;
 }

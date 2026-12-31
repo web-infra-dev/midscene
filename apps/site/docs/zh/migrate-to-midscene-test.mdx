@@ -75,8 +75,8 @@ beforeEach:
 cases:
   - name: 搜索商品
     steps:
-      - aiAct: 搜索马克杯
-      - aiAssert:
+      - act: 搜索马克杯
+      - assert:
           prompt: 搜索结果中包含马克杯
           message: 未找到目标商品
 ```
@@ -100,14 +100,14 @@ cases:
 
 | 旧版 flow 字段 | 原生 Test Node / 输入 | 迁移说明 |
 | --- | --- | --- |
-| `ai`、`aiAction`、`aiAct`、`instruction` | `aiAct.prompt` | 统一使用 `aiAct`。其余选项放入 `options`。 |
-| `aiAssert` | `aiAssert.prompt` | `errorMessage` 改为 `message`，其余提取选项放入 `options`。 |
-| `aiQuery`、`aiNumber`、`aiString`、`aiBoolean`、`aiAsk`、`aiLocate` | 同名 Node 的 `prompt` | 图片与提取选项按 Node 说明书放入 `prompt` 或 `options`。 |
-| `aiWaitFor` | `aiWaitFor.prompt` | 旧 `timeout` 对应 Node 输入中的 `options.timeoutMs`。 |
-| `aiTap` | `aiTap.prompt` | 旧的 `locate`、图片和定位选项整理到 `prompt`、`options`。 |
-| `aiScroll` | `aiScroll` | 定位描述作为 `prompt`，滚动参数放入 `options`。 |
-| `aiInput` | `aiInput.value` 和 `aiInput.prompt` | 输入值放入 `value`，定位描述放入 `prompt`。 |
-| `aiKeyboardPress` | `aiKeyboardPress.keyName` 和可选 `prompt` | 具体输入以项目 Node 说明书为准。 |
+| `ai`、`aiAction`、`aiAct`、`instruction` | `act.prompt` | 统一使用 `act`。其余选项放入 `options`。 |
+| `aiAssert` | `assert.prompt` | `errorMessage` 改为 `message`，其余提取选项放入 `options`。 |
+| `aiQuery`、`aiNumber`、`aiString`、`aiBoolean`、`aiAsk`、`aiLocate` | `query`、`number`、`string`、`boolean`、`ask`、`locate` 的 `prompt` | 图片与提取选项按 Node 说明书放入 `prompt` 或 `options`。 |
+| `aiWaitFor` | `waitFor.prompt` | 旧 `timeout` 对应 Node 输入中的 `options.timeoutMs`。 |
+| `aiTap` | `tap.prompt` | 旧的 `locate`、图片和定位选项整理到 `prompt`、`options`。 |
+| `aiScroll` | `scroll` | 定位描述作为 `prompt`，滚动参数放入 `options`。 |
+| `aiInput` | `input.value` 和 `input.prompt` | 输入值放入 `value`，定位描述放入 `prompt`。 |
+| `aiKeyboardPress` | `keyboardPress.keyName` 和可选 `prompt` | 具体输入以项目 Node 说明书为准。 |
 | `sleep` | `sleep.ms` | 例如 `sleep: 1000` 改为 `sleep: { ms: 1000 }`。新用例也可以使用通用 `wait` Node。 |
 | `javascript` | `javascript.script` | 返回值会记录在 Step 结果中。 |
 | `recordToReport`、`logScreenshot` | `recordToReport` | 标题映射到 `title`，`content` 放入 `options.content`。 |
@@ -150,15 +150,15 @@ beforeEach:
 cases:
   - name: 提交订单
     steps:
-      - aiInput:
+      - input:
           prompt: 收货人姓名输入框
           value: Alice
-      - aiWaitFor:
+      - waitFor:
           prompt: 提交订单按钮已启用
           options:
             timeoutMs: 10000
-      - aiAct: 点击提交订单按钮
-      - aiAssert:
+      - act: 点击提交订单按钮
+      - assert:
           prompt: 页面显示订单提交成功
           message: 提交后没有出现成功提示
       - wait:
@@ -174,12 +174,12 @@ cases:
 
 1. `web.url` 不再和用例内容混在一起。浏览器和页面由项目配置中的准备函数创建，需要在每个 Case 开始时进入结算页，因此 URL 放到 `beforeEach` 的 `gotoUrl`。
 2. task 变成 Case；原生 Test 默认在 Case 失败后继续，因此这个例子无需额外的继续参数。
-3. `aiInput` 的值和定位描述从同级旧字段拆成 Node 的 `value` 与 `prompt`。
+3. `input` 的值和定位描述从同级旧字段拆成 Node 的 `value` 与 `prompt`。
 4. `aiWaitFor.timeout` 是动作自身的等待上限，所以放入 `options.timeoutMs`。如果要限制整个 Step，应另用 `$: { timeout: 10000 }`。
-5. `ai` 统一为 `aiAct`，`aiAssert.errorMessage` 改为 `aiAssert.message`。
+5. `ai` 统一为 `act`，`aiAssert.errorMessage` 改为 `assert.message`。
 6. 固定等待改用原生通用 `wait` Node；报告标题与正文分别放入 `recordToReport.title` 和 `options.content`。
 
-这个例子只调整输入结构，没有改变业务执行顺序。实际迁移时应先运行 `pnpm exec midscene-test nodes --project <name>`，生成当前项目的 `midscene-node-spec.<project-name>.md`。以这份 Node 说明书为准确认 `gotoUrl`、`aiInput`、`aiWaitFor` 等 Node 是否可用以及参数如何填写，不要根据其他平台的示例推测。
+这个例子只调整输入结构，没有改变业务执行顺序。实际迁移时应先运行 `pnpm exec midscene-test nodes --project <name>`，生成当前项目的 `midscene-node-spec.<project-name>.md`。以这份 Node 说明书为准确认 `gotoUrl`、`input`、`waitFor` 等 Node 是否可用以及参数如何填写，不要根据其他平台的示例推测。
 
 ### 脚本和 Agent 配置映射
 

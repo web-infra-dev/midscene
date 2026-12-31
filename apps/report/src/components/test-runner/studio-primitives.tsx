@@ -20,6 +20,7 @@ const paths = {
   moon: 'M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z',
   collapse: 'M5 2.5L8 5.5l3-3M5 13.5L8 10.5l3 3',
   expand: 'M5 5.5L8 2.5l3 3M5 10.5L8 13.5l3-3',
+  copy: 'M6.7 5.5h5.6a1.2 1.2 0 0 1 1.2 1.2v5.6a1.2 1.2 0 0 1-1.2 1.2H6.7a1.2 1.2 0 0 1-1.2-1.2V6.7a1.2 1.2 0 0 1 1.2-1.2M3.7 10.5h-.2a1 1 0 0 1-1-1V3.7a1.2 1.2 0 0 1 1.2-1.2h5.8a1 1 0 0 1 1 1v.2',
 } as const;
 
 export function StudioIcon({
@@ -64,21 +65,70 @@ export function StudioIcon({
   );
 }
 
+export function DisclosureChevron() {
+  return (
+    <span className="runner-disclosure-chevron" aria-hidden="true">
+      <StudioIcon name="chevron" />
+    </span>
+  );
+}
+
+const PASS_RING_RADIUS = 9;
+const PASS_RING_CIRCUMFERENCE = 2 * Math.PI * PASS_RING_RADIUS;
+
 export function PassRing({
   passed,
-  total,
   failed,
-}: { passed: number; total: number; failed: boolean }) {
-  const percent = total ? Math.round((passed / total) * 100) : 0;
-  const failDegrees = 360 - Math.max(0, Math.min(100, percent)) * 3.6;
+  notRun,
+}: { passed: number; failed: number; notRun: number }) {
+  const total = passed + failed + notRun;
+  const segments =
+    total > 0
+      ? [
+          { key: 'failed', value: failed, color: 'var(--runner-danger)' },
+          { key: 'not-run', value: notRun, color: 'var(--runner-subtle)' },
+          { key: 'passed', value: passed, color: 'var(--runner-success)' },
+        ].filter((segment) => segment.value > 0)
+      : [];
+
+  let offset = 0;
+
   return (
     <span
       className="runner-pass-ring"
       role="img"
-      aria-label={`${passed}/${total} passed`}
-      style={{
-        background: `conic-gradient(${failed ? 'var(--runner-danger)' : 'var(--runner-border)'} 0deg ${failDegrees}deg, var(--runner-success) ${failDegrees}deg 360deg)`,
-      }}
-    />
+      aria-label={`${passed}/${total} passed, ${failed} failed, ${notRun} not run`}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle
+          cx="12"
+          cy="12"
+          r={PASS_RING_RADIUS}
+          fill="none"
+          stroke={total === 0 ? 'var(--runner-subtle)' : 'var(--runner-border)'}
+          strokeWidth="3.2"
+        />
+        {segments.map((segment) => {
+          const length = (segment.value / total) * PASS_RING_CIRCUMFERENCE;
+          const dashOffset = -offset;
+          offset += length;
+          return (
+            <circle
+              key={segment.key}
+              data-segment={segment.key}
+              cx="12"
+              cy="12"
+              r={PASS_RING_RADIUS}
+              fill="none"
+              stroke={segment.color}
+              strokeWidth="3.2"
+              strokeDasharray={`${length.toFixed(2)} ${PASS_RING_CIRCUMFERENCE.toFixed(2)}`}
+              strokeDashoffset={dashOffset.toFixed(2)}
+              transform="rotate(-90 12 12)"
+            />
+          );
+        })}
+      </svg>
+    </span>
   );
 }

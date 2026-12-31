@@ -119,6 +119,7 @@ const createLegacyYamlNodeResolver = (
     assert(definition, `Unknown Agent Node: ${name}`);
     const node = defineNode<Record<string, unknown>, unknown, Agent>({
       name,
+      aliasFor: definition.aliasFor,
       inputSchema: definition.inputSchema,
       execute: (ctx) =>
         runInYamlExecutionContext(async () => {

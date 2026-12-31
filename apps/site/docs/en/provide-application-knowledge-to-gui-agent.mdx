@@ -27,7 +27,7 @@ The screenshots below show Dongchedi, a Chinese app. Their interface text has be
 
 In this example, finding the price-reduction ranking, setting prices through tick marks, and confirming the selection all depend on application-specific knowledge. Providing that knowledge can help the GUI Agent complete the task more reliably.
 
-In Midscene, you can supply this information to `aiAct` through Context, so the Agent can refer to navigation paths, interaction rules, and operating constraints while executing the task.
+In Midscene, you can supply this information to `act` through Context, so the Agent can refer to navigation paths, interaction rules, and operating constraints while executing the task.
 
 ### Common types of missing knowledge
 
@@ -69,34 +69,34 @@ Writing paths based on assumptions rather than the actual user interface can int
 
 ### Do not write every tap and wait as a separate instruction
 
-Chaining multiple `aiTap` calls with fixed-duration `sleep` calls makes execution depend on a predetermined sequence and loading time. This makes it harder to adapt to changes in page state. For example:
+Chaining multiple `tap` calls with fixed-duration `sleep` calls makes execution depend on a predetermined sequence and loading time. This makes it harder to adapt to changes in page state. For example:
 
 ```yaml
-- aiTap: Rankings
+- tap: Rankings
 - sleep: 2000
-- aiTap: Price reductions
+- tap: Price reductions
 - sleep: 2000
-- aiTap: Vehicle-type filter
-- aiTap: MPV
+- tap: Vehicle-type filter
+- tap: MPV
 ```
 
-Instead, describe the related business actions in one `aiAct` instruction, letting the Agent decide when to tap and wait based on the current interface:
+Instead, describe the related business actions in one `act` instruction, letting the Agent decide when to tap and wait based on the current interface:
 
 ```yaml
-- aiAct: Open Rankings from the home-page shortcut, switch to the price-reduction ranking, then open the vehicle-type filter and select MPV. If a dialog appears along the way, close it and continue.
+- act: Open Rankings from the home-page shortcut, switch to the price-reduction ranking, then open the vehicle-type filter and select MPV. If a dialog appears along the way, close it and continue.
 ```
 
-The Agent can then close a dialog and continue toward the filtering goal. Compared with a fixed sequence of tap instructions, `aiAct` can adapt its actions to the current interface and handle temporary interruptions like this.
+The Agent can then close a dialog and continue toward the filtering goal. Compared with a fixed sequence of tap instructions, `act` can adapt its actions to the current interface and handle temporary interruptions like this.
 
-The length of an `aiAct` prompt does not necessarily determine how well it works. What matters is whether it expresses your intent clearly. Clearer intent leaves less for the model to infer, reducing the burden of understanding and planning. Vague intent requires the model to fill in more information and places greater demands on its capabilities.
+The length of an `act` prompt does not necessarily determine how well it works. What matters is whether it expresses your intent clearly. Clearer intent leaves less for the model to infer, reducing the burden of understanding and planning. Vague intent requires the model to fill in more information and places greater demands on its capabilities.
 
 ## How to provide context
 
-You can pass application knowledge to `aiAct` in two ways: configure global Context for all calls on the current Agent, or provide Context for an individual call.
+You can pass application knowledge to `act` in two ways: configure global Context for all calls on the current Agent, or provide Context for an individual call.
 
-### Configure global Context for all aiAct calls
+### Configure global Context for all act calls
 
-Set the default context through `aiContexts.aiAct` when creating the Agent. This is useful for application knowledge shared by multiple calls. In this Android example, `deviceId` is the ID of a connected device:
+Set the default context through `aiContexts.act` when creating the Agent. This is useful for application knowledge shared by multiple calls. In this Android example, `deviceId` is the ID of a connected device:
 
 ```ts
 import { agentFromAdbDevice } from '@midscene/android';
@@ -110,24 +110,24 @@ const appContext = `
 
 const agent = await agentFromAdbDevice(deviceId, {
   aiContexts: {
-    aiAct: appContext,
+    act: appContext,
   },
 });
 
-await agent.aiAct('Open the price-reduction ranking');
-await agent.aiAct(
+await agent.act('Open the price-reduction ranking');
+await agent.act(
   'Filter for new-energy MPVs launched within the past year and apply a custom price range of CNY 100,000–400,000',
 );
 ```
 
-Both calls use `appContext`, so you do not need to repeat the same knowledge in each prompt. Here, “global” applies only to `aiAct` calls on the current Agent.
+Both calls use `appContext`, so you do not need to repeat the same knowledge in each prompt. Here, “global” applies only to `act` calls on the current Agent.
 
-### Provide Context for an individual aiAct call
+### Provide Context for an individual act call
 
-When some knowledge applies only to the current operation, set `context` in the second argument to `aiAct`. For example, after opening the price-reduction ranking, provide interaction rules specifically for the price filter:
+When some knowledge applies only to the current operation, set `context` in the second argument to `act`. For example, after opening the price-reduction ranking, provide interaction rules specifically for the price filter:
 
 ```ts
-await agent.aiAct('Set the price range to CNY 100,000–400,000 and apply the filter', {
+await agent.act('Set the price range to CNY 100,000–400,000 and apply the filter', {
   context: `
     Custom prices can be set by tapping tick marks. Set the upper bound first,
     then the lower bound. After adjusting the range, tap the result button
@@ -138,6 +138,6 @@ await agent.aiAct('Set the price range to CNY 100,000–400,000 and apply the fi
 });
 ```
 
-This Context applies only to the current call and does not change the default context for subsequent calls. If `aiContexts.aiAct` is also configured, the call's `context` overrides it; the two values are not merged automatically. To use both shared knowledge and knowledge for the current operation, concatenate the two strings before passing them as `context`.
+This Context applies only to the current call and does not change the default context for subsequent calls. If `aiContexts.act` is also configured, the call's `context` overrides it; the two values are not merged automatically. To use both shared knowledge and knowledge for the current operation, concatenate the two strings before passing them as `context`.
 
 For the full parameters and precedence rules, see [API Reference: per-call context](./reference/index#per-call-context).

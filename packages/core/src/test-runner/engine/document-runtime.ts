@@ -7,6 +7,8 @@ import {
 } from '../errors';
 import type { CollectedWorkflowDocument } from '../parser/types';
 import { buildTestRunReportPlan } from '../reporting/test-plan';
+import type { StepOutputStore } from '../step-outputs';
+import { validateWorkflowStepReferences } from '../step-references';
 import { executeStep } from './execute-step';
 import {
   WorkflowExecutionFailure,
@@ -39,6 +41,14 @@ export function createDocumentRuntime<TContext = undefined>(
   document: CollectedWorkflowDocument,
   options: CreateDocumentRuntimeOptions<TContext>,
 ): WorkflowDocumentRuntime<TContext> {
+  validateWorkflowStepReferences(document);
+  return createDocumentExecution(document, options).runtime;
+}
+
+export function createDocumentExecution<TContext>(
+  document: CollectedWorkflowDocument,
+  options: CreateDocumentRuntimeOptions<TContext>,
+) {
   const documentRunId = options.createDocumentRunId?.() ?? randomUUID();
   const plan =
     options.plan ??
@@ -48,6 +58,7 @@ export function createDocumentRuntime<TContext = undefined>(
     });
   const startedAt = new Date();
   const beforeAll: StepRunResult[] = [];
+  const documentStepOutputs: StepOutputStore = new Map();
   const afterAll: StepRunResult[] = [];
   const nodes = {
     beforeAll: document.lifecycle.beforeAll.map((step) =>
@@ -177,20 +188,22 @@ export function createDocumentRuntime<TContext = undefined>(
         phase,
         stepIndex,
       };
+      const node = nodes[phase][stepIndex];
       const stepInfo = {
         scope: 'document' as const,
-        node: step.node,
+        node: node.aliasFor ?? step.node,
         stepCount: document.lifecycle[phase].length,
         document: documentContext,
       };
       await options.onStepStart?.(stepInfo);
       const result = await executeStep(
         step,
-        nodes[phase][stepIndex],
+        node,
         { scope: 'document', document: documentContext },
         context,
         {
           signal: executionSignal,
+          stepOutputs: documentStepOutputs,
           defaultTimeoutMs: options.defaultTimeoutMs,
           onTeardown(node, teardown) {
             if (!acceptingNodeTeardowns) {
@@ -226,7 +239,7 @@ export function createDocumentRuntime<TContext = undefined>(
     }
   };
 
-  return {
+  const runtime: WorkflowDocumentRuntime<TContext> = {
     signal,
     get context() {
       return context;
@@ -419,4 +432,5 @@ export function createDocumentRuntime<TContext = undefined>(
       return finishPromise;
     },
   };
+  return { runtime, documentStepOutputs };
 }

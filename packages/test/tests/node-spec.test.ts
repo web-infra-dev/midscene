@@ -1,8 +1,44 @@
+import { commonAgentTestRunnerNodeDefinitions } from '@midscene/core/agent/test';
 import { describe, expect, it } from '@rstest/core';
 import { defineNode, z } from '../src';
 import { renderNodeSpec } from '../src/cli/node-spec';
+import { createAgentTestRunnerNodes } from '../src/midscene';
 
 describe('renderNodeSpec', () => {
+  it('renders Agent output docs after adaptation and supports description-only nodes', () => {
+    const nodes = createAgentTestRunnerNodes(
+      commonAgentTestRunnerNodeDefinitions,
+      () => undefined,
+    );
+    const spec = renderNodeSpec(nodes);
+    expect(spec.warnings).toEqual([]);
+    for (const alias of nodes.filter((node) => node.aliasFor)) {
+      const canonical = nodes.find((node) => node.name === alias.aliasFor)!;
+      expect(alias.outputSchema).toBe(canonical.outputSchema);
+      expect(alias.outputDescription).toBe(canonical.outputDescription);
+    }
+    const byName = (name: string) =>
+      spec.markdown.split(`### \`${name}\``)[1].split('\n### `')[0];
+    for (const [name, type] of Object.entries({
+      string: 'string',
+      ask: 'string',
+      number: 'number',
+      boolean: 'boolean',
+      assert: 'object',
+    })) {
+      const output = byName(name).split('#### Output')[1];
+      expect(output).toContain(`"type": "${type}"`);
+      if (name !== 'assert') expect(output).toContain('"value": {');
+    }
+    for (const name of ['query', 'locate', 'javascript', 'action']) {
+      const description = nodes.find(
+        (node) => node.name === name,
+      )!.outputDescription;
+      expect(byName(name)).toContain(`#### Output\n\n${description}`);
+    }
+    for (const name of ['tap', 'act'])
+      expect(byName(name)).not.toContain('#### Output');
+  });
   it.each([
     ['zebra', 'aiAsk', 'aiAssert', 'aaa', 'aiAct', 'aiTap'],
     ['zebra', 'aiAsk', 'aiAct', 'aaa', 'aiTap'],
@@ -48,11 +84,21 @@ describe('renderNodeSpec', () => {
       title: 'Alpha node',
       description: 'Runs the alpha action.',
       stringInputKey: 'customerId',
+      outputSchema: z.strictObject({
+        result: z.string().default('ok'),
+        count: z.number(),
+      }),
+      outputDescription: 'The customer result and match count.',
       inputSchema: z.strictObject({
         customerId: z.string().describe('The customer ID.'),
         amount: z.number().positive().describe('The order amount.'),
       }),
       execute() {},
+    });
+    const alias = defineNode({
+      ...alpha,
+      name: 'alpha.aiNode',
+      aliasFor: alpha.name,
     });
     const beta = defineNode({
       name: 'beta.node',
@@ -74,8 +120,8 @@ describe('renderNodeSpec', () => {
         },
       ],
     };
-    const first = renderNodeSpec([beta, alpha], location);
-    const second = renderNodeSpec([alpha, beta], location);
+    const first = renderNodeSpec([beta, alias, alpha], location);
+    const second = renderNodeSpec([alpha, beta, alias], location);
 
     expect(first).toEqual(second);
     await expect(first.markdown).toMatchFileSnapshot(
@@ -101,6 +147,13 @@ describe('renderNodeSpec', () => {
     );
     expect(first.markdown).toContain('## Node Details\n\n### `alpha.node`');
     expect(first.markdown).toContain('\n#### Input Schema\n');
+    expect(first.markdown.match(/^#### Output$/gm)).toHaveLength(1);
+    expect(first.markdown).toContain('The customer result and match count.');
+    expect(first.markdown).toContain('${{ steps.<name>.data }}');
+    expect(first.markdown).toContain('${{ steps.<name>.data.value }}');
+    expect(first.markdown).toContain('must be cloneable data');
+    expect(first.markdown).toContain('$.name');
+    expect(first.markdown).toContain('${{ steps.first.data.items[0].name }}');
     expect(first.markdown).not.toMatch(/^## `/m);
     expect(first.markdown).not.toMatch(/^### Input Schema$/m);
     expect(first.markdown).toContain('**Title:** Alpha node');

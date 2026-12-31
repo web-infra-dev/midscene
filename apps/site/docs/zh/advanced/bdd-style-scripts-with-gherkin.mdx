@@ -46,10 +46,10 @@ Midscene 只支持 Gherkin 的一个子集。这个子集围绕单个场景（Sc
 
 ### 步骤映射
 
-- `Given`：调用 `aiAct`，用于准备前置状态。
-- `When`：调用 `aiAct`，用于执行用户操作。
-- `Then`：调用 `aiAssert`，用于验证页面结果。
-- `And`、`But`：沿用前一个主关键字。例如，`Then` 后面的 `And` 也会调用 `aiAssert`。
+- `Given`：调用 `act`，用于准备前置状态。
+- `When`：调用 `act`，用于执行用户操作。
+- `Then`：调用 `assert`，用于验证页面结果。
+- `And`、`But`：沿用前一个主关键字。例如，`Then` 后面的 `And` 也会调用 `assert`。
 
 关键字匹配不区分大小写。因此，`AND`、`and` 和 `And` 都可以识别。
 
@@ -67,7 +67,7 @@ Then 待办事项列表中应该包含“买牛奶”
 
 ### 注意事项
 
-Midscene 会把每个 Gherkin 步骤拆成一次独立的 `aiAct` 或 `aiAssert` 调用。每一步都应该写完整，明确说明操作对象、动作和预期结果。
+Midscene 会把每个 Gherkin 步骤拆成一次独立的 `act` 或 `assert` 调用。每一步都应该写完整，明确说明操作对象、动作和预期结果。
 
 不要在后续步骤中依赖上一条步骤里的省略信息或模糊指代。比如，不要只写“点击它”或“检查结果”，而应该写清楚要点击的对象和要检查的结果。
 
@@ -165,10 +165,10 @@ tasks:
             And 待办事项数量应该为 1
 ```
 
-YAML 执行时，Midscene 会按步骤运行这个 scenario。`Given` 和 `When` 步骤会调用 `aiAct`，`Then` 以及后面这个 `And` 步骤会调用 `aiAssert`。
+YAML 执行时，Midscene 会按步骤运行这个 scenario。`Given` 和 `When` 步骤会调用 `act`，`Then` 以及后面这个 `And` 步骤会调用 `assert`。
 
 ## 备注
 
-`runGherkinScenario` 会关闭场景内部的缓存。也就是说，`Given` 和 `When` 映射到 `aiAct` 后，不会使用 `aiAct` 的规划缓存。
+`runGherkinScenario` 会关闭场景内部的缓存。也就是说，`Given` 和 `When` 映射到 `act` 后，不会使用 `act` 的规划缓存。
 
 这样做是为了让每个 Gherkin 步骤都基于当前页面状态重新解释，避免复用旧步骤带来的误判。

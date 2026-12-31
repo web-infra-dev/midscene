@@ -676,7 +676,7 @@ describe('PageAgent aiAct abortSignal', () => {
       agent.aiAct('click the button', {
         abortSignal: controller.signal,
       }),
-    ).rejects.toThrow('aiAct aborted');
+    ).rejects.toThrow('act aborted');
     expect(mockTaskExecutor.action).not.toHaveBeenCalled();
   });
 
@@ -725,7 +725,7 @@ describe('PageAgent aiAct abortSignal', () => {
       agent.aiAct('click the button', {
         abortSignal: controller.signal,
       }),
-    ).rejects.toThrow('aiAct aborted');
+    ).rejects.toThrow('act aborted');
     expect(mockTaskExecutor.action).not.toHaveBeenCalled();
   });
 });

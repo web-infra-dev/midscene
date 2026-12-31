@@ -13,14 +13,14 @@ export interface AgentBehaviorInitArgs {
    */
   aiContexts?: AgentAIContexts;
   /**
-   * Compatibility alias for `aiContexts.aiAct`; that field wins when both
+   * Compatibility alias for `aiContexts.act`; that field wins when both
    * exist.
-   * @deprecated Use `aiContexts.aiAct` instead.
+   * @deprecated Use `aiContexts.act` instead.
    */
   aiActContext?: string;
   /**
-   * Older compatibility alias for `aiContexts.aiAct`.
-   * @deprecated Use `aiContexts.aiAct` instead.
+   * Older compatibility alias for `aiContexts.act`.
+   * @deprecated Use `aiContexts.act` instead.
    */
   aiActionContext?: string;
   replanningCycleLimit?: number;
@@ -44,7 +44,7 @@ export const agentBehaviorInitArgShape = {
     .string()
     .optional()
     .describe(
-      'Deprecated compatibility alias for aiContexts.aiAct. aiContexts.aiAct takes precedence when both are provided.',
+      'Deprecated compatibility alias for aiContexts.act. aiContexts.act takes precedence when both are provided.',
     ),
   replanningCycleLimit: z
     .number()
@@ -52,7 +52,7 @@ export const agentBehaviorInitArgShape = {
     .nonnegative()
     .optional()
     .describe(
-      'Maximum number of replanning cycles for aiAct. Default: model adapter default.',
+      'Maximum number of replanning cycles for act. Default: model adapter default.',
     ),
   waitAfterAction: z
     .number()

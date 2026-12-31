@@ -271,6 +271,7 @@ export async function agentOverConnectProtocol(
   const device = await RemoteDevice.connect(options);
   const agentOptions = options.agentOptions ?? {};
   const hasContext =
+    agentOptions.aiContexts?.act !== undefined ||
     agentOptions.aiContexts?.aiAct !== undefined ||
     agentOptions.aiActContext !== undefined ||
     agentOptions.aiActionContext !== undefined;

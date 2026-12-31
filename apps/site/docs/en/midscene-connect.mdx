@@ -27,7 +27,7 @@ One `.mjs` file describes one kind of device, and `options` selects a concrete i
 // car-screen.mjs
 export default {
   name: 'Car Screen',
-  description: 'In-car touchscreen driven by a robot arm', // added to aiAct context
+  description: 'In-car touchscreen driven by a robot arm', // added to act context
   pointerType: 'touch', // required with `swipe`: 'touch' | 'mouse'
   options: {
     type: 'object',
@@ -121,13 +121,13 @@ const agent = await agentOverConnectProtocol({
   // agentOptions: { ... }, // standard Agent options
 });
 
-await agent.aiAct('Open the music app and search for "Jay Chou"');
-await agent.aiAssert('Search results are visible');
+await agent.act('Open the music app and search for "Jay Chou"');
+await agent.assert('Search results are visible');
 ```
 
 - `url` defaults to `MIDSCENE_CONNECT_URL`, then `http://127.0.0.1:5820`.
 - `token` defaults to `MIDSCENE_CONNECT_TOKEN`.
-- If the device defines `description` and `agentOptions` does not set an `aiAct` context, `description` is automatically added to `aiContexts.aiAct`.
+- If the device defines `description` and `agentOptions` does not set an `act` context, `description` is automatically added to `aiContexts.act`.
 
 ### CLI and Playground
 
@@ -186,7 +186,7 @@ See [Configure test projects](./midscene-test/configuration#connect-any-ui) for 
 
 ### Live preview
 
-Live preview streams smooth real-time video to **Playground** or your own monitoring UI. Without it, Playground falls back to polling `screenshot()`. AI inference (`aiAct`, `aiAssert`, and so on) still uses `screenshot()` for single frames and does not consume the preview stream.
+Live preview streams smooth real-time video to **Playground** or your own monitoring UI. Without it, Playground falls back to polling `screenshot()`. AI inference (`act`, `assert`, and so on) still uses `screenshot()` for single frames and does not consume the preview stream.
 
 The connection returned by `connect()` can expose `preview(signal)`, an async iterable of JPEG `Buffer` frames. Stop producing frames and release camera subscriptions when the signal aborts, including while waiting for the next frame. Keep any producer queue bounded; frames must not exceed 16 MiB.
 

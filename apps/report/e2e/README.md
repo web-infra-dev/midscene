@@ -14,7 +14,7 @@ The repository-wide policy is documented in [Report Development and Test Scope](
 
 ## Outcome semantics
 
-Use final outcomes everywhere: Passed, Failed and Not run. Passed includes Cases that recover after earlier failed attempts. The run summary popover’s “passed after retry” count and warnings beside names describe history; they are not another category or additional Cases. Project groups and counts follow the same rule. The overview table shows the selected Project; the run summary popover includes all Projects. Opening a passed Case shows its final attempt, while Attempts retains access to failed executions. Whole-file recovery remains in File attention and the Project warning; an always-passing Case does not inherit that warning. File and Project scope errors remain failures independently of their Case pass rates.
+Use final outcomes everywhere: Passed, Failed and Not run. Passed includes Cases that recover after earlier failed attempts. The run summary popover’s “passed after retry” count and the retry badges in the overview describe earlier attempts. Each Case counts once. Project groups and counts follow the same rule. The overview table shows the selected Project; the run summary popover includes all Projects. Opening a passed Case shows its final attempt, while Attempts retains access to failed executions. Whole-file recovery remains in File attention and the Project warning; an always-passing Case does not inherit that warning. File and Project scope errors remain failures independently of their Case pass rates.
 
 ## What belongs here
 
@@ -27,7 +27,7 @@ Use final outcomes everywhere: Passed, Failed and Not run. Passed includes Cases
 
 Keep assertions short and describe the observable result of an action. Locators should include enough context to distinguish overlapping controls, such as Replay all tasks versus the single-task Replay tab, or the Case picker versus the execution steps list. Assert File order through the resulting rows. Use exact fixture values for data correctness, independently of their visual arrangement.
 
-When asserting that content disappears, name the region and the exact data that should disappear. Compact hides Case step timelines and the steps / AI call count lines; the File pass-rate bar, Case duration and Retry badge remain. Avoid broad phrases such as “statistics are hidden” or “normal columns”. Check the failure screenshot before assuming an action failed.
+When asserting that content disappears, name the region and the exact data that should disappear. Compact hides Case step timelines, step and attempt counts, and screenshot previews; the File pass-rate bar, Case duration and Retry badge remain. Avoid broad phrases such as “statistics are hidden” or “normal columns”. Check the failure screenshot before assuming an action failed.
 
 Local and CI runs may use different models. Record the model name with results; a local pass with another model does not establish that CI passes. Validate the final change in the CI model environment as well.
 

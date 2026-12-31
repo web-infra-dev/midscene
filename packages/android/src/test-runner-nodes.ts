@@ -76,6 +76,7 @@ const runAdbShellNode = defineAndroidAgentNode({
     'Execute a shell command through the current Android Agent. Pass only the shell command, without the adb shell prefix.',
   stringInputKey: 'command',
   inputSchema: runAdbShellInputSchema,
+  outputSchema: z.strictObject({ stdout: z.string() }),
   toArgs(input, context) {
     context.signal.throwIfAborted();
     if (/^\s*adb(?:\s|$)/i.test(input.command)) {

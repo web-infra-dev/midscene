@@ -1,8 +1,15 @@
-import { AGENT_AI_CONTEXT_KEYS } from '@midscene/shared/agent-tools/agent-context';
+import { dirname, resolve } from 'node:path';
+import {
+  AGENT_AI_CONTEXT_KEYS,
+  AI_API_NAMES,
+  API_NAMES,
+  apiName,
+} from '@midscene/shared/agent-tools/agent-context';
 import { z } from 'zod/v4';
 import type { TUserPrompt } from '../common';
 import { inputStrategies } from '../device/input-strategy';
 import { NodeExecutionError } from '../test-runner/errors';
+import type { NodeReportCollector } from '../test-runner/node/types';
 import type { LocateOption, ScrollParam } from '../yaml';
 import { buildDetailedLocateParam } from '../yaml/utils';
 import type { Agent } from './agent';
@@ -14,7 +21,16 @@ export interface AgentTestRunnerNodeResult<TData = unknown> {
 }
 
 export interface AgentTestRunnerNodeExecutionContext {
+  /** Absolute path of the workflow that defined this step, when file-backed. */
+  sourceFile?: string;
   signal: AbortSignal;
+  /** Optional when the caller runs this Node outside the Test Runner. */
+  report?: Pick<
+    NodeReportCollector,
+    'deadlineAt' | 'setFailureAnalysis' | 'addWarning'
+  >;
+  /** The registered spelling used by a built-in Node alias. */
+  nodeName?: string;
 }
 
 /** Agent-owned Node description consumed by Test Runner adapters. */
@@ -23,11 +39,15 @@ export interface AgentTestRunnerNodeDefinition<
   TData = unknown,
 > {
   name: string;
+  /** Canonical name for display. The original name still selects the implementation. */
+  aliasFor?: string;
   title?: string;
   description?: string;
   /** Node input field populated by YAML string shorthand; omit to disable. */
   stringInputKey?: string | false;
   inputSchema: z.ZodObject;
+  outputSchema?: z.ZodType;
+  outputDescription?: string;
   execute(
     agent: unknown,
     input: TInput,
@@ -58,7 +78,10 @@ export interface DefineAgentTestRunnerNodeOptions<
   TMethod extends AgentMethodName<TAgent>,
   TSchema extends z.ZodObject,
   TData = unknown,
-> {
+> extends Pick<
+    AgentTestRunnerNodeDefinition,
+    'outputSchema' | 'outputDescription'
+  > {
   method: TMethod;
   name?: string;
   title?: string;
@@ -74,6 +97,11 @@ export interface DefineAgentTestRunnerNodeOptions<
     input: z.output<TSchema>,
   ): AgentTestRunnerNodeResult<TData> | undefined;
 }
+
+const shortNodeNames = new Map<string, string>([
+  ...AI_API_NAMES.map((name) => [name, apiName(name)] as const),
+  ['aiDragAndDrop', 'dragAndDrop'],
+]);
 
 /** Create a Node factory whose adapters are checked against an Agent API. */
 export const createAgentTestRunnerNodeDefinition =
@@ -99,23 +127,28 @@ export const createAgentTestRunnerNodeDefinition =
       ? {}
       : { stringInputKey: definition.stringInputKey }),
     inputSchema: definition.inputSchema,
+    outputSchema: definition.outputSchema,
+    outputDescription: definition.outputDescription,
     async execute(agent, input, context) {
+      const nodeName = context.nodeName ?? definition.name ?? definition.method;
+      const methods = agent as Record<string, unknown> | null;
+      // Only built-in aliases may select a different method. Old providers
+      // can implement just the prefixed API, including for short YAML steps.
+      const methodName =
+        shortNodeNames.get(definition.method) === nodeName &&
+        typeof methods?.[nodeName] === 'function'
+          ? nodeName
+          : definition.method;
       if (
         typeof agent !== 'object' ||
-        agent === null ||
-        typeof (agent as Record<string, unknown>)[definition.method] !==
-          'function'
+        typeof methods?.[methodName] !== 'function'
       ) {
         throw new TypeError(
-          `getAgent() must return ${agentLabel} with ${definition.method}().`,
+          `getAgent() must return ${agentLabel} with ${shortNodeNames.get(definition.method) ?? definition.method}().`,
         );
       }
-
       const typedAgent = agent as TAgent;
-      const method = typedAgent[definition.method] as AgentMethod<
-        TAgent,
-        TMethod
-      >;
+      const method = methods[methodName] as AgentMethod<TAgent, TMethod>;
       const typedInput = input as z.output<TSchema>;
       const result = (await method.apply(
         typedAgent,
@@ -205,8 +238,10 @@ export const aiActOptionsInputSchema = z.strictObject({
 export const setAIContextInputSchema = z.strictObject({
   target: z
     .enum(AGENT_AI_CONTEXT_KEYS)
+    // Accept legacy targets at runtime but advertise only current names.
+    .meta({ enum: ['default', ...API_NAMES] })
     .describe(
-      'The AI API to configure, e.g. aiAct or aiAssert. Use default as the shared fallback for all AI APIs when neither the call nor the API has its own context.',
+      'The AI API to configure, e.g. act or assert. Use default as the shared fallback for all AI APIs when neither the call nor the API has its own context.',
     ),
   context: z
     .string()
@@ -392,6 +427,36 @@ export const runGherkinScenarioInputSchema = z.strictObject({
   options: aiActOptionsInputSchema.optional(),
 });
 
+export const replayOptionsInputSchema = z.strictObject({
+  selfHealing: z
+    .union([z.enum(['step', 'task']), z.literal(false)])
+    .optional()
+    .describe(
+      'AI self-healing mode when a replay step cannot be matched: "step" (default) recovers the failed step and continues replay, "task" hands over the remaining steps to AI planning, or false disables AI self-healing.',
+    ),
+  selfHealingLimit: z
+    .number()
+    .int()
+    .nonnegative()
+    .optional()
+    .describe(
+      'Maximum number of AI self-healing recoveries allowed during this replay.',
+    ),
+  context: z
+    .string()
+    .optional()
+    .describe(
+      'Additional facts, rules, or constraints for AI self-healing calls during this replay. Overrides inherited aiContexts; an empty string disables inherited user context.',
+    ),
+});
+
+export const replayInputSchema = z.strictObject({
+  file: nonBlankText(
+    'Path to a ReplayBook YAML file (.replay.yaml or .replay.yml), relative to the workflow YAML file.',
+  ),
+  options: replayOptionsInputSchema.optional(),
+});
+
 export const actionInputSchema = z.strictObject({
   name: nonBlankText('The ActionSpace action name, for example DragAndDrop.'),
   params: z.unknown().optional(),
@@ -459,6 +524,8 @@ export type JavascriptNodeInput = z.infer<typeof javascriptInputSchema>;
 export type RunGherkinScenarioNodeInput = z.infer<
   typeof runGherkinScenarioInputSchema
 >;
+export type ReplayNodeOptions = z.infer<typeof replayOptionsInputSchema>;
+export type ReplayNodeInput = z.infer<typeof replayInputSchema>;
 export type ActionNodeInput = z.infer<typeof actionInputSchema>;
 export type InsightNodeOptions = z.infer<typeof insightOptionsInputSchema>;
 export type InsightNodeInput = z.infer<typeof insightInputSchema>;
@@ -500,6 +567,7 @@ type AgentActionNodeApi = Pick<
   | 'aiWaitFor'
   | 'evaluateJavaScript'
   | 'runGherkinScenario'
+  | '_replay'
   | 'callActionInActionSpace'
 > & {
   aiInput(
@@ -562,6 +630,11 @@ const aiTapNode = defineCommonAgentNode({
 
 const aiAssertNode = defineCommonAgentNode({
   method: 'aiAssert',
+  outputSchema: z.strictObject({
+    pass: z.boolean(),
+    thought: z.string().optional(),
+    message: z.string().optional(),
+  }),
   description: 'Assert a natural-language condition with a Midscene UI Agent.',
   stringInputKey: 'prompt',
   inputSchema: aiAssertInputSchema,
@@ -595,7 +668,7 @@ const aiAssertNode = defineCommonAgentNode({
     };
     if (output?.pass === false)
       throw new NodeExecutionError(
-        'aiAssert',
+        'assert',
         new Error(
           output.message ||
             input.message ||
@@ -633,7 +706,7 @@ const locateActionNode = (
     inputSchema: aiTapInputSchema,
     toArgs: (input) => [input.prompt, input.options],
     toResult: (_output, input) => ({
-      summary: `${method}: ${promptText(input.prompt)}`,
+      summary: `${apiName(method)}: ${promptText(input.prompt)}`,
     }),
   });
 
@@ -709,6 +782,7 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
   }),
   defineAgentActionNode({
     method: 'aiLocate',
+    outputDescription: 'Located element coordinates and bounding rectangle.',
     description:
       'Locate an element from a natural-language description and store the result.',
     stringInputKey: 'prompt',
@@ -721,6 +795,7 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
   }),
   defineAgentActionNode({
     method: 'aiQuery',
+    outputDescription: 'Structured JSON data matching the extraction prompt.',
     description:
       'Extract structured data from the current interface and store the result.',
     stringInputKey: 'prompt',
@@ -744,6 +819,7 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
   defineAgentActionNode({
     method: 'evaluateJavaScript',
     name: 'javascript',
+    outputDescription: 'Return value of the evaluated JavaScript expression.',
     description:
       'Evaluate JavaScript in the current interface and store the result.',
     stringInputKey: 'script',
@@ -763,8 +839,30 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
     ],
   }),
   defineAgentActionNode({
+    method: '_replay',
+    description:
+      'Replay a recorded ReplayBook YAML file with the current Midscene UI Agent.',
+    stringInputKey: 'file',
+    inputSchema: replayInputSchema,
+    toArgs(input, { signal, sourceFile }) {
+      signal.throwIfAborted();
+      const base = sourceFile ? dirname(sourceFile) : process.cwd();
+      return [
+        resolve(base, input.file),
+        {
+          ...input.options,
+          abortSignal: signal,
+        },
+      ];
+    },
+    toResult(_output, input) {
+      return { summary: `Replayed: ${input.file}` };
+    },
+  }),
+  defineAgentActionNode({
     method: 'callActionInActionSpace',
     name: 'action',
+    outputDescription: 'Return value of the action, if any.',
     description:
       'Call a platform or custom action. Its ActionSpace schema validates params when the action executes.',
     inputSchema: actionInputSchema,
@@ -773,18 +871,22 @@ const additionalAgentNodes: readonly AgentTestRunnerNodeDefinition[] = [
   }),
 ];
 
-const insightNode = (method: 'aiBoolean' | 'aiNumber' | 'aiString' | 'aiAsk') =>
+const insightNode = (
+  method: 'aiBoolean' | 'aiNumber' | 'aiString' | 'aiAsk',
+  valueSchema: z.ZodType,
+) =>
   defineCommonAgentNode({
     method,
     description: `Run ${method} with a Midscene UI Agent and store its value.`,
     stringInputKey: 'prompt',
     inputSchema: insightInputSchema,
+    outputSchema: z.strictObject({ value: valueSchema }),
     toArgs: (input, context) => [
       input.prompt,
       { ...input.options, abortSignal: context.signal },
     ],
     toResult: (value) => ({
-      summary: `${method} returned ${
+      summary: `${apiName(method)} returned ${
         method === 'aiString' || method === 'aiAsk'
           ? JSON.stringify(value)
           : value
@@ -806,35 +908,91 @@ const recordToReportNode = defineCommonAgentNode({
   },
 });
 
-export const commonAgentTestRunnerNodeDefinitions: readonly AgentTestRunnerNodeDefinition[] =
-  [
-    defineAgentActionNode({
-      method: 'sleep',
-      description:
-        'Wait for a fixed number of milliseconds, recording standard UI snapshots and honoring cancellation.',
-      inputSchema: z.strictObject({ ms: z.number().positive() }),
-      toArgs(input, { signal }) {
-        signal.throwIfAborted();
-        return [input.ms, { abortSignal: signal }];
-      },
-    }),
-    {
-      name: 'observe',
-      description:
-        'Observe one AI action and assert against its screenshot sequence, including transient states.',
-      stringInputKey: false,
-      inputSchema: observeInputSchema,
-      execute(agent, input, { signal }) {
-        return executeObserve(agent, observeInputSchema.parse(input), signal);
-      },
+const agentNodes: readonly AgentTestRunnerNodeDefinition[] = [
+  defineAgentActionNode({
+    method: 'sleep',
+    description:
+      'Wait for a fixed number of milliseconds, recording standard UI snapshots and honoring cancellation.',
+    inputSchema: z.strictObject({ ms: z.number().positive() }),
+    toArgs(input, { signal }) {
+      signal.throwIfAborted();
+      return [input.ms, { abortSignal: signal }];
     },
-    aiActNode,
-    aiTapNode,
-    aiAssertNode,
-    insightNode('aiBoolean'),
-    insightNode('aiNumber'),
-    insightNode('aiString'),
-    insightNode('aiAsk'),
-    recordToReportNode,
-    ...additionalAgentNodes,
-  ];
+  }),
+  {
+    name: 'observe',
+    description:
+      'Observe one AI action and assert against its screenshot sequence, including transient states.',
+    stringInputKey: false,
+    inputSchema: observeInputSchema,
+    execute(agent, input, { signal }) {
+      return executeObserve(agent, observeInputSchema.parse(input), signal);
+    },
+  },
+  aiActNode,
+  aiTapNode,
+  aiAssertNode,
+  insightNode('aiBoolean', z.boolean()),
+  insightNode('aiNumber', z.number()),
+  insightNode('aiString', z.string()),
+  insightNode('aiAsk', z.string()),
+  recordToReportNode,
+  ...additionalAgentNodes,
+];
+
+// Both spellings share the same schemas, result conversion and cancellation.
+export const commonAgentTestRunnerNodeDefinitions: readonly AgentTestRunnerNodeDefinition[] =
+  agentNodes.flatMap((node) => {
+    const name = shortNodeNames.get(node.name);
+    if (!name) return [node];
+    const shortNode: AgentTestRunnerNodeDefinition = {
+      ...node,
+      name,
+      description: node.description?.replace(node.name, name),
+      execute(agent, input, context) {
+        return node.execute(agent, input, { ...context, nodeName: name });
+      },
+    };
+    return [
+      shortNode,
+      {
+        ...node,
+        aliasFor: name,
+        description: shortNode.description,
+      },
+    ];
+  });
+
+export {
+  aiActOptionsInputSchema as actOptionsInputSchema,
+  aiActInputSchema as actInputSchema,
+  aiAssertOptionsInputSchema as assertOptionsInputSchema,
+  aiAssertInputSchema as assertInputSchema,
+  aiTapInputSchema as tapInputSchema,
+  aiInputInputSchema as inputInputSchema,
+  aiKeyboardPressInputSchema as keyboardPressInputSchema,
+  aiScrollInputSchema as scrollInputSchema,
+  aiPinchInputSchema as pinchInputSchema,
+  aiLongPressInputSchema as longPressInputSchema,
+  aiDragAndDropInputSchema as dragAndDropInputSchema,
+  aiQueryInputSchema as queryInputSchema,
+  aiWaitForOptionsInputSchema as waitForOptionsInputSchema,
+  aiWaitForInputSchema as waitForInputSchema,
+};
+export type {
+  AiWaitForNodeOptions as WaitForNodeOptions,
+  AiActNodeOptions as ActNodeOptions,
+  AiActNodeInput as ActNodeInput,
+  AiAssertNodeOptions as AssertNodeOptions,
+  AiAssertNodeInput as AssertNodeInput,
+  AiTapNodeOptions as TapNodeOptions,
+  AiTapNodeInput as TapNodeInput,
+  AiInputNodeInput as InputNodeInput,
+  AiKeyboardPressNodeInput as KeyboardPressNodeInput,
+  AiScrollNodeInput as ScrollNodeInput,
+  AiPinchNodeInput as PinchNodeInput,
+  AiLongPressNodeInput as LongPressNodeInput,
+  AiDragAndDropNodeInput as DragAndDropNodeInput,
+  AiQueryNodeInput as QueryNodeInput,
+  AiWaitForNodeInput as WaitForNodeInput,
+};

@@ -1,6 +1,6 @@
 import { BugOutlined } from '@ant-design/icons';
 import type { TestRunReportDump } from '@midscene/core';
-import { Segmented } from 'antd';
+import { Segmented, Tooltip } from 'antd';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { PlaywrightTasks } from '../../types';
 import { AttemptSelect } from './attempt-select';
@@ -181,6 +181,14 @@ export function CaseWorkspace({
       });
   }
 
+  const hasTimeline = Boolean(timelineRange) && positionedFrames.length > 0;
+  const timelineVisible = hasTimeline && showTimeline;
+  const timelineHint = !hasTimeline
+    ? 'No screenshots available'
+    : timelineVisible
+      ? 'Hide screenshot timeline'
+      : 'Show screenshot timeline';
+
   return (
     <div className="runner-page runner-case-workspace">
       <CaseWorkspaceHeader
@@ -216,19 +224,30 @@ export function CaseWorkspace({
               ]}
               onChange={(value) => setExecutionView(value as 'visual' | 'yaml')}
             />
-            <button
-              type="button"
-              className="runner-icon-button"
-              aria-label="Screenshot timeline"
-              aria-pressed={showTimeline}
-              onClick={() => setShowTimeline((value) => !value)}
+            <Tooltip
+              title={timelineHint}
+              trigger={['hover', 'focus']}
+              mouseEnterDelay={0}
+              mouseLeaveDelay={0}
             >
-              <StudioIcon name="film" />
-            </button>
+              <span>
+                <button
+                  type="button"
+                  className="runner-icon-button"
+                  aria-label="Screenshot timeline"
+                  aria-pressed={timelineVisible}
+                  disabled={!hasTimeline}
+                  onClick={() => setShowTimeline((value) => !value)}
+                >
+                  <StudioIcon name="film" />
+                </button>
+              </span>
+            </Tooltip>
           </>
         }
       >
         <ErrorCards
+          compact
           issues={otherIssues}
           label="Other issues"
           navigableStepIds={navigableStepIds}
@@ -245,7 +264,7 @@ export function CaseWorkspace({
             issues={reportIssues.nodes}
             selectedStepId={selectedStep?.id}
             timeline={
-              showTimeline && timelineRange && positionedFrames.length > 0 ? (
+              timelineVisible && timelineRange ? (
                 <RunnerAttemptTimeline
                   attempt={timelineRange}
                   frames={positionedFrames}

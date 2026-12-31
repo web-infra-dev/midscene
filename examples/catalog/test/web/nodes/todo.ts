@@ -4,7 +4,9 @@ import type { Page } from 'playwright';
 const NEW_TODO_SELECTOR = '.new-todo';
 const TODO_ITEM_SELECTOR = '.todo-list li';
 const TODO_LABEL_SELECTOR = 'label';
-const TODO_MVC_URL = 'https://todomvc.com/examples/react/dist/#/';
+const TODO_MVC_URL =
+  process.env.MIDSCENE_TODO_MVC_URL ??
+  'https://todomvc.com/examples/react/dist/#/';
 
 const todoItemSchema = z.strictObject({
   title: z.string().trim().min(1).describe('Expected Todo title.'),

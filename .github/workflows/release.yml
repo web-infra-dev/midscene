@@ -268,10 +268,6 @@ jobs:
         - runner: '"macos-15"'
           platform: darwin
           arch: arm64
-        - runner: '"macos-15-intel"'
-          os: macos-15-intel
-          platform: darwin
-          arch: x64
     # Same miette-graphical workaround as the `release` job above.
     env:
       COLUMNS: '120'
@@ -461,7 +457,8 @@ jobs:
         # beta-*.yml on prereleases) is what electron-updater fetches to
         # learn the version + sha512 of the matching updater artifact. On
         # Windows that updater artifact is the NSIS setup.exe; the blockmap
-        # supports NSIS differential downloads. The dmg ships the same .app
+        # supports NSIS differential downloads. On macOS the updater uses the zip
+        # and its adjacent zip.blockmap. The dmg ships the same .app
         # behind a drag-to-Applications installer for macOS users who want a
         # regular GUI install.
         files: |

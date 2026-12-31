@@ -15,12 +15,13 @@ describe('observe platform catalogs', () => {
     ['@midscene/web/playwright', 'PlaywrightAgent'],
     ['@midscene/web/playwright', 'PlaywrightBrowserAgent'],
   ])(
-    'inherits exactly one observe Node without acquiring a device: %s / %s',
+    'inherits observe and _replay Nodes without acquiring a device: %s / %s',
     (entry, name) => {
       const agentClass = require(entry)[name] as AgentTestRunnerNodeProvider;
       const getAgent = rs.fn();
       const nodes = createMidsceneNodes({ agentClass, getAgent });
       expect(nodes.filter((node) => node.name === 'observe')).toHaveLength(1);
+      expect(nodes.filter((node) => node.name === '_replay')).toHaveLength(1);
       expect(getAgent).not.toHaveBeenCalled();
     },
   );

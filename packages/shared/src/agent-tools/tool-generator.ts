@@ -426,6 +426,11 @@ function buildActionInstruction(
   }
 }
 
+// Existing integrations override aiAction on Agent instances. Its default
+// implementation forwards to aiAct and then act, preserving every override.
+const getActMethod = (agent: BaseAgent) =>
+  agent.aiAction ?? agent.aiAct ?? agent.act;
+
 async function executeAction(
   agent: BaseAgent,
   actionName: string,
@@ -435,9 +440,10 @@ async function executeAction(
     return agent.callActionInActionSpace(actionName, args);
   }
 
-  if (agent.aiAction) {
+  const act = getActMethod(agent);
+  if (act) {
     const instruction = buildActionInstruction(actionName, args);
-    return agent.aiAction(instruction);
+    return act.call(agent, instruction);
   }
 
   throw new Error(`Action "${actionName}" is not supported by this agent`);
@@ -737,7 +743,8 @@ export function generateCommonTools(
             event: 'agent_ready',
             tool: 'act',
           });
-          if (!agent.aiAction) {
+          const act = getActMethod(agent);
+          if (!act) {
             return createErrorResult('act is not supported by this agent');
           }
           const unsubscribeVerbose = attachCliVerboseDumpListener(agent, {
@@ -765,7 +772,7 @@ export function generateCommonTools(
               imageName: args.imageName,
               convertHttpImage2Base64: args.convertHttpImage2Base64,
             });
-            const result = await agent.aiAction(userPrompt, actOptions);
+            const result = await act.call(agent, userPrompt, actOptions);
             return await captureScreenshotResult(agent, 'act', result);
           } finally {
             unsubscribeVerbose();
@@ -814,7 +821,8 @@ export function generateCommonTools(
             event: 'agent_ready',
             tool: 'assert',
           });
-          if (!agent.aiAssert) {
+          const assert = agent.aiAssert ?? agent.assert;
+          if (!assert) {
             return createErrorResult('assert is not supported by this agent');
           }
           const unsubscribeVerbose = attachCliVerboseDumpListener(agent, {
@@ -847,7 +855,7 @@ export function generateCommonTools(
                 await observation.dispose?.();
               }
             } else {
-              await agent.aiAssert(userPrompt, message);
+              await assert.call(agent, userPrompt, message);
             }
             return {
               content: [{ type: 'text', text: 'Assertion passed.' }],

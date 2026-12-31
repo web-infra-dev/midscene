@@ -5,6 +5,7 @@ import {
   prepareReferenceImages,
   prepareUserPrompt,
 } from '@/ai-model/shared/multimodal-prompt';
+import { analyzeFailure } from '@/ai-model/workflows/insight/analyze-failure';
 import { standardPlan } from '@/ai-model/workflows/planning';
 import {
   type TMultimodalPrompt,
@@ -38,6 +39,7 @@ import type {
   PlanningAIResponse,
   PlanningAction,
   PlanningActionParamWaitFor,
+  ReplaySelfHealingInfo,
   ServiceDump,
   UIContext,
 } from '@/types';
@@ -79,10 +81,12 @@ interface ExecutionResult<OutputType = any> {
 }
 
 interface TaskExecutorHooks {
+  getInsightModelRuntime?: () => ModelRuntime;
   onExecutionCreated?: (runner: TaskRunner) => void;
   onSnapshotChange?: (
     runner: TaskRunner,
     error?: TaskExecutionError,
+    options?: { abortSignal?: AbortSignal },
   ) => Promise<void> | void;
   // Publish onto the agent's progress bus. The bus owns sequencing, so the
   // executor is a pure producer: it names the scope/phase and hands over data.
@@ -90,6 +94,9 @@ interface TaskExecutorHooks {
 }
 
 export type ActionReportOptions = {
+  handoffContext?: TUserPrompt;
+  replaySelfHealing?: ReplaySelfHealingInfo;
+  session?: ExecutionSession;
   type?: TaskTitleType;
   prompt?: string;
 };
@@ -198,6 +205,7 @@ export class TaskExecutor {
     options?: {
       tasks?: ExecutionTaskApply[];
       abortSignal?: AbortSignal;
+      skipSnapshotsOnAbort?: boolean;
       uiContext?: UIContext;
       referenceImages?: readonly ExecutionReferenceImage[];
       onSnapshotChange?: (
@@ -207,6 +215,11 @@ export class TaskExecutor {
       onTaskEvent?: (event: TaskRunnerEvent) => Promise<void> | void;
     },
   ) {
+    const effectiveAbortSignal =
+      options?.abortSignal ?? this.getAbortSignal?.();
+    const skipSnapshotsOnAbort = Boolean(
+      options?.skipSnapshotsOnAbort && effectiveAbortSignal,
+    );
     const session = new ExecutionSession(
       title,
       (signal) =>
@@ -214,12 +227,24 @@ export class TaskExecutor {
           ? Promise.resolve(options.uiContext)
           : Promise.resolve(this.service.contextRetrieverFn(signal)),
       {
-        abortSignal: options?.abortSignal ?? this.getAbortSignal?.(),
+        abortSignal: effectiveAbortSignal,
         onTaskStart: this.onTaskStartCallback,
         tasks: options?.tasks,
         referenceImages: options?.referenceImages,
         onSnapshotChange: async (runner, error) => {
-          await this.hooks?.onSnapshotChange?.(runner, error);
+          if (skipSnapshotsOnAbort && effectiveAbortSignal?.aborted) {
+            return;
+          }
+          await this.hooks?.onSnapshotChange?.(
+            runner,
+            error,
+            skipSnapshotsOnAbort
+              ? { abortSignal: effectiveAbortSignal }
+              : undefined,
+          );
+          if (skipSnapshotsOnAbort && effectiveAbortSignal?.aborted) {
+            return;
+          }
           await options?.onSnapshotChange?.(runner, error);
         },
         ...(options?.onTaskEvent ? { onTaskEvent: options.onTaskEvent } : {}),
@@ -227,6 +252,20 @@ export class TaskExecutor {
     );
     this.hooks?.onExecutionCreated?.(session.getRunner());
     return session;
+  }
+
+  createActionSession(
+    prompt: TUserPrompt,
+    abortSignal?: AbortSignal,
+    type: 'Act' | 'Replay' = 'Act',
+  ): ExecutionSession {
+    return this.createExecutionSession(
+      taskTitleStr(type, userPromptToString(prompt)),
+      {
+        abortSignal,
+        referenceImages: userPromptToMultimodalPrompt(prompt)?.images,
+      },
+    );
   }
 
   private getActionSpace(): DeviceAction[] {
@@ -329,6 +368,7 @@ export class TaskExecutor {
     planningModel: ModelRuntimeSource,
     locateModel: ModelRuntimeSource,
     options?: {
+      resolvedLocators?: boolean;
       distanceUnit?: DistanceUnit;
       cacheable?: boolean;
       multimodalPrompt?: TMultimodalPrompt;
@@ -424,13 +464,17 @@ export class TaskExecutor {
     options?: {
       uiContext?: UIContext;
       abortSignal?: AbortSignal;
+      session?: ExecutionSession;
+      resolvedLocators?: boolean;
     },
   ): Promise<ExecutionResult> {
     const abortSignal = options?.abortSignal ?? this.getAbortSignal?.();
-    const session = this.createExecutionSession(title, {
-      ...options,
-      abortSignal,
-    });
+    const session =
+      options?.session ??
+      this.createExecutionSession(title, {
+        ...options,
+        abortSignal,
+      });
     const runner = session.getRunner();
     // Direct actions and resolved locators need no model. Resolve only when a
     // task actually falls through to AI, keeping usage tied to this execution.
@@ -448,6 +492,7 @@ export class TaskExecutor {
       forExecution(planningModel),
       forExecution(locateModel),
       {
+        resolvedLocators: options?.resolvedLocators,
         distanceUnit: 'device-logical',
         abortSignal,
       },
@@ -559,26 +604,23 @@ export class TaskExecutor {
     abortSignal ??= this.getAbortSignal?.();
     const conversationHistory = new ConversationHistory();
     const promptTitle = reportOptions?.prompt || userPromptToString(userPrompt);
+    const handoff = reportOptions?.handoffContext;
 
-    // Per-call reporter that maps the runner's native task events to aiAct
-    // action progress for the action batch currently running. Kept local (not
-    // on the instance) so concurrent aiAct() calls on the same executor stay
-    // isolated; it is set while a planned batch runs and cleared afterwards.
-    let activeActionReporter:
-      | ((event: TaskRunnerEvent) => Promise<void>)
-      | undefined;
-
-    const session = this.createExecutionSession(
-      taskTitleStr(reportOptions?.type || 'Act', promptTitle),
-      {
-        abortSignal,
-        referenceImages: userPromptToMultimodalPrompt(userPrompt)?.images,
-        onTaskEvent: async (event) => {
-          await activeActionReporter?.(event);
+    const session =
+      reportOptions?.session ??
+      this.createExecutionSession(
+        taskTitleStr(reportOptions?.type || 'Act', promptTitle),
+        {
+          abortSignal,
+          referenceImages: userPromptToMultimodalPrompt(userPrompt)?.images,
         },
-      },
-    );
+      );
     const runner = session.getRunner();
+    if (handoff) {
+      runner.addReferenceImages(
+        userPromptToMultimodalPrompt(handoff)?.images ?? [],
+      );
+    }
     planningModel = { ...planningModel, executionId: runner.id };
     locateModel = { ...locateModel, executionId: runner.id };
 
@@ -653,7 +695,18 @@ export class TaskExecutor {
       let jevPrompt: PreparedUserPrompt | undefined;
 
       return async (modelRuntime: ModelRuntime) => {
-        preparedPromptPromise ??= prepareUserPrompt(userPrompt);
+        preparedPromptPromise ??= handoff
+          ? Promise.all([
+              prepareUserPrompt(userPrompt),
+              prepareUserPrompt(handoff),
+            ]).then(([prompt, context]) => ({
+              text: `${prompt.text}\n\n<handoff_context>\n${context.text}\n</handoff_context>`,
+              referenceImages: [
+                ...prompt.referenceImages,
+                ...context.referenceImages,
+              ],
+            }))
+          : prepareUserPrompt(userPrompt);
         const preparedPrompt = await preparedPromptPromise;
         if (modelRuntime.config.modelFamily !== 'jev') {
           return preparedPrompt;
@@ -696,6 +749,10 @@ export class TaskExecutor {
           subType: 'Plan',
           param: {
             userInstruction: userPrompt,
+            ...(planIndex === 1 && handoff ? { handoffContext: handoff } : {}),
+            ...(planIndex === 1 && reportOptions?.replaySelfHealing
+              ? { replaySelfHealing: reportOptions.replaySelfHealing }
+              : {}),
             ...(reportOptions?.prompt
               ? { userInstructionDisplay: reportOptions.prompt }
               : {}),
@@ -838,6 +895,9 @@ export class TaskExecutor {
               memory,
               yamlFlow: planResult.yamlFlow,
               output: finalizeMessage,
+              ...(!error && finalizeSuccess !== undefined
+                ? { finalizeSuccess }
+                : {}),
               shouldContinuePlanning: planResult.shouldContinuePlanning,
               updateSubGoals,
               markFinishedIndexes,
@@ -933,13 +993,13 @@ export class TaskExecutor {
         const initialTimeString = await this.getTimeString();
 
         const taskCountBeforeRun = runner.tasks.length;
-        // Scope a reporter to this replanning round so native task events from the
-        // runner are mapped to aiAct progress with the right plan context; cleared
-        // in `finally` so events fired between batches are ignored.
-        activeActionReporter = createAiActActionReporter(
-          planIndex,
-          replanningCycleLimit,
-          (phase, data) => this.emitAiActProgress(phase, data),
+        // Scope progress to this action batch, including on a reused Replay session.
+        const stopReporting = runner.addTaskEventListener(
+          createAiActActionReporter(
+            planIndex,
+            replanningCycleLimit,
+            (phase, data) => this.emitAiActProgress(phase, data),
+          ),
         );
         try {
           await session.appendAndRun(executables.tasks);
@@ -968,7 +1028,7 @@ export class TaskExecutor {
             errorCountInOnePlanningLoop,
           );
         } finally {
-          activeActionReporter = undefined;
+          stopReporting();
         }
 
         if (
@@ -1170,6 +1230,53 @@ export class TaskExecutor {
 
     return queryTask;
   }
+
+  /** @internal Record a Node's diagnostic call using its existing failure frame. */
+  async _runFailureAnalysis(options: {
+    title: string;
+    intent?: string;
+    error: string;
+    uiContext: UIContext;
+    abortSignal: AbortSignal;
+  }): Promise<string | undefined> {
+    const { title, intent, error, uiContext, abortSignal } = options;
+    abortSignal.throwIfAborted();
+    const runtime = this.hooks?.getInsightModelRuntime?.();
+    if (!runtime?.config.modelName) return;
+    const session = this.createExecutionSession(title, {
+      uiContext: uiContext.screenshotSequence
+        ? { ...uiContext, screenshotSequence: undefined }
+        : uiContext,
+      abortSignal,
+      skipSnapshotsOnAbort: true,
+    });
+    const result = await session.appendAndRun({
+      type: 'Insight',
+      subType: 'FailureAnalysis',
+      executor: async ({ task }) => {
+        setTimingFieldOnce(task.timing, 'callAiStart');
+        try {
+          const output = await analyzeFailure(
+            { intent, error, screenshot: uiContext.screenshot.base64 },
+            {
+              ...runtime,
+              executionId: session.getRunner().id,
+              onUsage(usage) {
+                task.usage = withUsageIntent(usage, 'insight');
+                runtime.onUsage?.(usage);
+              },
+            },
+            abortSignal,
+          );
+          return { output };
+        } finally {
+          setTimingFieldOnce(task.timing, 'callAiEnd');
+        }
+      },
+    });
+    return result?.output;
+  }
+
   async createTypeQueryExecution<T>(
     type: Exclude<InsightTaskType, 'WaitFor'>,
     input: QueryInput,

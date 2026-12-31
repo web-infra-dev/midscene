@@ -3,6 +3,7 @@ import { WebDriverClient, WebDriverRequestError } from '@midscene/webdriver';
 import {
   type InputRequest,
   clearInputWithFocus,
+  isRequestTimeoutError,
   waitForInputFocus,
 } from './input-focus';
 import {
@@ -16,6 +17,10 @@ import {
 
 const visibleEditMenuItem =
   'type == "XCUIElementTypeMenuItem" AND visible == true AND enabled == true';
+const visibleKeyboardPredicate =
+  'type == "XCUIElementTypeKeyboard" AND visible == true';
+const keyboardSwitcherPredicate =
+  'type == "XCUIElementTypeButton" AND visible == true AND name IN[c] {"Next keyboard", "下一个键盘", "下一個鍵盤"}';
 const debugIOS = getDebug('webdriver:ios');
 
 // WDA MJPEG server settings applied during session setup
@@ -29,6 +34,7 @@ const keyboardDismissPollIntervalMs = 100;
 type FindElementIdsOptions = {
   rootElementId?: string;
   deadline?: number;
+  timeout?: number;
 };
 
 export class IOSWebDriverClient extends WebDriverClient {
@@ -471,12 +477,20 @@ export class IOSWebDriverClient extends WebDriverClient {
     const endpoint = options.rootElementId
       ? `/session/${this.sessionId}/element/${options.rootElementId}/elements`
       : `/session/${this.sessionId}/elements`;
-    const response = await this.makeKeyboardDismissRequest(
-      'POST',
-      endpoint,
-      { using, value },
-      options.deadline,
-    );
+    const response =
+      options.timeout !== undefined
+        ? await this.makeRequest(
+            'POST',
+            endpoint,
+            { using, value },
+            { timeout: options.timeout },
+          )
+        : await this.makeKeyboardDismissRequest(
+            'POST',
+            endpoint,
+            { using, value },
+            options.deadline,
+          );
     return this.getElementIds(response);
   }
 
@@ -526,7 +540,7 @@ export class IOSWebDriverClient extends WebDriverClient {
   private async findVisibleKeyboardIds(deadline?: number): Promise<string[]> {
     return await this.findElementIds(
       'predicate string',
-      'type == "XCUIElementTypeKeyboard" AND visible == true',
+      visibleKeyboardPredicate,
       { deadline },
     );
   }
@@ -726,15 +740,43 @@ export class IOSWebDriverClient extends WebDriverClient {
   }
 
   /** Returns whether WDA currently exposes a visible software keyboard. */
-  async isKeyboardVisible(): Promise<boolean> {
+  async isKeyboardVisible(options?: { timeout?: number }): Promise<boolean> {
     this.ensureSession();
-    if ((await this.findVisibleKeyboardIds()).length) return true;
-    // Third-party keyboards may expose only the system keyboard switcher.
-    const switchers = await this.findElementIds(
+    const deadline =
+      options?.timeout !== undefined ? Date.now() + options.timeout : undefined;
+    const keyboardIds = await this.findElementIds(
       'predicate string',
-      'type == "XCUIElementTypeButton" AND visible == true AND name IN[c] {"Next keyboard", "下一个键盘", "下一個鍵盤"}',
+      visibleKeyboardPredicate,
+      deadline === undefined
+        ? undefined
+        : { timeout: Math.max(1, Math.ceil(deadline - Date.now())) },
     );
-    return switchers.length > 0;
+    if (keyboardIds.length > 0) return true;
+    // Third-party keyboards may expose only the system keyboard switcher.
+    if (deadline !== undefined && deadline - Date.now() <= 0) {
+      return false;
+    }
+    try {
+      const switchers = await this.findElementIds(
+        'predicate string',
+        keyboardSwitcherPredicate,
+        deadline === undefined
+          ? undefined
+          : { timeout: Math.max(1, Math.ceil(deadline - Date.now())) },
+      );
+      return switchers.length > 0;
+    } catch (error) {
+      // Query #1 already proved WDA is responsive; treat a deadline expiry on
+      // the optional switcher lookup as not visible instead of crashing.
+      if (
+        deadline !== undefined &&
+        Date.now() >= deadline &&
+        isRequestTimeoutError(error)
+      ) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   /**

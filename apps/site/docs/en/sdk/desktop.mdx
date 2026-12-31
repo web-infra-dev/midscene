@@ -93,20 +93,20 @@ Both `agentForComputer()` and `agentForRDPComputer()` accept [shared Agent optio
 
 ### Keyboard input options
 
-- `keyboardTypeDelay?: number` — Minimum delay in milliseconds between keystrokes (must be a finite non-negative number). Default: `undefined`. In `'legacy'` mode, a positive value causes local and RDP Computer Agents to emit text one Unicode code point at a time (sending real key events on local desktops); when omitted or set to `0`, local `'legacy'` input uses clipboard paste to avoid interference from the active system IME. An action-level `keyboardTypeDelay` passed to `aiInput()` overrides the Agent-level default (pass `0` to restore clipboard paste for that single action).
+- `keyboardTypeDelay?: number` — Minimum delay in milliseconds between keystrokes (must be a finite non-negative number). Default: `undefined`. In `'legacy'` mode, a positive value causes local and RDP Computer Agents to emit text one Unicode code point at a time (sending real key events on local desktops); when omitted or set to `0`, local `'legacy'` input uses clipboard paste to avoid interference from the active system IME. An action-level `keyboardTypeDelay` passed to `input()` overrides the Agent-level default (pass `0` to restore clipboard paste for that single action).
 - `inputStrategy?: 'legacy' | 'sequential' | 'bulk'` — Default text input strategy for `Input` actions. Default: `'legacy'`:
   - `'sequential'`: Uses real key events locally and makes one backend call per Unicode code point over RDP. Use this strategy when setting a positive `keyboardTypeDelay`.
   - `'bulk'`: Performs a single clipboard paste locally and makes a single backend call over RDP. Requires `keyboardTypeDelay` to be omitted or set to `0`.
 
-Agent-level input options also apply to `Input` actions planned by `agent.ai()` / `agent.aiAct()`, so you do not need to call `aiInput()` explicitly:
+Agent-level input options also apply to `Input` actions planned by `agent.act()`, so you do not need to call `input()` explicitly:
 
 ```typescript
 const agent = await agentForComputer({ keyboardTypeDelay: 80 });
 
-await agent.aiAct('Type the account details into the form');
+await agent.act('Type the account details into the form');
 
 // Override the default for a single deterministic input action to use bulk paste
-await agent.aiInput('the notes field', {
+await agent.input('the notes field', {
   value: 'Pasted as one value',
   keyboardTypeDelay: 0,
   inputStrategy: 'bulk',
@@ -184,7 +184,7 @@ As a result, your local desktop and applications remain untouched after destroyi
 
 ```typescript
 try {
-  await agent.aiAct('Open Settings');
+  await agent.act('Open Settings');
 } finally {
   await agent.destroy();
 }

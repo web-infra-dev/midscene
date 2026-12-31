@@ -588,7 +588,6 @@ class YamlBatchExecutor {
         getWindow: summaryContents,
         interval: spinnerInterval,
       });
-      ttyRenderer.start();
     }
 
     const reportProgressSnapshot = (

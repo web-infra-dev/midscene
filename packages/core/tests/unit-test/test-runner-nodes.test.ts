@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { describe, expect, it, rs } from '@rstest/core';
 import { Agent } from '../../src/agent/agent';
 import { commonAgentTestRunnerNodeDefinitions } from '../../src/agent/test-runner-nodes';
@@ -139,31 +140,53 @@ describe('Agent Test Runner Node definitions', () => {
     ).toEqual([
       ['sleep', undefined],
       ['observe', false],
+      ['act', 'prompt'],
       ['aiAct', 'prompt'],
+      ['tap', 'prompt'],
       ['aiTap', 'prompt'],
+      ['assert', 'prompt'],
       ['aiAssert', 'prompt'],
+      ['boolean', 'prompt'],
       ['aiBoolean', 'prompt'],
+      ['number', 'prompt'],
       ['aiNumber', 'prompt'],
+      ['string', 'prompt'],
       ['aiString', 'prompt'],
+      ['ask', 'prompt'],
       ['aiAsk', 'prompt'],
       ['recordToReport', 'title'],
       ['setAIContext', undefined],
+      ['hover', 'prompt'],
       ['aiHover', 'prompt'],
+      ['doubleClick', 'prompt'],
       ['aiDoubleClick', 'prompt'],
+      ['rightClick', 'prompt'],
       ['aiRightClick', 'prompt'],
+      ['middleClick', 'prompt'],
       ['aiMiddleClick', 'prompt'],
+      ['clearInput', 'prompt'],
       ['aiClearInput', 'prompt'],
+      ['input', undefined],
       ['aiInput', undefined],
+      ['keyboardPress', 'keyName'],
       ['aiKeyboardPress', 'keyName'],
+      ['scroll', 'prompt'],
       ['aiScroll', 'prompt'],
+      ['pinch', undefined],
       ['aiPinch', undefined],
+      ['longPress', 'prompt'],
       ['aiLongPress', 'prompt'],
+      ['dragAndDrop', undefined],
       ['aiDragAndDrop', undefined],
+      ['locate', 'prompt'],
       ['aiLocate', 'prompt'],
+      ['query', 'prompt'],
       ['aiQuery', 'prompt'],
+      ['waitFor', 'prompt'],
       ['aiWaitFor', 'prompt'],
       ['javascript', 'script'],
       ['runGherkinScenario', 'scenario'],
+      ['_replay', 'file'],
       ['action', undefined],
     ]);
   });
@@ -398,7 +421,95 @@ describe('Agent Test Runner Node definitions', () => {
           signal: new AbortController().signal,
         },
       ),
-    ).rejects.toThrow('with aiInput()');
+    ).rejects.toThrow('with input()');
+  });
+
+  it('resolves _replay paths relative to sourceFile or cwd and forwards options with cancellation', async () => {
+    const definition = commonAgentTestRunnerNodeDefinitions.find(
+      (node) => node.name === '_replay',
+    )!;
+    const signal = new AbortController().signal;
+    const _replay = rs.fn().mockResolvedValue(undefined);
+
+    const relativeResult = await definition.execute(
+      { _replay },
+      definition.inputSchema.parse({
+        file: '../replays/baidu.replay.yaml',
+        options: {
+          selfHealing: 'step',
+          selfHealingLimit: 2,
+          context: '',
+        },
+      }),
+      {
+        signal,
+        sourceFile: '/workspace/project/cases/search/baidu.yaml',
+      },
+    );
+
+    expect(relativeResult).toEqual({
+      summary: 'Replayed: ../replays/baidu.replay.yaml',
+    });
+    expect(_replay).toHaveBeenCalledWith(
+      resolve('/workspace/project/cases/replays/baidu.replay.yaml'),
+      {
+        selfHealing: 'step',
+        selfHealingLimit: 2,
+        context: '',
+        abortSignal: signal,
+      },
+    );
+
+    await definition.execute(
+      { _replay },
+      definition.inputSchema.parse({
+        file: './local.replay.yml',
+        options: { selfHealing: false },
+      }),
+      { signal },
+    );
+    expect(_replay).toHaveBeenLastCalledWith(
+      resolve(process.cwd(), './local.replay.yml'),
+      {
+        selfHealing: false,
+        abortSignal: signal,
+      },
+    );
+  });
+
+  it('does not dispatch an already-aborted _replay', async () => {
+    const definition = commonAgentTestRunnerNodeDefinitions.find(
+      (node) => node.name === '_replay',
+    )!;
+    const controller = new AbortController();
+    const reason = new Error('Stopped replay');
+    controller.abort(reason);
+    const _replay = rs.fn();
+    await expect(
+      definition.execute(
+        { _replay },
+        definition.inputSchema.parse({ file: './baidu.replay.yaml' }),
+        { signal: controller.signal },
+      ),
+    ).rejects.toBe(reason);
+    expect(_replay).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {},
+    { file: '' },
+    { file: '   ' },
+    { file: './a.replay.yaml', extra: true },
+    { file: './a.replay.yaml', options: { selfHealing: true } },
+    { file: './a.replay.yaml', options: { selfHealing: 'invalid' } },
+    { file: './a.replay.yaml', options: { selfHealingLimit: -1 } },
+    { file: './a.replay.yaml', options: { selfHealingLimit: 1.5 } },
+    { file: './a.replay.yaml', options: { unknownOption: 1 } },
+  ])('rejects invalid _replay input: %j', (input) => {
+    const definition = commonAgentTestRunnerNodeDefinitions.find(
+      (node) => node.name === '_replay',
+    )!;
+    expect(definition.inputSchema.safeParse(input).success).toBe(false);
   });
 
   it('keeps multimodal prompts and method options nested', () => {
@@ -422,4 +533,57 @@ describe('Agent Test Runner Node definitions', () => {
         }).success,
     ).toBe(false);
   });
+});
+
+describe('short Test Runner Nodes', () => {
+  const context = { signal: new AbortController().signal };
+  const node = (name: string) =>
+    commonAgentTestRunnerNodeDefinitions.find((entry) => entry.name === name)!;
+
+  it.each([
+    ['boolean', 'aiBoolean', false],
+    ['number', 'aiNumber', 0],
+    ['string', 'aiString', ''],
+    ['ask', 'aiAsk', 'say "yes"'],
+  ] as const)(
+    'returns and documents the same value object for %s and %s',
+    async (name, alias, value) => {
+      for (const method of [name, alias]) {
+        const definition = node(method);
+        const output = await definition.execute(
+          { [method]: async () => value },
+          { prompt: 'read' },
+          context,
+        );
+        expect(output).toEqual({
+          data: { value },
+          summary: `${name} returned ${JSON.stringify(value)}`,
+        });
+        expect(definition.outputSchema?.parse(output?.data)).toEqual({ value });
+      }
+    },
+  );
+
+  it('dispatches by spelling and supports legacy-only providers', async () => {
+    const agent = { act: rs.fn(), aiAct: rs.fn() };
+    const input = { prompt: 'continue' };
+    await node('act').execute(agent, input, context);
+    await node('aiAct').execute(agent, input, context);
+    expect(agent.act).toHaveBeenCalledWith('continue', {
+      abortSignal: context.signal,
+    });
+    expect(agent.aiAct).toHaveBeenCalledOnce();
+    await node('act').execute({ aiAct: agent.aiAct }, input, context);
+    expect(agent.aiAct).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['assert', 'aiAssert'])(
+    'displays assert for %s failures',
+    async (name) => {
+      const agent = { [name]: async () => ({ pass: false }) };
+      await expect(
+        node(name).execute(agent, { prompt: 'ready' }, context),
+      ).rejects.toMatchObject({ node: 'assert' });
+    },
+  );
 });

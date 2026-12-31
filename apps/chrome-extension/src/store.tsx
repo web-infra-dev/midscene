@@ -5,21 +5,6 @@ import { recordLogger } from './extension/recorder/logger';
 import { dbManager, initializeDB } from './utils/indexedDB';
 
 const { create } = Z;
-export const useBlackboardPreference = create<{
-  markerVisible: boolean;
-  elementsVisible: boolean;
-  setMarkerVisible: (visible: boolean) => void;
-  setTextsVisible: (visible: boolean) => void;
-}>((set) => ({
-  markerVisible: true,
-  elementsVisible: true,
-  setMarkerVisible: (visible: boolean) => {
-    set({ markerVisible: visible });
-  },
-  setTextsVisible: (visible: boolean) => {
-    set({ elementsVisible: visible });
-  },
-}));
 
 // Recording session interface
 export interface RecordingSession {

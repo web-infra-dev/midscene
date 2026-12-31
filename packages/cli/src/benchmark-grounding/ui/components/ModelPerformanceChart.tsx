@@ -29,7 +29,7 @@ export function ModelPerformanceChart({
   onOpenTestcase: () => void;
 }) {
   const {
-    radar: { models, hasReference },
+    radar: { models },
     scatter,
     families,
     familyWinners,
@@ -121,9 +121,18 @@ export function ModelPerformanceChart({
                         margin={{ top: 12, right: 12, bottom: 4, left: 12 }}
                         accessibilityLayer={false}
                         role="img"
-                        aria-label={`${model.model}: Accuracy, Economy, and Performance. Accuracy uses 60–100%. Economy and Performance use shared logarithmic ranges. Higher Economy and shorter times are shown farther from the center.${model.free ? ' Free is shown at the outer edge.' : ''}`}
+                        aria-label={`${model.model}: From center to edge, Accuracy increases linearly from 65% to 100% and Economy increases logarithmically from 50 to 10,000 cases per dollar. Performance scores fall quadratically from 100 at 0.1 s to 0 at 5 s. The dashed triangle marks 50 points on each axis.${model.free ? ' Free is shown at the outer edge.' : ''}`}
                       >
-                        <PolarGrid stroke="#e2e8f0" />
+                        <PolarGrid
+                          polarRadius={['25%', '75%', '100%']}
+                          stroke="#e2e8f0"
+                        />
+                        <PolarGrid
+                          polarRadius={['50%']}
+                          radialLines={false}
+                          stroke="#64748b"
+                          strokeDasharray="3 3"
+                        />
                         <PolarAngleAxis
                           dataKey="metric"
                           tick={({ x, y, payload }) => {
@@ -150,7 +159,6 @@ export function ModelPerformanceChart({
                         <PolarRadiusAxis
                           domain={[0, 100]}
                           allowDataOverflow
-                          ticks={[0, 25, 50, 75, 100]}
                           tick={false}
                           tickLine={false}
                           axisLine={false}
@@ -168,20 +176,6 @@ export function ModelPerformanceChart({
                             isAnimationActive={false}
                           />
                         )}
-                        {hasReference && (
-                          <Radar
-                            name="P50 Reference"
-                            dataKey="p50"
-                            stroke="#64748b"
-                            strokeDasharray="3 3"
-                            strokeWidth={1}
-                            fill="none"
-                            dot={false}
-                            activeDot={false}
-                            isAnimationActive={false}
-                            pointerEvents="none"
-                          />
-                        )}
                       </RadarChart>
                     </ResponsiveContainer>
                   </div>
@@ -192,7 +186,7 @@ export function ModelPerformanceChart({
         ))}
       </ul>
     ),
-    [models, hasReference, activeModels],
+    [models, activeModels],
   );
 
   return (

@@ -2,6 +2,208 @@
 
 {/* release-notes:start */}
 
+## v1.22.1
+
+### Changes
+
+#### Fixes 🐞
+* fix(report): enable offline preview and replay for exported directory reports by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3612
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.22.0...v1.22.1
+
+## v1.22.0
+
+### Highlights
+
+#### Smaller single-file HTML reports
+
+Improved screenshot compression makes reports with many similar screenshots smaller and easier to save and share.
+
+### Changes
+
+#### Features 🎉
+* feat(core): compress single-html reports with tile-delta WebP and on-demand decoding by @quanru in https://github.com/web-infra-dev/midscene/pull/3533
+
+#### Fixes 🐞
+* fix(core): gui grounding by @ottomao in https://github.com/web-infra-dev/midscene/pull/3604
+* fix(workflow): add v1.22.0 highlights and surface release preflight errors by @quanru in https://github.com/web-infra-dev/midscene/pull/3618
+
+#### Performance 🚀
+* perf(cli): stop terminal redraws after interactive YAML batches by @quanru in https://github.com/web-infra-dev/midscene/pull/3600
+* perf(shared): skip screenshot scans for text-only recorder retries by @quanru in https://github.com/web-infra-dev/midscene/pull/3593
+* perf(core): avoid rescanning incomplete scripts during report import by @quanru in https://github.com/web-infra-dev/midscene/pull/3586
+* perf(recorder): limit timeline expansion updates to the selected card by @quanru in https://github.com/web-infra-dev/midscene/pull/3584
+* perf(report): skip redundant case selector renders on scroll by @quanru in https://github.com/web-infra-dev/midscene/pull/3596
+* perf(android): wake scrcpy startup captures on the first keyframe by @quanru in https://github.com/web-infra-dev/midscene/pull/3592
+* perf(web-integration): release Chrome bridge calls as they settle by @quanru in https://github.com/web-infra-dev/midscene/pull/3588
+* perf(studio): skip full recorder history reads on ordinary saves by @quanru in https://github.com/web-infra-dev/midscene/pull/3585
+* perf(workflow): coalesce pending AI jobs, skip unrelated suites and stabilize Report E2E by @quanru in https://github.com/web-infra-dev/midscene/pull/3609
+
+#### Refactors ♻️
+* refactor(core): remove unused code and dependency declarations across the workspace by @quanru in https://github.com/web-infra-dev/midscene/pull/3610
+
+#### Testing 🧪
+* test(web-integration): replace live E2E sites with local fixtures by @quanru in https://github.com/web-infra-dev/midscene/pull/3605
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.21.3...v1.22.0
+
+## v1.21.3
+
+### Changes
+
+#### Features 🎉
+* feat(cli): refresh grounding benchmark presets and standardize chart scales by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3538
+* feat(cli): support selectable grounding benchmark modes by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3537
+* feat(core): support structured step-level warnings in test reports by @quanru in https://github.com/web-infra-dev/midscene/pull/3540
+* feat(web-integration): support Playwright strategy (auto-fallback, script-only, ai-only) by @quanru in https://github.com/web-infra-dev/midscene/pull/3541
+
+#### Fixes 🐞
+* fix(core): keep cache lookups consistent after cleaning unused records by @advance-hub in https://github.com/web-infra-dev/midscene/pull/3517
+* fix(ios): preserve leading and trailing spaces in bulk keyboard input by @Panda-F in https://github.com/web-infra-dev/midscene/pull/3513
+* fix(core): keep JPEG data URL screenshots labeled as jpeg in markdown export by @daierenao in https://github.com/web-infra-dev/midscene/pull/3510
+* fix(core): retry report artifact renames on Windows by @jagritvats in https://github.com/web-infra-dev/midscene/pull/3499
+* fix(workflow): retain native scroll cleanup errors in diagnostics by @charles-ycg in https://github.com/web-infra-dev/midscene/pull/3492
+* fix(web-integration): honor slow swipe durations in chrome extension by @chuenchen309 in https://github.com/web-infra-dev/midscene/pull/3444
+* fix(studio): publish blockmaps for macOS update ZIPs by @renningg in https://github.com/web-infra-dev/midscene/pull/3458
+* fix(core): stop overwriting a cache file that cannot be parsed by @Jamarlli in https://github.com/web-infra-dev/midscene/pull/3453
+* fix(android-playground): recover scrcpy preview after video congestion by @quanru in https://github.com/web-infra-dev/midscene/pull/3546
+* fix(studio): restore keyboard capture after Windows computer interactions by @quanru in https://github.com/web-infra-dev/midscene/pull/3545
+* fix(studio): capture preview frames and preserve long recording exports by @quanru in https://github.com/web-infra-dev/midscene/pull/3542
+* fix(report): display long case names with expandable bar and copy action by @codeestX in https://github.com/web-infra-dev/midscene/pull/3547
+
+#### Testing 🧪
+* test(workflow): stabilize merged report selection and grounding timeout cases by @quanru in https://github.com/web-infra-dev/midscene/pull/3539
+
+#### New Contributors
+* @Panda-F made their first contribution in https://github.com/web-infra-dev/midscene/pull/3513
+* @daierenao made their first contribution in https://github.com/web-infra-dev/midscene/pull/3510
+* @jagritvats made their first contribution in https://github.com/web-infra-dev/midscene/pull/3499
+* @chuenchen309 made their first contribution in https://github.com/web-infra-dev/midscene/pull/3444
+* @renningg made their first contribution in https://github.com/web-infra-dev/midscene/pull/3458
+* @Jamarlli made their first contribution in https://github.com/web-infra-dev/midscene/pull/3453
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.21.2...v1.21.3
+
+## v1.21.2
+
+### Changes
+
+#### Features 🎉
+* feat(web-integration): pass step params to Playwright scripts by @quanru in https://github.com/web-infra-dev/midscene/pull/3534
+* feat(web-integration): explain failed Playwright steps with AI in test reports by @quanru in https://github.com/web-infra-dev/midscene/pull/3523
+* feat(web-integration): add opt-in AI fallback for Playwright script actions by @quanru in https://github.com/web-infra-dev/midscene/pull/3529
+
+#### Fixes 🐞
+* fix(site): quote template syntax in changelog by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3532
+
+#### Refactors ♻️
+* refactor(web-integration): require default exported function for Playwright scripts by @quanru in https://github.com/web-infra-dev/midscene/pull/3535
+
+#### Other Changes
+* style(report): unify test runner typography, sidebar spacing, and mon… by @ottomao in https://github.com/web-infra-dev/midscene/pull/3536
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.21.1...v1.21.2
+
+## v1.21.1
+
+### Changes
+
+#### Features 🎉
+* feat(report): improve test runner overview and screenshot navigation by @ottomao in https://github.com/web-infra-dev/midscene/pull/3528
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.21.0...v1.21.1
+
+## v1.21.0
+
+### Highlights
+
+#### Improved Doubao model performance
+
+This release improves support for Doubao's latest models. In our UI grounding benchmark, `coze-2.2-turbo` and `seed-evolving` both achieved accuracy comparable to GPT-6 Sol. See the [Midscene model leaderboard](https://www.midscenejs.com/model-comparison) for more results.
+
+#### Meta Muse Ember 1.1 support
+
+Midscene now supports Meta's Muse Ember 1.1 model with the `muse-ember` model family. See the [model API key guide](https://www.midscenejs.com/model-api-setup#muse-ember) for configuration examples.
+
+#### Reference step outputs in Midscene Test
+
+In YAML, name a step with `$.name`, then reference its output in a later step with `${{ steps.<name>.data }}`. For example, extract an order ID from a page and pass it to a later step for validation.
+
+Environment and project variables now use the same `${{ ... }}` syntax: `${{ env.NAME }}` and `${{ vars.name }}`, respectively. Older variable syntax still works, but we recommend migrating to the new syntax. See the [Midscene Test writing guide](https://www.midscenejs.com/midscene-test/writing).
+
+### Changes
+
+#### Features 🎉
+* feat(cli): refresh the grounding benchmark for DeepSeek V4.1 Flash 1214 by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3512
+* feat(test): unify `${{ env/vars/steps }}` syntax and cross-step data references by @codeestX in https://github.com/web-infra-dev/midscene/pull/3495
+* feat(web-integration): add a Playwright script node to Midscene Test by @ottomao in https://github.com/web-infra-dev/midscene/pull/3514
+* feat(core): support Meta Muse Ember by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3525
+* feat(core): improve Doubao grounding and refresh benchmark reports by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3515
+
+#### Fixes 🐞
+* fix(core): share an in-memory report manifest per test session by @quanru in https://github.com/web-infra-dev/midscene/pull/3521
+* fix(studio): drop Intel Mac builds and target Apple Silicon by @quanru in https://github.com/web-infra-dev/midscene/pull/3522
+
+#### Refactors ♻️
+* refactor(core): improve model response handling by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3072
+
+#### Documentation 📖
+* docs(site): align site title and tagline with E2E testing positioning by @yuyutaotao in https://github.com/web-infra-dev/midscene/pull/3527
+* docs(workflow): add v1.21.0 release highlights by @EAGzzyCSL in https://github.com/web-infra-dev/midscene/pull/3526
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.20.1...v1.21.0
+
+## v1.20.1
+
+### Changes
+
+#### CI & Chore ⚙️
+* chore(core): fix report overview case outcomes by @yuyutaotao in https://github.com/web-infra-dev/midscene/pull/3509
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.20.0...v1.20.1
+
+## v1.20.0
+
+### Highlights
+
+#### Shorter Agent API names without the `ai` prefix
+
+Most users now reach for the Agent first when automating a UI, so we’ve dropped the `ai` prefix from the recommended method names. Use `act` to perform actions, `query` to extract data, and `assert` to verify the result.
+
+```ts
+await agent.act('Add the first item to the cart, then open the cart');
+const items = await agent.query('string[], the names of the items in the cart');
+await agent.assert('The cart contains at least one item');
+```
+
+**All previous names still work. You can upgrade without changing existing code or YAML tests.** Methods such as `aiAct`, `aiQuery`, and `aiAssert` accept the same arguments and return the same values as their shorter counterparts. Logs and test reports show the new names regardless of which spelling you use.
+
+Legacy YAML (`tasks/flow`) is in maintenance mode and will not add short names such as `input` and `act` to avoid compatibility issues. To use short names in YAML, use Midscene Test Nodes (`cases/steps`).
+
+**Tip.** If a custom Node already uses one of the new short names, such as `act`, `query`, or `input`, consider renaming it to avoid conflicts.
+
+### Changes
+
+#### Features 🎉
+* feat(core): support short Agent API names alongside existing aliases by @ottomao in https://github.com/web-infra-dev/midscene/pull/3505
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.19.3...v1.20.0
+
+## v1.19.3
+
+### Changes
+
+#### Features 🎉
+* feat(site): update model cost ChatGPT styling/order and add Test Everything showcases by @ottomao in https://github.com/web-infra-dev/midscene/pull/3502
+* feat(cli): add GPT-6.3 Astra to the grounding benchmark by @LawisChen in https://github.com/web-infra-dev/midscene/pull/3507
+
+#### Fixes 🐞
+* fix(test): keep peer Projects running when isolated file cleanup is unresolved by @quanru in https://github.com/web-infra-dev/midscene/pull/3501
+* fix(ios): retry keyboard visibility check and warn before fallback input by @quanru in https://github.com/web-infra-dev/midscene/pull/3493
+* fix(report): keep recordings visible and expand overview files by default by @xiong35 in https://github.com/web-infra-dev/midscene/pull/3506
+
+**Full Changelog**: https://github.com/web-infra-dev/midscene/compare/v1.19.2...v1.19.3
+
 ## v1.19.2
 
 ### Changes

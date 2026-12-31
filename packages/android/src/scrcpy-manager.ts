@@ -1572,8 +1572,17 @@ export class ScrcpyScreenshotManager {
   /**
    * Wait for the next keyframe to arrive
    */
-  private waitForNextKeyframe(timeoutMs: number): Promise<RawKeyframe> {
-    return new Promise<RawKeyframe>((resolve, reject) => {
+  private async waitForNextKeyframe(timeoutMs: number): Promise<RawKeyframe> {
+    const frame = await this.waitForKeyframeOrTimeout(timeoutMs);
+    if (!frame)
+      throw new Error(`No fresh keyframe received within ${timeoutMs}ms`);
+    return frame;
+  }
+
+  private waitForKeyframeOrTimeout(
+    timeoutMs: number,
+  ): Promise<RawKeyframe | null> {
+    return new Promise((resolve) => {
       const wrappedResolve = (frame: RawKeyframe) => {
         clearTimeout(timer);
         resolve(frame);
@@ -1582,7 +1591,7 @@ export class ScrcpyScreenshotManager {
         this.keyframeResolvers = this.keyframeResolvers.filter(
           (r) => r !== wrappedResolve,
         );
-        reject(new Error(`No fresh keyframe received within ${timeoutMs}ms`));
+        resolve(null);
       }, timeoutMs);
       this.keyframeResolvers.push(wrappedResolve);
     });
@@ -1627,9 +1636,10 @@ export class ScrcpyScreenshotManager {
       debugScrcpy(
         `Waiting for first keyframe (SPS/PPS header)... ${elapsed}ms`,
       );
-      await new Promise((resolve) =>
-        setTimeout(resolve, KEYFRAME_POLL_INTERVAL_MS),
-      );
+      // A complete keyframe implies the header has arrived. Wake immediately
+      // but let planning re-read the cache and enforce its freshness checks.
+      // The poll still handles header-only packets and failed encoder resets.
+      await this.waitForKeyframeOrTimeout(KEYFRAME_POLL_INTERVAL_MS);
     }
 
     if (!this.spsHeader) {

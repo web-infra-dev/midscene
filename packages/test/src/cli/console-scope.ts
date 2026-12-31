@@ -21,7 +21,7 @@ export function scopeNodeConsole<TInput, TData, TContext>(
           : { runId: ctx.document.documentRunId }),
         phase: position.phase,
         stepIndex: position.stepIndex,
-        node: node.name,
+        node: node.aliasFor ?? node.name,
       };
       return runWithConsoleLogScope(scope, () =>
         node.execute({

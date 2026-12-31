@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { runBenchmark, runTestcase } from '@/benchmark-grounding/core/runner';
 import type { ModelCallConfig } from '@/benchmark-grounding/core/schemas';
 import { loadTestcases } from '@/benchmark-grounding/core/testcase';
+import type { AiActOptions, DeviceAction } from '@midscene/core';
+import type { ActionTapParam } from '@midscene/core/device';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { version } from '../../../../package.json';
 import { fixture } from '../fixture';
 
 const mocks = rs.hoisted(() => ({
@@ -16,10 +19,17 @@ const mocks = rs.hoisted(() => ({
     device: {
       screenshotBase64: () => Promise<string>;
       size: () => Promise<{ width: number; height: number }>;
+      actionSpace: () => DeviceAction[];
+      beforeInvokeAction?: (
+        name: string,
+        param: ActionTapParam,
+      ) => Promise<void>;
     };
+    dump: { executions: { tasks: unknown[] }[] };
     options: {
       modelConfig: Record<string, string>;
       screenshotShrinkFactor: number;
+      replanningCycleLimit?: number;
       onLLMUsage: (usage: Record<string, unknown>) => void;
       createOpenAIClient: (
         client: {
@@ -35,14 +45,28 @@ const mocks = rs.hoisted(() => ({
 }));
 rs.mock('@midscene/core', () => ({
   Agent: class {
+    dump: (typeof mocks.instances)[number]['dump'] = { executions: [] };
+
     constructor(
       public device: (typeof mocks.instances)[number]['device'],
       public options: (typeof mocks.instances)[number]['options'],
     ) {
       mocks.instances.push(this);
     }
-    aiLocate(prompt: string, options?: { abortSignal?: AbortSignal }) {
+    async aiLocate(prompt: string, options?: { abortSignal?: AbortSignal }) {
       return mocks.locate(prompt, this, options?.abortSignal);
+    }
+    async aiAct(prompt: string, options?: AiActOptions) {
+      const locate = await mocks.locate(
+        prompt,
+        this,
+        options?.abortSignal,
+        options?.cacheable,
+        options?.context,
+      );
+      if (locate) {
+        await this.device.beforeInvokeAction?.('Tap', { locate });
+      }
     }
     destroy() {
       return mocks.destroy(this);
@@ -120,6 +144,7 @@ describe('runTestcase', () => {
     const extraBody = { reasoning: { enabled: false } };
     const pending = runTestcase({
       testcase,
+      locateMode: 'aiAct',
       model: {
         ...model,
         reasoningEnabled: 'default',
@@ -135,8 +160,18 @@ describe('runTestcase', () => {
       correct: true,
       center: [0.5, 0.5],
     });
-    expect(mocks.locate.mock.calls[0][0]).toBe('定位目标');
+    expect(mocks.locate.mock.calls[0][0]).toBe(
+      '点击以下指令指向的元素，只点击一次：\n定位目标',
+    );
     expect(mocks.locate.mock.calls[0][2]?.aborted).toBe(false);
+    expect(mocks.locate.mock.calls[0][3]).toBe(false);
+    expect(mocks.locate.mock.calls[0][4]).toBe(
+      '如果当前截图中没有符合指令描述的元素，不要猜测点击位置，也不要用相似元素代替。将任务标记为未成功并结束；结束原因只填 target_absent，不附加解释。',
+    );
+    expect(mocks.instances[0].options.replanningCycleLimit).toBe(0);
+    expect(mocks.instances[0].device.actionSpace()).toMatchObject([
+      { name: 'Tap', delayBeforeRunner: 0, delayAfterRunner: 0 },
+    ]);
     expect(await mocks.instances[0].device.screenshotBase64()).toBe(
       `data:image/png;base64,${expectedImage.toString('base64')}`,
     );
@@ -177,29 +212,68 @@ describe('runTestcase', () => {
     expect(result.output.rect?.left).toBe(0);
   });
 
-  it('recognizes explicit SDK not-found only, never arbitrary error messages', async () => {
-    const refusal = Object.assign(new Error('Target absent'), {
-      locateOutcome: 'not-found',
-    });
+  it('does not treat a locate error or an exception mentioning target_absent as a planner refusal', async () => {
     mocks.locate
-      .mockRejectedValueOnce(refusal)
-      .mockRejectedValueOnce(new Error('not-found'));
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Target absent'), {
+          locateOutcome: 'not-found',
+        }),
+      )
+      .mockRejectedValueOnce(new Error('target_absent'));
+    const testcase = fixture('refusal', { groundTruth: 'REFUSAL' });
+    const options = { testcase, model, locateMode: 'aiAct' as const };
+    expect((await runTestcase(options)).output.type).toBe('ERROR');
+    expect((await runTestcase(options)).output.type).toBe('ERROR');
+  });
+
+  it('accepts the first resolved Tap when a static screenshot hits the replanning limit', async () => {
+    mocks.locate.mockImplementation(async (prompt, agent) => {
+      expect(prompt).toBe(
+        'Tap the element described by the following instruction once:\nLocate the target',
+      );
+      await agent.device.beforeInvokeAction?.('Tap', {
+        locate: { description: 'target', center: [0.5, 0.5] },
+      });
+      await agent.device.beforeInvokeAction?.('Tap', {
+        locate: { description: 'another target', center: [2, 2] },
+      });
+      throw new Error(
+        'Task stopped: the planning cycle limit (0) has been reached.',
+      );
+    });
+    const result = await runTestcase({
+      testcase: fixture(),
+      model,
+      locateMode: 'aiAct',
+    });
+    expect(result.output).toEqual({
+      type: 'POINT',
+      center: [0.5, 0.5],
+      correct: true,
+    });
+  });
+
+  it('does not suppress other execution errors after a resolved Tap', async () => {
+    mocks.locate.mockImplementation(async (_prompt, agent) => {
+      await agent.device.beforeInvokeAction?.('Tap', {
+        locate: { description: 'target', center: [0.5, 0.5] },
+      });
+      throw new Error('Unrelated execution failure');
+    });
     expect(
-      (
-        await runTestcase({
-          testcase: fixture('refusal', { groundTruth: 'REFUSAL' }),
-          model,
-        })
-      ).output,
-    ).toEqual({ type: 'REFUSAL', correct: true });
-    expect(
-      (
-        await runTestcase({
-          testcase: fixture('refusal', { groundTruth: 'REFUSAL' }),
-          model,
-        })
-      ).output.type,
-    ).toBe('ERROR');
+      (await runTestcase({ testcase: fixture(), model, locateMode: 'aiAct' }))
+        .output,
+    ).toMatchObject({
+      type: 'ERROR',
+      error: { message: 'Unrelated execution failure' },
+    });
+  });
+
+  it('does not score a missing Tap as a refusal', async () => {
+    mocks.locate.mockResolvedValueOnce(undefined);
+    const testcase = fixture('refusal', { groundTruth: 'REFUSAL' });
+    const result = await runTestcase({ testcase, model, locateMode: 'aiAct' });
+    expect(result.output.type).toBe('ERROR');
   });
 
   it('restores Jev horizontal and vertical coordinates using their actual rounded sizes', async () => {
@@ -235,6 +309,8 @@ describe('runTestcase', () => {
   });
 
   it('returns at timeout while cleanup is pending and freezes late usage and outcomes', async () => {
+    const timeoutMs = 20;
+    const clock = rs.spyOn(performance, 'now').mockReturnValue(0);
     let finishCleanup: (() => void) | undefined;
     mocks.locate.mockImplementation(async (_prompt, agent) => {
       agent.options.onLLMUsage({
@@ -248,12 +324,13 @@ describe('runTestcase', () => {
       () =>
         new Promise<void>((resolve) => {
           finishCleanup = resolve;
+          clock.mockReturnValue(timeoutMs);
         }),
     );
     const result = await runTestcase({
       testcase: fixture(),
       model,
-      timeoutMs: 20,
+      timeoutMs,
     });
     expect(result.output).toMatchObject({
       type: 'ERROR',
@@ -295,21 +372,25 @@ describe('runTestcase', () => {
   });
 
   it('handles late rejected model requests without overwriting timeout', async () => {
+    const timeoutMs = 10;
+    const clock = rs.spyOn(performance, 'now').mockReturnValue(0);
     let rejectRequest: ((reason: Error) => void) | undefined;
     mocks.locate.mockImplementation(
       () =>
         new Promise((_resolve, reject) => {
           rejectRequest = reject;
+          clock.mockReturnValue(timeoutMs);
         }),
     );
     const result = await runTestcase({
       testcase: fixture(),
       model,
-      timeoutMs: 10,
+      timeoutMs,
     });
+    expect(result.output.error?.code).toBe('TIMEOUT');
     const frozen = JSON.stringify(result);
     rejectRequest?.(new Error('late provider failure'));
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await new Promise((resolve) => setImmediate(resolve));
     expect(JSON.stringify(result)).toBe(frozen);
     expect(mocks.destroy).toHaveBeenCalledTimes(1);
   });
@@ -465,6 +546,8 @@ describe('runTestcase', () => {
   });
 
   it('does not add raw response usage arriving after timeout', async () => {
+    const timeoutMs = 15;
+    const clock = rs.spyOn(performance, 'now').mockReturnValue(0);
     let finish: ((response: Response) => void) | undefined;
     mocks.locate.mockImplementation(async (_prompt, agent) => {
       const wrapped = (await agent.options.createOpenAIClient(
@@ -473,6 +556,7 @@ describe('runTestcase', () => {
           fetch: () =>
             new Promise<Response>((resolve) => {
               finish = resolve;
+              clock.mockReturnValue(timeoutMs);
             }),
         },
       )) as { fetch: typeof fetch };
@@ -482,7 +566,7 @@ describe('runTestcase', () => {
     const result = await runTestcase({
       testcase: fixture(),
       model,
-      timeoutMs: 15,
+      timeoutMs,
     });
     expect(result.profiling).toMatchObject({
       calls: 1,
@@ -503,7 +587,7 @@ describe('runTestcase', () => {
   it('retains verified Jev usage while missing usage and failed attempts remain unknown', async () => {
     mocks.locate.mockImplementation(async (_prompt, agent) => {
       agent.options.onLLMUsage({
-        response_model_name: 'typesafe/jev-1.14-20261014',
+        response_model_name: 'typesafe/jev-1.16-20261216',
         prompt_tokens: 0,
         completion_tokens: 2,
         total_tokens: 2,
@@ -519,7 +603,7 @@ describe('runTestcase', () => {
       calls: 1,
       totalPromptTokens: 0,
       totalCompletionTokens: 2,
-      snapshotIds: ['typesafe/jev-1.14-20261014'],
+      snapshotIds: ['typesafe/jev-1.16-20261216'],
     });
   });
 });
@@ -549,7 +633,10 @@ describe('runBenchmark', () => {
     const { directory } = await pending;
     expect(
       JSON.parse(await readFile(path.join(directory, 'meta.json'), 'utf8')),
-    ).toMatchObject({ evaluationId: path.basename(directory) });
+    ).toMatchObject({
+      evaluationId: path.basename(directory),
+      locateMode: 'aiLocate',
+    });
     expect(
       await readFile(path.join(directory, 'testcases/case-a/index.json')),
     ).toEqual(originalJson);
@@ -588,6 +675,25 @@ describe('runBenchmark', () => {
       profiling: result.profiling,
       attemptCount: 1,
     });
+  });
+
+  it('uses and records aiAct when selected for a run', async () => {
+    const { directory } = await runBenchmark({
+      testcases: [fixture()],
+      models: [model],
+      outputDirectory: await outputRoot(),
+      locateMode: 'aiAct',
+    });
+    expect(
+      JSON.parse(await readFile(path.join(directory, 'meta.json'), 'utf8')),
+    ).toMatchObject({ locateMode: 'aiAct' });
+    expect((await readResult(directory)).output).toMatchObject({
+      type: 'POINT',
+      correct: true,
+    });
+    expect(mocks.instances[0].device.actionSpace()).toMatchObject([
+      { name: 'Tap' },
+    ]);
   });
 
   it('rejects parsed prompt, GT or SHA mismatches before any model call', async () => {
@@ -735,7 +841,7 @@ describe('runBenchmark', () => {
     });
   });
 
-  it('sums complete raw usage across failed and successful attempts', async () => {
+  it('uses only the successful attempt for the result and CLI progress', async () => {
     const progress = rs.fn();
     const before = Date.now();
     mocks.locate
@@ -761,14 +867,13 @@ describe('runBenchmark', () => {
     });
     const result = await readResult(directory);
     expect(result.attempts).toHaveLength(2);
-    expect(result.profiling.startTime).toBe(
-      result.attempts[0].profiling.startTime,
-    );
+    expect(result.midsceneVersion).toBe(version);
+    expect(result.profiling).toEqual(result.attempts[1].profiling);
     expect(result.attempts[0].profiling.startTime).toBeGreaterThanOrEqual(
       before,
     );
     expect(result.attempts[1].profiling.startTime).toBeGreaterThanOrEqual(
-      result.attempts[0].profiling.startTime!,
+      result.attempts[0].profiling.startTime,
     );
     expect(result.attempts[1].profiling.startTime).toBeLessThanOrEqual(
       Date.now(),
@@ -776,20 +881,14 @@ describe('runBenchmark', () => {
     expect(result.attempts[0].profiling.snapshotIds).toEqual([
       'model-2026-11-21',
     ]);
-    expect(result.attempts[1].profiling.snapshotIds).toEqual([
-      'model-2026-11-22',
-    ]);
-    expect(result.profiling.snapshotIds).toEqual([
-      'model-2026-11-21',
-      'model-2026-11-22',
-    ]);
     expect(result.output).toMatchObject({ type: 'POINT', correct: true });
     expect(result.profiling).toMatchObject({
+      snapshotIds: ['model-2026-11-22'],
       usageStatus: 'complete',
-      calls: 2,
-      totalPromptTokens: 4,
-      totalCompletionTokens: 6,
-      totalTokens: 10,
+      calls: 1,
+      totalPromptTokens: 3,
+      totalCompletionTokens: 4,
+      totalTokens: 7,
     });
     expect(progress).toHaveBeenCalledTimes(1);
     expect(progress).toHaveBeenCalledWith(
@@ -865,9 +964,11 @@ describe('runBenchmark', () => {
         });
         return { center: [2, 2] };
       })
-      .mockRejectedValueOnce(
-        Object.assign(new Error('absent'), { locateOutcome: 'not-found' }),
-      );
+      .mockImplementationOnce(async (_prompt, agent) => {
+        throw Object.assign(new Error('Target not found'), {
+          locateOutcome: 'not-found',
+        });
+      });
     const { directory } = await runBenchmark({
       testcases: [fixture('case-a'), fixture('case-b')],
       models: [model],
@@ -882,9 +983,10 @@ describe('runBenchmark', () => {
     expect(b.attempts).toHaveLength(1);
     expect(a.output.type).toBe('REFUSAL');
     expect(b.output).toMatchObject({ type: 'POINT', correct: false });
-    expect(a.profiling.totalTokens).toBe(3);
+    expect(a.attempts[0].profiling.totalTokens).toBe(3);
+    expect(a.profiling.totalTokens).toBeUndefined();
     expect(b.profiling.totalTokens).toBe(7);
-    expect(a.profiling.usageStatus).toBe('partial');
+    expect(a.profiling.usageStatus).toBe('missing');
   });
 
   it('defaults to two retries for execution failures and skips deterministic authentication retries', async () => {
@@ -894,7 +996,9 @@ describe('runBenchmark', () => {
       models: [model],
       outputDirectory: await outputRoot(),
     });
-    expect((await readResult(first.directory)).attempts).toHaveLength(3);
+    const failed = await readResult(first.directory);
+    expect(failed.attempts).toHaveLength(3);
+    expect(failed.profiling).toEqual(failed.attempts[2].profiling);
     mocks.locate.mockClear();
     mocks.locate.mockRejectedValue(
       Object.assign(new Error('unauthorized'), {
@@ -909,6 +1013,35 @@ describe('runBenchmark', () => {
     expect((await readResult(second.directory)).attempts).toHaveLength(1);
     expect(mocks.locate).toHaveBeenCalledTimes(1);
   });
+
+  it.each([0, 3])(
+    'never retries a planning cycle limit of %s even when retries are enabled',
+    async (limit) => {
+      mocks.locate.mockRejectedValue(
+        new Error('Task execution failed', {
+          cause: new Error(
+            `Task stopped: the planning cycle limit (${limit}) has been reached.`,
+          ),
+        }),
+      );
+      const { directory } = await runBenchmark({
+        testcases: [fixture()],
+        models: [model],
+        outputDirectory: await outputRoot(),
+        locateMode: 'aiAct',
+        retries: 2,
+      });
+      const result = await readResult(directory);
+
+      expect(result.attempts).toHaveLength(1);
+      expect(result.output).toMatchObject({
+        type: 'ERROR',
+        correct: false,
+        error: { retryable: false },
+      });
+      expect(mocks.locate).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('limits global attempts across models and interleaves the models', async () => {
     let active = 0;
@@ -959,12 +1092,13 @@ describe('runBenchmark', () => {
     mocks.locate.mockImplementation(
       (prompt: string, _agent, abortSignal: AbortSignal) => {
         abortSignal.throwIfAborted();
-        events.push(`start ${prompt}`);
+        const instruction = prompt.split('\n').at(-1);
+        events.push(`start ${instruction}`);
         return new Promise((_resolve, reject) => {
           abortSignal.addEventListener(
             'abort',
             () => {
-              events.push(`abort ${prompt}`);
+              events.push(`abort ${instruction}`);
               reject(abortSignal.reason);
             },
             { once: true },

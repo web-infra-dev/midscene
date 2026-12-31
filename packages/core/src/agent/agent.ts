@@ -70,7 +70,10 @@ import { readFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import type { AbstractInterface, InputStrategy } from '@/device';
 import type { TaskRunner } from '@/task-runner';
-import { isAgentAIContextKey } from '@midscene/shared/agent-tools/agent-context';
+import {
+  isAgentAIContextKey,
+  legacyContextKey,
+} from '@midscene/shared/agent-tools/agent-context';
 import { serializeError } from '@midscene/shared/agent-tools/error-formatter';
 import {
   type ObservationArtifactAdapter,
@@ -101,6 +104,7 @@ import { MetricsCollector, type MidsceneUsageMetrics } from './metrics';
 import { AgentProgressBus } from './progress';
 import { buildPlanningCacheKey } from './prompt-context';
 import { normalizeRecordToReportScreenshot } from './record-to-report';
+import { runReplayBook } from './replay-book-runner';
 import {
   type RunGherkinScenarioOptions,
   runGherkinScenario,
@@ -151,7 +155,9 @@ class AgentScopedModelConfigManager extends ModelConfigManager {
   }
 }
 
-export type AiActOptions = {
+export type AiActOptions = ActOptions;
+
+export type ActOptions = {
   cacheable?: boolean;
   fileChooserAccept?: string | string[];
   fileChooserAllowedDir?: string;
@@ -161,10 +167,25 @@ export type AiActOptions = {
   abortSignal?: AbortSignal;
   /**
    * Additional facts, rules, constraints, or output requirements for this AI
-   * call. It overrides `aiContexts.aiAct` and `aiContexts.default`; `''`
+   * call. It overrides `aiContexts.act` and `aiContexts.default`; `''`
    * disables inherited user context for this call.
    */
   context?: string;
+};
+
+export type ReplaySelfHealing = 'step' | 'task' | false;
+
+/** Options for executing a ReplayBook (.replay.yaml) from the current UI. */
+export type ReplayOptions = Pick<AiActOptions, 'abortSignal' | 'context'> & {
+  /**
+   * How AI self-healing behaves when Echo localization misses or an action fails:
+   * - `'step'` (default): let AI heal only the current step, then resume replay.
+   * - `'task'`: hand off the entire remaining task to AI and exit replay.
+   * - `false`: disable AI self-healing and fail immediately.
+   */
+  selfHealing?: ReplaySelfHealing;
+  /** Maximum AI self-healing triggers across this replay. Omit for unlimited, use 0 to disallow self-healing. */
+  selfHealingLimit?: number;
 };
 
 type AiActInternalOptions = AiActOptions & {
@@ -177,7 +198,7 @@ type AiActInternalOptions = AiActOptions & {
 type AiLocateOptions = LocateOption & { abortSignal?: AbortSignal };
 
 /**
- * Shared input option type for aiInput(), used consistently across
+ * Shared input option type for input(), used consistently across
  * overload signatures and the implementation so fields don't drift.
  */
 type AgentInputOption = LocateOption & {
@@ -461,12 +482,12 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
           defineActionRegisterFileChooserAccept(async (files) => {
             if (!this.activeFileChooserAccepter) {
               throw new Error(
-                'RegisterFileChooserAccept can only be used while aiAct is running',
+                'RegisterFileChooserAccept can only be used while act is running',
               );
             }
             if (!this.activeFileChooserAllowedDir) {
               throw new Error(
-                'RegisterFileChooserAccept requires aiAct option fileChooserAllowedDir',
+                'RegisterFileChooserAccept requires act option fileChooserAllowedDir',
               );
             }
             await this.activeFileChooserAccepter.registerFromAllowedDir(
@@ -495,10 +516,13 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       operationResource: this,
       actionSpace: this.fullActionSpace,
       hooks: {
+        getInsightModelRuntime: () =>
+          this.resolveModelRuntime('insight', 'general'),
         onExecutionCreated: (runner) => {
           this.reportManager.bindRunner(runner);
         },
-        onSnapshotChange: async (runner) => {
+        onSnapshotChange: async (runner, _error, options) => {
+          if (options?.abortSignal?.aborted) return;
           this.reportManager.assertRunnerCurrent(runner);
           const executionDump = runner.dump();
           this.appendExecutionDump(executionDump, runner);
@@ -508,6 +532,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
           // payloads can be released from memory and serialized as references.
           this.writeOutActionDumps(executionDump);
           await this.reportManager.flushPendingWrites();
+          if (options?.abortSignal?.aborted) return;
           this.reportManager.notifyDumpUpdateListeners(executionDump);
         },
         onProgress: this.progressBus.publish,
@@ -601,9 +626,9 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
    *
    * ```ts
    * const observer = await agent.startObserving();
-   * await agent.aiAct('submit the form');
+   * await agent.act('submit the form');
    * const observation = await observer.stop();
-   * await observation.aiAssert('a success toast appeared during the process');
+   * await observation.assert('a success toast appeared during the process');
    * ```
    *
    * Frames come from the device's continuous frame source when available
@@ -670,21 +695,21 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
   }
 
   /**
-   * @deprecated Use `setAIContext('aiAct', context)` instead.
+   * @deprecated Use `setAIContext('act', context)` instead.
    */
   async setAIActionContext(prompt: string) {
     warn(
-      'setAIActionContext() is deprecated; use setAIContext("aiAct", context) instead.',
+      'setAIActionContext() is deprecated; use setAIContext("act", context) instead.',
     );
     this.setAIContext('aiAct', prompt);
   }
 
   /**
-   * @deprecated Use `setAIContext('aiAct', context)` instead.
+   * @deprecated Use `setAIContext('act', context)` instead.
    */
   async setAIActContext(prompt: string) {
     warn(
-      'setAIActContext() is deprecated; use setAIContext("aiAct", context) instead.',
+      'setAIActContext() is deprecated; use setAIContext("act", context) instead.',
     );
     this.setAIContext('aiAct', prompt);
   }
@@ -709,6 +734,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       throw new TypeError('Agent context must be a string or undefined');
     }
 
+    target = legacyContextKey(target);
     this.userContexts[target] = userContext;
 
     if (target === 'aiAct') {
@@ -890,7 +916,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     return output;
   }
 
-  async aiTap(locatePrompt: TUserPrompt, opt?: LocateOption): Promise<void> {
+  async tap(locatePrompt: TUserPrompt, opt?: LocateOption): Promise<void> {
     await this.withReportOperation(async () => {
       assert(locatePrompt, 'missing locate prompt for tap');
 
@@ -911,7 +937,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     });
   }
 
-  async aiRightClick(
+  async rightClick(
     locatePrompt: TUserPrompt,
     opt?: LocateOption,
   ): Promise<void> {
@@ -933,7 +959,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
    * @param locatePrompt Description or locator of the target element.
    * @param opt Locator options; per-call context overrides Agent context.
    */
-  async aiMiddleClick(
+  async middleClick(
     locatePrompt: TUserPrompt,
     opt?: LocateOption,
   ): Promise<void> {
@@ -949,7 +975,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     });
   }
 
-  async aiDoubleClick(
+  async doubleClick(
     locatePrompt: TUserPrompt,
     opt?: LocateOption,
   ): Promise<void> {
@@ -965,7 +991,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     });
   }
 
-  async aiHover(locatePrompt: TUserPrompt, opt?: LocateOption): Promise<void> {
+  async hover(locatePrompt: TUserPrompt, opt?: LocateOption): Promise<void> {
     assert(locatePrompt, 'missing locate prompt for hover');
 
     const detailedLocateParam = buildDetailedLocateParam(
@@ -979,6 +1005,25 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
   }
 
   // New signature, always use locatePrompt as the first param
+  async input(
+    locatePrompt: TUserPrompt,
+    opt: AgentInputOption & { value: string | number },
+  ): Promise<void>;
+
+  // Legacy signature - deprecated
+  /**
+   * @deprecated Use input(locatePrompt, opt) instead where opt contains the value
+   */
+  async input(
+    value: string | number,
+    locatePrompt: TUserPrompt,
+    opt?: AgentInputOption,
+  ): Promise<void>;
+
+  async input(...args: Parameters<Agent['executeInput']>) {
+    return this.executeInput(...args);
+  }
+
   async aiInput(
     locatePrompt: TUserPrompt,
     opt: AgentInputOption & { value: string | number },
@@ -986,7 +1031,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
 
   // Legacy signature - deprecated
   /**
-   * @deprecated Use aiInput(locatePrompt, opt) instead where opt contains the value
+   * @deprecated Use input(locatePrompt, opt) instead where opt contains the value
    */
   async aiInput(
     value: string | number,
@@ -994,8 +1039,11 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     opt?: AgentInputOption,
   ): Promise<void>;
 
-  // Implementation
-  async aiInput(
+  async aiInput(...args: Parameters<Agent['executeInput']>) {
+    return this.executeInput(...args);
+  }
+
+  private async executeInput(
     locatePromptOrValue: TUserPrompt | string | number,
     locatePromptOrOpt:
       | TUserPrompt
@@ -1056,6 +1104,25 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
   }
 
   // New signature
+  async keyboardPress(
+    locatePrompt: TUserPrompt | undefined,
+    opt: LocateOption & { keyName: string },
+  ): Promise<void>;
+
+  // Legacy signature - deprecated
+  /**
+   * @deprecated Use keyboardPress(locatePrompt, opt) instead where opt contains the keyName
+   */
+  async keyboardPress(
+    keyName: string,
+    locatePrompt?: TUserPrompt,
+    opt?: LocateOption,
+  ): Promise<void>;
+
+  async keyboardPress(...args: Parameters<Agent['executeKeyboardPress']>) {
+    return this.executeKeyboardPress(...args);
+  }
+
   async aiKeyboardPress(
     locatePrompt: TUserPrompt | undefined,
     opt: LocateOption & { keyName: string },
@@ -1063,7 +1130,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
 
   // Legacy signature - deprecated
   /**
-   * @deprecated Use aiKeyboardPress(locatePrompt, opt) instead where opt contains the keyName
+   * @deprecated Use keyboardPress(locatePrompt, opt) instead where opt contains the keyName
    */
   async aiKeyboardPress(
     keyName: string,
@@ -1071,8 +1138,11 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     opt?: LocateOption,
   ): Promise<void>;
 
-  // Implementation
-  async aiKeyboardPress(
+  async aiKeyboardPress(...args: Parameters<Agent['executeKeyboardPress']>) {
+    return this.executeKeyboardPress(...args);
+  }
+
+  private async executeKeyboardPress(
     locatePromptOrKeyName: TUserPrompt | string | undefined,
     locatePromptOrOpt:
       | TUserPrompt
@@ -1119,6 +1189,25 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
   }
 
   // New signature
+  async scroll(
+    locatePrompt: TUserPrompt | undefined,
+    opt: LocateOption & ScrollParam,
+  ): Promise<void>;
+
+  // Legacy signature - deprecated
+  /**
+   * @deprecated Use scroll(locatePrompt, opt) instead where opt contains the scroll parameters
+   */
+  async scroll(
+    scrollParam: ScrollParam,
+    locatePrompt?: TUserPrompt,
+    opt?: LocateOption,
+  ): Promise<void>;
+
+  async scroll(...args: Parameters<Agent['executeScroll']>) {
+    return this.executeScroll(...args);
+  }
+
   async aiScroll(
     locatePrompt: TUserPrompt | undefined,
     opt: LocateOption & ScrollParam,
@@ -1126,7 +1215,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
 
   // Legacy signature - deprecated
   /**
-   * @deprecated Use aiScroll(locatePrompt, opt) instead where opt contains the scroll parameters
+   * @deprecated Use scroll(locatePrompt, opt) instead where opt contains the scroll parameters
    */
   async aiScroll(
     scrollParam: ScrollParam,
@@ -1134,8 +1223,11 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     opt?: LocateOption,
   ): Promise<void>;
 
-  // Implementation
-  async aiScroll(
+  async aiScroll(...args: Parameters<Agent['executeScroll']>) {
+    return this.executeScroll(...args);
+  }
+
+  private async executeScroll(
     locatePromptOrScrollParam: TUserPrompt | ScrollParam | undefined,
     locatePromptOrOpt: TUserPrompt | (LocateOption & ScrollParam) | undefined,
     optOrUndefined?: LocateOption,
@@ -1199,7 +1291,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     });
   }
 
-  async aiPinch(
+  async pinch(
     locatePrompt: TUserPrompt | undefined,
     opt: LocateOption & {
       direction: 'in' | 'out';
@@ -1218,7 +1310,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     });
   }
 
-  async aiLongPress(
+  async longPress(
     locatePrompt: TUserPrompt,
     opt?: LocateOption & { duration?: number },
   ): Promise<void> {
@@ -1235,7 +1327,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     });
   }
 
-  async aiClearInput(
+  async clearInput(
     locatePrompt: TUserPrompt,
     opt?: LocateOption,
   ): Promise<void> {
@@ -1251,16 +1343,70 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     });
   }
 
-  async aiAct(
+  async act(
     taskPrompt: TUserPrompt,
-    opt?: AiActOptions,
+    opt?: ActOptions,
   ): Promise<string | undefined> {
     return this.withReportOperation(() => this.executeAiAct(taskPrompt, opt));
   }
 
+  /** Replay a ReplayBook (.replay.yaml) from the current UI. Relative paths resolve from process.cwd(). */
+  async _replay(
+    replayBookPath: string,
+    options: ReplayOptions = {},
+  ): Promise<void> {
+    const { selfHealing = 'step', selfHealingLimit } = options;
+    if (
+      selfHealing !== 'step' &&
+      selfHealing !== 'task' &&
+      selfHealing !== false
+    ) {
+      throw new Error('Invalid selfHealing: expected step, task, or false');
+    }
+    if (
+      selfHealingLimit !== undefined &&
+      (!Number.isSafeInteger(selfHealingLimit) || selfHealingLimit < 0)
+    ) {
+      throw new Error('selfHealingLimit must be a non-negative integer');
+    }
+    const replayLocateModel =
+      this.modelConfigManager.getModelConfig('replay-locate');
+    if (replayLocateModel.modelFamily !== 'midscene-echo') {
+      throw new Error(
+        'Replay requires MIDSCENE_REPLAY_LOCATE_MODEL_FAMILY=midscene-echo',
+      );
+    }
+    if (
+      replayLocateModel.authMode &&
+      replayLocateModel.authMode !== 'api-key'
+    ) {
+      throw new Error('Echo only supports API key authentication');
+    }
+    await this.withReportOperation(() =>
+      runReplayBook(replayBookPath, options, {
+        actionSpace: this.fullActionSpace,
+        taskExecutor: this.taskExecutor,
+        replayLocateModel,
+        onReplayUsage: (usage) => {
+          this.usageCallCounter += 1;
+          this.consumeUsage(
+            usage,
+            `callai:${usage.request_id ?? this.usageCallCounter}`,
+          );
+        },
+        getPlanningModel: () =>
+          this.resolveModelRuntime('planning', 'planning'),
+        getLocateModel: () => this.resolveModelRuntime('locate', 'locate'),
+        getUserContext: () => this.resolveUserContext('aiAct', options.context),
+        getReplanningCycleLimit: (planning) =>
+          this.resolveReplanningCycleLimit(planning),
+      }),
+    );
+  }
+
   private async executeAiAct(
     taskPrompt: TUserPrompt,
-    opt?: AiActOptions,
+    opt?: ActOptions,
   ): Promise<string | undefined> {
     const internalOptions = opt as AiActInternalOptions | undefined;
     const internalReportDisplay = internalOptions?._internalReportDisplay;
@@ -1274,7 +1420,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     const abortSignal = opt?.abortSignal;
     if (abortSignal?.aborted) {
       throw new Error(
-        `aiAct aborted: ${abortSignal.reason || 'signal already aborted'}`,
+        `act aborted: ${abortSignal.reason || 'signal already aborted'}`,
       );
     }
 
@@ -1300,7 +1446,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
           planningModel.adapter.planning.kind === 'custom'
         ) {
           throw new Error(
-            `The "fast" aiAct effort is not supported with custom planning adapters (modelFamily: ${planningModel.config.modelFamily ?? 'unknown'}).`,
+            `The "fast" act effort is not supported with custom planning adapters (modelFamily: ${planningModel.config.modelFamily ?? 'unknown'}).`,
           );
         }
 
@@ -1309,7 +1455,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
           planningModel.adapter.planning.kind === 'custom'
         ) {
           warn(
-            `The "deepThink" aiAct effort is not supported with custom planning adapters (modelFamily: ${planningModel.config.modelFamily ?? 'unknown'}). It will be ignored.`,
+            `The "deepThink" act effort is not supported with custom planning adapters (modelFamily: ${planningModel.config.modelFamily ?? 'unknown'}). It will be ignored.`,
           );
           return 'balance';
         }
@@ -1323,7 +1469,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
         !planningModel.adapter.planning.supportsActionDeepLocate
       ) {
         warn(
-          `The "deepLocate" option is not supported for aiAct with the current planning adapter (modelFamily: ${planningModel.config.modelFamily ?? 'unknown'}). It will be ignored.`,
+          `The "deepLocate" option is not supported for act with the current planning adapter (modelFamily: ${planningModel.config.modelFamily ?? 'unknown'}). It will be ignored.`,
         );
         deepLocate = false;
       }
@@ -1382,7 +1528,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
           abortSignal?.throwIfAborted();
           cachedYamlFailed = true;
           warn(
-            `cached aiAct plan failed, will replan and disable the stale cache: ${
+            `cached act plan failed, will replan and disable the stale cache: ${
               error instanceof Error ? error.message : String(error)
             }`,
           );
@@ -1421,7 +1567,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
             },
           ],
         };
-        const yamlFlowStr = yaml.dump(yamlContent);
+        const yamlFlowStr = yaml.dump(yamlContent, { noCompatMode: true });
         this.taskCache.updateOrAppendCacheRecord(
           {
             type: 'plan',
@@ -1478,7 +1624,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
 
   async runMarkdown(
     markdownPath: string,
-    opt?: AiActOptions,
+    opt?: ActOptions,
   ): Promise<string | undefined> {
     return this.withReportOperation(() =>
       this.executeMarkdown(markdownPath, opt),
@@ -1487,7 +1633,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
 
   private async executeMarkdown(
     markdownPath: string,
-    opt?: AiActOptions,
+    opt?: ActOptions,
   ): Promise<string | undefined> {
     const markdown = await readFile(markdownPath, 'utf-8');
     const { prompt } = await markdownToAiActPrompt(markdown, markdownPath);
@@ -1510,33 +1656,33 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
   }
 
   /**
-   * @deprecated Use {@link Agent.aiAct} instead.
+   * @deprecated Use {@link Agent.act} instead.
    */
   async aiAction(taskPrompt: TUserPrompt, opt?: AiActOptions) {
     return this.aiAct(taskPrompt, opt);
   }
 
-  async aiQuery<ReturnType = any>(
+  async query<ReturnType = any>(
     demand: ServiceExtractParam,
     opt?: QueryOptions,
   ): Promise<ReturnType> {
-    return this.createInsight().aiQuery<ReturnType>(demand, opt);
+    return this.createInsight().query<ReturnType>(demand, opt);
   }
 
-  async aiBoolean(prompt: TUserPrompt, opt?: QueryOptions): Promise<boolean> {
-    return this.createInsight().aiBoolean(prompt, opt);
+  async boolean(prompt: TUserPrompt, opt?: QueryOptions): Promise<boolean> {
+    return this.createInsight().boolean(prompt, opt);
   }
 
-  async aiNumber(prompt: TUserPrompt, opt?: QueryOptions): Promise<number> {
-    return this.createInsight().aiNumber(prompt, opt);
+  async number(prompt: TUserPrompt, opt?: QueryOptions): Promise<number> {
+    return this.createInsight().number(prompt, opt);
   }
 
-  async aiString(prompt: TUserPrompt, opt?: QueryOptions): Promise<string> {
-    return this.createInsight().aiString(prompt, opt);
+  async string(prompt: TUserPrompt, opt?: QueryOptions): Promise<string> {
+    return this.createInsight().string(prompt, opt);
   }
 
-  async aiAsk(prompt: TUserPrompt, opt?: QueryOptions): Promise<string> {
-    return this.createInsight().aiAsk(prompt, opt);
+  async ask(prompt: TUserPrompt, opt?: QueryOptions): Promise<string> {
+    return this.createInsight().ask(prompt, opt);
   }
 
   /**
@@ -1544,7 +1690,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
    * when available; otherwise, generate an approximate 8x8 compatibility box.
    * Do not rely on rect for strict element boundaries. Prefer center for the target.
    */
-  async aiLocate(prompt: TUserPrompt, opt?: AiLocateOptions) {
+  async locate(prompt: TUserPrompt, opt?: AiLocateOptions) {
     opt?.abortSignal?.throwIfAborted();
     return this.withReportOperation(() => this.executeLocate(prompt, opt));
   }
@@ -1554,7 +1700,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       prompt,
       this.withUserContext('aiLocate', opt),
     );
-    assert(locateParam, 'cannot get locate param for aiLocate');
+    assert(locateParam, 'cannot get locate param for locate');
     const locatePlan = locatePlanForLocate(locateParam);
     const plans = [locatePlan];
     const locateModel = this.resolveModelRuntime('locate', 'locate');
@@ -1586,15 +1732,15 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     };
   }
 
-  async aiAssert(
+  async assert(
     assertion: TUserPrompt,
     msg?: string,
     opt?: AssertOptions,
   ): Promise<AgentAssertResult | undefined> {
-    return this.createInsight().aiAssert(assertion, msg, opt);
+    return this.createInsight().assert(assertion, msg, opt);
   }
 
-  async aiWaitFor(assertion: TUserPrompt, opt?: AgentWaitForOpt) {
+  async waitFor(assertion: TUserPrompt, opt?: AgentWaitForOpt) {
     const modelRuntime = this.resolveModelRuntime('insight', 'boolean');
     const { context: userContext, ...options } =
       this.withUserContext('aiWaitFor', opt) ?? {};
@@ -1610,6 +1756,78 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
         modelRuntime,
       ),
     );
+  }
+
+  // Compatibility methods forward dynamically so subclasses can override the short API.
+  aiAct(...args: Parameters<typeof this.act>) {
+    return this.act(...args);
+  }
+
+  aiTap(...args: Parameters<typeof this.tap>) {
+    return this.tap(...args);
+  }
+
+  aiRightClick(...args: Parameters<typeof this.rightClick>) {
+    return this.rightClick(...args);
+  }
+
+  aiMiddleClick(...args: Parameters<typeof this.middleClick>) {
+    return this.middleClick(...args);
+  }
+
+  aiDoubleClick(...args: Parameters<typeof this.doubleClick>) {
+    return this.doubleClick(...args);
+  }
+
+  aiHover(...args: Parameters<typeof this.hover>) {
+    return this.hover(...args);
+  }
+
+  aiPinch(...args: Parameters<typeof this.pinch>) {
+    return this.pinch(...args);
+  }
+
+  aiLongPress(...args: Parameters<typeof this.longPress>) {
+    return this.longPress(...args);
+  }
+
+  aiClearInput(...args: Parameters<typeof this.clearInput>) {
+    return this.clearInput(...args);
+  }
+
+  aiLocate(...args: Parameters<typeof this.locate>) {
+    return this.locate(...args);
+  }
+
+  async aiQuery<ReturnType = any>(
+    demand: ServiceExtractParam,
+    opt?: QueryOptions,
+  ): Promise<ReturnType> {
+    return this.query<ReturnType>(demand, opt);
+  }
+
+  aiBoolean(...args: Parameters<typeof this.boolean>) {
+    return this.boolean(...args);
+  }
+
+  aiNumber(...args: Parameters<typeof this.number>) {
+    return this.number(...args);
+  }
+
+  aiString(...args: Parameters<typeof this.string>) {
+    return this.string(...args);
+  }
+
+  aiAsk(...args: Parameters<typeof this.ask>) {
+    return this.ask(...args);
+  }
+
+  aiAssert(...args: Parameters<typeof this.assert>) {
+    return this.assert(...args);
+  }
+
+  aiWaitFor(...args: Parameters<typeof this.waitFor>) {
+    return this.waitFor(...args);
   }
 
   async ai(...args: Parameters<typeof this.aiAct>) {
@@ -1794,6 +2012,8 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
     title?: string,
     opt?: RecordToReportOptions,
   ) {
+    const abortSignal = opt?.abortSignal;
+    if (abortSignal?.aborted) return;
     const now = Date.now();
     const screenshots = opt?.screenshots;
     const screenshotBase64 = opt?.screenshotBase64;
@@ -1822,6 +2042,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
       (hasScreenshotBase64
         ? [{ base64: screenshotBase64 }]
         : [{ base64: await this.interface.screenshotBase64() }]);
+    if (abortSignal?.aborted) return;
 
     // 1. build recorder
     const recorder: ExecutionRecorderItem[] = screenshotInputs.map(
@@ -1872,6 +2093,7 @@ export class Agent<InterfaceType extends AbstractInterface = AbstractInterface>
 
     this.writeOutActionDumps(executionDump);
     await this.reportManager.flushPendingWrites();
+    if (abortSignal?.aborted) return;
 
     // Call all registered dump update listeners
     this.notifyDumpUpdateListeners(executionDump);

@@ -55,7 +55,7 @@ for (const mode of [
       );
       // Only device actions and model inference are stubbed. Observer, task
       // recording, report generation, serialization and disposal remain real.
-      rs.spyOn(agent, 'aiAct').mockResolvedValue(undefined as never);
+      rs.spyOn(agent, 'act').mockResolvedValue(undefined as never);
       rs.spyOn(agent.service, 'extract').mockResolvedValue({
         data: { StatementIsTruthy: pass },
         thought: 'recorded sequence',

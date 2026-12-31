@@ -1,10 +1,13 @@
-import { resolve } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import type { Agent } from '@midscene/core/agent';
 import { commonAgentTestRunnerNodeDefinitions } from '@midscene/core/agent/test';
 import { describe, expect, it, rs } from '@rstest/core';
 import { load } from 'js-yaml';
 import {
   NodeRegistry,
+  collectWorkflowDocument,
   createDocumentRuntime,
   defineNode,
   normalizeSteps,
@@ -14,6 +17,7 @@ import { runCollectedCase } from '../src/engine/run-collected-case';
 import {
   type MidsceneUIAgent,
   createMidsceneNodes,
+  replayInputSchema,
   setAIContextInputSchema,
 } from '../src/midscene';
 import type {
@@ -51,6 +55,44 @@ const testAgentClass = {
 };
 
 describe('createMidsceneNodes', () => {
+  it('runs mixed YAML spellings and lists short operations first', async () => {
+    const agent = { ...commonAgent(), query: rs.fn(async () => 42) };
+    const registry = new NodeRegistry(
+      createMidsceneNodes({
+        agentClass: testAgentClass,
+        getAgent: () => agent,
+      }),
+    );
+    const spec = renderNodeSpec(registry.definitions()).markdown;
+    expect(spec).toContain('## Node Details\n\n### `act` (formerly `aiAct`)');
+    expect(spec).toContain('| act (formerly `aiAct`) |');
+    expect(spec).toContain('### `assert` (formerly `aiAssert`)');
+    expect(spec).toContain('### `query` (formerly `aiQuery`)');
+    expect(spec).not.toMatch(/^(?:### `|\| )ai[A-Z]/m);
+    const result = await runCollectedCase(
+      collected(
+        normalizeSteps(
+          load(`
+- act: open the cart
+- query: item count
+- aiAssert: the cart is visible
+`),
+          registry.require.bind(registry),
+        ),
+      ),
+      { resolveNode: registry.require.bind(registry) },
+    );
+    expect(result.status).toBe('success');
+    expect(result.steps.map((step) => step.node)).toEqual([
+      'act',
+      'query',
+      'assert',
+    ]);
+    expect(result.steps[1].output?.data).toBe(42);
+    expect(agent.aiAct).toHaveBeenCalledOnce();
+    expect(agent.aiAssert).toHaveBeenCalledOnce();
+  });
+
   it.each([true, false])(
     'registers and executes observe from the standard Agent catalog (pass=%s)',
     async (pass) => {
@@ -58,7 +100,11 @@ describe('createMidsceneNodes', () => {
         frameCount: 4,
         startedAt: 100,
         endedAt: 900,
-        aiAssert: rs.fn(async () => ({ pass, thought: 'recorded sequence' })),
+        assert: rs.fn(async () => ({
+          pass,
+          thought: 'recorded sequence',
+          message: undefined,
+        })),
       };
       const observer = {
         bufferedFrameCount: 1,
@@ -67,6 +113,7 @@ describe('createMidsceneNodes', () => {
       };
       const agent = {
         ...commonAgent(),
+        act: rs.fn(async () => undefined),
         startObserving: rs.fn(async () => observer),
         flushReport: rs.fn(async () => undefined),
       };
@@ -82,21 +129,70 @@ describe('createMidsceneNodes', () => {
       const result = await runCollectedCase(
         collected(
           normalizeSteps(
-            [{ observe: { act: 'submit', assert: 'loading then success' } }],
+            [
+              {
+                observe: {
+                  act: 'submit',
+                  assert: 'loading then success',
+                  $: { name: 'observation' },
+                },
+              },
+            ],
             registry.require.bind(registry),
           ),
         ),
         { resolveNode: registry.require.bind(registry) },
       );
       expect(result.status).toBe(pass ? 'success' : 'failed');
-      expect(result.steps[0].output?.data).toEqual({
+      expect(result.steps[0].output?.data).toStrictEqual({
         pass,
         thought: 'recorded sequence',
+        message: undefined,
         frameCount: 4,
         durationMs: 800,
       });
       expect(agent.startObserving).toHaveBeenCalledOnce();
+      expect(agent.act).toHaveBeenCalledOnce();
+      expect(agent.aiAct).not.toHaveBeenCalled();
       expect(observer.dispose).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([undefined, 2])(
+    'references the center of a named aiLocate with dpr %s',
+    async (dpr) => {
+      const center = [17, 23];
+      const rect = { left: 12, top: 18, width: 10, height: 10 };
+      const agent = {
+        ...commonAgent(),
+        aiLocate: async () => ({ center, rect, dpr }),
+      };
+      const registry = new NodeRegistry([
+        ...createMidsceneNodes({
+          getAgent: () => agent,
+          agentClass: testAgentClass,
+        }),
+        defineNode<{ x: number }>({
+          name: 'use',
+          execute: ({ input }) => ({ data: input.x }),
+        }),
+      ]);
+      const run = await runCollectedCase(
+        collected(
+          normalizeSteps([
+            { aiLocate: { prompt: 'target', $: { name: 'location' } } },
+            { use: { x: '${{ steps.location.data.center[0] }}' } },
+          ]),
+        ),
+        { resolveNode: registry.require.bind(registry) },
+      );
+      expect(run.status).toBe('success');
+      expect(run.steps[0].output?.data).toStrictEqual({
+        center,
+        rect,
+        dpr,
+      });
+      expect(run.steps[1].output?.data).toBe(17);
     },
   );
 
@@ -164,8 +260,9 @@ describe('createMidsceneNodes', () => {
     expect(getMobile).toHaveBeenCalledOnce();
     expect(getWeb).toHaveBeenCalledOnce();
     const spec = renderNodeSpec(registry.definitions()).markdown;
-    expect(spec).toContain('### `mobile.aiAct`');
-    expect(spec).toContain('### `web.aiTap`');
+    expect(spec).toContain('### `mobile.act` (formerly `mobile.aiAct`)');
+    expect(spec).toContain('### `web.tap` (formerly `web.aiTap`)');
+    expect(spec).not.toMatch(/^(?:### `|\| )(?:mobile|web)\.ai[A-Z]/m);
     expect(spec).toContain('### `mobile.wait`');
   });
 
@@ -314,8 +411,7 @@ describe('createMidsceneNodes', () => {
       expect(webSnapshot).toHaveBeenCalledWith(result.runId, ['web-execution']);
       expect(mobileListeners.size).toBe(0);
       expect(webListeners.size).toBe(0);
-      if (fail)
-        expect(result.steps[0].error?.message).toContain('mobile.aiAct');
+      if (fail) expect(result.steps[0].error?.message).toContain('mobile.act');
     },
   );
 
@@ -329,7 +425,7 @@ describe('createMidsceneNodes', () => {
       frameCount: 4,
       startedAt: 100,
       endedAt: 900,
-      aiAssert: rs.fn(),
+      assert: rs.fn(),
     };
     const observer = {
       bufferedFrameCount: 1,
@@ -340,6 +436,7 @@ describe('createMidsceneNodes', () => {
     };
     const agent = {
       ...commonAgent(),
+      act: rs.fn(async () => undefined),
       startObserving: rs.fn(async () => observer),
       flushReport: rs.fn(async () => undefined),
     };
@@ -368,7 +465,7 @@ describe('createMidsceneNodes', () => {
       await rs.advanceTimersByTimeAsync(120);
       expect(observer.stop).toHaveBeenCalledOnce();
       expect(observer.dispose).toHaveBeenCalledOnce();
-      expect(observation.aiAssert).not.toHaveBeenCalled();
+      expect(observation.assert).not.toHaveBeenCalled();
       expect(agent.aiAssert).not.toHaveBeenCalled();
       release();
       const result = await running;
@@ -494,6 +591,75 @@ describe('createMidsceneNodes', () => {
     expect(renderNodeSpec(registry.definitions()).markdown).toContain(
       '### `setAIContext`',
     );
+  });
+
+  it('runs _replay from YAML with string shorthand, options, and sourceFile-relative paths', async () => {
+    const _replay = rs.fn(async () => undefined);
+    const agent = { ...commonAgent(), _replay };
+    const registry = new NodeRegistry(
+      createMidsceneNodes({
+        getAgent: () => agent,
+        agentClass: testAgentClass,
+      }),
+    );
+    expect(registry.require('_replay').inputSchema).toBe(replayInputSchema);
+    const tempRoot = mkdtempSync(join(tmpdir(), 'midscene-replay-node-'));
+    try {
+      const yamlDir = join(tempRoot, 'cases', 'checkout');
+      const yamlFile = join(yamlDir, 'order.yaml');
+      const { mkdirSync } = await import('node:fs');
+      mkdirSync(yamlDir, { recursive: true });
+      writeFileSync(
+        yamlFile,
+        `cases:
+  - name: checkout replay
+    steps:
+      - _replay: ../../replays/login.replay.yaml
+      - _replay:
+          file: ./order.replay.yaml
+          options:
+            selfHealing: task
+            selfHealingLimit: 1
+            context: Close promotional modal if visible
+`,
+      );
+      const document = collectWorkflowDocument(
+        {
+          projectId: 'project',
+          sourcePath: 'cases/checkout/order.yaml',
+          absolutePath: yamlFile,
+        },
+        { resolveNode: registry.require.bind(registry) },
+      );
+      const run = await runCollectedCase(document.cases[0], {
+        resolveNode: registry.require.bind(registry),
+      });
+      expect(run.status).toBe('success');
+      expect(run.steps.map((step) => step.output?.summary)).toEqual([
+        'Replayed: ../../replays/login.replay.yaml',
+        'Replayed: ./order.replay.yaml',
+      ]);
+      expect(_replay.mock.calls).toEqual([
+        [
+          join(tempRoot, 'replays', 'login.replay.yaml'),
+          { abortSignal: expect.any(AbortSignal) },
+        ],
+        [
+          join(yamlDir, 'order.replay.yaml'),
+          {
+            selfHealing: 'task',
+            selfHealingLimit: 1,
+            context: 'Close promotional modal if visible',
+            abortSignal: expect.any(AbortSignal),
+          },
+        ],
+      ]);
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true });
+    }
+    const spec = renderNodeSpec(registry.definitions()).markdown;
+    expect(spec).toContain('### `_replay`');
+    expect(spec).toContain('**String shorthand:** Maps to `{ file: value }`.');
   });
 
   it('documents approved effort, without YAML metadata or planning markers in the native Spec', async () => {
@@ -780,6 +946,42 @@ describe('createMidsceneNodes', () => {
     );
   });
 
+  it('reads data.value for all insight names and legacy aliases', async () => {
+    const agent = commonAgent();
+    const registry = new NodeRegistry([
+      ...createMidsceneNodes({
+        agentClass: testAgentClass,
+        getAgent: () => agent,
+      }),
+      defineNode({ name: 'use', execute: ({ input }) => ({ data: input }) }),
+    ]);
+    const names = [
+      'boolean',
+      'number',
+      'string',
+      'ask',
+      'aiBoolean',
+      'aiNumber',
+      'aiString',
+      'aiAsk',
+    ];
+    const steps = normalizeSteps([
+      ...names.map((name) => ({ [name]: { prompt: 'Read', $: { name } } })),
+      {
+        use: {
+          values: names.map((name) => `\${{ steps.${name}.data.value }}`),
+        },
+      },
+    ]);
+    const run = await runCollectedCase(collected(steps), {
+      resolveNode: registry.require.bind(registry),
+    });
+    expect(run.status).toBe('success');
+    expect(run.steps.at(-1)?.output?.data).toEqual({
+      values: [false, 0, '', '', false, 0, '', ''],
+    });
+  });
+
   it('forwards common Agent method options and preserves insight values', async () => {
     const aiTap = rs.fn(async () => undefined);
     const aiBoolean = rs.fn(async () => true);
@@ -929,6 +1131,33 @@ describe('createMidsceneNodes', () => {
     });
   });
 
+  it('reports the short name when an alias rejects a scalar reference', async () => {
+    const registry = new NodeRegistry(
+      createMidsceneNodes({
+        agentClass: testAgentClass,
+        getAgent: () => commonAgent(),
+      }),
+    );
+    const resolveNode = registry.require.bind(registry);
+    const steps = normalizeSteps(
+      [
+        { number: { prompt: 'Count', $: { name: 'count' } } },
+        { aiAssert: '${{ steps.count.data.value }}' },
+      ],
+      resolveNode,
+    );
+    expect(steps[1]).toMatchObject({ node: 'aiAssert', aliasFor: 'assert' });
+    const result = await runCollectedCase(collected(steps), { resolveNode });
+    expect(result.steps[1]).toMatchObject({
+      node: 'assert',
+      input: { prompt: 0 },
+      error: {
+        code: 'NODE_INPUT_VALIDATION_ERROR',
+        details: { node: 'assert' },
+      },
+    });
+  });
+
   it('rejects invalid node input and missing Agent methods clearly', async () => {
     const nodes = createMidsceneNodes<{ agent: MidsceneUIAgent }>({
       getAgent: ({ context }) => context.agent,
@@ -959,7 +1188,7 @@ describe('createMidsceneNodes', () => {
     expect(invalidOptions.steps[0].error).toMatchObject({
       code: 'NODE_INPUT_VALIDATION_ERROR',
       message: expect.stringContaining('input validation failed'),
-      details: { node: 'aiAssert' },
+      details: { node: 'assert' },
     });
 
     const missingMethod = await run(
@@ -969,7 +1198,7 @@ describe('createMidsceneNodes', () => {
     );
     expect(missingMethod.steps[0].error).toMatchObject({
       code: 'NODE_EXECUTION_ERROR',
-      message: expect.stringContaining('Agent with aiAct()'),
+      message: expect.stringContaining('Agent with act()'),
     });
   });
 

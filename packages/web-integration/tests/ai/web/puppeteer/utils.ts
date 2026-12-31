@@ -2,6 +2,7 @@ import { PuppeteerWebPage } from '@/puppeteer';
 import { launchPuppeteerPage } from '@/puppeteer/agent-launcher';
 import type { MidsceneYamlScriptWebEnv } from '@midscene/core';
 import type { Viewport } from 'puppeteer';
+import { createBrowserCleanup } from './cleanup';
 
 export async function launchPage(
   url: string,
@@ -49,10 +50,10 @@ export async function launchPage(
   return {
     page: midscenePage,
     originPage,
-    reset: async () => {
+    reset: createBrowserCleanup(page.browser(), async () => {
       for (const fn of freeFn) {
         await fn.fn();
       }
-    },
+    }),
   };
 }

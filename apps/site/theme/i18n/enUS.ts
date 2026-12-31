@@ -30,7 +30,7 @@ export const EN_US = {
   executionRetryLink: 'Handling failures',
   executionAttempt1: 'Attempt 1',
   executionAttempt2: 'Attempt 2',
-  executionAttemptTimeout: 'aiAssert timed out after 120 s',
+  executionAttemptTimeout: 'assert timed out after 120 s',
   executionAttemptPassed: 'All steps passed',
   executionRetryAfterCleanup: 'Retry after cleanup',
   executionConcurrencyHref:
@@ -90,7 +90,7 @@ export const EN_US = {
   heroTitle:
     'Use the UI like a user\nVision-driven E2E testing in natural language',
   heroSubtitle:
-    'A GUI Agent and E2E testing framework for web, mobile, and desktop.',
+    'A vision-driven E2E testing framework for web, mobile, and desktop.',
 
   openSource: 'Fully open source',
 
@@ -143,7 +143,7 @@ export const EN_US = {
   visionFeaturePlanTitle: 'Plan & adapt',
   visionFeaturePlanDesc:
     'Reads the screen like a user and decides the next step across multi-step flows, scrolling, or unexpected popups.',
-  visionFeaturePlanTag: 'aiAct · multi-step',
+  visionFeaturePlanTag: 'act · multi-step',
   visionFeatureActTitle: 'Pinpoint & act',
   visionFeatureActDesc:
     'Locates exact (x, y) coordinates visually without DOM or selectors — including banner artwork and canvas elements.',
@@ -151,7 +151,7 @@ export const EN_US = {
   visionFeatureVerifyTitle: 'Verify visually',
   visionFeatureVerifyDesc:
     'Asserts on what users actually see on screen — content, color, layout, and state — not just whether a DOM node exists.',
-  visionFeatureVerifyTag: 'aiAssert · rendered UI',
+  visionFeatureVerifyTag: 'assert · rendered UI',
   visionCompareTabVisual: 'Visual content',
   visionCompareTabPopup: 'Popup blocker',
   visionCompareTabCanvas: 'Canvas / Missing accessibility',
@@ -316,7 +316,7 @@ export const EN_US = {
   frameworkLegendLabel: 'Step types',
   frameworkAiTitle: 'Interactive operations',
   frameworkAiDesc:
-    'APIs such as aiAct and aiAssert read the screen and follow natural-language instructions.',
+    'APIs such as act and assert read the screen and follow natural-language instructions.',
   frameworkNodeTitle: 'Business operations',
   frameworkNodeDesc:
     'Custom Nodes use TypeScript to prepare test data, check APIs, and clean up resources.',
@@ -399,7 +399,7 @@ export const EN_US = {
   // Feature Cards
   featureRichAPIs: 'Rich APIs',
   featureRichAPIsDesc:
-    'Auto-planning for whole flows, plus atomic APIs like aiTap and aiAssert for precise tests.',
+    'Auto-planning for whole flows, plus atomic APIs like tap and assert for precise tests.',
   featureSkills: 'Skills',
   featureSkillsDesc:
     'Drop-in Skills let AI coding agents test your UI through Midscene CLIs.',
@@ -420,7 +420,7 @@ export const EN_US = {
   // Grounding Benchmark Footer inside Model Showcase
   groundingCardTitle: 'Find a balanced model for your tests',
   groundingCardDesc:
-    'See how 35 vision models perform across accuracy, speed, and cost in our 200-case E2E grounding benchmark report.',
+    'See how {count} vision models perform across accuracy, speed, and cost in our 200-case E2E grounding benchmark report.',
   groundingCardCta: 'View benchmark report',
 
   // View All APIs
@@ -445,7 +445,7 @@ export const EN_US = {
   instructionInsightExample:
     'The order confirmation banner shows status "Paid"',
   instructionMoreNote:
-    'Also includes aiHover, aiKeyboardPress, domIncluded, and deepThink / deepLocate options.',
+    'Also includes hover, keyboardPress, domIncluded, and deepThink / deepLocate options.',
   instructionApiLink: 'API reference',
 
   // Who is Using

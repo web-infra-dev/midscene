@@ -2,18 +2,22 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { type AIUsageInfo, Agent } from '@midscene/core';
+import { type ActionTapParam, defineActionTap } from '@midscene/core/device';
 import { encodedImageInfoOfBuffer } from '@midscene/shared/img';
-import { deepFreeze, isPlainObject, sortBy, sum, sumBy } from 'es-toolkit';
+import { deepFreeze, isPlainObject, sortBy, sum } from 'es-toolkit';
 import PQueue from 'p-queue';
 import pRetry, { AbortError } from 'p-retry';
 import { z } from 'zod';
+import { version as midsceneVersion } from '../../../package.json';
 import { mergeReportMeta } from './metadata';
 import {
   type AttemptResult,
   type LoadedTestcase,
+  type LocateMode,
   type ModelCallConfig,
   type Profile,
   type ReportMetaInput,
+  defaultLocateMode,
   modelCallConfigSchema,
   outputSchema,
   resultSchema,
@@ -26,6 +30,8 @@ import {
 } from './testcase';
 
 type Output = AttemptResult['output'];
+type CapturedTap = { locate?: ActionTapParam['locate'] };
+const targetAbsentReason = 'target_absent';
 const usageNote =
   'SDK normalizes missing provider usage fields to zero. Reported usage and calls may be partial; completeness cannot be verified.';
 type ObservedCall = {
@@ -88,6 +94,7 @@ function responseSnapshotId(
 function usageProfile(
   usages: AIUsageInfo[],
   calls: ObservedCall[],
+  startTime: number,
   durationMs: number,
   family: ModelCallConfig['family'],
   output: Output,
@@ -103,7 +110,7 @@ function usageProfile(
         cached: usage.cached_input,
         durationMs: usage.time_cost,
       }));
-  if (!samples.length) return { durationMs, usageStatus: 'missing' };
+  if (!samples.length) return { startTime, durationMs, usageStatus: 'missing' };
   // System One validates input/output usage; other SDK callbacks may hide missing fields.
   const complete =
     (observed || (family === 'jev' && output.type !== 'ERROR')) &&
@@ -120,6 +127,7 @@ function usageProfile(
       validCount(sample.total),
   );
   const profiling: Profile = {
+    startTime,
     durationMs,
     calls: samples.length,
     usageStatus: complete
@@ -178,6 +186,11 @@ function errorOutput(error: unknown, httpStatus?: number): Output {
         .match(/Jev request failed \((\d{3})\)/)?.[1],
     );
   const deterministic =
+    chain.some((item) =>
+      /Task stopped: the planning cycle limit \(\d+\) has been reached\./.test(
+        String(item.message ?? ''),
+      ),
+    ) ||
     (typeof status === 'number' &&
       [400, 401, 403, 404, 405, 422].includes(status)) ||
     chain.some((item) =>
@@ -198,13 +211,49 @@ function errorOutput(error: unknown, httpStatus?: number): Output {
   };
 }
 
+async function locateWithAiAct(
+  agent: Agent,
+  testcase: LoadedTestcase['testcase'],
+  abortSignal: AbortSignal,
+  capturedTap: CapturedTap,
+) {
+  const { instruction, instructionLanguage } = testcase;
+  const task =
+    instructionLanguage === 'zh'
+      ? `点击以下指令指向的元素，只点击一次：\n${instruction.zh}`
+      : `Tap the element described by the following instruction once:\n${instruction.en}`;
+  const context =
+    instructionLanguage === 'zh'
+      ? `如果当前截图中没有符合指令描述的元素，不要猜测点击位置，也不要用相似元素代替。将任务标记为未成功并结束；结束原因只填 ${targetAbsentReason}，不附加解释。`
+      : `If no element in the current screenshot matches the instruction, do not guess where to tap or substitute a similar element. Mark the task as unsuccessful and end it. Use only ${targetAbsentReason} as the reason for ending the task, without any additional explanation.`;
+  await agent
+    .aiAct(task, { abortSignal, cacheable: false, context })
+    .catch((error: unknown) => {
+      if (
+        !capturedTap.locate ||
+        !(error instanceof Error) ||
+        !error.message.startsWith(
+          'Task stopped: the planning cycle limit (0) has been reached.',
+        )
+      ) {
+        throw error;
+      }
+    });
+  if (!capturedTap.locate) {
+    throw new Error('aiAct did not produce a resolved Tap');
+  }
+  return capturedTap.locate;
+}
+
 export async function runTestcase({
   testcase: supplied,
   model: suppliedModel,
+  locateMode = defaultLocateMode,
   timeoutMs = 60_000,
 }: {
   testcase: LoadedTestcase;
   model: ModelCallConfig;
+  locateMode?: LocateMode;
   timeoutMs?: number;
 }): Promise<AttemptResult> {
   const startTime = Date.now();
@@ -248,16 +297,33 @@ export async function runTestcase({
     const { width, height } = encodedImageInfoOfBuffer(image);
     const shrink =
       model.family === 'jev' ? Math.max(1, width / 1568, height / 1568) : 1;
+    const capturedTap: CapturedTap = {};
+    const tap =
+      locateMode === 'aiAct'
+        ? {
+            ...defineActionTap(async () => {}),
+            delayBeforeRunner: 0,
+            delayAfterRunner: 0,
+          }
+        : undefined;
     const agent = new Agent(
       {
         interfaceType: 'static',
-        actionSpace: () => [],
+        actionSpace: () => (tap ? [tap] : []),
+        ...(tap && {
+          beforeInvokeAction: async (name: string, param: ActionTapParam) => {
+            if (name === tap.name) {
+              capturedTap.locate ??= structuredClone(param.locate);
+            }
+          },
+        }),
         screenshotBase64: async () =>
           `data:image/${testcase.reference.image.format};base64,${image.toString('base64')}`,
         size: async () => ({ width, height }),
       },
       {
         generateReport: false,
+        ...(tap && { replanningCycleLimit: 0 }),
         screenshotShrinkFactor: shrink,
         modelConfig: {
           MIDSCENE_MODEL_BASE_URL: model.baseUrl,
@@ -348,10 +414,18 @@ export async function runTestcase({
       },
     );
     try {
-      const located = await agent.aiLocate(
-        testcase.instruction[testcase.instructionLanguage],
-        { abortSignal: controller.signal },
-      );
+      const located =
+        locateMode === 'aiAct'
+          ? await locateWithAiAct(
+              agent,
+              testcase,
+              controller.signal,
+              capturedTap,
+            )
+          : await agent.aiLocate(
+              testcase.instruction[testcase.instructionLanguage],
+              { abortSignal: controller.signal },
+            );
       const scaleX = width / Math.round(width / shrink);
       const scaleY = height / Math.round(height / shrink);
       if (
@@ -387,13 +461,24 @@ export async function runTestcase({
         ...(located.dpr !== undefined ? { dpr: located.dpr } : {}),
       });
     } catch (error) {
-      // TaskExecutionError exposes this only for an explicitly parsed absent target.
-      if (
-        error &&
-        typeof error === 'object' &&
-        'locateOutcome' in error &&
-        error.locateOutcome === 'not-found'
-      ) {
+      const refused =
+        locateMode === 'aiAct'
+          ? !capturedTap.locate &&
+            agent.dump.executions.some(({ tasks }) =>
+              tasks.some(
+                (task) =>
+                  task.type === 'Planning' &&
+                  task.subType === 'Plan' &&
+                  task.status === 'failed' &&
+                  task.output?.finalizeSuccess === false &&
+                  task.output?.output === targetAbsentReason,
+              ),
+            )
+          : error !== null &&
+            typeof error === 'object' &&
+            'locateOutcome' in error &&
+            error.locateOutcome === 'not-found';
+      if (refused) {
         return {
           type: 'REFUSAL',
           correct: testcase.groundTruth === 'REFUSAL',
@@ -417,46 +502,15 @@ export async function runTestcase({
   if (finalOutput === timeoutOutput) controller.abort();
   return deepFreeze({
     output: finalOutput,
-    profiling: {
+    profiling: usageProfile(
+      usages,
+      calls,
       startTime,
-      ...usageProfile(usages, calls, durationMs, model.family, finalOutput),
-    },
-  });
-}
-
-function aggregateProfiles(attempts: AttemptResult[]): Profile {
-  const profile: Profile = {
-    startTime: attempts[0].profiling.startTime,
-    durationMs: sumBy(attempts, (attempt) => attempt.profiling.durationMs),
-    usageStatus: attempts.every(
-      (attempt) => attempt.profiling.usageStatus === 'complete',
-    )
-      ? 'complete'
-      : attempts.every((attempt) => attempt.profiling.usageStatus === 'missing')
-        ? 'missing'
-        : 'partial',
-  };
-  const snapshotIds = [
-    ...new Set(
-      attempts.flatMap(({ profiling }) => profiling.snapshotIds ?? []),
+      durationMs,
+      model.family,
+      finalOutput,
     ),
-  ];
-  if (snapshotIds.length) profile.snapshotIds = snapshotIds;
-  for (const key of [
-    'totalPromptTokens',
-    'totalCompletionTokens',
-    'totalTokens',
-    'totalCachedInput',
-    'totalTimeCostMs',
-    'calls',
-  ] as const) {
-    const values = attempts.flatMap((attempt) =>
-      attempt.profiling[key] === undefined ? [] : [attempt.profiling[key]],
-    );
-    if (values.length) profile[key] = sum(values);
-  }
-  if (profile.usageStatus === 'partial') profile.usageNote = usageNote;
-  return profile;
+  });
 }
 
 export type BenchmarkProgress = {
@@ -477,6 +531,7 @@ export async function runBenchmark({
   meta: suppliedMeta,
   datasetLicense,
   outputDirectory,
+  locateMode = defaultLocateMode,
   concurrency = 64,
   retries = 2,
   timeoutMs = 60_000,
@@ -487,6 +542,7 @@ export async function runBenchmark({
   meta?: ReportMetaInput;
   datasetLicense?: string;
   outputDirectory: string;
+  locateMode?: LocateMode;
   concurrency?: number;
   retries?: number;
   timeoutMs?: number;
@@ -556,6 +612,7 @@ export async function runBenchmark({
   await writeJson('meta.json', {
     evaluationId,
     ...metadata,
+    locateMode,
     models: Object.fromEntries(
       models.map((model) => [
         model.displayName,
@@ -588,6 +645,7 @@ export async function runBenchmark({
             runTestcase({
               testcase: record,
               model,
+              locateMode,
               timeoutMs,
             }),
           );
@@ -608,6 +666,7 @@ export async function runBenchmark({
     }
     const result = resultSchema.parse({
       schemaVersion: 1,
+      midsceneVersion,
       consistency: { testcaseSha256: record.testcaseSha256 },
       input: {
         testcase: record.testcase.name,
@@ -619,8 +678,7 @@ export async function runBenchmark({
           record.testcase.instruction[record.testcase.instructionLanguage],
         groundTruth: record.testcase.groundTruth,
       },
-      output: attempts[attempts.length - 1].output,
-      profiling: aggregateProfiles(attempts),
+      ...attempts.at(-1),
       attempts,
     });
     await writeJson(

@@ -10,7 +10,7 @@ import type {
 
 const validateOptionalText = (
   value: unknown,
-  field: 'title' | 'description',
+  field: 'title' | 'description' | 'outputDescription',
   node: string,
 ): void => {
   if (
@@ -40,12 +40,22 @@ const validateInputSchema = (schema: unknown, node: string): void => {
   }
 };
 
+const validateOutputSchema = (schema: unknown, node: string): void => {
+  if (schema !== undefined && !(schema instanceof z.ZodType))
+    throw new NodeDefinitionError(
+      `Node "${node}" outputSchema must be a Zod schema.`,
+      { node, field: 'outputSchema' },
+    );
+};
+
 const validateDefinition = (options: {
   name: string;
   title?: unknown;
   description?: unknown;
   stringInputKey?: unknown;
   inputSchema?: unknown;
+  outputSchema?: unknown;
+  outputDescription?: unknown;
   execute: unknown;
 }): void => {
   if (!options || typeof options !== 'object') {
@@ -58,6 +68,11 @@ const validateDefinition = (options: {
 
   validateOptionalText(options.title, 'title', options.name);
   validateOptionalText(options.description, 'description', options.name);
+  validateOptionalText(
+    options.outputDescription,
+    'outputDescription',
+    options.name,
+  );
   if (
     options.stringInputKey !== undefined &&
     options.stringInputKey !== false &&
@@ -70,6 +85,7 @@ const validateDefinition = (options: {
     );
   }
   validateInputSchema(options.inputSchema, options.name);
+  validateOutputSchema(options.outputSchema, options.name);
 
   if (
     typeof options.stringInputKey === 'string' &&

@@ -1,12 +1,21 @@
-import type { ReactNode } from 'react';
+import { useLang } from '@rspress/core/runtime';
+import React, { type ReactNode } from 'react';
+
+function useReportUrl(href: string, testcaseId?: string) {
+  const lang = useLang();
+  if (!href) return href;
+
+  const url = new URL(href, globalThis.location?.href);
+  url.searchParams.set('lang', lang);
+  if (testcaseId) url.hash = `/testcases/${encodeURIComponent(testcaseId)}`;
+  return url.href;
+}
 
 export function GroundingBenchmarkReportLink({
   children,
   testcaseId,
 }: { children: ReactNode; testcaseId?: string }) {
-  const href = testcaseId
-    ? `${__MIDSCENE_GROUNDING_REPORT_URL__.split('#', 1)[0]}#/testcases/${encodeURIComponent(testcaseId)}`
-    : __MIDSCENE_GROUNDING_REPORT_URL__;
+  const href = useReportUrl(__MIDSCENE_GROUNDING_REPORT_URL__, testcaseId);
   return (
     <a className="rp-link" href={href} target="_blank" rel="noreferrer">
       {children}
@@ -15,11 +24,12 @@ export function GroundingBenchmarkReportLink({
 }
 
 export function GroundingBenchmarkPreview({ title }: { title: string }) {
-  if (!__MIDSCENE_GROUNDING_BRIEF_URL__) return null;
+  const src = useReportUrl(__MIDSCENE_GROUNDING_BRIEF_URL__);
+  if (!src) return null;
 
   return (
     <iframe
-      src={__MIDSCENE_GROUNDING_BRIEF_URL__}
+      src={src}
       title={title}
       loading="lazy"
       style={{

@@ -79,7 +79,7 @@ export function parseXMLPlanningResponse(
   let finalizeSuccess: boolean | undefined;
 
   if (completeGoalMatch) {
-    finalizeSuccess = completeGoalMatch[1] === 'true';
+    finalizeSuccess = completeGoalMatch[1].toLowerCase() === 'true';
     finalizeMessage = completeGoalMatch[2]?.trim() || undefined;
   }
 

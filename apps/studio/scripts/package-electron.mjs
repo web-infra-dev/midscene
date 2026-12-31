@@ -190,10 +190,7 @@ const macCpuTypeNames = new Map([
   [0x0000000c, 'arm'],
   [0x0100000c, 'arm64'],
 ]);
-const macTargetArchNames = new Map([
-  ['x64', 'x86_64'],
-  ['arm64', 'arm64'],
-]);
+const macPackageArch = 'arm64';
 
 export const shouldUseShellForCommand = (
   command,
@@ -381,6 +378,12 @@ export const buildArtifactBaseName = ({ version, platform, arch }) => {
     throw new Error('An Electron arch is required.');
   }
 
+  if (platform === 'darwin' && arch !== macPackageArch) {
+    throw new Error(
+      `Studio macOS packages only support ${macPackageArch} (Apple Silicon), received "${arch}".`,
+    );
+  }
+
   return `${packagedAppId}-v${normalizeReleaseVersion(version)}-${platform}-${arch}`;
 };
 
@@ -390,6 +393,10 @@ export const resolveDefaultPackageArch = (
 ) => {
   if (platform === 'win32') {
     return 'x64';
+  }
+
+  if (platform === 'darwin') {
+    return macPackageArch;
   }
 
   return hostArch;
@@ -1988,12 +1995,7 @@ export const readMacMachOArchitectures = async (filePath) => {
   }
 };
 
-export const collectMacNativeArchitectureIssues = async ({ appPath, arch }) => {
-  const expectedArch = macTargetArchNames.get(arch);
-  if (!expectedArch) {
-    throw new Error(`Unsupported macOS package architecture "${arch}".`);
-  }
-
+export const collectMacNativeArchitectureIssues = async ({ appPath }) => {
   const issues = [];
   const visitDirectory = async (dirPath) => {
     const entries = await fs.readdir(dirPath, { withFileTypes: true });
@@ -2013,10 +2015,10 @@ export const collectMacNativeArchitectureIssues = async ({ appPath, arch }) => {
       }
 
       const actualArchs = await readMacMachOArchitectures(entryPath);
-      if (actualArchs.length > 0 && !actualArchs.includes(expectedArch)) {
+      if (actualArchs.length > 0 && !actualArchs.includes(macPackageArch)) {
         issues.push({
           path: entryPath,
-          expectedArch,
+          expectedArch: macPackageArch,
           actualArchs,
         });
       }
@@ -2027,8 +2029,8 @@ export const collectMacNativeArchitectureIssues = async ({ appPath, arch }) => {
   return issues;
 };
 
-export const assertMacNativeCodeArchitectures = async ({ appPath, arch }) => {
-  const issues = await collectMacNativeArchitectureIssues({ appPath, arch });
+export const assertMacNativeCodeArchitectures = async ({ appPath }) => {
+  const issues = await collectMacNativeArchitectureIssues({ appPath });
   if (issues.length === 0) {
     return;
   }
@@ -2046,7 +2048,7 @@ export const assertMacNativeCodeArchitectures = async ({ appPath, arch }) => {
 
   throw new Error(
     [
-      `Packaged macOS app contains native code for the wrong architecture (${arch}).`,
+      `Packaged macOS app contains native code for the wrong architecture (${macPackageArch}).`,
       ...relativeIssues,
     ].join('\n'),
   );
@@ -2430,7 +2432,6 @@ export const packageStudioElectronApp = async ({
       await resolveMacPackagedAppBundlePath(packagedAppPath);
     await assertMacNativeCodeArchitectures({
       appPath: macAppBundlePath,
-      arch,
     });
     await signPackagedMacApp({
       appPath: macAppBundlePath,

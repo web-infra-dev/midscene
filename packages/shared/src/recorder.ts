@@ -136,6 +136,8 @@ export interface MidsceneRecorderMarkdownScreenshotAsset {
 export interface MidsceneRecorderMarkdownScreenshotOptions {
   baseDir?: string;
   maxScreenshots?: number;
+  /** Keep a path for each event in archives. Model inputs deduplicate by default. */
+  preserveEventPaths?: boolean;
 }
 
 export const DEFAULT_MIDSCENE_RECORDER_MARKDOWN_MAX_SCREENSHOTS = 20;
@@ -305,6 +307,8 @@ export function getMidsceneRecorderScreenshotsForLLM(
   events: MidsceneRecorderEvent[],
   maxScreenshots = 1,
 ) {
+  if (maxScreenshots <= 0) return [];
+
   return selectRecorderScreenshotCandidates(
     getRecorderScreenshotCandidates(events),
     maxScreenshots,
@@ -537,6 +541,7 @@ function selectRecorderScreenshotCandidates<
 
 function getRecorderScreenshotCandidates(
   events: MidsceneRecorderEvent[],
+  preserveEventPaths = false,
 ): RecorderScreenshotCandidate[] {
   const candidates: RecorderScreenshotCandidate[] = [];
   const seenScreenshots = new Set<string>();
@@ -549,7 +554,10 @@ function getRecorderScreenshotCandidates(
     }
 
     const screenshot = getRecorderEventScreenshot(event);
-    if (!screenshot || seenScreenshots.has(screenshot)) {
+    if (
+      !screenshot ||
+      (!preserveEventPaths && seenScreenshots.has(screenshot))
+    ) {
       continue;
     }
 
@@ -572,13 +580,19 @@ export function createMidsceneRecorderMarkdownScreenshotAssets(
   const maxScreenshots =
     options.maxScreenshots ??
     DEFAULT_MIDSCENE_RECORDER_MARKDOWN_MAX_SCREENSHOTS;
+  // Text-only retries can still carry the original recording's image data.
+  if (maxScreenshots <= 0) return [];
+
   const candidates: Array<
     RecorderScreenshotCandidate & {
       parsedScreenshot: NonNullable<ReturnType<typeof parseScreenshotDataUrl>>;
     }
   > = [];
 
-  for (const candidate of getRecorderScreenshotCandidates(events)) {
+  for (const candidate of getRecorderScreenshotCandidates(
+    events,
+    options.preserveEventPaths,
+  )) {
     const parsedScreenshot = parseScreenshotDataUrl(candidate.screenshot);
     if (parsedScreenshot) {
       candidates.push({

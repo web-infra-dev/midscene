@@ -351,6 +351,100 @@ describe('IOSWebDriverClient - WDA 5.x-7.x Compatibility', () => {
         'WDA element at index 0 has no element ID',
       );
     });
+
+    it('should bound both keyboard queries when a timeout budget is provided', async () => {
+      let now = 1000;
+      const nowSpy = rs.spyOn(Date, 'now').mockImplementation(() => now);
+      const makeRequestSpy = rs
+        .spyOn(client as any, 'makeRequest')
+        .mockImplementationOnce(async () => {
+          now += 120;
+          return { value: [] };
+        })
+        .mockResolvedValueOnce({ value: [{ ELEMENT: 'switcher' }] });
+
+      try {
+        await expect(client.isKeyboardVisible({ timeout: 500 })).resolves.toBe(
+          true,
+        );
+        expect(makeRequestSpy).toHaveBeenNthCalledWith(
+          1,
+          'POST',
+          '/session/test-session-id/elements',
+          {
+            using: 'predicate string',
+            value: 'type == "XCUIElementTypeKeyboard" AND visible == true',
+          },
+          { timeout: 500 },
+        );
+        expect(makeRequestSpy).toHaveBeenNthCalledWith(
+          2,
+          'POST',
+          '/session/test-session-id/elements',
+          {
+            using: 'predicate string',
+            value:
+              'type == "XCUIElementTypeButton" AND visible == true AND name IN[c] {"Next keyboard", "下一个键盘", "下一個鍵盤"}',
+          },
+          { timeout: 380 },
+        );
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+
+    it('should skip the switcher query when the timeout budget expires on the first lookup', async () => {
+      let now = 1000;
+      const nowSpy = rs.spyOn(Date, 'now').mockImplementation(() => now);
+      const makeRequestSpy = rs
+        .spyOn(client as any, 'makeRequest')
+        .mockImplementationOnce(async () => {
+          now += 500;
+          return { value: [] };
+        });
+
+      try {
+        await expect(client.isKeyboardVisible({ timeout: 500 })).resolves.toBe(
+          false,
+        );
+        expect(makeRequestSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+
+    it('should return false when the optional switcher lookup times out at the deadline after the first lookup succeeded', async () => {
+      let now = 1000;
+      const nowSpy = rs.spyOn(Date, 'now').mockImplementation(() => now);
+      rs.spyOn(client as any, 'makeRequest')
+        .mockImplementationOnce(async () => {
+          now += 490;
+          return { value: [] };
+        })
+        .mockImplementationOnce(async () => {
+          now = 1500;
+          throw new WebDriverRequestError('Request timeout after 10ms');
+        });
+
+      try {
+        await expect(client.isKeyboardVisible({ timeout: 500 })).resolves.toBe(
+          false,
+        );
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+
+    it('should still propagate non-timeout WDA errors on the switcher lookup', async () => {
+      const sessionError = new WebDriverRequestError('invalid session id', 404);
+      rs.spyOn(client as any, 'makeRequest')
+        .mockResolvedValueOnce({ value: [] })
+        .mockRejectedValueOnce(sessionError);
+
+      await expect(client.isKeyboardVisible({ timeout: 500 })).rejects.toBe(
+        sessionError,
+      );
+    });
   });
 
   describe('dismissKeyboard()', () => {

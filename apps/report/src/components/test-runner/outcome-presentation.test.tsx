@@ -1,15 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { RecoveryWarning, recoveryWarning } from './status-badge';
 import { CaseStatus, caseStatusLabel } from './view-primitives';
 
 describe('final outcome and recovery history', () => {
   it('keeps the final Passed label separate from its recovery explanation', () => {
     const html = renderToStaticMarkup(<CaseStatus status="passed" quiet />);
     expect(html).toContain('>passed</span>');
-    expect(renderToStaticMarkup(<RecoveryWarning />)).toContain(
-      `aria-label="${recoveryWarning}"`,
-    );
     expect(caseStatusLabel('passed', true)).toBe(
       'passed (earlier attempt failed)',
     );
@@ -20,7 +16,7 @@ describe('final outcome and recovery history', () => {
     'does not invent recovery history for %s',
     (status) => {
       const html = renderToStaticMarkup(<CaseStatus status={status} quiet />);
-      expect(html).not.toContain(recoveryWarning);
+      expect(html).not.toContain('passed after retry');
       expect(caseStatusLabel(status)).toBe(
         status === 'not-run' ? 'not run' : status,
       );

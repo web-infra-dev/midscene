@@ -1,6 +1,10 @@
 import type { DeviceAction } from '@midscene/core';
 import { findAllMidsceneLocatorField } from '@midscene/core/ai-model';
 import { buildDetailedLocateParam } from '@midscene/core/yaml';
+import {
+  isAgentAIContextKey,
+  legacyContextKey,
+} from '@midscene/shared/agent-tools/agent-context';
 import type {
   ExecutionOptions,
   FormValue,
@@ -207,6 +211,9 @@ export async function executeAction(
   value: FormValue,
   options: ExecutionOptions,
 ): Promise<unknown> {
+  // The wire format and saved Playground history may use either spelling.
+  if (isAgentAIContextKey(actionType))
+    actionType = legacyContextKey(actionType);
   const canForwardDeepThink =
     actionType === 'aiAct' || actionType === 'runMarkdown';
   if (!canForwardDeepThink && options.deepThink !== undefined) {

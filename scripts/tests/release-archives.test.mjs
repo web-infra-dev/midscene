@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -66,6 +67,42 @@ afterEach(() => {
 });
 
 describe('release highlights', () => {
+  it('names the missing file before changing the release workspace', () => {
+    const root = fixture();
+    const scripts = path.join(root, 'scripts');
+    fs.mkdirSync(scripts);
+    for (const file of [
+      'release.js',
+      'release-notes.mjs',
+      'format-release-notes.mjs',
+    ]) {
+      fs.copyFileSync(
+        new URL(`../${file}`, import.meta.url),
+        path.join(scripts, file),
+      );
+    }
+    fs.symlinkSync(
+      path.resolve('node_modules'),
+      path.join(root, 'node_modules'),
+      'junction',
+    );
+    fs.writeFileSync(path.join(root, 'package.json'), '{"version":"1.9.0"}');
+    highlight(root, 'en', '## New feature\n\nUseful details.');
+    fs.mkdirSync(path.join(root, 'dist'));
+
+    const result = spawnSync(
+      process.execPath,
+      ['scripts/release.js', '--version=minor'],
+      {
+        cwd: root,
+        encoding: 'utf8',
+      },
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('v1_10_0.highlight.zh.md');
+    expect(fs.existsSync(path.join(root, 'dist'))).toBe(true);
+  });
+
   it.each(['major', 'minor'])(
     'requires bilingual content for the %s input',
     (releaseType) => {
@@ -110,6 +147,35 @@ describe('release highlights', () => {
 });
 
 describe('release archives and site changelogs', () => {
+  it('quotes bare templates in new and archived PR titles only for MDX', () => {
+    const root = fixture();
+    const title = 'unify ${{ env/vars/steps }} and `use ${{ steps.id.data }}`';
+    const notes = `* feat(test): ${title} by @example in https://github.com/web-infra-dev/midscene/pull/3495`;
+    const expected = notes.replace(
+      '${{ env/vars/steps }}',
+      '`${{ env/vars/steps }}`',
+    );
+    for (const version of ['1.10.0', '1.10.1']) {
+      const body = writeReleaseArchives({
+        root,
+        version,
+        highlights: { en: '', zh: '' },
+        rawNotes: notes,
+      });
+      expect(body).toContain(notes);
+    }
+    for (const language of ['en', 'zh']) {
+      const page = fs.readFileSync(
+        path.join(root, 'apps/site/docs', language, 'changelog.mdx'),
+        'utf8',
+      );
+      expect(page.split('\n').filter((line) => line.startsWith('* '))).toEqual([
+        expected,
+        expected,
+      ]);
+    }
+  });
+
   it('rebuilds in semantic order, replaces reruns, and preserves both historical pages', () => {
     const root = fixture();
     const generate = (version, highlights) =>

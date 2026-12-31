@@ -41,7 +41,7 @@ new PuppeteerPageAgent(page: Page, options?: PuppeteerPageAgentOpt)
 const agent = new PuppeteerPageAgent(page, {
   forceSameTabNavigation: false,
 });
-await agent.aiAct('Click the login button');
+await agent.act('Click the login button');
 ```
 
 The Agent stays bound to the supplied page. By default, `forceSameTabNavigation: true` intercepts `window.open` and links with `target="_blank"` to open them in the current page. Set it to `false` to preserve new tabs; the Agent will not automatically switch to them.
@@ -141,11 +141,11 @@ const agent = await PuppeteerBrowserAgent.create(browser, {
   autoFollowNewPage: false,
 });
 const newPage = await agent.waitForNewPage(
-  () => agent.aiTap('Open details'),
+  () => agent.tap('Open details'),
   { timeout: 10000 },
 );
 await agent.setActivePage(newPage);
-await agent.aiAssert('The details page is open');
+await agent.assert('The details page is open');
 ```
 
 ## Configuration options {#web-options}
@@ -166,7 +166,7 @@ Both Agents also accept [shared Agent options](./reference/#agent-options), incl
 | `afterInvokeAction` | `(actionName: string, param: any) => Promise<void>` | Unset | Callback after an action |
 | `testRunner` | `PuppeteerPageAgentOpt['testRunner']` | Unset | Supplies base URL and cookie settings to Midscene Test’s Puppeteer Nodes |
 
-`inputStrategy: 'bulk'` requires `keyboardTypeDelay` to be omitted or set to `0`. Use `'sequential'` for delayed input. To wait for application readiness, use `aiWaitFor()` or Puppeteer’s own waiting APIs.
+`inputStrategy: 'bulk'` requires `keyboardTypeDelay` to be omitted or set to `0`. Use `'sequential'` for delayed input. To wait for application readiness, use `waitFor()` or Puppeteer’s own waiting APIs.
 
 ## Lifecycle {#lifecycle}
 
@@ -180,7 +180,7 @@ The Puppeteer Device’s `destroy()` does not close the supplied Page, BrowserCo
 
 ```typescript
 try {
-  await agent.aiAct('Submit the form');
+  await agent.act('Submit the form');
 } finally {
   await agent.destroy();
   // The caller closes page, context, or browser according to resource ownership.

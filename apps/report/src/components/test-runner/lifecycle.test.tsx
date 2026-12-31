@@ -394,12 +394,16 @@ describe('report lifecycle failures', () => {
     expect(html).toContain('runner-detail-debug-workbench');
     expect(html).toContain('Database connection refused.');
     expect(html).not.toContain('runner-not-run-message');
+    expect(html).not.toContain('>not run</span>');
     expect(html.match(/Database connection refused\./g)).toHaveLength(1);
     expect(html).not.toContain('authored execution');
     expect(html).not.toContain('Test plan');
     expect(html).not.toContain('aria-label="Attempts"');
     expect(html).not.toContain('Attempt 1');
-    expect(html).toContain('aria-label="Screenshot timeline"');
+    expect(html).not.toContain('aria-label="Case model token usage"');
+    expect(html).toMatch(
+      /<button[^>]*aria-label="Screenshot timeline"[^>]*aria-pressed="false"[^>]*disabled=""/,
+    );
     expect(html).not.toContain('aria-label="Execution visual timeline"');
   });
 

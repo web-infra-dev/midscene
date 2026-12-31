@@ -39,10 +39,12 @@ try {
   const data = JSON.parse(embedded.textContent) as BriefData;
   if (data.mode !== 'brief' || !data.scatter || !data.indexFilename)
     throw new Error('Invalid embedded benchmark data');
+  const lang = new URLSearchParams(window.location.search).get('lang');
+  const query = lang ? `?lang=${encodeURIComponent(lang)}` : '';
   const ReportLink = ({ href, ...props }: ScatterLinkProps) => (
     <a
       {...props}
-      href={`./${data.indexFilename}#${href}`}
+      href={`./${data.indexFilename}${query}#${href}`}
       target="_blank"
       rel="noreferrer"
     />

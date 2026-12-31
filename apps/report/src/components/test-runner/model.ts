@@ -506,7 +506,7 @@ const loadReportVisuals = (
   }
 };
 
-const evenlySample = <T>(items: readonly T[], limit: number): T[] => {
+export const evenlySample = <T>(items: readonly T[], limit: number): T[] => {
   if (items.length <= limit) return [...items];
   if (limit <= 1) return [items.at(-1)!];
   const indices = new Set<number>();

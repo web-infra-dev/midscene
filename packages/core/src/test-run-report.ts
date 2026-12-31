@@ -169,6 +169,8 @@ export interface TestRunReportPlannedStep {
   phase: TestRunReportStepPhase;
   stepIndex: number;
   node: string;
+  /** Original YAML key when the reported Node name differs. */
+  sourceNode?: string;
   title?: string;
   input: TestRunReportValue;
   inputMode: 'template' | 'resolved';
@@ -199,12 +201,20 @@ export interface TestRunReportDocumentPlan {
   afterAll: TestRunReportPlannedStep[];
 }
 
+export interface TestRunReportStepWarning {
+  code?: string;
+  title: string;
+  message?: string;
+}
+
 interface TestRunReportStepBase {
   id: string;
   planStepId?: string;
   phase: TestRunReportStepPhase;
   stepIndex: number;
   node: string;
+  /** Original YAML key when the reported Node name differs. */
+  sourceNode?: string;
   title?: string;
   continuedAfterError: boolean;
   /** Time spent waiting for a cancelled operation before this Step started. */
@@ -215,6 +225,8 @@ interface TestRunReportStepBase {
     data?: TestRunReportValue;
   };
   error?: TestRunReportError;
+  /** An optional model suggestion for this failed Step, independent of its error. */
+  aiAnalysis?: string;
   agentDetails?: TestRunReportAgentDetail[];
   agentDetailDiagnostic?: string;
   /** Usage survives even when screenshots or execution detail storage fails. */
@@ -236,6 +248,8 @@ export type TestRunReportStep = TestRunReportStepBase &
         startedAt: string;
         endedAt: string;
         durationMs: number;
+        /** Structured warnings emitted while this Step executed. */
+        warnings?: TestRunReportStepWarning[];
         notRunReason?: never;
         blockedBy?: never;
       }
@@ -246,6 +260,7 @@ export type TestRunReportStep = TestRunReportStepBase &
         startedAt?: never;
         endedAt?: never;
         durationMs?: never;
+        warnings?: never;
       }
   );
 

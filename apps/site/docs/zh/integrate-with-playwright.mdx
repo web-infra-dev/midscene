@@ -74,7 +74,7 @@ test('inspect another page', async ({ context, agentForPage }) => {
   await page.goto('https://todomvc.com/examples/react/dist/');
 
   const agent = await agentForPage(page);
-  await agent.aiAssert('The page contains a todo input');
+  await agent.assert('The page contains a todo input');
 });
 ```
 
@@ -105,14 +105,6 @@ export default defineConfig({
 ```
 
 - `type`：`'merged'`（默认）将所有用例合并为一份报告；`'separate'` 为每个用例生成独立的报告。
-- `outputFormat`：`'single-html'`（默认）将执行数据和截图内联到一个 HTML，支持离线打开；`'html-and-external-assets'` 将执行数据和截图保存为外部文件。
-
-使用 `'html-and-external-assets'` 模式时，需保持 HTML 文件与资源目录的相对路径不变，并通过本地 HTTP 服务预览报告（不支持直接通过 `file://` 协议打开）：
-
-```bash
-pnpm dlx serve midscene_run/report
-```
-
-启动后在浏览器中访问终端输出的服务地址即可。分享或归档此类报告时，请将 HTML 文件与对应的资源目录一并打包。
+- `outputFormat` 可选 `'single-html'`（默认）或 `'html-and-external-assets'`。前者将执行数据和截图打包为一个 HTML 文件。后者将执行数据同时写入 HTML 和外部 JSON，截图保存在 `screenshots/` 中。两种格式均可直接打开，分享目录报告时请保留整个目录。
 
 完整的示例工程可参考 [Playwright Test 示例项目](https://github.com/web-infra-dev/midscene-example/tree/main/playwright-testing-demo)。

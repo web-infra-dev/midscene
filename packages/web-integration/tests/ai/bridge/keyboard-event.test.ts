@@ -3,6 +3,9 @@ import {
   getBridgePageInCliSide,
 } from '@/bridge-mode/agent-cli-side';
 import { describe, expect, it, rs } from '@rstest/core';
+import { useDeviceSite } from '../../../../../scripts/e2e/use-site';
+
+const siteUrl = useDeviceSite();
 
 rs.setConfig({
   testTimeout: 3 * 60 * 1000,
@@ -19,7 +22,7 @@ describeIf(
   () => {
     it('page in cli side scroll down', async () => {
       const agent = new AgentOverChromeBridge();
-      await agent.connectNewTabWithUrl('https://www.baidu.com');
+      await agent.connectNewTabWithUrl(siteUrl('search.html'));
 
       await agent.aiAct('type "midscene" and hit Enter and scroll down');
       // sleep 3s
@@ -30,7 +33,7 @@ describeIf(
 
     it('page in cli side select all text', async () => {
       const agent = new AgentOverChromeBridge();
-      await agent.connectNewTabWithUrl('https://www.baidu.com');
+      await agent.connectNewTabWithUrl(siteUrl('search.html'));
 
       await agent.aiAct('type "Midscene" and hit Enter and select all text');
       // sleep 3s

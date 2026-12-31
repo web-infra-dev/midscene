@@ -144,24 +144,6 @@ const resolveTaskShotSize = (
   };
 };
 
-export const mergeTwoCameraState = (
-  cameraState1: TargetCameraState,
-  cameraState2: TargetCameraState,
-): TargetCameraState => {
-  const newLeft = Math.min(cameraState1.left, cameraState2.left);
-  const newTop = Math.min(cameraState1.top, cameraState2.top);
-  const newRight = Math.max(
-    cameraState1.left + cameraState1.width,
-    cameraState2.left + cameraState2.width,
-  );
-  const newWidth = newRight - newLeft;
-  return {
-    left: newLeft,
-    top: newTop,
-    width: newWidth,
-  };
-};
-
 export interface ReplayScriptsInfo {
   scripts: AnimationScript[];
   width?: number;
@@ -386,7 +368,7 @@ export const generateAnimationScripts = (
       if (
         i > startIndex &&
         execution.tasks[i].type === 'Planning' &&
-        execution.tasks[i].subType === 'Plan'
+        ['Plan', 'Step'].includes(execution.tasks[i].subType ?? '')
       ) {
         break;
       }
@@ -462,7 +444,7 @@ export const generateAnimationScripts = (
 
     if (task.type === 'Planning') {
       let locateElements: LocateResultElement[] = [];
-      if (task.subType === 'Plan') {
+      if (task.subType === 'Plan' || task.subType === 'Step') {
         const planTask = task as ExecutionTaskPlanning;
         const actions = planTask.output?.actions || [];
         if (actions.length > 0) {

@@ -46,6 +46,22 @@ const fetchFiles = () =>
   });
 
 describe('directory report loading', () => {
+  it.each(['file:///tmp/report/', 'https://reports.example/report/'])(
+    'uses the embedded export without fetching JSON at %s',
+    async (base) => {
+      document.head.innerHTML = `<base href="${base}">`;
+      document.body.innerHTML = `
+        <script type="midscene_web_dump">{"executions":[]}</script>
+        <script type="midscene_test_run_dump">{"cases":[]}</script>
+        <script type="midscene_report_artifact" data-loaded="true">"report.json"</script>`;
+      const before = document.body.innerHTML;
+      const fetcher = fetchFiles();
+      await hydrateDirectoryReport(document, fetcher);
+      expect(fetcher).not.toHaveBeenCalled();
+      expect(document.body.innerHTML).toBe(before);
+    },
+  );
+
   it('loads groups, metadata and runner relative to a relocated report', async () => {
     const fetcher = fetchFiles();
     await hydrateDirectoryReport(document, fetcher);

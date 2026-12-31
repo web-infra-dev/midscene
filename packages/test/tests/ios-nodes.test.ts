@@ -55,6 +55,9 @@ describe('IOSAgent Nodes', () => {
         'appSwitcher',
       ]),
     );
+    expect(registry.require('runWdaRequest').outputDescription).toBe(
+      'JSON response payload returned by WebDriverAgent.',
+    );
     const result = await runCollectedCase(
       collected([
         {

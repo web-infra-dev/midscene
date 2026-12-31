@@ -22,9 +22,9 @@ test('scroll through settings', async () => {
   if (!agent) throw new Error('Agent was not initialized');
 
   await agent.launch('com.android.settings');
-  await agent.aiWaitFor('The Settings app is visible');
-  await agent.aiAct('Scroll down one screen');
-  await agent.aiAssert('The Settings app is still visible');
+  await agent.waitFor('The Settings app is visible');
+  await agent.act('Scroll down one screen');
+  await agent.assert('The Settings app is still visible');
 });`,
   ios: (runnerImport: string) => `import 'dotenv/config';
 import { afterEach, beforeEach, test } from '${runnerImport}';
@@ -49,9 +49,9 @@ test('scroll through settings', async () => {
   if (!agent) throw new Error('Agent was not initialized');
 
   await agent.launch('com.apple.Preferences');
-  await agent.aiWaitFor('The Settings app is visible');
-  await agent.aiAct('Scroll down one screen');
-  await agent.aiAssert('The Settings app is still visible');
+  await agent.waitFor('The Settings app is visible');
+  await agent.act('Scroll down one screen');
+  await agent.assert('The Settings app is still visible');
 });`,
   harmonyos: (runnerImport: string) => `import 'dotenv/config';
 import { afterEach, beforeEach, test } from '${runnerImport}';
@@ -73,9 +73,9 @@ test('scroll through settings', async () => {
   if (!agent) throw new Error('Agent was not initialized');
 
   await agent.launch('com.huawei.hmos.settings');
-  await agent.aiWaitFor('The Settings app is visible');
-  await agent.aiAct('Scroll down one screen');
-  await agent.aiAssert('The Settings app is still visible');
+  await agent.waitFor('The Settings app is visible');
+  await agent.act('Scroll down one screen');
+  await agent.assert('The Settings app is still visible');
 });`,
   desktop: (runnerImport: string) => `import 'dotenv/config';
 import { afterEach, beforeEach, test } from '${runnerImport}';
@@ -96,9 +96,9 @@ afterEach(async () => {
 test('scroll through settings', async () => {
   if (!agent) throw new Error('Agent was not initialized');
 
-  await agent.aiWaitFor('The Settings app is visible');
-  await agent.aiAct('Scroll down one screen');
-  await agent.aiAssert('The Settings app is still visible');
+  await agent.waitFor('The Settings app is visible');
+  await agent.act('Scroll down one screen');
+  await agent.assert('The Settings app is still visible');
 });`,
 };
 

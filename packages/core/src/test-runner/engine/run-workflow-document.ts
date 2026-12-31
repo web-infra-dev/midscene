@@ -1,16 +1,18 @@
 import { isResourceRecoveryError } from '../errors';
 import type { CollectedCase, CollectedWorkflowDocument } from '../parser/types';
 import { buildTestRunReportPlan } from '../reporting/test-plan';
-import { createDocumentRuntime } from './document-runtime';
+import { validateWorkflowStepReferences } from '../step-references';
+import { createDocumentExecution } from './document-runtime';
 import {
   WorkflowExecutionFailure,
   asExecutionError,
 } from './execution-failure';
 import { decideRetry } from './result-metadata';
-import { runCollectedCase } from './run-collected-case';
+import { executeCollectedCase } from './run-collected-case';
 import type {
   CaseRunOutcome,
   CaseRunResult,
+  RunCollectedCaseOptions,
   RunWorkflowDocumentOptions,
   WorkflowDocumentExecutionResult,
   WorkflowDocumentRunResult,
@@ -47,7 +49,8 @@ export async function runWorkflowDocument<TContext = undefined>(
       'Workflow document retry must be a non-negative integer.',
     );
   }
-  const runtime = createDocumentRuntime(document, {
+  validateWorkflowStepReferences(document);
+  const { runtime, documentStepOutputs } = createDocumentExecution(document, {
     plan:
       options.plan ??
       buildTestRunReportPlan(document, {
@@ -124,7 +127,7 @@ export async function runWorkflowDocument<TContext = undefined>(
           let attemptFailure:
             | WorkflowExecutionFailure<CaseRunResult>
             | undefined;
-          const run = await runCollectedCase(collectedCase, {
+          const caseOptions: RunCollectedCaseOptions<TContext> = {
             resolveNode: options.resolveNode,
             beforeEach: document.lifecycle.beforeEach,
             afterEach: document.lifecycle.afterEach,
@@ -165,7 +168,12 @@ export async function runWorkflowDocument<TContext = undefined>(
             createRunId: createCaseRunId
               ? () => createCaseRunId(collectedCase, attemptIndex)
               : undefined,
-          }).catch((error: unknown) => {
+          };
+          const run = await executeCollectedCase(
+            collectedCase,
+            caseOptions,
+            documentStepOutputs,
+          ).catch((error: unknown) => {
             if (!(error instanceof WorkflowExecutionFailure)) throw error;
             attemptFailure = error as WorkflowExecutionFailure<CaseRunResult>;
             return attemptFailure.result;

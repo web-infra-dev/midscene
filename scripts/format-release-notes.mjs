@@ -43,7 +43,7 @@ const markdownSpecialCharacters = new Set([
 const conventionalTitlePattern =
   /^(?<type>[A-Za-z]+)(?:\((?<scope>[^)]*)\))?(?<breaking>!)?:/;
 const breakingTitlePattern = /^BREAKING(?:[ -]CHANGE)?:/i;
-const changeTitlePattern =
+export const changeTitlePattern =
   /^[*-] (?<title>.+?) by @[^ ]+ in (?<url>https:\/\/github\.com\/[^ ]+\/pull\/(?<pr>\d+))$/;
 const sectionHeadingPattern = /^(?<marker>#{2,6}) (?<title>.+)$/;
 const fullChangelogPattern = /^\*\*Full Changelog\*\*:/;

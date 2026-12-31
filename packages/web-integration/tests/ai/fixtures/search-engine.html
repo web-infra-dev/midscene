@@ -392,7 +392,7 @@
         for (const result of results) {
           html += `
           <div class="search-result" data-is-midscene="${result.isMidscene || false}">
-            <a class="result-title" href="${result.url}">${result.title}</a>
+            <a class="result-title" href="search-result.html?title=${encodeURIComponent(result.title)}">${result.title}</a>
             <div class="result-url">${result.url}</div>
             <div class="result-description">${result.description}</div>
           </div>

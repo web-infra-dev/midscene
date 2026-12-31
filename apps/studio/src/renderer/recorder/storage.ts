@@ -117,18 +117,18 @@ function withStore<T>(
         request.onsuccess = () => {
           result = request.result;
         };
-        request.onerror = () => {
-          reject(
-            request.error || new Error('Recorder database request failed'),
-          );
-        };
       }
 
       transaction.oncomplete = () => {
         db.close();
         resolve(result);
       };
-      transaction.onerror = () => {
+      transaction.onerror = (event) => {
+        // Errors bubble from every request, including the put before count().
+        const failed = event.target as IDBRequest;
+        reject(failed.error || new Error('Recorder database request failed'));
+      };
+      transaction.onabort = () => {
         db.close();
         reject(transaction.error || new Error('Recorder database failed'));
       };
@@ -177,10 +177,12 @@ export async function upsertStudioRecorderSession(
     return expired.map((item) => item.id);
   }
 
-  await withStore(SESSION_STORE, 'readwrite', (store) =>
-    store.put(safeSession),
-  );
-  return trimSessions();
+  const count = await withStore(SESSION_STORE, 'readwrite', (store) => {
+    store.put(safeSession);
+    // Count after the put in the same transaction, without cloning every event.
+    return store.count();
+  });
+  return count !== undefined && count <= MAX_SESSIONS ? [] : trimSessions();
 }
 
 export async function deleteStudioRecorderSession(

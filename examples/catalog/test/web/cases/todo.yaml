@@ -29,15 +29,15 @@ cases:
   - name: Manage TodoMVC with AI
     tags: [smoke, ai]
     steps:
-      - aiAct:
+      - act:
           prompt: Delete the Todo named "Learn Rust tomorrow".
           $:
             timeout: 180000
-      - aiAct:
+      - act:
           prompt: Mark the Todo named "Learn AI the day after tomorrow" as completed.
           $:
             timeout: 180000
-      - aiAssert:
+      - assert:
           prompt: >-
             The list displays exactly two Todo rows in total, counting both
             completed and incomplete rows. "Learn AI the day after tomorrow"

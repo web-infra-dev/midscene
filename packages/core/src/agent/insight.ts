@@ -74,7 +74,35 @@ export class Insight implements InsightAPI {
     };
   }
 
+  // Compatibility methods forward dynamically so subclasses can override the short API.
   async aiQuery<ReturnType = any>(
+    demand: ServiceExtractParam,
+    options: QueryOptions = defaultQueryOptions,
+  ): Promise<ReturnType> {
+    return this.query<ReturnType>(demand, options);
+  }
+
+  aiBoolean(...args: Parameters<typeof this.boolean>) {
+    return this.boolean(...args);
+  }
+
+  aiNumber(...args: Parameters<typeof this.number>) {
+    return this.number(...args);
+  }
+
+  aiString(...args: Parameters<typeof this.string>) {
+    return this.string(...args);
+  }
+
+  aiAsk(...args: Parameters<typeof this.ask>) {
+    return this.ask(...args);
+  }
+
+  aiAssert(...args: Parameters<typeof this.assert>) {
+    return this.assert(...args);
+  }
+
+  async query<ReturnType = any>(
     demand: ServiceExtractParam,
     options: QueryOptions = defaultQueryOptions,
   ): Promise<ReturnType> {
@@ -91,28 +119,28 @@ export class Insight implements InsightAPI {
     return output as ReturnType;
   }
 
-  async aiBoolean(
+  async boolean(
     prompt: TUserPrompt,
     options: QueryOptions = defaultQueryOptions,
   ): Promise<boolean> {
     return this.queryPrimitive('Boolean', 'aiBoolean', prompt, options);
   }
 
-  async aiNumber(
+  async number(
     prompt: TUserPrompt,
     options: QueryOptions = defaultQueryOptions,
   ): Promise<number> {
     return this.queryPrimitive('Number', 'aiNumber', prompt, options);
   }
 
-  async aiString(
+  async string(
     prompt: TUserPrompt,
     options: QueryOptions = defaultQueryOptions,
   ): Promise<string> {
     return this.queryPrimitive('String', 'aiString', prompt, options);
   }
 
-  async aiAsk(
+  async ask(
     prompt: TUserPrompt,
     options: QueryOptions = defaultQueryOptions,
   ): Promise<string> {
@@ -136,7 +164,7 @@ export class Insight implements InsightAPI {
     return output as ReturnType;
   }
 
-  async aiAssert(
+  async assert(
     assertion: TUserPrompt,
     message?: string,
     options?: AssertOptions,

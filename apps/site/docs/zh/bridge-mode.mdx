@@ -13,7 +13,7 @@ Chrome Bridge 通过 Midscene Chrome 插件，让 Node.js 脚本直接控制桌�
 
 ## 在 Playground 中验证模型和页面交互
 
-先在[开始使用](./get-started?platform=web&scene=playground)中选择 Web 和 Playground，在插件中保存模型配置，在 TodoMVC 中完成一次 `aiAct` 操作和 `aiAssert` 断言，并查看执行步骤和截图。
+先在[开始使用](./get-started?platform=web&scene=playground)中选择 Web 和 Playground，在插件中保存模型配置，在 TodoMVC 中完成一次 `act` 操作和 `assert` 断言，并查看执行步骤和截图。
 
 插件 Playground 直接操作当前页面，不经过 Node.js Bridge Server。完成体验后，还需要执行下面的连接检查，确认脚本进程可以通过插件控制 Chrome。
 
@@ -135,4 +135,4 @@ const agent = new AgentOverChromeBridge({
 
 ### 模型环境变量应该配置在哪里？
 
-调用 `aiAct`、`aiAssert` 等 AI 方法时，需在运行脚本的 Node.js 环境中完成[模型配置](./model-api-setup)。插件 Playground 中填写的模型配置仅作用于 Playground 自身，不会同步给 Node.js 脚本。此外，上方的连接验证脚本仅测试桥接通信，连接成功不代表模型配置已就绪。
+调用 `act`、`assert` 等 AI 方法时，需在运行脚本的 Node.js 环境中完成[模型配置](./model-api-setup)。插件 Playground 中填写的模型配置仅作用于 Playground 自身，不会同步给 Node.js 脚本。此外，上方的连接验证脚本仅测试桥接通信，连接成功不代表模型配置已就绪。

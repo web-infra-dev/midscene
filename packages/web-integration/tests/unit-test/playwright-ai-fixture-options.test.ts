@@ -26,6 +26,23 @@ rs.mock('@/playwright/agent', () => {
 import { PlaywrightAiFixture } from '@/playwright/ai-fixture';
 
 describe('PlaywrightAiFixture option forwarding', () => {
+  it('provides short and legacy fixtures together', () => {
+    const fixtures = PlaywrightAiFixture();
+    for (const key of [
+      'act',
+      'assert',
+      'query',
+      'tap',
+      'waitFor',
+      'aiAct',
+      'aiAssert',
+      'aiQuery',
+      'ai',
+    ]) {
+      expect(fixtures).toHaveProperty(key, expect.any(Function));
+    }
+  });
+
   beforeEach(() => {
     mockState.ctorOpts.length = 0;
     mockState.instances.length = 0;

@@ -6,13 +6,13 @@ https://todomvc.com/examples/react/dist/#/
 
 Keep the device unlocked with the browser in the foreground.
 
-1. In Playground, select `aiAct`, enter the following instruction, and run it:
+1. In Playground, select `act`, enter the following instruction, and run it:
 
 ```text
 Add a todo named "Try Midscene", then mark it as completed.
 ```
 
-2. Once the completed todo item appears on the page, switch to `aiAssert`, enter the following assertion, and run it:
+2. Once the completed todo item appears on the page, switch to `assert`, enter the following assertion, and run it:
 
 ```text
 The list contains a todo named "Try Midscene", and it is marked as completed.
@@ -20,13 +20,13 @@ The list contains a todo named "Try Midscene", and it is marked as completed.
 
 3. Confirm that the assertion passes and inspect the step-by-step screenshots in the results panel. At this point, device connectivity, screen capture, touch input, and model calls have all been verified together.
 
-4. (Optional) Switch to `aiQuery`, enter the following query, and run it:
+4. (Optional) Switch to `query`, enter the following query, and run it:
 
 ```text
 Return the visible todo items as {name: string, completed: boolean}[].
 ```
 
-The result contains each todo item's name and completion status. `aiQuery` extracts data from the current UI without changing the page.
+The result contains each todo item's name and completion status. `query` extracts data from the current UI without changing the page.
 
 If execution fails, check the failed step and error message: for missing screenshots or unresponsive touch input, see the [FAQ](../platforms/android#faq); for model request errors, see [Verify model connectivity](../model-config#verify-model-connectivity).
 

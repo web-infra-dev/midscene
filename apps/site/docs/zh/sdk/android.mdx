@@ -233,7 +233,7 @@ const device = new AndroidDevice('device-id', {
 
 关闭自动收起后，软键盘会一直停留在屏幕上，可能会遮挡下半屏内容。你可以通过以下方式处理：
 
-- 调用 `aiAct` 手动收起键盘，例如 `await agent.aiAct('点击键盘上的收起按钮')`；
+- 调用 `act` 手动收起键盘，例如 `await agent.act('点击键盘上的收起按钮')`；
 - 在设备上安装并切换至 [ADBKeyBoard](https://github.com/senzhk/ADBKeyBoard)——这是一个几乎不占屏幕空间的极简虚拟键盘，即使保持常驻也不会遮挡页面元素。
 
 ### 英文文本被 Android 输入法改写

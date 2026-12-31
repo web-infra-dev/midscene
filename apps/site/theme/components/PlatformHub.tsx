@@ -98,7 +98,7 @@ export function PlatformHub() {
             {t('platformsApiLabel')}
           </span>
           <code>
-            <span>await</span> agent.<strong>aiAct</strong>(
+            <span>await</span> agent.<strong>act</strong>(
             <span>'{t('platformsApiPrompt')}'</span>)
           </code>
         </div>

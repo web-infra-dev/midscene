@@ -386,9 +386,9 @@ describe('report issue ownership', () => {
       setupError: { name: 'Error', message: 'Project session failed.' },
     };
     expect(renderCase(dump, 0)).not.toContain('Model usage totals');
-    expect(renderOverview(dump)).toContain(
-      'Model usage totals are unavailable',
-    );
+    const overview = renderOverview(dump);
+    expect(overview).toContain('Model usage totals are unavailable');
+    expect(overview).not.toContain('Unavailable values are shown as');
     const standalone = renderCase(dump, 0, true);
     expect(standalone).toContain('Project session failed.');
     expect(standalone).toContain('View all 2 issues');

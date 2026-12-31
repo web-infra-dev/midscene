@@ -1,6 +1,7 @@
 export type {
   NodeResult,
   NodeReportTrace,
+  NodeReportWarning,
   NodeReportCollector,
   NodeExecutionReturn,
   NodeInputSchema,

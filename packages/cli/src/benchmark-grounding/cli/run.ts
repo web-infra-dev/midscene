@@ -1,13 +1,18 @@
 import path from 'node:path';
 import { progress } from '@clack/prompts';
 import { MIDSCENE_RECORD_MODEL_CALL } from '@midscene/shared/env';
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import dotenv from 'dotenv';
 import c from 'tinyrainbow';
 import { z } from 'zod';
 import { loadDatasetLicense, runBenchmark } from '../core';
 import { prepareRunMeta } from '../core/metadata';
-import { modelCallConfigSchema, reportMetaInputSchema } from '../core/schemas';
+import {
+  defaultLocateMode,
+  locateModeSchema,
+  modelCallConfigSchema,
+  reportMetaInputSchema,
+} from '../core/schemas';
 import { formatDuration, printHeader, printResult, write } from './output';
 import { prepareTestcases } from './prepare';
 import { writeReport } from './report';
@@ -35,6 +40,11 @@ export function runCommand() {
       '--models <name...>',
       'Exact model display names to run (name when displayName is omitted). Defaults to all configured models.',
     )
+    .addOption(
+      new Option('--locate-mode <mode>', 'How to locate the target.')
+        .choices(locateModeSchema.options)
+        .default(defaultLocateMode),
+    )
     .option('--concurrency <number>', 'Global attempt concurrency.', '64')
     .option('--retries <number>', 'Retries after an execution error.', '2')
     .option(
@@ -45,6 +55,7 @@ export function runCommand() {
     .option('--no-report', 'Skip report generation and opening.')
     .option('--no-open', 'Generate the report without opening a browser.')
     .action(async (options) => {
+      const locateMode = locateModeSchema.parse(options.locateMode);
       dotenv.config({ path: path.resolve('.env'), override: false });
       const raw = process.env.MIDSCENE_GROUNDING_EVALUATION_CONFIG;
       if (!raw)
@@ -101,7 +112,7 @@ export function runCommand() {
       const total = models.length * testcases.length;
       write(
         ` ${c.bold('Models')} ${models.length} ${c.dim('·')} ${c.bold('Testcases')} ${testcases.length} ${c.dim('·')} ${c.bold('Tests')} ${total}`,
-        ` ${c.dim(`Concurrency ${concurrency} · Retries ${retries} · Timeout ${formatDuration(timeoutMs)}`)}`,
+        ` ${c.dim(`Locate mode ${locateMode} · Concurrency ${concurrency} · Retries ${retries} · Timeout ${formatDuration(timeoutMs)}`)}`,
         ` ${c.dim(`Output ${path.resolve(options.output)}`)}`,
         '',
       );
@@ -124,6 +135,7 @@ export function runCommand() {
         models,
         meta: runMeta,
         outputDirectory: options.output,
+        locateMode,
         concurrency,
         retries,
         timeoutMs,

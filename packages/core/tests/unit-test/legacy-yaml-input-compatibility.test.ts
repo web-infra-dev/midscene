@@ -192,6 +192,20 @@ const forbidden = [
     input: { sleep: 0 },
     error: 'ms for sleep must be greater than 0',
   },
+  ...[
+    'act',
+    'input',
+    'query',
+    'assert',
+    'locate',
+    'tap',
+    'swipe',
+    'dragAndDrop',
+  ].map((key) => ({
+    id: `unsupported short Agent name ${key}`,
+    input: { [key]: 'target' },
+    error: 'unknown flowItem in yaml',
+  })),
   {
     id: 'unknown action',
     input: { unknownAction: 'target' },

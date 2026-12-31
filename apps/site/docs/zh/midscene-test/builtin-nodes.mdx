@@ -1,5 +1,7 @@
 # 各平台预置 Node
 
+Agent SDK 和 Midscene Test（`cases/steps`）推荐使用 `act`、`query`、`assert` 等短名。原有的 `aiAct`、`aiQuery`、`aiAssert` 等名称仍然可用，参数和返回值保持不变。
+
 Midscene Test 将可在 YAML 用例与生命周期钩子中调用的每一个能力称为 **Node（节点）**。
 
 当你在 `midscene.config.ts` 中通过 `createMidsceneNodes({ agentClass, getAgent })` 注册官方 Agent 时，框架会自动注入通用 AI 能力以及对应平台的官方预置 Node。本文汇总各平台开箱即用的预置 Node 列表、参数结构与常见调用方式。
@@ -16,8 +18,8 @@ YAML 用例支持两种传参方式：
    ```yaml
    steps:
      - gotoUrl: https://bing.com
-     - aiAct: 搜索 Midscene 并进入官网
-     - aiAssert: 页面标题包含 Midscene
+     - act: 搜索 Midscene 并进入官网
+     - assert: 页面标题包含 Midscene
    ```
 2. **对象传参**：当需要配置多个字段或可选参数时，以键值对展开传参；无参数的 Node 传入 `{}`：
    ```yaml
@@ -40,29 +42,29 @@ YAML 用例支持两种传参方式：
 
 | Node | 字符串简写 | 描述 | 主要参数 |
 | --- | --- | --- | --- |
-| `aiAct` | `prompt` | 根据自然语言意图规划并执行复合操作。 | `prompt`（操作目标描述，支持传入参考图）、`options`（如 `deepThink`） |
-| `aiAssert` | `prompt` | 验证当前界面是否符合预期结果；若不符合则步骤失败并中断用例。 | `prompt`（断言条件）、`message`（失败时的自定义提示）、`options` |
-| `aiWaitFor` | `prompt` | 持续轮询，直到界面出现指定的自然语言状态；超时则抛出异常。 | `prompt`（等待条件）、`options`（`timeoutMs` 超时时长、`checkIntervalMs` 轮询间隔） |
+| `act` | `prompt` | 根据自然语言意图规划并执行复合操作。 | `prompt`（操作目标描述，支持传入参考图）、`options`（如 `deepThink`） |
+| `assert` | `prompt` | 验证当前界面是否符合预期结果；若不符合则步骤失败并中断用例。 | `prompt`（断言条件）、`message`（失败时的自定义提示）、`options` |
+| `waitFor` | `prompt` | 持续轮询，直到界面出现指定的自然语言状态；超时则抛出异常。 | `prompt`（等待条件）、`options`（`timeoutMs` 超时时长、`checkIntervalMs` 轮询间隔） |
 
 ```yaml filename=示例：核心-AI-用例
 cases:
   - name: 搜索商品并验证结果
     steps:
-      - aiAct: 在搜索框中输入“马克杯”并点击搜索
-      - aiWaitFor: 搜索结果列表加载完成
-      - aiAssert: 结果列表中至少展示一款马克杯商品
+      - act: 在搜索框中输入“马克杯”并点击搜索
+      - waitFor: 搜索结果列表加载完成
+      - assert: 结果列表中至少展示一款马克杯商品
 ```
 
 ### 其他原子操作与进阶节点
 
-GUI Agent SDK 上的其他原子操作方法（如 `aiTap`、`aiHover`、`aiInput`、`aiKeyboardPress`、`aiScroll`、`aiDragAndDrop` 等）同样可以在 YAML 中直接作为 Node 调用。
+GUI Agent SDK 上的其他原子操作方法（如 `tap`、`hover`、`input`、`keyboardPress`、`scroll`、`dragAndDrop` 等）同样可以在 YAML 中直接作为 Node 调用。
 
 不过，**出于测试用例的健壮性考虑，不建议在 YAML 中编写过于细致的流程编排**：
 - 如果将操作拆解为大量的微观点击、聚焦与滚动，不仅会让 YAML 脚本冗长，而且当界面布局发生微调时容易导致用例断裂；
-- 通常应优先使用 `aiAct` 表达用户的业务意图（如“在搜索框输入马克杯并点击搜索”），交由视觉模型自动规划底层的操作步骤。
+- 通常应优先使用 `act` 表达用户的业务意图（如“在搜索框输入马克杯并点击搜索”），交由视觉模型自动规划底层的操作步骤。
 
 此外，以下辅助与进阶能力也已注入全局运行时：
-- **数据提取与问答**：如 `aiQuery`（结构化数据提取）、`aiBoolean` / `aiString` / `aiNumber` / `aiAsk`（界面内容提取与问答）。
+- **数据提取与问答**：如 `query`（结构化数据提取）、`boolean` / `string` / `number` / `ask`（界面内容提取与问答）。
 - **环境指引与报告记录**：`setAIContext`（为后续 AI 操作注入业务规则或通用弹窗处理指引）、`recordToReport`（向测试报告写入自定义记录或快照）。
 - **基础等待与执行**：`wait`（框架级可取消等待，接收 `{ duration, unit }` 参数）、`sleep`（Agent 级等待）、`javascript`（执行脚本）。
 
@@ -92,8 +94,8 @@ beforeEach:
 cases:
   - name: 体验待办列表
     steps:
-      - aiAct: 在输入框输入“购买牛奶”，按下回车
-      - aiAssert: 列表中出现“购买牛奶”
+      - act: 在输入框输入“购买牛奶”，按下回车
+      - assert: 列表中出现“购买牛奶”
 ```
 
 ---
@@ -123,10 +125,10 @@ beforeEach:
 cases:
   - name: 查看商品详情并返回
     steps:
-      - aiAct: 点击首页推荐的第一款商品
-      - aiAssert: 进入商品详情页，展示立即购买按钮
+      - act: 点击首页推荐的第一款商品
+      - assert: 进入商品详情页，展示立即购买按钮
       - back: {}
-      - aiAssert: 回到商城首页
+      - assert: 回到商城首页
 ```
 
 ### iOS（`@midscene/ios`）
@@ -146,7 +148,7 @@ beforeEach:
 cases:
   - name: 打开系统设置并返回桌面
     steps:
-      - aiAssert: 看到设置首页列表
+      - assert: 看到设置首页列表
       - home: {}
 ```
 
@@ -168,12 +170,12 @@ beforeEach:
 cases:
   - name: 新建一条便签
     steps:
-      - aiTap: 右下角新建按钮
-      - aiInput:
+      - tap: 右下角新建按钮
+      - input:
           prompt: 便签正文输入框
           value: 准备测试数据
       - back: {}
-      - aiAssert: 便签列表中展示了“准备测试数据”
+      - assert: 便签列表中展示了“准备测试数据”
 ```
 
 ---
@@ -182,8 +184,8 @@ cases:
 
 桌面端（macOS、Windows、Linux）依托全套[全平台通用 Node](#全平台通用-node)开展自动化测试：
 
-- 通过 `aiAct`、`aiTap`、`aiDoubleClick`、`aiRightClick` 直接对本地应用窗口、系统菜单栏及对话框进行视觉定位与操作。
-- 通过 `aiKeyboardPress` 输入快捷键（例如聚焦、保存等操作）。
+- 通过 `act`、`tap`、`doubleClick`、`rightClick` 直接对本地应用窗口、系统菜单栏及对话框进行视觉定位与操作。
+- 通过 `keyboardPress` 输入快捷键（例如聚焦、保存等操作）。
 - 当遇到特定复杂的桌面端底层准备逻辑时，可以通过[开发自定义 Node](./extend)补充桌面脚本或系统调用。
 
 ---

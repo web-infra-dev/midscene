@@ -1,3 +1,4 @@
+import { useLang } from '@rspress/core/runtime';
 import { Link } from '@rspress/core/theme-original';
 import {
   ArrowRight,
@@ -68,16 +69,16 @@ const screenshotTokenMetrics: Record<
 > = metrics.screenshotTokenSamples;
 // Featured family representatives, ordered from highest to lowest report Economy.
 const featured = [
+  'seed-2.0-mini',
   'deepseek-v4.1-flash',
   'hy4-flash',
-  'seed-2.0-mini',
-  'mimo-v2.6-flash',
+  'qwen4-35b',
   'ling-3.2-flash',
   'gpt-6-luna',
-  'qwen3.8-flash',
+  'mimo-v2.6-flash',
   'step-3.7-flash',
-  'kimi-k3',
   'gemini-3.8-flash',
+  'kimi-k3',
 ].flatMap((name) => models.filter(({ model }) => model === name));
 
 const modelsByFamily = new Map<string, Model[]>();
@@ -103,6 +104,7 @@ const modelFamilies: Record<string, { setupAnchor: string; prefix?: string }> =
     Jev: { setupAnchor: 'jev', prefix: 'jev-' },
     Kimi: { setupAnchor: 'kimi', prefix: 'kimi-' },
     Ling: { setupAnchor: 'ant-ling', prefix: 'ling-' },
+    Meta: { setupAnchor: 'muse-ember' },
     MiMo: { setupAnchor: 'xiaomi-mimo', prefix: 'mimo-' },
     Qwen: { setupAnchor: 'qwen', prefix: 'qwen' },
     StepFun: { setupAnchor: 'stepfun', prefix: 'step-' },
@@ -318,11 +320,15 @@ export function GroundingModelShowcase({
   showSourceLink?: boolean;
   showChatGptApiCredit?: boolean;
 } = {}) {
+  const lang = useLang();
   const t = useI18n();
   const tUrl = useI18nUrl();
   const featuredPanelId = useId();
   const familyPanelId = useId();
-  const [selected, setSelected] = useState(featured[0] ?? models[0]);
+  const prioritizeChatGptCredit = showChatGptApiCredit && lang === 'en';
+  const [selected, setSelected] = useState<Model>(() =>
+    prioritizeChatGptCredit ? chatGptApiCredit : (featured[0] ?? models[0]),
+  );
   const [view, setView] = useState<'featured' | 'family'>('featured');
   const [platform, setPlatform] = useState<Platform>('mobile');
   const [selectedResolutions, setSelectedResolutions] = useState<
@@ -394,6 +400,26 @@ export function GroundingModelShowcase({
     );
   };
 
+  const chatGptCreditButton = showChatGptApiCredit ? (
+    <button
+      className="grounding-showcase__credit-option"
+      type="button"
+      aria-pressed={usesChatGptCredit}
+      onClick={() => setSelected(chatGptApiCredit)}
+    >
+      <ModelLogo family={chatGptApiCredit.family} size={18} />
+      <span className="grounding-showcase__model-label">
+        <strong>ChatGPT Pro</strong>
+        <small>
+          {t('groundingShowcaseApiCreditLabel').replace(
+            '{amount}',
+            creditAmount,
+          )}
+        </small>
+      </span>
+    </button>
+  ) : null;
+
   return (
     <div className="grounding-showcase">
       <div className="grounding-showcase__panel grounding-showcase__picker">
@@ -433,26 +459,9 @@ export function GroundingModelShowcase({
             id={featuredPanelId}
             role="tabpanel"
           >
+            {prioritizeChatGptCredit && chatGptCreditButton}
             {featured.map(renderModelButton)}
-            {showChatGptApiCredit && (
-              <button
-                className="grounding-showcase__credit-option"
-                type="button"
-                aria-pressed={usesChatGptCredit}
-                onClick={() => setSelected(chatGptApiCredit)}
-              >
-                <ModelLogo family={chatGptApiCredit.family} size={18} />
-                <span className="grounding-showcase__model-label">
-                  <strong>ChatGPT Pro</strong>
-                  <small>
-                    {t('groundingShowcaseApiCreditLabel').replace(
-                      '{amount}',
-                      creditAmount,
-                    )}
-                  </small>
-                </span>
-              </button>
-            )}
+            {!prioritizeChatGptCredit && chatGptCreditButton}
           </div>
         ) : (
           <div
@@ -580,7 +589,7 @@ export function GroundingModelShowcase({
               <strong>{t('groundingCardTitle')}</strong>
             </div>
             <p className="grounding-showcase__benchmark-desc">
-              {t('groundingCardDesc')}
+              {t('groundingCardDesc').replace('{count}', String(models.length))}
             </p>
           </div>
           <Link className="grounding-showcase__benchmark-cta" href={reportUrl}>

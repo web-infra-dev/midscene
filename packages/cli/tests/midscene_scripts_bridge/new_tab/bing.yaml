@@ -1,5 +1,6 @@
+# For manual runs, start node scripts/e2e/site-server.js from the repo root and export the printed URL.
 target:
-  url: https://www.bing.com
+  url: ${MIDSCENE_FIXTURE_URL}search.html
   bridgeMode: newTabWithUrl
 tasks:
   - name: search weather

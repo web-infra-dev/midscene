@@ -64,6 +64,16 @@ export function getStepIssueTitle(
 }
 
 export function getIssuePresentation(issue: ReportIssue) {
+  if (issue.origin === 'step-warning') {
+    const title = issue.title?.trim() || issue.message;
+    const trimmedMessage = issue.message.trim();
+    return {
+      title,
+      message:
+        trimmedMessage && trimmedMessage !== title ? trimmedMessage : undefined,
+      reasons: [],
+    };
+  }
   const title = issue.title ?? titles[issue.code] ?? issue.message;
   const usage = issue.context?.modelUsage as
     | { collection?: { fields?: Record<string, string> } }
@@ -84,7 +94,7 @@ export function getIssuePresentation(issue: ReportIssue) {
     : issue.code === 'PARTIAL_MODEL_METRICS'
       ? usageImpact
       : issue.code === 'MODEL_METRICS_UNKNOWN'
-        ? 'The report could not collect reliable model usage totals. Unavailable values are shown as —.'
+        ? 'The report could not collect reliable model usage totals.'
         : [
               'REPORT_SNAPSHOT_FAILED',
               'NODE_EXECUTION_ERROR',

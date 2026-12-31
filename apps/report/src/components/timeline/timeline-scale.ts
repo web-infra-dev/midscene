@@ -16,14 +16,14 @@ export const formatTimelineTime = (timeMs: number): string => {
   const sign = timeMs < 0 ? '-' : '';
   const milliseconds = Math.round(Math.abs(timeMs));
   if (milliseconds < 2_000) {
-    return `${milliseconds ? sign : ''}${milliseconds} ms`;
+    return `${milliseconds ? sign : ''}${milliseconds}ms`;
   }
 
   const seconds = Math.round(milliseconds / 100) / 10;
-  if (seconds < 60) return `${sign}${seconds} s`;
+  if (seconds < 60) return `${sign}${seconds}s`;
 
   const totalSeconds = Math.round(milliseconds / 1_000);
-  return `${sign}${Math.floor(totalSeconds / 60)}m ${totalSeconds % 60}s`;
+  return `${sign}${Math.floor(totalSeconds / 60)}m${totalSeconds % 60}s`;
 };
 
 export const pickNiceStep = (roughStepMs: number): number => {
@@ -36,7 +36,7 @@ export const pickNiceStep = (roughStepMs: number): number => {
   const factor =
     NICE_STEP_FACTORS.find((candidate) => candidate >= normalized) ?? 10;
 
-  // Sub-ms ticks would collapse into duplicate labels such as "0 ms".
+  // Sub-ms ticks would collapse into duplicate labels such as "0ms".
   return Math.max(1, factor * magnitude);
 };
 

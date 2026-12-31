@@ -228,7 +228,7 @@ export function AgentVisionComparison() {
                         >
                           <span className="vc-vision-tag">
                             <ShieldCheck size={10} strokeWidth={2.2} />
-                            <span>aiAssert</span>
+                            <span>assert</span>
                           </span>
 
                           <div className="vc-hero-stack">

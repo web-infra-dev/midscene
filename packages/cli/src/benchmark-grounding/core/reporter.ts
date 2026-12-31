@@ -13,9 +13,11 @@ import {
 } from './report-files';
 import {
   type LoadedTestcase,
+  type LocateMode,
   type ReportMeta,
   type ReportSummary,
   type Result,
+  defaultLocateMode,
   reportMetaSchema,
   resultSchema,
   sha256Schema,
@@ -131,17 +133,13 @@ function collectScreenshotTokenFits(
   screenshotAreas: Map<string, number>,
 ): ReportMetrics['screenshotTokenFits'] {
   const samplesByModel = new Map<string, ScreenshotTokenSample[]>();
-  for (const { input, attempts } of results) {
-    const final = attempts.at(-1);
-    if (
-      final?.profiling.usageStatus !== 'complete' ||
-      final.output.type === 'ERROR'
-    )
+  for (const { input, output, profiling } of results) {
+    if (output.type === 'ERROR' || profiling.usageStatus !== 'complete')
       continue;
     const {
       totalPromptTokens: inputTokens,
       totalCompletionTokens: outputTokens,
-    } = final.profiling;
+    } = profiling;
     if (inputTokens === undefined || outputTokens === undefined) continue;
     const area = screenshotAreas.get(input.testcase);
     if (area === undefined)
@@ -161,7 +159,7 @@ function collectScreenshotTokenFits(
 
 async function assembleReport({
   testcases,
-  results,
+  results: recordedResults,
   meta,
   models,
   evaluationId,
@@ -174,6 +172,11 @@ async function assembleReport({
   evaluationId: string;
   datasetLicenses?: string[];
 }): Promise<ReportBundle> {
+  // Earlier runs accumulated failed attempts in the top-level profile.
+  const results = recordedResults.map((result) => ({
+    ...result,
+    profiling: result.attempts.at(-1)!.profiling,
+  }));
   const files: ReportBundle['files'] = new Map();
   const screenshotAreas = new Map<string, number>();
   const entries = browserTestcases(
@@ -526,6 +529,7 @@ export async function mergeReports({
   const testcases = new Map<string, LoadedTestcase>();
   const results = new Map<string, Result>();
   const datasetLicenses = new Set<string>();
+  const locateModes = new Set<LocateMode>();
   const models = new Map<string, NonNullable<ReportMeta['models']>[string]>();
   const families = new Map<
     string,
@@ -568,6 +572,10 @@ export async function mergeReports({
       for (const license of data.datasetLicenses ?? [])
         datasetLicenses.add(license);
       const meta = validateReportMeta(data.meta);
+      locateModes.add(meta.locateMode ?? defaultLocateMode);
+      if (locateModes.size > 1) {
+        throw new Error('Cannot combine aiLocate and aiAct benchmark results');
+      }
       if (
         !isDeepStrictEqual(
           [...data.models].sort(),
@@ -653,6 +661,7 @@ export async function mergeReports({
   const evaluationId = String(Date.now());
   const meta = {
     evaluationId,
+    locateMode: locateModes.values().next().value ?? defaultLocateMode,
     models: Object.fromEntries(models),
     families: Object.fromEntries(families),
   };

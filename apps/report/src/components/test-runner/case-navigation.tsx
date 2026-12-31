@@ -1,11 +1,7 @@
 import { SearchOutlined } from '@ant-design/icons';
 import { Popover } from 'antd';
 import { useRef, useState } from 'react';
-import {
-  type RunnerCaseView,
-  caseRecoveredAfterFailure,
-  getCaseFailure,
-} from './model';
+import { type RunnerCaseView, getCaseFailure } from './model';
 import { type OverviewProject, projectDisplayName } from './overview-model';
 import { StudioIcon } from './studio-primitives';
 import { StepStatus, formatDuration } from './view-primitives';
@@ -106,7 +102,6 @@ export function CaseNavigation(props: CaseNavigationProps) {
                       status={
                         item.status === 'passed' ? 'success' : item.status
                       }
-                      recovered={caseRecoveredAfterFailure(item)}
                     />
                     <span
                       className="runner-switcher-name"
@@ -145,10 +140,6 @@ export function CaseNavigation(props: CaseNavigationProps) {
             {props.caseName}
           </span>
         ) : null}
-        <span className="runner-case-index">
-          {cases.findIndex((item) => item.key === props.currentCaseKey) + 1}/
-          {cases.length}
-        </span>
         <StudioIcon name="down" />
       </button>
     </Popover>

@@ -17,6 +17,7 @@ export interface DeviceSize {
 }
 
 export interface DeviceInteractionLayerProps {
+  restoreWindowFocus?: () => Promise<void>;
   enabled: boolean;
   deviceSize?: DeviceSize | null;
   onTap?: (point: { x: number; y: number }) => void | Promise<void>;
@@ -194,6 +195,7 @@ export function inscribedContentRect(
 export function DeviceInteractionLayer({
   enabled,
   deviceSize,
+  restoreWindowFocus,
   onTap,
   onSwipe,
   scrollEnabled = false,
@@ -226,6 +228,13 @@ export function DeviceInteractionLayer({
     }
   }, [keyboardEnabled]);
 
+  // Invalidate pending native focus requests when the recorder stops or changes.
+  useEffect(() => {
+    return () => {
+      keyboardFocusRequestIdRef.current++;
+    };
+  }, [restoreWindowFocus]);
+
   const refocusKeyboardSinkAfterTap = useCallback(
     (focusRequestId: number, interaction: void | Promise<void>) => {
       if (!keyboardEnabled) return;
@@ -237,12 +246,20 @@ export function DeviceInteractionLayer({
               keyboardArmedRef.current &&
               keyboardFocusRequestIdRef.current === focusRequestId
             ) {
+              // A forwarded native click can leave the sink selected in the DOM
+              // while the Windows foreground window belongs to the target.
+              if (
+                restoreWindowFocus &&
+                keyboardSinkRef.current?.isConnected &&
+                !document.hasFocus()
+              )
+                void restoreWindowFocus().catch(() => window.focus());
               focusKeyboardSink();
             }
           }, 0);
         });
     },
-    [focusKeyboardSink, keyboardEnabled],
+    [focusKeyboardSink, keyboardEnabled, restoreWindowFocus],
   );
 
   const positionKeyboardSink = useCallback(

@@ -2,6 +2,7 @@ import type { TestRunReportStep } from '@midscene/core';
 import { describe, expect, it } from '@rstest/core';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { RunnerExecutionPanel } from './execution-panel';
+import { getStepIssues } from './issues';
 
 const step = (
   id: string,
@@ -19,6 +20,46 @@ const step = (
 });
 
 describe('execution panel', () => {
+  it('opens all groups on entry even when a main step is selected', () => {
+    const html = renderToStaticMarkup(
+      <RunnerExecutionPanel
+        groups={[
+          { label: 'Setup', steps: [step('open', 'beforeEach')] },
+          { label: 'Steps', steps: [step('aiAct')] },
+          { label: 'Teardown', steps: [step('close', 'afterEach')] },
+        ]}
+        selectedStepId="aiAct"
+        onSelect={() => {}}
+      />,
+    );
+    expect(html.match(/aria-expanded="true"/g)).toHaveLength(3);
+    expect(html.match(/>#\d+<\/span>/g)).toEqual([
+      '>#1</span>',
+      '>#2</span>',
+      '>#3</span>',
+    ]);
+    expect(html).not.toContain('class="runner-detail-step-list" hidden');
+  });
+
+  it('shows a distinct description without repeating the step name', () => {
+    const html = renderToStaticMarkup(
+      <RunnerExecutionPanel
+        groups={[
+          {
+            label: 'Steps',
+            steps: [
+              step('cart.verify'),
+              { ...step('fixture.prepare'), title: 'Fixture ready' },
+            ],
+          },
+        ]}
+        onSelect={() => {}}
+      />,
+    );
+    expect(html.match(/>cart\.verify</g)).toHaveLength(1);
+    expect(html).toContain('>Fixture ready<');
+  });
+
   it('retains the full step name in a hover hint independently of recording indicators', () => {
     const name = 'demo.applyProjectOutcomeWithALongCustomNodeName';
     const html = renderToStaticMarkup(
@@ -73,6 +114,30 @@ describe('execution panel', () => {
     expect(html).toContain('Step warning');
     expect(html).toContain('is-success');
     expect(html).not.toContain('is-error');
+  });
+
+  it('shows the warning icon on passed Steps that emitted structured warnings', () => {
+    const warnedStep: TestRunReportStep = {
+      ...step('playwright'),
+      warnings: [
+        {
+          code: 'EXPECT_FALLBACK',
+          title: 'Expectation verified via AI fallback',
+          message: 'Playwright expect failed; screenshot assertion passed.',
+        },
+      ],
+    };
+    const html = renderToStaticMarkup(
+      <RunnerExecutionPanel
+        groups={[{ label: 'Steps', steps: [warnedStep] }]}
+        issues={new Map([[warnedStep.id, getStepIssues(warnedStep)]])}
+        onSelect={() => {}}
+      />,
+    );
+    expect(html).toContain('runner-step-warning');
+    expect(html).toContain('Step warning');
+    expect(html).toContain('is-success');
+    expect(html).not.toContain('is-failed');
   });
 
   it('keeps the selected step and timeline without playback controls', () => {

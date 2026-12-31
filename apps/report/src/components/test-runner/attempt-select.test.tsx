@@ -3,6 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createTestReportFixture } from '../../../e2e/fixtures/test-report.mjs';
 import { AttemptMenu, AttemptSelect } from './attempt-select';
+import { CaseWorkspaceHeader } from './case-workspace-header';
 import { flattenRunnerCases } from './model';
 
 const item = flattenRunnerCases(
@@ -25,6 +26,62 @@ const item = flattenRunnerCases(
     },
   }) as TestRunReportDump,
 )[0];
+
+describe('case header outcome', () => {
+  const renderHeader = (attemptCount: number, selected: number) => {
+    const attempts = Array.from(
+      { length: attemptCount },
+      (_, attemptIndex) => ({
+        ...item.finalAttempt!,
+        attemptIndex,
+        attemptId: `attempt-${attemptIndex}`,
+        status:
+          attemptIndex === attemptCount - 1
+            ? ('success' as const)
+            : ('failed' as const),
+      }),
+    );
+    const view = {
+      ...item,
+      testCase: { ...item.testCase, attempts },
+      finalAttempt: attempts.at(-1),
+    };
+    return renderToStaticMarkup(
+      <CaseWorkspaceHeader
+        item={view}
+        backLabel="Overview"
+        onBack={() => {}}
+        selectedAttempt={attempts[selected]}
+        controls={
+          <AttemptSelect
+            item={view}
+            selectedAttempt={attempts[selected]}
+            onSelectAttempt={() => {}}
+          />
+        }
+      />,
+    );
+  };
+
+  it.each([
+    [1, 0],
+    [2, 0],
+    [4, 3],
+  ])(
+    'avoids repeating the visible final result for %i attempts at index %i',
+    (count, index) => {
+      const html = renderHeader(count, index);
+      expect(html).toContain('aria-label="Passed"');
+      expect(html).not.toContain('runner-status-badge');
+    },
+  );
+
+  it('keeps the final result when the picker shows an earlier failure', () => {
+    const html = renderHeader(4, 0);
+    expect(html).toContain('aria-label="Failed"');
+    expect(html).toContain('>passed</span>');
+  });
+});
 
 describe('many-attempt navigation', () => {
   it('collapses more than 3 attempts into a status-icon picker trigger and selectable menu', () => {

@@ -289,7 +289,7 @@ Midscene automatically adds the following headers to OpenAI-compatible HTTP mode
 | Header | Value | Purpose |
 | --- | --- | --- |
 | `x-midscene-version` | The current `@midscene/core` version | Identify the Midscene version that sent the request |
-| `x-midscene-execution-id` | The current execution ID | Group all model requests and retries under the same execution ID, such as an `aiAct` call |
+| `x-midscene-execution-id` | The current execution ID | Group all model requests and retries under the same execution ID, such as an `act` call |
 
 Calls outside a report execution, such as connectivity checks, use a generated execution ID prefixed with `unscoped-`. These two headers are sent by default; if headers with the same names are customized in `MIDSCENE_*_INIT_CONFIG_JSON`, Midscene overrides them.
 

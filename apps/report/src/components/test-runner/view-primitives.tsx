@@ -13,9 +13,9 @@ export type RunnerCaseDisplayMode = 'compact' | 'detailed';
 
 export const formatDuration = (durationMs: number | undefined): string => {
   if (durationMs === undefined) return '—';
-  if (durationMs < 1_000) return `${Math.round(durationMs)} ms`;
-  if (durationMs < 60_000) return `${(durationMs / 1_000).toFixed(2)} s`;
-  return `${Math.floor(durationMs / 60_000)}m ${Math.round(
+  if (durationMs < 1_000) return `${Math.round(durationMs)}ms`;
+  if (durationMs < 60_000) return `${(durationMs / 1_000).toFixed(2)}s`;
+  return `${Math.floor(durationMs / 60_000)}m${Math.round(
     (durationMs % 60_000) / 1_000,
   )}s`;
 };
@@ -91,14 +91,16 @@ export function CaseStatus({
 export function StepStatus({
   status,
   recovered = false,
+  successLabel = 'Passed',
 }: {
   recovered?: boolean;
+  successLabel?: string;
   status: TestRunReportStep['status'];
 }): JSX.Element {
   if (status === 'not-run')
     return (
       <ClockCircleOutlined
-        className="runner-step-status"
+        className="runner-step-status is-not-run"
         aria-label="Not run"
       />
     );
@@ -106,7 +108,7 @@ export function StepStatus({
     <span
       className={`runner-step-status ${recovered ? 'is-recovered' : 'is-success'}`}
       role="img"
-      aria-label={recovered ? 'Passed after retry' : 'Passed'}
+      aria-label={recovered ? 'Passed after retry' : successLabel}
     >
       <StudioIcon name={recovered ? 'retry' : 'check'} />
     </span>

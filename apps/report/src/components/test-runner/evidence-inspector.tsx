@@ -1,4 +1,5 @@
 import {
+  BulbOutlined,
   DownOutlined,
   EyeOutlined,
   PictureOutlined,
@@ -10,6 +11,7 @@ import type {
   TestRunReportPlannedStep,
   TestRunReportStep,
 } from '@midscene/core';
+import { DeferredImage } from '@midscene/visualizer';
 import type { ReactNode } from 'react';
 import type { PlaywrightTasks } from '../../types';
 import { formatTimelineTime } from '../timeline/timeline-scale';
@@ -24,7 +26,7 @@ import type {
 } from './model';
 import { getStepDisplayName, isStepTimeout } from './model';
 import { StatusBadge } from './status-badge';
-import { formatDuration } from './view-primitives';
+import { StepStatus, formatDuration } from './view-primitives';
 
 export function RunnerEvidenceInspector({
   item,
@@ -65,6 +67,7 @@ export function RunnerEvidenceInspector({
     ),
   );
   const stepDescription = getStepDisplayName(step);
+  const analysis = step.status === 'failed' && step.aiAnalysis?.trim();
   const nodeIssues = [
     ...(issues ?? getStepIssues(step)),
     ...getAgentReportIssues(step, reports),
@@ -119,9 +122,10 @@ export function RunnerEvidenceInspector({
           </span>
         </div>
         <div className="runner-detail-screenshot-canvas">
-          <img
+          <DeferredImage
             alt={`Captured evidence for ${step.node}`}
             src={activeFrame.screenshot.base64}
+            keepPreviousOnLoad
           />
         </div>
         <div className="runner-detail-screenshot-caption">
@@ -143,25 +147,21 @@ export function RunnerEvidenceInspector({
             #{stepNumber ?? step.stepIndex + 1}
           </span>
           <h2>{step.node}</h2>
-          <StatusBadge
-            label={
-              isStepTimeout(step)
-                ? 'Timeout'
-                : step.status === 'not-run'
-                  ? 'Not run'
-                  : step.status === 'success'
-                    ? 'Passed'
+          {step.status === 'success' ? (
+            <StepStatus status={step.status} successLabel="Success" />
+          ) : (
+            <StatusBadge
+              label={
+                isStepTimeout(step)
+                  ? 'Timeout'
+                  : step.status === 'not-run'
+                    ? 'Not run'
                     : 'Failed'
-            }
-            tone={
-              step.status === 'success'
-                ? 'success'
-                : step.status === 'failed'
-                  ? 'failed'
-                  : 'neutral'
-            }
-            quiet
-          />
+              }
+              tone={step.status === 'failed' ? 'failed' : 'neutral'}
+              quiet
+            />
+          )}
           <span className="runner-step-metrics">
             {formatDuration(
               step.status === 'not-run' ? undefined : step.durationMs,
@@ -190,6 +190,15 @@ export function RunnerEvidenceInspector({
           <p className="runner-detail-step-description">{stepDescription}</p>
         ) : null}
       </header>
+      {analysis ? (
+        <aside className="runner-failure-analysis">
+          <strong>
+            <BulbOutlined aria-hidden="true" />
+            {/[\u4e00-\u9fff]/.test(analysis) ? 'AI 分析' : 'AI analysis'}
+          </strong>
+          <p>{analysis}</p>
+        </aside>
+      ) : null}
       {recordContent ? (
         <ErrorCards
           issues={nodeIssues}

@@ -252,7 +252,7 @@ function createRecorderMarkdownReplayPromptFromContext(
     })),
   };
   const promptText = `Generate a Markdown replay script for Midscene Agent. It will be executed with:
-await agent.aiAct(markdownReplayPrompt)
+await agent.act(markdownReplayPrompt)
 
 Use only the recorder data and screenshots below.
 
@@ -273,7 +273,7 @@ Replay goal:
 - Coordinates are only fallback hints. Do not make coordinates the primary instruction when text or screenshots are available.
 - For a click/tap that only focuses a field before an input event, describe the target as the field/control itself. Do not target a placeholder character, typed character, caret, or inner text fragment inside the field.
 - If a target cannot be found, stop and report the missing step. Do not click similar-looking elements.
-- Screenshots are only generation-time visual evidence for you. The generated Markdown will be passed directly to agent.aiAct(markdownReplayPrompt), which accepts text only and cannot receive attached images.
+- Screenshots are only generation-time visual evidence for you. The generated Markdown will be passed directly to agent.act(markdownReplayPrompt), which accepts text only and cannot receive attached images.
 - Convert any useful screenshot evidence into textual replay instructions. Do not include screenshots, image syntax, image paths, or reference-image names in the generated Markdown.
 - Never write Markdown image syntax such as ![step context](...), reference-style images, HTML <img> tags, ./screenshots/... paths, or screenshot-* names in the output.
 
@@ -318,7 +318,7 @@ Important: Return ONLY raw Markdown. Do NOT wrap the response in markdown code b
     {
       role: 'system',
       content:
-        'You generate precise Markdown replay scripts for Midscene agent.aiAct. The final output is plain text that will be passed directly to agent.aiAct, so it must be deterministic, ordered, safe for AI execution, and must not contain image references, screenshot paths, or screenshot labels.',
+        'You generate precise Markdown replay scripts for Midscene agent.act. The final output is plain text that will be passed directly to agent.act, so it must be deterministic, ordered, safe for AI execution, and must not contain image references, screenshot paths, or screenshot labels.',
     },
     {
       role: 'user',

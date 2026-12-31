@@ -22,8 +22,10 @@ import {
 } from '@midscene/core';
 import { antiEscapeScriptTag } from '@midscene/shared/utils';
 import {
+  DEFERRED_DELTA_IMAGE_PREFIX,
   Player,
   globalThemeConfig,
+  registerDeferredImageResolver,
   useGlobalPreference,
 } from '@midscene/visualizer';
 import AgentScreenshotView from './components/agent-screenshot-view';
@@ -58,25 +60,45 @@ import {
   getEmptyDumpDescription,
   parseDumpAttributes,
 } from './utils/report-dump';
+import {
+  type OnDemandDeltaImageStore,
+  createDeltaImageStoreLifecycle,
+} from './utils/report-media-decoder';
 import { parseTestRunReportDump } from './utils/test-run-report';
 
 const MOBILE_REPORT_MEDIA_QUERY =
   '(max-width: 640px), (max-width: 932px) and (max-height: 500px) and (pointer: coarse)';
 
-// Shared image cache across all test cases — resolved images are cached by id
+// Shared image cache across all test cases — non-delta images are cached by id
 const imageCache = new Map<string, string>();
+let activeDeltaStore: OnDemandDeltaImageStore | null = null;
 
 function resolveImageFromDom(
-  refOrId: string | { id: string; storage?: 'inline' | 'file'; path?: string },
+  refOrId:
+    | string
+    | {
+        id: string;
+        assetId?: string;
+        storage?: 'inline' | 'file';
+        path?: string;
+      },
 ): string {
-  const id = typeof refOrId === 'string' ? refOrId : refOrId.id;
+  const id =
+    typeof refOrId === 'string' ? refOrId : (refOrId.assetId ?? refOrId.id);
   const cached = imageCache.get(id);
   if (cached) return cached;
+
+  if (activeDeltaStore?.isDeltaImage(id)) {
+    return `${DEFERRED_DELTA_IMAGE_PREFIX}${id}`;
+  }
 
   const el = document.querySelector(
     `script[type="midscene-image"][data-id="${CSS.escape(id)}"]`,
   );
   if (el?.textContent) {
+    if (el.getAttribute('data-encoding') === 'delta') {
+      return `${DEFERRED_DELTA_IMAGE_PREFIX}${id}`;
+    }
     const data = antiEscapeScriptTag(el.textContent);
     imageCache.set(id, data);
     return data;
@@ -92,7 +114,7 @@ function resolveImageFromDom(
 
 let globalRenderCount = 1;
 const SIDEBAR_WIDTH_KEY = 'midscene-sidebar-width';
-const DEFAULT_SIDEBAR_WIDTH = 280;
+const DEFAULT_SIDEBAR_WIDTH = 300;
 const MIN_SIDEBAR_WIDTH = 200;
 const MIN_PLAYER_WIDTH = 320;
 const SIDEBAR_KEYBOARD_STEP = 24;
@@ -842,10 +864,24 @@ export function App() {
 
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const deltaLifecycle = createDeltaImageStoreLifecycle(
+      window,
+      document,
+      (store) => {
+        activeDeltaStore = store;
+        registerDeferredImageResolver(store);
+      },
+    );
+
     const loadDumps = async () => {
       console.time('loading_dump');
       try {
         await hydrateDirectoryReport(document, fetch, controller.signal);
+        if (controller.signal.aborted) {
+          console.timeEnd('loading_dump');
+          return;
+        }
+        deltaLifecycle.mount();
       } catch (error) {
         if (!controller.signal.aborted)
           setError(error instanceof Error ? error.message : String(error));
@@ -877,6 +913,7 @@ export function App() {
       controller.abort();
       clearTimeout(timer);
       document.removeEventListener('DOMContentLoaded', loadDumps);
+      deltaLifecycle.cleanup();
     };
   }, []);
 

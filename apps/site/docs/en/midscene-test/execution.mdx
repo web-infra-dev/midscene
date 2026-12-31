@@ -27,7 +27,7 @@ Lifecycle hooks prepare the environment, reset state, or clean up data around te
 | `afterEach` | After every execution of a case, including failures and retries | Clean up data created during that execution |
 | `afterAll` | Once after all cases in the current YAML file | Clean up data shared by the file's cases |
 
-This Web example opens the store home page before each case and clears cookies afterward. `data.prepare` and `data.cleanup` are custom Nodes your project must implement and register to prepare and remove test products. `gotoUrl`, `clearCookies`, `aiAct`, and `aiAssert` are official Nodes registered by the Web scaffold:
+This Web example opens the store home page before each case and clears cookies afterward. `data.prepare` and `data.cleanup` are custom Nodes your project must implement and register to prepare and remove test products. `gotoUrl`, `clearCookies`, `act`, and `assert` are official Nodes registered by the Web scaffold:
 
 ```yaml filename=cases/search.yaml
 beforeAll:
@@ -39,13 +39,13 @@ beforeEach:
 cases:
   - name: Search for mugs
     steps:
-      - aiAct: Search for mugs
-      - aiAssert: The search results include mugs
+      - act: Search for mugs
+      - assert: The search results include mugs
 
   - name: Search for kettles
     steps:
-      - aiAct: Search for kettles
-      - aiAssert: The search results include kettles
+      - act: Search for kettles
+      - assert: The search results include kettles
 
 afterEach:
   - clearCookies: {}

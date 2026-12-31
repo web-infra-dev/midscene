@@ -430,7 +430,7 @@ describe('Midscene Test hybrid report model', () => {
     expect(standalone).not.toContain('runner-single-run-info');
     expect(standalone).not.toContain('Run information');
     expect(standalone).not.toContain('run time');
-    expect(standalone).toContain('aria-label="Run model token usage"');
+    expect(standalone).not.toContain('aria-label="Run model token usage"');
     expect(standalone).not.toContain('Run diagnostics');
     expect(standalone).toContain('Browser cleanup failed');
     expect(standalone).toContain('View all 3 issues');
@@ -443,7 +443,7 @@ describe('Midscene Test hybrid report model', () => {
       createElement(CaseWorkspaceHeader, props),
     );
     expect(regular).toContain('runner-back-button');
-    expect(regular).toContain('aria-label="Case model token usage"');
+    expect(regular).not.toContain('aria-label="Case model token usage"');
     expect(regular).not.toContain('Copy case link');
     expect(regular).not.toContain('Run information');
     expect(regular).not.toContain('Attempt 1');
@@ -494,6 +494,7 @@ describe('Midscene Test hybrid report model', () => {
         onBack() {},
       }),
     );
+    expect(markup).not.toContain('aria-label="passed after retry"');
     expect(markup).toContain('title="3,550 tokens"');
     expect(markup).toContain('Case model token usage');
   });
@@ -510,11 +511,12 @@ describe('Midscene Test hybrid report model', () => {
           onBack() {},
         }),
       );
-      expect(markup).toContain(
-        status === 'unknown'
-          ? 'Token usage unavailable'
-          : 'title="1,234 tokens"',
-      );
+      if (status === 'unknown') {
+        expect(markup).not.toContain('Case model token usage');
+        expect(markup).not.toContain('Token usage unavailable');
+      } else {
+        expect(markup).toContain('title="1,234 tokens"');
+      }
       expect(markup.includes('(partial)')).toBe(status === 'partial');
     },
   );
@@ -585,7 +587,8 @@ describe('Midscene Test hybrid report model', () => {
     expect(markup).toContain('1 Not run');
     for (const outcome of ['Failed', 'Not run'])
       expect(markup).toContain(`1 ${outcome}`);
-    expect(markup).toContain('<strong>—</strong>');
+    expect(markup).not.toContain('Run model token usage');
+    expect(markup).not.toContain('<strong>—</strong>');
     expect(markup).not.toContain('runner-overview-outcome-message');
     expect(markup).toContain('Run failed');
     expect(markup).not.toContain('>Run failed</span>');
@@ -613,7 +616,8 @@ describe('Midscene Test hybrid report model', () => {
       }),
     );
     expect(markup).toContain('Review case results: 0 of 0 passed');
-    expect(markup).toContain('<strong>—</strong>');
+    expect(markup).not.toContain('Run model token usage');
+    expect(markup).not.toContain('<strong>—</strong>');
     for (const outcome of ['Passed', 'Failed', 'Not run'])
       expect(markup).toContain(`0 ${outcome}`);
     expect(markup).not.toContain('flex-grow:');
@@ -650,14 +654,21 @@ describe('Midscene Test hybrid report model', () => {
     );
   });
 
-  it('marks partial token totals and distinguishes a measured zero from unknown usage', () => {
-    for (const status of ['complete', 'partial'] as const) {
+  it('hides zero and unknown token totals while retaining partial usage indicators', () => {
+    for (const [status, totalTokens] of [
+      ['complete', 0],
+      ['partial', 0],
+      ['unknown', 0],
+      ['unknown', 42],
+      ['partial', 42],
+    ] as const) {
       const markup = renderToStaticMarkup(
         createElement(RunSummary, {
           dump: {
             ...dump,
             metrics: {
               ...dump.metrics,
+              totalTokens,
               collection: {
                 status,
                 expectedExecutionCount: 1,
@@ -671,8 +682,13 @@ describe('Midscene Test hybrid report model', () => {
           onReviewOutcome() {},
         }),
       );
-      expect(markup).toContain('<strong>0</strong>');
-      expect(markup.includes('(partial)')).toBe(status === 'partial');
+      if (status === 'unknown' || totalTokens === 0) {
+        expect(markup).not.toContain('Run model token usage');
+        expect(markup).not.toContain('<strong>—</strong>');
+      } else {
+        expect(markup).toContain('<strong>42</strong>');
+        expect(markup).toContain('(partial)');
+      }
     }
   });
 

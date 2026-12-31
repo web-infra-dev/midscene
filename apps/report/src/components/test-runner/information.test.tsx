@@ -33,6 +33,23 @@ const step: TestRunReportStep = {
 };
 
 describe('one home for errors and supporting information', () => {
+  it('keeps a single header issue concise with access to its full details', () => {
+    const issue: ReportIssue = {
+      id: 'cleanup',
+      severity: 'error',
+      code: 'RESOURCE_CLEANUP_FAILED',
+      message: 'Missing result. Diagnostics: {"outcome":"missing_result"}',
+    };
+    const html = renderToStaticMarkup(
+      <ErrorCards compact issues={[issue]} label="Other issues" />,
+    );
+    expect(html).toContain('Resource cleanup failed');
+    expect(html).toContain('Missing result.');
+    expect(html).not.toContain('missing_result');
+    expect(html).toContain('View details');
+    expect(html).toContain('aria-haspopup="dialog"');
+  });
+
   it('renders the core message once and keeps technical details collapsed in its card', () => {
     const issues = getStepIssues(step);
     const html = renderToStaticMarkup(
@@ -456,6 +473,26 @@ describe('one home for errors and supporting information', () => {
     expect(html).not.toContain('<small>Execution still running</small>');
   });
 
+  it.each([
+    ['2026-10-09T06:00:01.000Z', '-1.00s'],
+    ['2026-10-09T06:00:00.001Z', '-1ms'],
+    ['2026-10-09T06:00:00.000Z', '0ms'],
+    ['2026-10-09T05:59:59.750Z', '+250ms'],
+  ])(
+    'formats step start relative to attempt start %s',
+    (attemptStartedAt, expected) => {
+      const html = renderToStaticMarkup(
+        <EvidenceTabs
+          step={step}
+          attemptStartedAt={attemptStartedAt}
+          tab="io"
+          onChange={() => {}}
+        />,
+      );
+      expect(html).toContain(`<dt>Started</dt><dd>${expected}</dd>`);
+    },
+  );
+
   it('retains start and completion facts when no operation snapshot exists', () => {
     const html = renderToStaticMarkup(
       <EvidenceTabs step={step} tab="io" onChange={() => {}} />,
@@ -518,7 +555,7 @@ describe('one home for errors and supporting information', () => {
     );
     expect(html).toContain('runner-step-meta-strip');
     expect(html).toContain('Timeout');
-    expect(html).toContain('1m 0s');
+    expect(html).toContain('1m0s');
     expect(html).not.toContain('Properties');
     expect(html).not.toContain('Continue on error');
     expect(html).not.toContain('Template');

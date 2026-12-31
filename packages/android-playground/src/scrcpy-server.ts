@@ -437,6 +437,7 @@ export default class ScrcpyServer {
 
         sessionToClose.closeReason ??= reason;
         if (activeSession === sessionToClose) {
+          videoSender.cancelRecovery();
           activeSession = null;
         }
 
@@ -725,6 +726,16 @@ export default class ScrcpyServer {
                 const streamSession = session;
 
                 // convert video stream
+                const controller = streamSession.client.controller;
+                const reset = controller?.resetVideo
+                  ? async () => {
+                      if (
+                        isCurrentGeneration() &&
+                        activeSession === streamSession
+                      )
+                        await controller.resetVideo();
+                    }
+                  : undefined;
                 const reader = stream.getReader();
                 const processStream = async () => {
                   try {
@@ -744,7 +755,7 @@ export default class ScrcpyServer {
                       // low-memory hosts (e.g. 8GB Windows) after a few seconds
                       // of a 2 Mbps stream.
                       // Preserve GOP integrity with reliable, bounded delivery.
-                      videoSender.send(value);
+                      videoSender.send(value, reset);
                     }
                   } catch (error) {
                     console.error('error processing video stream:', error);

@@ -142,17 +142,24 @@ function createReportMetaSchema<T extends z.ZodTypeAny>(
 export const reportMetaInputSchema = createReportMetaSchema(throughputSchema);
 export type ReportMetaInput = z.infer<typeof reportMetaInputSchema>;
 
+export const locateModeSchema = z.enum(['aiLocate', 'aiAct']);
+export type LocateMode = z.infer<typeof locateModeSchema>;
+export const defaultLocateMode = 'aiLocate' satisfies LocateMode;
+
 // JSON keeps the spelling; consumers of the metadata get a numeric value.
 export const reportMetaSchema = createReportMetaSchema(
   throughputSchema.transform((value) =>
     value === 'INFINITY' ? Number.POSITIVE_INFINITY : value,
   ),
-).extend({ evaluationId: z.string().regex(/^\d+$/).optional() });
+).extend({
+  evaluationId: z.string().regex(/^\d+$/).optional(),
+  locateMode: locateModeSchema.optional(),
+});
 export type ReportMeta = z.infer<typeof reportMetaSchema>;
 
 const profileSchema = z
   .object({
-    startTime: nonnegative.int().optional(),
+    startTime: nonnegative.int(),
     durationMs: nonnegative,
     usageStatus: z.enum(['complete', 'partial', 'missing']),
     calls: nonnegative.int().optional(),
@@ -209,6 +216,7 @@ export type AttemptResult = z.infer<typeof attemptResultSchema>;
 export const resultSchema = z
   .object({
     schemaVersion: z.literal(1),
+    midsceneVersion: text,
     consistency: z.object({ testcaseSha256: sha256Schema }).strict(),
     input: z
       .object({

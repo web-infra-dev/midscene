@@ -5,6 +5,7 @@ import type { SerializedError } from '@midscene/shared/agent-tools/error-formatt
 import type { NodeType } from '@midscene/shared/constants';
 import type { CreateOpenAIClientFn, TModelConfig } from '@midscene/shared/env';
 import type {
+  AIUsageInfo,
   BaseElement,
   LocateResultElement,
   Rect,
@@ -52,49 +53,7 @@ export type RawAssistantOutput =
       rawValue: OpenAI.Responses.ResponseOutputItem[];
     };
 
-export type AIUsageInfo = Record<string, any> & {
-  prompt_tokens: number | undefined;
-  completion_tokens: number | undefined;
-  total_tokens: number | undefined;
-  cached_input: number | undefined;
-  /** Duration of the final successful request attempt, in milliseconds. */
-  time_cost: number | undefined;
-  /** Request duration including all attempts and retry waits, excluding preparation, in milliseconds. */
-  total_time_cost?: number;
-  /** Request retries performed within this call; excludes semantic parse retries. */
-  request_retry_count?: number;
-  /** Additional model calls caused by parsing failures before this call in the current parse loop. */
-  parse_retry_count?: number;
-  /** Actual protocol used for the model call, resolved by Midscene. */
-  request_kind?: 'chat-completion' | 'responses' | 'codex' | 'system-one';
-  /** Why a task uses the default model instead of its configured specialist. */
-  modelFallback?: {
-    requestedModel: string;
-    requestedSlot: string;
-    taskType: string;
-    reason: string;
-  };
-  /** Whether the model call used streaming, after resolving call options. */
-  stream?: boolean;
-  model_name: string | undefined;
-  model_description: string | undefined;
-  /**
-   * Raw top-level `.model` value returned by the model service response.
-   */
-  response_model_name: string | undefined;
-  /**
-   * Semantic intent of the model call, such as default, planning, or insight.
-   */
-  intent: string | undefined;
-  /**
-   * Config slot where the model config was resolved from. For example, a
-   * planning call may use the default slot when no planning model is configured.
-   */
-  slot: string | undefined;
-  request_id: string | undefined;
-};
-
-export type { LocateResultElement };
+export type { AIUsageInfo, LocateResultElement };
 
 export type AISingleElementResponseByPosition = {
   position?: {
@@ -370,6 +329,19 @@ export interface InsightAPI<
   QueryOpt extends QueryOptions = QueryOptions,
   AssertOpt extends AssertOptions = AssertOptions,
 > {
+  query<ReturnType = any>(
+    demand: ServiceExtractParam,
+    options?: QueryOpt,
+  ): Promise<ReturnType>;
+  boolean(prompt: TUserPrompt, options?: QueryOpt): Promise<boolean>;
+  number(prompt: TUserPrompt, options?: QueryOpt): Promise<number>;
+  string(prompt: TUserPrompt, options?: QueryOpt): Promise<string>;
+  ask(prompt: TUserPrompt, options?: QueryOpt): Promise<string>;
+  assert(
+    assertion: TUserPrompt,
+    message?: string,
+    options?: AssertOpt,
+  ): Promise<AgentAssertResult | undefined>;
   aiQuery<ReturnType = any>(
     demand: ServiceExtractParam,
     options?: QueryOpt,
@@ -601,6 +573,11 @@ export interface RecordToReportOptions {
    * Custom screenshots to display under a single report entry.
    */
   screenshots?: RecordToReportScreenshot[];
+  /**
+   * Optional cancellation signal. When aborted, stops before publishing dump
+   * updates so late captures cannot be attributed to a subsequent step.
+   */
+  abortSignal?: AbortSignal;
 }
 
 export type ExecutionTaskType = 'Planning' | 'Insight' | 'Action Space' | 'Log';
@@ -809,9 +786,18 @@ export type ExecutionTaskLog = ExecutionTask<ExecutionTaskLogApply>;
 task - planning
 */
 
+export interface ReplaySelfHealingInfo {
+  stepId: number;
+  reason: string;
+  actionState: 'not executed' | 'execution unknown';
+}
+
 export interface ExecutionTaskPlanningParam {
   userInstruction: TUserPrompt;
   userInstructionDisplay?: string;
+  handoffContext?: TUserPrompt;
+  /** Present only on the first Plan of a Replay self-healing handoff. */
+  replaySelfHealing?: ReplaySelfHealingInfo;
   replanningCycleLimit?: number;
   userContext?: string;
   imagesIncludeCount?: number;
@@ -1078,14 +1064,14 @@ export interface AgentOpt {
    */
   aiContexts?: AgentAIContexts;
   /**
-   * Compatibility alias for `aiContexts.aiAct`. `aiContexts.aiAct` takes
+   * Compatibility alias for `aiContexts.act`. `aiContexts.act` takes
    * precedence when both are provided.
-   * @deprecated Use `aiContexts.aiAct` instead.
+   * @deprecated Use `aiContexts.act` instead.
    */
   aiActContext?: string;
   /**
-   * Older compatibility alias for `aiContexts.aiAct`.
-   * @deprecated Use `aiContexts.aiAct` instead.
+   * Older compatibility alias for `aiContexts.act`.
+   * @deprecated Use `aiContexts.act` instead.
    */
   aiActionContext?: string;
   /* custom report file name */
@@ -1094,7 +1080,7 @@ export interface AgentOpt {
   modelConfig?: TModelConfig;
   cache?: Cache;
   /**
-   * Maximum number of replanning cycles for aiAct.
+   * Maximum number of replanning cycles for act.
    * Defaults are resolved by the active model adapter: 20 for standard planning,
    * 40 for UI-TARS, and 100 for Auto-GLM.
    * If omitted, the agent will also read `MIDSCENE_REPLANNING_CYCLE_LIMIT` for backward compatibility.

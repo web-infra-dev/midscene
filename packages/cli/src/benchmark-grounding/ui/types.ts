@@ -1,8 +1,8 @@
 import { orderBy } from 'es-toolkit';
-import { economyRate } from '../core/overview';
+import { economyRate, resultStatus } from '../core/overview';
 import type { UIData } from '../core/reporter';
 
-export { resultStatus } from '../core/overview';
+export { resultStatus };
 
 export type TestcaseView = UIData['testcases'][number];
 export type EvaluationResult = NonNullable<UIData['results']>[number];
@@ -14,10 +14,15 @@ export const emptyFilters = {
   category: '',
   dataset: '',
   outcome: '',
+  result: '',
 };
 export type Filters = typeof emptyFilters;
 
-export function filterTestcases(testcases: TestcaseView[], filters: Filters) {
+export function filterTestcases(
+  testcases: TestcaseView[],
+  filters: Filters,
+  results?: ReadonlyMap<string, Pick<EvaluationResult, 'output'>>,
+) {
   const terms = filters.search
     .toLowerCase()
     .trim()
@@ -33,7 +38,9 @@ export function filterTestcases(testcases: TestcaseView[], filters: Filters) {
       (!filters.dataset || testcase.reference.dataset === filters.dataset) &&
       (!filters.outcome ||
         (testcase.groundTruth === 'REFUSAL' ? 'refusal' : 'point') ===
-          filters.outcome)
+          filters.outcome) &&
+      (!filters.result ||
+        resultStatus(results?.get(testcase.name)) === filters.result)
     );
   });
 }
@@ -44,10 +51,6 @@ export function testcasePath(name?: string, model?: string, search = '') {
   if (model) params.set('model', model);
   const query = params.toString();
   return `/testcases${name ? `/${encodeURIComponent(name)}` : ''}${query ? `?${query}` : ''}`;
-}
-
-export function resultKey(testcase: string, model: string) {
-  return JSON.stringify([testcase, model]);
 }
 
 export const resultStatusLabels = {
