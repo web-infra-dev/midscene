@@ -11,6 +11,7 @@ export type ReportScatterPoint = {
   model: string;
   performance: number;
   accuracy: number;
+  coverage?: { recorded: number; total: number };
   economy: ModelSummary['economy'];
   balance: number | null;
   badges: ModelBadge[];
@@ -136,6 +137,7 @@ export function calculateReportChart(models: ModelSummary[]) {
           model: model.model,
           performance: performance.average,
           accuracy,
+          coverage: { recorded: model.count, total: model.total },
           economy: model.economy,
           balance: model.balance,
           badges: [],

@@ -531,6 +531,7 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
         expect(help).toContain(
           'percentage of test cases the model answers correctly',
         );
+        expect(help).toContain('Cases without a recorded result are excluded.');
         expect(help).not.toContain('Avg.');
         await target.$eval(button, (node) => (node as HTMLElement).blur());
       };
@@ -828,7 +829,9 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
         if (model === nearSlow)
           expect((await readTooltipMetrics(page))[1][1]).toBe('6.25 s');
         if (model === 'slow-and-incorrect')
-          expect((await readTooltipMetrics(page))[0][1]).toBe('0%');
+          expect((await readTooltipMetrics(page))[0][1]).toMatch(
+            /^0%\s*2 of 2 cases recorded$/,
+          );
         expect(
           await page.$$eval('.performance-tooltip dt', (labels) => ({
             rows: labels.map((label) => [
@@ -853,6 +856,7 @@ test('plots independent axes and supports scatter hover, focus, and navigation',
       await hoverModel(dot);
       await page.waitForSelector(tooltipTitle, { visible: true });
       const fullTooltipMetrics = await readTooltipMetrics(page);
+      expect(fullTooltipMetrics[0][1]).toContain('2 of 2 cases recorded');
       await page.mouse.down();
       const blank = await page.$eval('.model-scatter-plot', (plot) => {
         const box = plot.getBoundingClientRect();
