@@ -54,7 +54,10 @@ export function createDocumentExecution<TContext>(
     options.plan ??
     buildTestRunReportPlan(document, {
       defaultTimeoutMs: options.defaultTimeoutMs,
-      retry: { scope: 'case', count: options.project?.retry ?? 0 },
+      retry: options.project?.retryPolicy ?? {
+        scope: 'case',
+        count: options.project?.retry ?? 0,
+      },
     });
   const startedAt = new Date();
   const beforeAll: StepRunResult[] = [];

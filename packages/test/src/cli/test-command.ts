@@ -39,6 +39,7 @@ interface ParsedTestArgs {
   testPath?: string;
   configPath?: string;
   resultDir?: string;
+  retry?: number;
   projectNames?: string[];
   reporter?: TerminalReporterMode;
 }
@@ -52,6 +53,7 @@ export const parseTestCliArgs = (
   let inputPath: string | undefined;
   let configPath: string | undefined;
   let resultDir: string | undefined;
+  let retry: number | undefined;
   const projectNames: string[] = [];
   let reporter: TerminalReporterMode | undefined;
 
@@ -70,6 +72,7 @@ export const parseTestCliArgs = (
       arg === '--config' ||
       arg === '--result-dir' ||
       arg === '--project' ||
+      arg === '--retry' ||
       arg === '--reporter'
     ) {
       const value = inlineValue ?? args[index + 1];
@@ -78,7 +81,13 @@ export const parseTestCliArgs = (
       if (arg === '--config') configPath = value;
       else if (arg === '--result-dir') resultDir = resolve(cwd, value);
       else if (arg === '--project') projectNames.push(value);
-      else {
+      else if (arg === '--retry') {
+        if (command === 'nodes')
+          throw new Error('--retry is not supported by nodes.');
+        if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))
+          throw new Error('--retry must be a non-negative integer.');
+        retry = Number(value);
+      } else {
         if (value !== 'default' && value !== 'verbose')
           throw new Error(
             `Unknown reporter: ${value}. Expected default or verbose.`,
@@ -105,6 +114,7 @@ export const parseTestCliArgs = (
     ...(command ? { projectRoot: inputPath } : { testPath: inputPath }),
     configPath,
     resultDir,
+    ...(retry !== undefined ? { retry } : {}),
     ...(projectNames.length > 0 ? { projectNames } : {}),
     ...(reporter ? { reporter } : {}),
   };
@@ -139,6 +149,7 @@ Usage:
 Options:
   --config <path>              Native TypeScript or JavaScript Test config
   --project <name>             Select a native execution Project (repeatable)
+  --retry <n>                  Override the retry count; explicit Case retry: 0 is never overridden
   --result-dir <path>          Store Test result files in this directory
   --reporter <default|verbose> Concise Case results or full step diagnostics
   --help, -h                  Show this help
@@ -351,7 +362,9 @@ const reportTestProjectResult = (
       caseName: run.name,
       attempt: {
         index: run.attemptIndex,
-        total: Math.max(caseAttempts, run.attemptIndex + 1),
+        total: run.retryDecision
+          ? run.retryDecision.retryCount + 1
+          : Math.max(caseAttempts, run.attemptIndex + 1),
       },
     };
     const casePlan = plan?.cases.find((item) => item.caseId === outcome.caseId);

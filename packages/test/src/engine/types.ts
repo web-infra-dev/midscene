@@ -84,6 +84,7 @@ export type RunWorkflowDocumentOptions<TContext = undefined> = Omit<
   | 'setupTimeoutMs'
   | 'teardownTimeoutMs'
   | 'documentAttemptIndex'
+  | 'overrideCaseRetry'
   | 'resolveCaseReportScopeId'
   | 'resolveNode'
   | 'onStepResult'

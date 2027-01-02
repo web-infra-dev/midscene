@@ -1,5 +1,7 @@
 import { isResourceRecoveryError } from '../errors';
+import { validateCaseRetry } from '../parser/normalize';
 import type { CollectedCase, CollectedWorkflowDocument } from '../parser/types';
+import { type RetryPolicyConfig, resolveDocumentRetryPolicy } from '../project';
 import { buildTestRunReportPlan } from '../reporting/test-plan';
 import { validateWorkflowStepReferences } from '../step-references';
 import { createDocumentExecution } from './document-runtime';
@@ -7,8 +9,13 @@ import {
   WorkflowExecutionFailure,
   asExecutionError,
 } from './execution-failure';
-import { decideRetry } from './result-metadata';
+import {
+  attemptErrors,
+  decideRetry,
+  documentRetryFacts,
+} from './result-metadata';
 import { executeCollectedCase } from './run-collected-case';
+import { waitForRetry } from './scheduler';
 import type {
   CaseRunOutcome,
   CaseRunResult,
@@ -39,23 +46,67 @@ export async function runWorkflowDocument<TContext = undefined>(
   document: CollectedWorkflowDocument,
   options: RunWorkflowDocumentOptions<TContext>,
 ): Promise<WorkflowDocumentExecutionResult> {
+  const policy = resolveDocumentRetryPolicy(
+    document.cases,
+    options.retry ?? {
+      ...options.project?.retryPolicy,
+      count: options.project?.retry ?? 0,
+    },
+  );
+  if (policy.scope !== 'document')
+    return runWorkflowDocumentAttempt(document, options, policy);
+  const signal = options.signal ?? new AbortController().signal;
+  for (let attemptIndex = 0; ; attemptIndex++) {
+    const result = await runWorkflowDocumentAttempt(
+      document,
+      {
+        ...options,
+        signal,
+        documentAttemptIndex: attemptIndex,
+      },
+      policy,
+    );
+    const facts = documentRetryFacts(result);
+    const decision = (retryBudgetExhausted = false) =>
+      decideRetry({
+        ...facts,
+        scope: 'document',
+        retryCount: policy.count,
+        attemptIndex,
+        interrupted: signal.aborted,
+        shouldStop: options.shouldStop?.(),
+        retryBudgetExhausted,
+      });
+    result.document.retryDecision = decision();
+    if (result.document.retryDecision.decision !== 'retry') return result;
+    if (options.consumeRetryBudget && !options.consumeRetryBudget()) {
+      result.document.retryDecision = decision(true);
+      return result;
+    }
+    await waitForRetry(policy, attemptIndex, signal);
+    result.document.retryDecision = decision();
+    if (result.document.retryDecision.decision !== 'retry') return result;
+  }
+}
+
+async function runWorkflowDocumentAttempt<TContext>(
+  document: CollectedWorkflowDocument,
+  options: RunWorkflowDocumentOptions<TContext>,
+  policy: Required<RetryPolicyConfig>,
+): Promise<WorkflowDocumentExecutionResult> {
   const signal = options.signal ?? new AbortController().signal;
   const createDocumentRunId = options.createDocumentRunId;
   const createCaseRunId = options.createCaseRunId;
   const projectName = options.project?.name ?? document.projectId;
-  const retry = options.retry ?? options.project?.retry ?? 0;
-  if (!Number.isInteger(retry) || retry < 0) {
-    throw new TypeError(
-      'Workflow document retry must be a non-negative integer.',
-    );
-  }
+  for (const { caseIndex, definition } of document.cases)
+    validateCaseRetry(definition.retry, caseIndex);
   validateWorkflowStepReferences(document);
   const { runtime, documentStepOutputs } = createDocumentExecution(document, {
     plan:
       options.plan ??
       buildTestRunReportPlan(document, {
         defaultTimeoutMs: options.defaultTimeoutMs,
-        retry: { scope: 'case', count: retry },
+        retry: policy,
       }),
     documentSetup: options.documentSetup,
     setupTimeoutMs: options.setupTimeoutMs,
@@ -121,12 +172,44 @@ export async function runWorkflowDocument<TContext = undefined>(
         }
 
         await options.onCaseStart?.(collectedCase);
+        const caseRetry = collectedCase.definition.retry;
+        const retry =
+          policy.scope === 'document' || caseRetry === 0
+            ? 0
+            : options.overrideCaseRetry
+              ? policy.count
+              : (caseRetry ?? policy.count);
         const attempts = [];
         for (let attemptIndex = 0; attemptIndex <= retry; attemptIndex += 1) {
           let attemptFatalError = false;
           let attemptFailure:
             | WorkflowExecutionFailure<CaseRunResult>
             | undefined;
+          const caseDecision = (
+            run: CaseRunResult,
+            retryBudgetExhausted = false,
+          ) =>
+            decideRetry({
+              scope: 'case',
+              retryCount: retry,
+              attemptIndex,
+              status: run.status,
+              errors: run.status === 'failed' ? attemptErrors(run) : undefined,
+              cleanupPending: run.cleanup?.status === 'pending',
+              cleanupFailed:
+                run.cleanup?.status === 'failed' ||
+                !!run.teardownErrors?.length,
+              operationPending: !!run.pendingOperations?.length,
+              infrastructureError: run.executionErrors?.some(
+                (error) => !isResourceRecoveryError(error),
+              ),
+              fatalError:
+                attemptFatalError ||
+                !!run.executionErrors?.some(isResourceRecoveryError),
+              interrupted: signal.aborted,
+              shouldStop: options.shouldStop?.(),
+              retryBudgetExhausted,
+            });
           const caseOptions: RunCollectedCaseOptions<TContext> = {
             resolveNode: options.resolveNode,
             beforeEach: document.lifecycle.beforeEach,
@@ -141,23 +224,7 @@ export async function runWorkflowDocument<TContext = undefined>(
             onStepResult: options.onStepResult,
             onResult: async (result) => {
               attemptFatalError = options.isFatalError?.(result) ?? false;
-              result.retryDecision = decideRetry({
-                scope: 'case',
-                retryCount: retry,
-                attemptIndex,
-                status: result.status,
-                cleanupPending: result.cleanup?.status === 'pending',
-                operationPending: !!result.pendingOperations?.length,
-                cleanupFailed:
-                  result.cleanup?.status === 'failed' ||
-                  !!result.teardownErrors?.length,
-                infrastructureError: result.executionErrors?.some(
-                  (error) => !isResourceRecoveryError(error),
-                ),
-                fatalError: attemptFatalError,
-                interrupted: signal.aborted,
-                shouldStop: options.shouldStop?.(),
-              });
+              result.retryDecision = caseDecision(result);
               await options.onCaseResult?.(result);
             },
             reportScopeId: options.resolveCaseReportScopeId?.(
@@ -208,22 +275,17 @@ export async function runWorkflowDocument<TContext = undefined>(
           fatalError = attemptFatalError;
           // Result callbacks can interrupt execution or trigger bail. Observe
           // that boundary again before admitting another attempt.
-          run.retryDecision = decideRetry({
-            scope: 'case',
-            retryCount: retry,
-            attemptIndex,
-            status: run.status,
-            cleanupPending: run.cleanup?.status === 'pending',
-            cleanupFailed:
-              run.cleanup?.status === 'failed' || !!run.teardownErrors?.length,
-            operationPending: !!run.pendingOperations?.length,
-            fatalError:
-              fatalError ||
-              !!run.executionErrors?.some(isResourceRecoveryError),
-            interrupted: signal.aborted,
-            shouldStop: options.shouldStop?.(),
-          });
-          if (run.retryDecision?.decision !== 'retry') break;
+          run.retryDecision = caseDecision(run);
+          if (run.retryDecision.decision !== 'retry') break;
+          if (options.consumeRetryBudget && !options.consumeRetryBudget()) {
+            run.retryDecision = caseDecision(run, true);
+            break;
+          }
+          await waitForRetry(policy, attemptIndex, signal);
+          if (signal.aborted || options.shouldStop?.()) {
+            run.retryDecision = caseDecision(run);
+            break;
+          }
         }
         const run = attempts.at(-1)!;
         const outcome: CaseRunOutcome = {

@@ -9,9 +9,12 @@ import type {
   JsonValue,
   ProjectSetupDefinition,
   ResolvedExecutionProject,
+  RetryOption,
+  RetryPolicyConfig,
   TestFileSelection,
   TestTagSelection,
 } from '@midscene/core/internal/test-runner';
+import { resolveRetryPolicy } from '@midscene/core/internal/test-runner';
 export type {
   FileSetupContext,
   FileSetupDefinition,
@@ -22,6 +25,8 @@ export type {
   ProjectTeardown,
   ProjectTeardownContext,
   ResolvedExecutionProject,
+  RetryOption,
+  RetryPolicyConfig,
   TestFileSelection,
   TestTagSelection,
 } from '@midscene/core/internal/test-runner';
@@ -39,6 +44,9 @@ export type ExecutionProjectDefinition<
 };
 
 export interface TestOptions {
+  retry?: RetryOption;
+  /** Maximum extra retry attempts admitted across the entire run. Default null (unlimited). */
+  maxTotalRetries?: number | null;
   /** Global active files, including preparation and cleanup. Default 1; null is unlimited. */
   maxConcurrentFiles?: number | null;
   /** Projects from setup through completed cleanup. Default 1; null is unlimited. */
@@ -52,6 +60,8 @@ export interface TestOptions {
 }
 
 export interface ResolvedTestOptions {
+  retry?: Required<RetryPolicyConfig>;
+  maxTotalRetries: number | null;
   maxConcurrentFiles: number | null;
   maxConcurrentProjects: number | null;
   setupTimeout: number;
@@ -101,7 +111,7 @@ export interface LoadedTestProject<
 > {
   projects: readonly LoadedExecutionProject<TContext, TProjectContext>[];
   hasExplicitProjects: boolean;
-  test: ResolvedTestOptions;
+  test: Required<ResolvedTestOptions>;
   output: ResolvedTestOutputDefinition;
   nodes: NodeRegistry;
   resolveNode(name: string): NodeDefinition<any, any, TContext> | undefined;
@@ -397,7 +407,7 @@ const validateExecutionProjects = <TContext, TProjectContext>(
   defaultSetup: unknown,
   defaultFileSetup: unknown,
   globalNodes: NodeRegistry,
-  test: ResolvedTestOptions,
+  test: Required<ResolvedTestOptions>,
 ): {
   projects: readonly LoadedExecutionProject<TContext, TProjectContext>[];
   hasExplicitProjects: boolean;
@@ -423,7 +433,8 @@ const validateExecutionProjects = <TContext, TProjectContext>(
           ...(fileSetup ? { fileSetup } : {}),
           maxConcurrentFiles,
           tags: Object.freeze({ include: [], exclude: [] }),
-          retry: 0,
+          retry: test.retry.count,
+          retryPolicy: test.retry,
           variables: Object.freeze({}),
           nodes: new NodeRegistry(globalNodes.definitions()),
         }),
@@ -502,6 +513,10 @@ const validateExecutionProjects = <TContext, TProjectContext>(
       ),
     );
     validateFileConcurrency(maxConcurrentFiles, fileSetup, label);
+    const retryPolicy =
+      candidate.retry === undefined
+        ? test.retry
+        : resolveRetryPolicy(candidate.retry, `Midscene config ${label}.retry`);
     return Object.freeze({
       projectId: projectIdFromIndex(index),
       name: candidate.name,
@@ -510,7 +525,8 @@ const validateExecutionProjects = <TContext, TProjectContext>(
       maxConcurrentFiles,
       ...(files ? { files } : {}),
       tags: validateTagSelection(candidate.tags, `${label}.tags`),
-      retry: validateNonNegativeInteger(candidate.retry, 0, `${label}.retry`),
+      retry: retryPolicy.count,
+      retryPolicy,
       variables: validateVariables(candidate.variables, `${label}.variables`),
       ...(candidate.setup === undefined
         ? {}
@@ -528,7 +544,7 @@ const validateExecutionProjects = <TContext, TProjectContext>(
 const validateTestOptions = (
   value: unknown,
   hasExplicitProjects: boolean,
-): ResolvedTestOptions => {
+): Required<ResolvedTestOptions> => {
   if (value !== undefined && !isRecord(value)) {
     throw new TypeError('Midscene config test must be an object.');
   }
@@ -556,6 +572,16 @@ const validateTestOptions = (
     );
   }
   return Object.freeze({
+    retry: resolveRetryPolicy(candidate.retry, 'Midscene config test.retry'),
+    maxTotalRetries:
+      candidate.maxTotalRetries === undefined ||
+      candidate.maxTotalRetries === null
+        ? null
+        : validateNonNegativeInteger(
+            candidate.maxTotalRetries,
+            0,
+            'test.maxTotalRetries',
+          ),
     maxConcurrentFiles: validateConcurrency(
       candidate.maxConcurrentFiles,
       'test.maxConcurrentFiles',

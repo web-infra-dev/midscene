@@ -3,8 +3,22 @@ import { sanitizeReportError } from './reporting/sanitize';
 
 const workflowErrorKey = Symbol.for('@midscene/core/workflow-error');
 
+const nonRetryableCodes = new Set([
+  'PARSE_ERROR',
+  'VALIDATION_ERROR',
+  'WORKFLOW_PARSE_ERROR',
+  'NODE_DEFINITION_ERROR',
+  'DUPLICATE_NODE',
+  'NODE_NOT_FOUND',
+  'NODE_INPUT_VALIDATION_ERROR',
+  'STEP_OUTPUT_REFERENCE',
+  'ACTION_READINESS_FAILED',
+  'FATAL_DEVICE_ERROR',
+]);
+
 export interface WorkflowErrorOptions {
   code?: string;
+  retryable?: boolean;
   details?: unknown;
   cause?: unknown;
 }
@@ -12,12 +26,16 @@ export interface WorkflowErrorOptions {
 export class WorkflowError extends Error {
   readonly [workflowErrorKey] = true;
   readonly code: string;
+  readonly retryable?: boolean;
   readonly details?: unknown;
 
   constructor(message: string, options: WorkflowErrorOptions = {}) {
     super(message, { cause: options.cause });
     this.name = new.target.name;
     this.code = options.code ?? 'WORKFLOW_ERROR';
+    this.retryable =
+      options.retryable ??
+      (nonRetryableCodes.has(this.code) ? false : undefined);
     this.details = options.details;
   }
 
@@ -123,6 +141,7 @@ export class NodeExecutionError extends WorkflowError {
     const causeMessage =
       cause instanceof Error ? cause.message : String(cause ?? 'Unknown error');
     super(`Node "${node}" failed: ${causeMessage}`, {
+      ...(isNonRetryableWorkflowError(cause) ? { retryable: false } : {}),
       code: 'NODE_EXECUTION_ERROR',
       details: { node },
       cause,
@@ -135,6 +154,10 @@ export class WorkflowLifecycleError extends WorkflowError {
   constructor(message: string, details?: unknown) {
     super(message, { code: 'WORKFLOW_LIFECYCLE_ERROR', details });
   }
+}
+
+export class NodeOutputValidationError extends NodeExecutionError {
+  override readonly retryable = false;
 }
 
 export class ProjectSetupError extends WorkflowError {
@@ -187,6 +210,33 @@ export class FatalDeviceError extends WorkflowError {
   constructor(message: string, cause?: unknown) {
     super(message, { code: 'FATAL_DEVICE_ERROR', cause });
   }
+}
+
+export function isNonRetryableWorkflowError(error: unknown): boolean {
+  const seen = new Set<object>();
+  const pending: unknown[] = [error];
+  while (pending.length && seen.size < 50) {
+    const current = pending.pop();
+    if (typeof current !== 'object' || current === null || seen.has(current))
+      continue;
+    seen.add(current);
+    const item = current as Record<string, unknown>;
+    if (
+      item.retryable === false ||
+      (typeof item.code === 'string' && nonRetryableCodes.has(item.code)) ||
+      [item.status, item.statusCode].some(
+        (status) =>
+          status === 401 ||
+          status === 403 ||
+          status === '401' ||
+          status === '403',
+      )
+    )
+      return true;
+    if (item.cause !== undefined) pending.push(item.cause);
+    if (Array.isArray(item.errors)) pending.push(...item.errors.slice(0, 50));
+  }
+  return false;
 }
 
 export const isFatalDeviceError = (error: unknown): boolean => {

@@ -375,6 +375,13 @@ describe('test project config', () => {
         maxConcurrentFiles: 1,
         tags: { include: [], exclude: [] },
         retry: 0,
+        retryPolicy: {
+          count: 0,
+          scope: 'case',
+          backoffMs: 0,
+          backoffFactor: 1,
+          backoffJitter: 0.2,
+        },
         variables: {},
         nodes: expect.any(NodeRegistry),
       },
@@ -584,6 +591,14 @@ describe('test project config', () => {
       retry: 0,
     });
     expect(loaded.test).toEqual({
+      retry: {
+        count: 0,
+        scope: 'case',
+        backoffMs: 0,
+        backoffFactor: 1,
+        backoffJitter: 0.2,
+      },
+      maxTotalRetries: null,
       maxConcurrentFiles: 1,
       maxConcurrentProjects: 2,
       setupTimeout: 120_000,

@@ -41,6 +41,7 @@ export interface WorkflowDocumentDefinition {
 export interface CaseDefinition<TStep = StepInput> {
   name: string;
   tags?: readonly string[];
+  retry?: number;
   steps: readonly TStep[];
 }
 
